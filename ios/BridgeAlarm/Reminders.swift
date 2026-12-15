@@ -33,6 +33,10 @@ struct Preferences: View {
             Label(t("Bubble reminder", "Recordatorio flotante"), systemImage: "bubble.left")
           }
           if bridge.book.reminders.enabled {
+            Text(bridge.book.reminders.cadence.description).foregroundStyle(.secondary)
+            if let target = bridge.book.reminders.planned {
+              LabeledContent(t("Next", "Siguiente")) { Text(target, style: .time) }
+            }
             Button(t("Pause reminders", "Pausar recordatorios")) { bridge.pauseReminders() }
           }
         } footer: {
@@ -74,13 +78,78 @@ struct ReminderForm: View {
   @Environment(\.dismiss) var dismiss
   @State private var item: Reminder
   @State private var play = false
-  init(original: Reminder) { _item = State(initialValue: original) }
+  @State private var random: Bool
+  @State private var every: String
+  @State private var minimum: String
+  @State private var maximum: String
+  @FocusState private var editing: Bool
+
+  init(original: Reminder) {
+    _item = State(initialValue: original)
+    _random = State(initialValue: original.cadence.random)
+    _every = State(initialValue: String(original.cadence.every))
+    _minimum = State(initialValue: String(original.cadence.minimum))
+    _maximum = State(initialValue: String(original.cadence.maximum))
+  }
+
+  private var cadence: ReminderTiming {
+    ReminderTiming(
+      random: random, every: random ? item.cadence.every : Int(every) ?? 0,
+      minimum: random ? Int(minimum) ?? 0 : item.cadence.minimum,
+      maximum: random ? Int(maximum) ?? 0 : item.cadence.maximum)
+  }
+
+  private func minuteField(_ title: String, _ value: Binding<String>, _ id: String) -> some View {
+    HStack {
+      Text(title)
+      Spacer()
+      TextField("1–1440", text: value)
+        .keyboardType(.numberPad).multilineTextAlignment(.trailing).focused($editing)
+        .accessibilityLabel(title).accessibilityIdentifier(id)
+      Text("min").foregroundStyle(.secondary)
+    }
+  }
+
+  private var frequency: some View {
+    Section {
+      Picker(t("Frequency", "Frecuencia"), selection: $random) {
+        Text(t("Fixed", "Fija")).tag(false)
+        Text(t("Random", "Aleatoria")).tag(true)
+      }.pickerStyle(.segmented)
+      if random {
+        minuteField(t("Minimum", "Mínimo"), $minimum, "minMinutes")
+        minuteField(t("Maximum", "Máximo"), $maximum, "maxMinutes")
+      } else {
+        minuteField(t("Every", "Cada"), $every, "everyMinutes")
+      }
+    } header: {
+      Text(t("Frequency", "Frecuencia"))
+    } footer: {
+      if cadence.valid {
+        Text(cadence.description)
+      } else {
+        Text(
+          t(
+            "Enter 1–1440 minutes. A random maximum must be greater than its minimum.",
+            "Usa de 1 a 1440 minutos. El máximo aleatorio debe ser mayor que el mínimo.")
+        )
+        .foregroundStyle(.red)
+      }
+    }
+  }
+
   var body: some View {
     Form {
       Section {
         Toggle(t("Show reminders", "Mostrar recordatorios"), isOn: $item.enabled)
         TextField(t("Reminder phrase", "Frase para recordar"), text: $item.text)
-          .accessibilityIdentifier("reminder")
+          .autocorrectionDisabled().accessibilityIdentifier("reminder")
+        Button {
+          editing = false
+          play = true
+        } label: {
+          Label(t("Test bubble", "Probar burbuja"), systemImage: "play.circle")
+        }.accessibilityIdentifier("testBubble")
         if !item.text.clean.usable(80) && item.enabled {
           Text(t("Type 1–80 characters.", "Usa de 1 a 80 caracteres."))
         }
@@ -101,16 +170,16 @@ struct ReminderForm: View {
           Text(t("From bottom", "Desde abajo")).tag(1)
           Text(t("Still", "Sin movimiento")).tag(2)
         }
-        Button(t("Preview", "Vista previa")) { play = true }.disabled(!item.text.clean.usable(80))
       }
+      frequency
       Section {
         hour(t("From", "Desde"), $item.from)
         hour(t("Until", "Hasta"), $item.until)
       } footer: {
         Text(
           t(
-            "Up to 3 times a day, 30–60 minutes apart. Matching hours allow the whole day. Missed cues are skipped.",
-            "Hasta 3 veces al día, cada 30–60 minutos. Horas iguales permiten todo el día. Se omiten los avisos perdidos."
+            "Matching hours allow the whole day. Missed reminders are skipped.",
+            "Horas iguales permiten todo el día. Se omiten los avisos perdidos."
           ))
       }
     }.navigationTitle(t("Bubble reminder", "Recordatorio flotante")).navigationBarTitleDisplayMode(
@@ -120,16 +189,30 @@ struct ReminderForm: View {
       Button(t("Save", "Guardar")) {
         var change = item
         change.text = item.text.clean
-        change.planned =
-          change.enabled ? Date.now.addingTimeInterval(Double.random(in: 1800...3600)) : nil
+        let original = bridge.book.reminders
+        change.timing = cadence
+        if !change.enabled {
+          change.planned = nil
+        } else if !original.enabled || original.cadence != cadence || original.from != change.from
+          || original.until != change.until || (change.planned ?? .distantPast) <= .now
+        {
+          change.planned = change.next(after: .now)
+        }
         bridge.book.reminders = change
         do {
           try bridge.persist()
           dismiss()
-        } catch { bridge.fail(error) }
-      }.disabled(item.enabled && !item.text.clean.usable(80))
+        } catch {
+          bridge.book.reminders = original
+          bridge.fail(error)
+        }
+      }.disabled(!cadence.valid || (item.enabled && !item.text.clean.usable(80)))
+        .accessibilityIdentifier("saveBubble")
     }
-    .overlay { if play { Bubble(text: item) { play = false } } }
+    .scrollDismissesKeyboard(.interactively)
+    .fullScreenCover(isPresented: $play) {
+      ReminderPreview(item: item)
+    }
   }
   @ViewBuilder func hour(_ name: String, _ value: Binding<Int>) -> some View {
     Picker(name, selection: value) {
@@ -138,11 +221,63 @@ struct ReminderForm: View {
   }
 }
 
+struct ReminderPreview: View {
+  let item: Reminder
+  @Environment(\.dismiss) var dismiss
+  @State private var replay = 0
+  var phrase: Reminder {
+    var sample = item
+    if !sample.text.clean.usable(80) { sample.text = t("Take a stretch", "Estírate un poco") }
+    return sample
+  }
+  var body: some View {
+    VStack(spacing: 16) {
+      Text(t("Bubble preview", "Vista previa")).font(.title2.bold())
+      Text(t("Test only · Schedule unchanged", "Solo prueba · Sin cambiar el horario"))
+        .font(.subheadline).foregroundStyle(.secondary)
+      ZStack {
+        LinearGradient(
+          colors: [
+            Color(red: 0.06, green: 0.24, blue: 0.32),
+            Color(red: 0.16, green: 0.38, blue: 0.40), Color.sea, Color.sea,
+          ],
+          startPoint: .top, endPoint: .bottom)
+        Canvas { context, size in
+          for i in 1...54 {
+            let x = size.width * CGFloat(i * 53 % 101) / 101
+            let y = size.height * CGFloat(i * i * 11 % 79) / 110
+            let r = CGFloat(1 + i % 2)
+            context.fill(
+              Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
+              with: .color(.white.opacity(0.55)))
+          }
+        }
+        VStack(spacing: 0) {
+          Spacer(minLength: 0)
+          Image("Horizon").resizable().scaledToFit().accessibilityHidden(true)
+        }
+        Bubble(text: phrase, preview: true) {}.id(replay)
+      }.clipShape(RoundedRectangle(cornerRadius: 30)).padding(.horizontal, 16)
+      HStack {
+        Button(t("Replay", "Repetir")) { replay += 1 }.buttonStyle(.bordered)
+        Button(t("Done", "Listo")) { dismiss() }.buttonStyle(.borderedProminent)
+          .accessibilityIdentifier("endBubbleTest")
+      }.controlSize(.large)
+    }.padding(.vertical, 22)
+  }
+}
+
 struct Bubble: View {
   let text: Reminder
+  var preview = false
   let finish: () -> Void
   @Environment(\.accessibilityReduceMotion) var reduced
-  @State private var settling = false
+  @State private var position: CGFloat = -1
+  private func offset(height: CGFloat) -> CGFloat {
+    if reduced || text.motion == 2 { return 0 }
+    return position * max(0, height * 0.5 - 80) * (text.motion == 1 ? -1 : 1)
+  }
+
   var body: some View {
     GeometryReader { frame in
       Text(text.text.clean).font(
@@ -152,17 +287,20 @@ struct Bubble: View {
       .multilineTextAlignment(.center)
       .foregroundStyle(Color.white).padding(.horizontal, 22).padding(.vertical, 16)
       .background(Color.sea.opacity(text.opacity), in: RoundedRectangle(cornerRadius: 25))
+      .overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.36)))
       .shadow(color: .black.opacity(0.12), radius: 8, y: 5)
       .padding(.horizontal, 32).frame(maxWidth: .infinity, maxHeight: .infinity)
-      .offset(
-        y: reduced || text.motion == 2 || settling
-          ? 0 : frame.size.height * (text.motion == 1 ? 0.37 : -0.37)
-      )
+      .offset(y: offset(height: frame.size.height))
       .accessibilityAddTraits(.isStaticText)
       .task {
-        withAnimation(reduced ? nil : .easeOut(duration: 0.55)) { settling = true }
-        try? await Task.sleep(for: .seconds(5))
-        finish()
+        let moving = !reduced && text.motion != 2
+        withAnimation(moving ? .linear(duration: 8) : nil) { position = 1 }
+        do { try await Task.sleep(for: .seconds(8)) } catch { return }
+        if preview {
+          withAnimation(moving ? .easeInOut(duration: 1.5) : nil) { position = 0 }
+        } else {
+          finish()
+        }
       }
     }.allowsHitTesting(false)
   }
@@ -175,20 +313,11 @@ struct Bubble: View {
     do { try persist() } catch { fail(error) }
   }
 
-  func showIfDue(now: Date = .now) -> Bool {
+  func showIfDue(now: Date = .now, canShow: Bool = true) -> Bool {
     var item = book.reminders
-    guard item.enabled, let due = item.planned, now >= due else { return false }
-    let calendar = Calendar.current
-    if !calendar.isDate(item.lastDay, inSameDayAs: now) { item.count = 0 }
-    item.planned = now.addingTimeInterval(Double.random(in: 1800...3600))
-    let show =
-      now.timeIntervalSince(due) < 15 && item.count < 3
-      && item.includes(calendar.component(.hour, from: now))
-      && pending.isEmpty && !active.values.contains(.alerting) && !busy
-    if show {
-      item.count += 1
-      item.lastDay = now
-    }
+    let eligible = canShow && pending.isEmpty && !active.values.contains(.alerting) && !busy
+    let show = item.advance(at: now, eligible: eligible)
+    if item == book.reminders { return false }
     book.reminders = item
     do { try persist() } catch {
       fail(error)
@@ -212,8 +341,10 @@ struct Bubbles: View {
         play = false
         return
       }
+      // Opening the app must not replay reminders missed while inactive.
+      _ = bridge.showIfDue(canShow: false)
       while !Task.isCancelled {
-        do { try await Task.sleep(for: .seconds(8)) } catch { return }
+        do { try await Task.sleep(for: .seconds(2)) } catch { return }
         guard phase == .active else { return }
         if bridge.showIfDue() { play = true }
       }

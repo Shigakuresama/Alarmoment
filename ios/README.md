@@ -23,7 +23,7 @@ The check validates property lists, runs the personal and sharing rule suites, b
 2. To use Calendars, grant full calendar access and choose a source. Bridge reads timed events up to 45 days ahead and never edits Calendar. Only confirmed rules change the schedule. A permission failure preserves the last known schedule.
 3. For Groups, start the local service on the same Mac. Use a different Bridge test account on each device. The debug simulator accepts `http://127.0.0.1:8787`. Physical devices and Release builds require an HTTPS origin. The session is stored in Keychain. This version uses Bridge usernames on iPhone.
 4. Keep both apps active during the first sync. An invite requires acceptance once. The iPhone refreshes while active, approximately every five seconds in Groups and every sixteen seconds elsewhere. Wait for **Scheduled on both**. Accepted friend checks can pre-schedule local helper notifications. There is no APNs integration for newly arriving changes while the app is closed.
-5. For a gentle reminder, choose a phrase, window, type style, opacity and direction. Bubbles run inside Bridge while active. They never draw over other apps. Use Pause to stop them.
+5. In **Settings → Bubble reminder**, type your phrase and use **Test bubble** to preview it before saving. Try **Replay**. Set a fixed interval or a random minimum and maximum in minutes, then choose font, opacity, movement and active hours. Matching hours mean all day. Turn on **Show reminders**, save and check the next time. There is no daily cap. Bubbles run only while Bridge is active on iPhone. Tap **Pause reminders** in Settings to stop them.
 
 ## Simulator-only verification
 

@@ -83,6 +83,46 @@ import Foundation
     check(
       bubble.includes(0) && bubble.includes(22) && !bubble.includes(3) && !bubble.includes(8),
       "Overnight window")
+    let legacy = Data(
+      #"{"enabled":true,"text":"Stretch","opacity":0.75,"font":1,"motion":2,"from":9,"until":9,"count":3,"lastDay":51000}"#
+        .utf8)
+    var upgraded = try JSONDecoder().decode(Reminder.self, from: legacy)
+    check(
+      upgraded.cadence.random && upgraded.cadence.minimum == 30 && upgraded.cadence.maximum == 60,
+      "Preserve legacy timing without the cap")
+    upgraded.planned = now.addingTimeInterval(15 * 3600)
+    check(
+      !upgraded.advance(at: now, eligible: true)
+        && (1800...3600).contains(upgraded.planned?.timeIntervalSince(now) ?? -1),
+      "Recalculate the next legacy cue within the new interval")
+    upgraded.timing = ReminderTiming(random: false, every: 1)
+    upgraded.planned = now
+    var onTime = true
+    for i in 0..<12 {
+      let instant = now.addingTimeInterval(Double(i * 60))
+      if !upgraded.advance(at: instant.addingTimeInterval(1.4), eligible: true)
+        || upgraded.planned != instant.addingTimeInterval(60)
+      {
+        onTime = false
+      }
+    }
+    check(onTime, "Fixed gaps do not drift or hit a daily cap")
+    check(
+      !upgraded.advance(at: now.addingTimeInterval(12 * 60), eligible: false),
+      "Suppress a blocked reminder")
+    check(
+      !upgraded.advance(at: now.addingTimeInterval(20 * 60), eligible: true),
+      "Never replay old reminders")
+    let roundTrip = try JSONDecoder().decode(Reminder.self, from: JSONEncoder().encode(upgraded))
+    check(roundTrip == upgraded, "Timing survives an app restart")
+    check(
+      !ReminderTiming(minimum: 4, maximum: 4).valid
+        && !ReminderTiming(random: false, every: 0).valid, "Reject invalid ranges")
+    upgraded.timing = ReminderTiming(minimum: 2, maximum: 8)
+    let waits = (0..<40).compactMap { _ in upgraded.next(after: now)?.timeIntervalSince(now) }
+    check(
+      waits.count == 40 && waits.allSatisfy { (120...480).contains($0) },
+      "Random interval respects both limits")
     var cal = Calendar(identifier: .gregorian)
     cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!
     func date(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {

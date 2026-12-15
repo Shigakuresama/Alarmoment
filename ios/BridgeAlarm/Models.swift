@@ -189,6 +189,23 @@ struct Notebook: Codable {
   var reminders = Reminder()
 }
 
+struct ReminderTiming: Codable, Equatable {
+  var random = true
+  var every = 30
+  var minimum = 30
+  var maximum = 60
+  var valid: Bool {
+    if !random { return (1...1440).contains(every) }
+    return minimum > 0 && maximum <= 1440 && minimum < maximum
+  }
+  var description: String {
+    if random {
+      return t("Random · \(minimum)–\(maximum) min", "Al azar · \(minimum)–\(maximum) min")
+    }
+    return t("Every \(every) min", "Cada \(every) min")
+  }
+}
+
 struct Reminder: Codable, Equatable {
   var enabled = false
   var text = ""
@@ -197,9 +214,43 @@ struct Reminder: Codable, Equatable {
   var motion = 0
   var from = 9
   var until = 18
-  var count = 0
-  var lastDay = Date.distantPast
+  // Optional so older notebooks decode without losing alarms or calendar rules.
+  var timing: ReminderTiming?
+  var cadence: ReminderTiming { timing ?? ReminderTiming() }
   var planned: Date?
+
+  func next(after date: Date, calendar: Calendar = .current) -> Date? {
+    let rate = cadence
+    guard enabled, rate.valid, text.clean.usable(80) else { return nil }
+    let seconds =
+      rate.random
+      ? Int.random(in: (rate.minimum * 60)...(rate.maximum * 60)) : rate.every * 60
+    let target = date.addingTimeInterval(TimeInterval(seconds))
+    if includes(calendar.component(.hour, from: target)) { return target }
+    return calendar.nextDate(
+      after: target, matching: DateComponents(hour: from, minute: 0, second: 0),
+      matchingPolicy: .nextTime)
+  }
+
+  mutating func advance(at now: Date, eligible: Bool, calendar: Calendar = .current) -> Bool {
+    guard enabled else { return false }
+    if timing == nil {
+      // The old daily limit may have postponed the next cue until tomorrow.
+      timing = ReminderTiming()
+      planned = nil
+    }
+    guard let due = planned, due.timeIntervalSince(now) <= 72 * 3600,
+      includes(calendar.component(.hour, from: due))
+    else {
+      planned = next(after: now, calendar: calendar)
+      return false
+    }
+    guard now >= due else { return false }
+    let fresh = now.timeIntervalSince(due) <= 5
+    planned = next(after: fresh && !cadence.random ? due : now, calendar: calendar)
+    return planned != nil && fresh && eligible && includes(calendar.component(.hour, from: now))
+  }
+
   func includes(_ hour: Int) -> Bool {
     if from == until { return true }
     return from < until ? (from..<until).contains(hour) : hour >= from || hour < until
