@@ -1,0 +1,6 @@
+<resources>
+    <!-- Android 12+ creates a separate starting surface for the alarm task. -->
+    <style name="BridgeRingTheme" parent="BridgeRingBase">
+        <item name="android:windowSplashScreenBackground">@color/bridge_ring_start</item>
+    </style>
+</resources>

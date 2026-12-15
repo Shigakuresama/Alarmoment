@@ -7,8 +7,9 @@
         <item name="android:fontFamily">sans</item>
     </style>
     <!-- The system draws this window before the first Compose frame, even over a locked phone. -->
-    <style name="BridgeRingTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0B363B</item>
+    <style name="BridgeRingTheme" parent="BridgeRingBase"/>
+    <style name="BridgeRingBase" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bridge_ring_start</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:fontFamily">sans</item>
