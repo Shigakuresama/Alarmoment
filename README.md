@@ -1,10 +1,20 @@
 # Bridge Alarm
 
+**[Download the Android APK · 0.5.0 Beta 9](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/download/v0.5.0-beta9/Bridge-Alarm-0.5.0-beta9.apk)** · Android 9 or newer · 79 MiB · [Release notes and checksums](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/tag/v0.5.0-beta9)
+
 Bridge turns selected calendar events into alarms. Set personal alarms without an account, or invite one person and schedule alarms on two phones. Android and iPhone have separate native apps and use the same optional local service. Both interfaces support English and Spanish.
 
 <img src="app/src/main/res/drawable-nodpi/horizon.png" width="600" alt="Sunrise over the Bridge Alarm suspension bridge">
 
-**This branch contains a local development beta.** The Android download on another branch may be an earlier release. The Mac starter uses this computer for sharing. No cloud accounts, store signing or Google credentials are bundled. Test on spare devices before relying on any alarm.
+## Install on Android
+
+1. Open the APK link above on your Android phone. Open the downloaded file and tap **Install**. If Android asks, allow installation from the app you used to open the file. You can turn that permission off again afterward.
+2. Open **Bridge Alarm**. Allow notifications, exact alarms and full-screen alerts when prompted. Calendar access is optional.
+3. Set a test alarm for two minutes from now and lock the screen. Check that you hear it and can dismiss it before relying on the app.
+
+This is a development build. If Android reports a signing conflict, keep the existing app installed to preserve your alarms. See [Android build details](#android) for the package and signing information.
+
+**Personal alarms work offline.** Groups and friend codes require both phones to connect to the [same sharing service](server/README.md). This beta has no hosted server or Google sign-in. Android can use Google calendars already synced to your phone. The iPhone pilot is available as [Xcode source](ios/README.md).
 
 ## Try the local beta
 
