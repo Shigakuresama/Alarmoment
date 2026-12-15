@@ -187,7 +187,7 @@ private fun MainActivity.google(
 ) {
     val service = groups()
     service.googleStart(server) { setup ->
-        if (setup != null && !isFinishing && !isDestroyed)
+        if (setup != null && service.access.allowed && !isFinishing && !isDestroyed)
             lifecycleScope.launch {
                 try {
                     val option =
@@ -247,7 +247,7 @@ internal fun GroupProblem(a: MainActivity, s: GroupState) {
 
 @Composable
 fun SignIn(a: MainActivity, s: GroupState) {
-    val health = sharingConnection(s.server) ?: return
+    val health = sharingConnection(a.groups(), s.server) ?: return
     AccountForm(a, s, health)
 }
 

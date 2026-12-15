@@ -1,9 +1,3 @@
-import { attachDatabasePool } from '@vercel/functions'
-import { database } from './store.mjs'
-import { handler, json } from './http.mjs'
-
-let service
-
 export function hostedOptions(env) {
   const url = new URL(env.DATABASE_URL)
   if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname.endsWith('.neon.tech') ||
@@ -17,26 +11,6 @@ export function hostedOptions(env) {
       user: decodeURIComponent(url.username), password: decodeURIComponent(url.password),
       host: url.hostname, port: Number(url.port || 5432), database: decodeURIComponent(url.pathname.slice(1)),
       ssl: { rejectUnauthorized: true }, enableChannelBinding: true
-    }
-  }
-}
-
-function initialize() {
-  const { connection, clientId } = hostedOptions(process.env)
-  const store = database(connection)
-  attachDatabasePool(store.pool)
-  return handler({ store, clientId })
-}
-
-export function endpoint(route) {
-  return {
-    async fetch(request) {
-      try {
-        service ??= initialize()
-        return await service(request, route)
-      } catch {
-        return json(503, { error: 'unavailable' })
-      }
     }
   }
 }

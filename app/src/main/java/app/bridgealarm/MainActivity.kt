@@ -275,7 +275,7 @@ fun App(a: MainActivity) {
                 view,
                 device,
                 start,
-                page != Destination.ALARMS,
+                page.tab,
                 add = {
                     endGuide()
                     showAdd = true
@@ -330,7 +330,9 @@ fun App(a: MainActivity) {
         snackbar,
         sharing.view?.pending() ?: 0,
         { page = it },
-        groups = { GroupPage(a, view, device) { guide = SetupStep.WELCOME } },
+        groups = {
+            GroupPage(a, view, device, { page = Destination.ALARMS }) { guide = SetupStep.WELCOME }
+        },
     ) { p, large ->
         when (p) {
             Destination.ALARMS ->

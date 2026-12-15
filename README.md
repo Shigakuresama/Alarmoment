@@ -9,6 +9,10 @@ Set an alarm or follow a calendar. When the alarm rings, solve a short challenge
 
 These Android screenshots use a fictitious calendar and a separate sound test. The sunrise and clock mark are included with the app.
 
+[Download the Android beta](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/tag/v0.5.0-beta10-alarmoment.1) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
+
+The preview installs alongside Bridge Alarm and the Google Play app. Each keeps its own alarms. Check your previous installation before scheduling the same wake-up twice.
+
 ## Try one alarm
 
 1. Tap **Set up alarms** on the [welcome screen](docs/screenshots/guide.png). The guide explains exact timing, alerts and lock screen access as needed. To come back later, open **Settings → Alarm setup**.
@@ -31,11 +35,13 @@ Open **Calendars → Test a Gemini request**, choose the calendar and event, the
 | --- | --- |
 | Personal alarms, challenges and in-app reminders | Android 9 or later. Alarm delivery works offline after scheduling. |
 | Calendar rules | A synced Google calendar on the phone and optional read permission. The Play configuration supports one connected calendar. |
-| Two-person groups and friend codes | A build connected to the hosted Alarmoment service, internet access and two different accounts. Both people must agree. No server address to enter. |
-| Google sign-in for Groups | An enabled Google client on the hosted service. Separate from calendar access. |
+| Two-person groups and friend codes | Two adults, two phones, separate accounts and internet access. The connected beta includes the service address. Both people must agree. |
+| Google sign-in for Groups | Pending Google client setup. Use a username and password for now. Calendar access is separate. |
 | iPhone | The earlier Bridge Alarm source pilot remains separate. This revision covers Android. |
 
 This branch builds on [Bridge Alarm Beta 10](docs/releases/0.5.0-beta10.md). The older release predates this redesign. The Alarmoment Play package has separate storage. Existing alarms do not transfer between package IDs. A build without a configured service explains sharing before anyone enters account details.
+
+Children, teens and anyone who skips the age question can use personal alarms, practice and local calendar rules. Their phone stays disconnected from Groups. The date is checked and discarded on the phone. Before lending a signed-in phone to a child, turn off Groups in Settings.
 
 For a shared alarm, wait for **Scheduled on both**. For a friend check-in, only the requesting phone rings. The helper accepts first and can share a one-use six-digit code when the alarm is due. A backup challenge and a safety stop remain available.
 

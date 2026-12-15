@@ -1,4 +1,4 @@
-// Private operator commands only. Excluded from the Vercel deployment and never exposed by HTTP.
+// Private operator commands only. Excluded from the Neon bundle and never exposed by HTTP.
 import { pathToFileURL } from 'node:url'
 import { day, requireThat } from './clock.mjs'
 import { pairs } from './pair.mjs'

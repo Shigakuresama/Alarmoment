@@ -25,13 +25,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: '26'
+          node-version: '24'
           package-manager-cache: false
-      - name: Check Vercel handlers with disposable PostgreSQL
+      - name: Check the Neon function with disposable PostgreSQL
         run: |
           npm ci --prefix server --ignore-scripts --no-audit --no-fund
           npm --prefix server test
           npm --prefix server run build
+          ALARMOMENT_SUPPORT=support@example.invalid npm --prefix server run bundle
           shellcheck -x scripts/*.sh ios/check.sh ios/Tests/fixture.sh
 
   iphone:

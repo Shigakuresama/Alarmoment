@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
 @Composable
-internal fun sharingConnection(server: String): ServiceHealth? {
+internal fun sharingConnection(service: GroupService, server: String): ServiceHealth? {
     var attempt by remember { mutableIntStateOf(0) }
     var checking by remember(server) { mutableStateOf(pinned(server)) }
     var result by remember(server) { mutableStateOf<ServiceHealth?>(null) }
@@ -29,7 +29,7 @@ internal fun sharingConnection(server: String): ServiceHealth? {
         checking = true
         issue = ""
         try {
-            result = withContext(Dispatchers.IO) { GroupConnection(server).check() }
+            result = withContext(Dispatchers.IO) { service.checkConnection(server) }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (error: Exception) {

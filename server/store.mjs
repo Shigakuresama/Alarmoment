@@ -61,17 +61,21 @@ export function database(options) {
     }
   }
 
-  // Shared across function instances. Never persist the raw network address.
-  async function limit(peer, kind, now) {
-    const key = createHmac('sha256', await ready()).update('peer/' + peer).digest('hex')
-    const buckets = ['all', ...(kind ? [kind] : [])].map(name => name + '/' + key)
+  // Never put an account name, session or network address in a rate-limit row.
+  async function limit(principal, kind, now) {
+    const secret = await ready()
+    const buckets = ['all']
+    if (kind) {
+      const key = createHmac('sha256', secret).update('limit/' + principal).digest('hex')
+      buckets.push(kind + 'Total', kind + '/' + key)
+    }
     const rows = await all(`INSERT INTO rate_limits (bucket, hits, expires)
       SELECT bucket, 1, $2::bigint FROM unnest($1::text[]) AS bucket
       ON CONFLICT (bucket) DO UPDATE SET
         hits = CASE WHEN rate_limits.expires <= $3 THEN 1 ELSE rate_limits.hits + 1 END,
         expires = CASE WHEN rate_limits.expires <= $3 THEN excluded.expires ELSE rate_limits.expires END
       RETURNING bucket, hits`, buckets, now + minute, now)
-    const maximum = { all: 480, auth: 15, write: 75 }
+    const maximum = { all: 960, authTotal: 60, auth: 15, writeTotal: 300, write: 75 }
     for (const row of rows) requireThat(row.hits <= maximum[row.bucket.split('/')[0]], 'slow', 429)
   }
 

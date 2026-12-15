@@ -46,7 +46,7 @@ Use four-space Kotlin indentation and JUnit 4 tests in `app/src/test/java/app/br
 
 ## Sharing and artwork
 
-Follow [the hosted service guide](server/README.md) for Node 26, Neon, Vercel, Google sign-in and isolated service tests. Blank build settings intentionally keep network registration off. Configure an approved public origin and contact before building a connected release. Never use production data in a test suite.
+Follow [the hosted service guide](server/README.md) for Node 24, Neon Functions, PostgreSQL, Google sign-in and isolated service tests. Blank build settings intentionally keep network registration off. Configure an approved public origin and contact before building a connected release. Never use production data in a test suite.
 
 To regenerate the icon, Android vectors, sunrise and Play feature graphic, install ImageMagick 7. From the repository root on macOS or Linux, run
 

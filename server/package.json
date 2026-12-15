@@ -3,14 +3,20 @@
   "private": true,
   "version": "0.5.0",
   "type": "module",
-  "engines": { "node": "26.x" },
+  "engines": {
+    "node": "24.x || 26.x"
+  },
   "scripts": {
     "build": "node build.mjs",
     "test": "bash ../scripts/test-server.sh",
-    "test:isolated": "node --test test/*.test.mjs"
+    "test:isolated": "node --test test/*.test.mjs",
+    "bundle": "node bundle.mjs"
   },
   "dependencies": {
-    "@vercel/functions": "4.0.1",
+    "@js-temporal/polyfill": "0.5.1",
     "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

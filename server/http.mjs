@@ -1,4 +1,3 @@
-import { isIP } from 'node:net'
 import { bridge } from './bridge.mjs'
 import { Problem, requireThat } from './clock.mjs'
 import { termsVersion } from './auth.mjs'
@@ -35,11 +34,14 @@ async function body(request) {
   }
 }
 
-// Vercel overwrites this header at its edge. Do not trust arbitrary forwarded headers on another host.
-function peer(request) {
-  const address = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim()
-  requireThat(address && isIP(address), 'unavailable', 503)
-  return address
+// The public function has no documented trusted address header. Limits are shared
+// across instances, with additional per-account or per-session limits in Postgres.
+function principal(input, token) {
+  if (token) return 'session/' + token
+  const name = input?.name
+  if (typeof name === 'string' && /^[a-zA-Z][a-zA-Z0-9_]{2,23}$/.test(name))
+    return 'account/' + name.toLowerCase()
+  return 'anonymous'
 }
 
 export function handler(options) {
@@ -54,7 +56,7 @@ export function handler(options) {
         requireThat(!request.headers.has('authorization'), 'session', 401)
       } else requireThat(!origin, 'native_client', 403)
       if (route === 'health' && request.method === 'GET') {
-        await store.limit(peer(request), null, Date.now())
+        await store.limit(null, null, Date.now())
         return json(200, { ok: true, protocol: 1, google: app.google, terms: termsVersion })
       }
       requireThat((route === 'v1' || web) && request.method === 'POST', 'missing', 404)
@@ -63,10 +65,10 @@ export function handler(options) {
       if (web) requireThat(deletionActions.has(action), 'missing', 404)
       else requireThat(!['deleteWithPassword', 'deleteWithGoogle'].includes(action), 'missing', 404)
       const kind = authActions.has(action) ? 'auth' : ['sync', 'publish'].includes(action) ? null : 'write'
-      await store.limit(peer(request), kind, Date.now())
       const authorization = request.headers.get('authorization')
       const token = authorization?.match(/^Bearer ([\w-]{43})$/)?.[1] ?? ''
       requireThat(!authorization || token, 'session', 401)
+      await store.limit(principal(input, token), kind, Date.now())
       return json(200, await app.request(input, token))
     } catch (error) {
       if (error instanceof Problem) return json(error.status, { error: error.message })

@@ -6,8 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = dirname(fileURLToPath(import.meta.url))
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-const assets = ['icon.svg', 'sunrise.png', 'style.css', 'deletion.js']
-const pages = ['', 'privacy', 'terms', 'delete-account']
+export const assets = ['icon.svg', 'sunrise.png', 'style.css', 'deletion.js']
+export const pages = ['', 'privacy', 'terms', 'delete-account']
 
 async function document(page, lang) {
   const raw = await readFile(join(root, 'legal', page + '-' + lang + '.txt'), 'utf8')
@@ -28,7 +28,7 @@ function deletion(t, google) {
     <p>${t('This permanently removes your account, login methods, shared alarms, check-ins, invitations, reports and blocks from the live service. Your groups end. Your partner may still see a notice for seven days or an old schedule until they reconnect.', 'Se borran permanentemente la cuenta, métodos de acceso, alarmas compartidas, retos con amigos, invitaciones, informes y bloqueos del servicio activo. Los grupos terminan. La otra persona puede ver un aviso durante siete días o el último horario hasta conectarse.')}</p>
     <p>${t('Personal alarms on the phone, original calendar events and your Google account are unaffected. Clear app storage to remove local copies. Service providers rotate backups separately.', 'Se conservan las alarmas personales, las citas originales y tu cuenta de Google. Borra los datos de la app para quitar las copias locales. Los proveedores rotan las copias de seguridad por separado.')}</p>
     <h2>${t('Verify your account', 'Verifica tu cuenta')}</h2>
-    <p>${t('Use the name you chose for Groups. If you cannot sign in, contact support below. Never send your password or a check-in code.', 'Usa tu nombre de Grupos. Si no puedes iniciar sesión, contacta con soporte al final de la página. Nunca envíes contraseñas ni códigos de retos.')}</p>
+    <p>${t('Only adults can have a Groups account. Use the name you chose for Groups. If you cannot sign in, contact support below. Never send your password or a check-in code.', 'Solo los adultos pueden tener una cuenta de Grupos. Usa tu nombre de Grupos. Si no puedes iniciar sesión, contacta con soporte al final de la página. Nunca envíes contraseñas ni códigos de retos.')}</p>
     <noscript>${t('Enable JavaScript for the online form or use the support contact below.', 'Activa JavaScript para usar el formulario o escribe al contacto de soporte.')}</noscript>
     <form id="remove" method="post" hidden>
       <label>${t('Username', 'Usuario')}<input type="text" id="handle" pattern="[A-Za-z][A-Za-z0-9_]{2,23}" required maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false"></label>
@@ -69,7 +69,7 @@ export async function renderPage(page, lang, { support = '', google = false } = 
       <h2>${t('Start with a sound check', 'Empieza con una prueba de sonido')}</h2>
       <p>${t('On Android, open Settings → Alarm setup. Start the two-minute test and lock the screen. You can cancel it from Alarms.', 'En Android abre Ajustes → Configurar alarmas. Inicia la prueba de dos minutos y bloquea la pantalla. Puedes cancelarla en Alarmas.')}</p>
       <h2>${t('Keep personal alarms on your phone', 'Alarmas personales en tu teléfono')}</h2>
-      <p>${t('Personal alarms work offline without an account. Calendar access is optional. If you use Groups, each person chooses whether to join and when to share.', 'Las alarmas personales funcionan sin conexión ni cuenta. El calendario es opcional. En Grupos cada persona decide si quiere unirse y cuándo compartir.')}</p>
+      <p>${t('Personal alarms work offline without an account. Calendar access is optional. Groups and friend codes are optional and only for adults. Each person chooses when to share.', 'Las alarmas personales funcionan sin conexión ni cuenta. El calendario es opcional. Los grupos y los códigos entre amigos son opcionales y solo para adultos. Cada persona decide cuándo compartir.')}</p>
     </article>`
   return `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

@@ -14,7 +14,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 
-internal const val GROUP_TERMS = "2026-12-15"
+internal const val GROUP_TERMS = "2026-12-15-adults"
 
 // The origin comes from the build. A device cannot switch an existing session to a new host.
 internal fun endpoint(value: String): String? {
@@ -48,12 +48,13 @@ internal fun clockAgrees(server: Long, phone: Long) = server in (phone - 120000L
 
 internal class RemoteError(val kind: String) : IOException()
 
-internal class GroupConnection(private val server: String) {
+internal class GroupConnection(private val server: String, private val access: SharingAccess) {
     fun check() = ServiceHealth.read(exchange("/health", null, null))
 
     fun send(body: JSONObject, token: String? = null) = exchange("/v1", body, token)
 
     private fun exchange(path: String, body: JSONObject?, token: String?): JSONObject {
+        if (!access.allowed) throw RemoteError("personal")
         if (!pinned(server)) throw RemoteError("previous_server")
         val connection = URI(server + path).toURL().openConnection() as HttpURLConnection
         try {

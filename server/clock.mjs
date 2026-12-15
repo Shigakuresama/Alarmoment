@@ -1,3 +1,6 @@
+// Neon runs Node 24. Use the same wall-clock rules there and on newer dev machines.
+import { Temporal } from '@js-temporal/polyfill'
+
 export const minute = 60_000
 export const day = 1440 * minute
 export const codeWindow = 30 * minute

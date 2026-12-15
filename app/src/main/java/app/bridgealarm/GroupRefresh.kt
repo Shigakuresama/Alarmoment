@@ -30,8 +30,8 @@ internal fun SharedView.awaitingCode(now: Long) = groups.any { group ->
 internal fun WhileVisible(a: ComponentActivity, fast: Boolean = false) {
     val service = a.groups()
     val state by service.state.collectAsStateWithLifecycle()
-    // Always load the encrypted record once, including an account from a previous host.
-    val watch = !state.ready || (state.view != null && pinned(state.server))
+    val mode by service.access.mode.collectAsStateWithLifecycle()
+    val watch = mode.connected && (!state.ready || (state.view != null && pinned(state.server)))
     LaunchedEffect(a, fast, watch) {
         if (!watch) return@LaunchedEffect
         a.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

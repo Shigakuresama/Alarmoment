@@ -14,11 +14,11 @@ const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 test('an Android check-in needs consent and delivers one code across independent functions', async t => {
   const { store, connect } = await testDatabase(t)
   let now = Date.UTC(2026, 11, 15, 16, 0)
-  async function phone(name, peer, db) {
+  async function phone(name, db) {
     const endpoint = handler({ store: db, cost: 1024, clock: () => now })
     let token
     async function post(body, status = 200) {
-      const headers = { 'x-vercel-forwarded-for': peer, 'content-type': 'application/json' }
+      const headers = { 'content-type': 'application/json' }
       if (token) headers.authorization = 'Bearer ' + token
       const response = await endpoint(new Request('https://alarmoment.example/v1', {
         method: 'POST', headers, body: JSON.stringify(body)
@@ -34,8 +34,8 @@ test('an Android check-in needs consent and delivers one code across independent
     }
   }
 
-  const alex = await phone('alex', '192.0.2.1', store)
-  const sam = await phone('sam', '192.0.2.2', connect())
+  const alex = await phone('alex', store)
+  const sam = await phone('sam', connect())
   const invite = await alex.act('invite', { guest: 'sam', name: 'Studio', grants: 0 })
   const { id: group, rev } = invite.groups[0]
   const joined = await sam.act('join', { group, rev })

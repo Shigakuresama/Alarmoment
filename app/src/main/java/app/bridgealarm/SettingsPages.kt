@@ -81,6 +81,7 @@ internal fun LazyListScope.preferences(
                         a.settings(Settings.ACTION_APP_LOCALE_SETTINGS)
                     }
                 }
+                if (pinned(BuildConfig.SHARING_ORIGIN)) FamilySetting(a)
                 Setting(
                     Destination.ABOUT,
                     tr("Privacy policy and group terms", "Privacidad y condiciones de los grupos"),
@@ -97,7 +98,7 @@ private fun Setting(page: Destination, summary: String, open: (Destination) -> U
 }
 
 @Composable
-private fun SettingsLink(
+internal fun SettingsLink(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     summary: String,
@@ -191,7 +192,7 @@ internal fun LazyListScope.settingsPage(
                     )
                     Privacy(a)
                     Privacy(a, terms = true)
-                    WebDeletion()
+                    if (a.groups().access.allowed) WebDeletion()
                 }
             }
         }

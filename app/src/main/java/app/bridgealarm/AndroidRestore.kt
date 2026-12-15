@@ -16,7 +16,7 @@ import kotlinx.coroutines.channels.Channel
 /**
  * One ordered queue per application. Provider calls never hold up alarm scheduling or group sync.
  */
-internal class AndroidRestore(private val app: Context) {
+internal class AndroidRestore(private val app: Context, private val access: SharingAccess) {
     private val manager by lazy { CredentialManager.create(app) }
     private val marker by lazy { File(app.noBackupFilesDir, "alarmoment-restore-v1") }
     private val work = Channel<suspend () -> Unit>(Channel.UNLIMITED)
@@ -56,20 +56,22 @@ internal class AndroidRestore(private val app: Context) {
 
     fun protect(origin: String, uid: String, fresh: Boolean, issue: () -> String) {
         work.trySend {
+            if (!access.allowed) return@trySend
             val account = digest("restore/$origin/$uid")
             if (!fresh && marker.exists() && marker.readText() == account) return@trySend
             // Until a new backup is confirmed, do not recover an older account on this device.
             marker.writeText("active")
             val protocol = RestoreAccount(origin)
             if (!protocol.supported(create(protocol.create(uid)))) return@trySend
-            if (protocol.written(get(protocol.write(issue())))) marker.writeText(account)
+            if (access.allowed && protocol.written(get(protocol.write(issue()))) && access.allowed)
+                marker.writeText(account)
         }
     }
 
     fun recover(origin: String, consume: (String) -> Unit) {
         work.trySend {
             // A local logout or an existing session must never trigger a silent login.
-            if (marker.exists()) return@trySend
+            if (!access.allowed || marker.exists()) return@trySend
             val protocol = RestoreAccount(origin)
             protocol.restored(get(protocol.read()))?.let(consume)
         }

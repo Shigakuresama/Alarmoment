@@ -1,32 +1,36 @@
-# Alarmoment sharing on Vercel
+# Alarmoment sharing on Neon
 
-Personal alarms and calendar rules work without an account. For Groups, serve this folder over HTTPS on Vercel and keep records in a dedicated Neon PostgreSQL database. Each phone schedules its own alarms. The service coordinates consent, times, receipts and friend codes. It does not ring the phones directly. The app never needs an address entered by the user or a computer left running at home.
+Personal alarms do not require a server. For adults who choose Groups, a [Neon Function](https://neon.com/docs/compute/functions/deploy) serves the website and API over HTTPS in the same region as a dedicated PostgreSQL database. No computer at home needs to stay on. Each Android phone registers its own alarms. The service coordinates consent, changes, acknowledgments and one-use codes.
 
-Start with the password option. Google sign-in can be enabled later. The repository contains no deployed address, provider credentials or default user accounts.
+The Android client starts with Groups disconnected. It checks a date locally and discards it. The app remembers only the access mode on that device. Skipping the question or being under 18 leaves personal tools available without a network request to the sharing service. The adult path displays safety information before it connects. This is a self-declared age screen. It cannot verify a person's identity or protect an unlocked adult session left open for another user.
 
 ## Hosting and cost
 
-An existing [Vercel Pro](https://vercel.com/docs/plans/pro-plan) team can usually add another project without another team subscription. Check account status, included credits, deployment seats and usage charges before proceeding. [Vercel's fair use terms](https://vercel.com/docs/limits/fair-use-guidelines) reserve Hobby for noncommercial personal use. A free download alone does not establish eligibility.
-
-[Neon Free](https://neon.com/pricing) is a reasonable starting point for a small trial. Its published allowance includes 100 compute unit hours per project per month. Continuous demand at 0.25 compute units for 30 days would use 180 hours. Many signed-in devices refreshing in the background could keep it active. Monitor compute, connection count, storage, Vercel invocations, function duration and transfer. Agree on a spending limit and a response to exhausted quotas before inviting testers. A stopped database delays changes and codes. Already registered alarms still belong to each phone.
+[Neon Free](https://neon.com/pricing) includes 100 compute unit hours per project per month. Continuous activity at 0.25 compute units for 30 days would use 180 hours. Keep scale to zero enabled and check the project's compute, storage, transfer and function limits before expanding a test. Many background refreshes can keep a database active. If capacity runs out, codes and updates can be delayed. Previously registered alarms can still ring on each phone. Do not upgrade the project automatically.
 
 ## Connect a hosted environment
 
-1. Create an **empty** Neon project for Alarmoment in a region near the Vercel functions. Use one environment per database. Run [001-init.sql](migrations/001-init.sql) once in the database's SQL editor. This transaction creates tables and the private value used for friend codes. It is not a migration for an existing pilot or a script to run on cold starts.
-2. In Vercel, set the project root to `server`, framework **Other**, with [Node.js 26](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions). [vercel.json](vercel.json) installs the locked packages, builds the public pages in `dist` and maps the native API routes. Keep the functions behind Vercel's own HTTPS edge. The rate limiter relies on Vercel's client address header.
-3. Configure the values below. Give preview builds their own database or leave the service disconnected. Use the stable HTTPS production domain after an approved deployment. A project’s assigned `.vercel.app` address can serve the API. Phone requests reject redirects. Choose the long-term address before releasing a connected build because a host change requires a new build and fresh sign-in.
-4. Verify public access without dashboard login, redirects, challenges or access cookies. Check `GET /health` returns HTTP 200 with `ok=true`, `protocol=1`, the expected `terms` version and the intended `google` setting. Exercise a second request after an idle period. Missing configuration or a failed database check should return a service error. The Android form stays unavailable until the check succeeds.
-5. Open `/privacy`, `/terms`, `/delete-account` and the same paths under `/es`. Check the public support address. Test deletion only on a designated staging account. Publish the privacy and deletion links in Play Console. Review retention, backups and the support process with the operator.
-6. Set the Android values before building. Run the [two-phone checklist](../docs/verification.md#two-android-phones-and-hosted-staging) on the approved staging service. Repeat on the release track with designated accounts before opening access to users.
+1. Select the intended project, branch, database and role in Neon. Give staging its own data. In an **empty** database, run [001-init.sql](migrations/001-init.sql) once. The transaction creates the schema and the private value used for friend codes. Never replay it in an initialized database or on cold start.
+2. Use Node.js 24 from this directory. Set `ALARMOMENT_SUPPORT` to the public support address. Leave `GOOGLE_CLIENT_ID` unset for password-only access. The bundle contains the public pages and function code. It excludes the database connection, operator tool and tests.
+
+   ```sh
+   npm ci --ignore-scripts --no-audit --no-fund
+   npm run bundle
+   ```
+
+3. Deploy only `dist/neon/index.mjs` to the linked project as a Node 24 Neon Function. The Neon CLI equivalent for the prebuilt folder is `neon functions deploy alarmoment --src dist/neon --no-bundle --wait`. Check the target first. Neon supplies `DATABASE_URL` at runtime. Use the same Google setting at build and runtime. If enabling Google, configure the Web ID in the function environment as well. Redeploy after changes.
+4. Check `GET /health` anonymously and after an idle period. Expect HTTP 200, `ok=true`, `protocol=1`, the matching terms version and the intended `google` flag. The app waits for a successful check before showing registration. The API limits requests across instances and by account or session. It does not trust caller-supplied client address headers.
+5. Open `/privacy`, `/terms`, `/delete-account` and the same paths under `/es`. Check the support address, deletion flow, retention, backup settings and moderation process. Test only with designated accounts. Use the public links in Play Console.
+6. Set the Android values below, build, and run the [two-phone checklist](../docs/verification.md#two-android-phones-and-hosted-staging) against staging. Repeat on a release track with designated accounts. The client requires the exact HTTPS origin without redirects. A host change needs a new build and a fresh sign-in.
 
 | Value | Where it goes | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | Private Vercel variable | Neon’s pooled PostgreSQL connection string with credentials. The function verifies the TLS certificate. Never put this in the Android project or web assets. |
-| `ALARMOMENT_SUPPORT` | Vercel build and Android build | Same monitored, public email in both languages. A blank address produces preview copy. |
-| `GOOGLE_CLIENT_ID` | Optional Vercel variable | Web OAuth client ID. Leave unset to disable Google. Redeploy after changes so the form and the functions agree. |
-| `ALARMOMENT_ORIGIN` | Android build | Exact public HTTPS origin, lowercase, without a path, port or trailing slash. Leave blank for a personal preview. |
+| `DATABASE_URL` | Neon runtime only | Private PostgreSQL connection supplied by Neon. The function validates the TLS certificate. |
+| `ALARMOMENT_SUPPORT` | Function build and Android build | The same public address in both languages. |
+| `GOOGLE_CLIENT_ID` | Optional function build and runtime | The public Web OAuth client ID. Leave unset to disable Google. |
+| `ALARMOMENT_ORIGIN` | Android build | Exact public HTTPS origin, lowercase with no path, port or trailing slash. Leave blank for a personal preview. |
 
-The Android settings can also come from `-PalarmomentOrigin` and `-PalarmomentSupport`. Only the public origin and support address belong there. Never put a database password, private signing key or OAuth client secret in the app. Keep provider credentials in the provider’s environment settings.
+Android also accepts `-PalarmomentOrigin` and `-PalarmomentSupport`. Keep database credentials, signing keys and OAuth secrets out of Android and public assets.
 
 ## Google sign-in
 
@@ -69,7 +73,7 @@ Only after an individual decision, `review CASE_ID dismiss --apply` records dism
 
 ## Isolated verification
 
-With Node 26 and Docker available, run from this folder.
+With Node 24 and Docker available, run from this folder.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund

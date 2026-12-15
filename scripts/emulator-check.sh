@@ -120,6 +120,8 @@ screens badge-0 badge-1 badge-2
 run_cases BubbleTest dueOnlyWhenInUse previewAndPause randomIntervalSurvivesReopen
 run_cases GroupReviewTest accountCreationNeedsAgreementAndGoogleIsOptional uncertainSubmissionAndRevisionConflictKeepTheReviewedEdit sharingRestrictionLeavesAccountControlsAvailable restoredIdentityMustReauthenticateForAccountChanges
 screens consent check-result stale-review
+run_cases FamilyModeTest refusesNetworkBeforeAChoiceAndKeepsPersonalModeAcrossRestart
+screens age-check age-safety age-personal
 ./scripts/seed-emulator.sh "$ANDROID_SERIAL"
 adb shell pm grant "$app" android.permission.READ_CALENDAR
 run_cases BridgeFlowsTest calendar

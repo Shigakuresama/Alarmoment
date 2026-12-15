@@ -35,7 +35,7 @@ class GroupJob : JobService() {
     }
 
     override fun onStartJob(params: JobParameters): Boolean {
-        if (!unlocked()) return false
+        if (!unlocked() || !groups().access.allowed) return false
         groups().refresh { jobFinished(params, false) }
         return true
     }
@@ -155,7 +155,10 @@ object GroupNotices {
     }
 
     @Synchronized
-    fun restore(c: Context) = arm(c, c.engine().prefs.getStringSet(WAITS, emptySet()).orEmpty())
+    fun restore(c: Context) {
+        if (c.groups().access.allowed)
+            arm(c, c.engine().prefs.getStringSet(WAITS, emptySet()).orEmpty())
+    }
 
     private fun arm(c: Context, keys: Set<String>) {
         val manager = c.getSystemService(AlarmManager::class.java)
@@ -178,6 +181,7 @@ object GroupNotices {
 
     @Synchronized
     fun deliver(c: Context, key: String) {
+        if (!c.groups().access.allowed) return
         val prefs = c.engine().prefs
         val pending = prefs.getStringSet(WAITS, emptySet()).orEmpty()
         val at = key.substringAfterLast('-').toLongOrNull() ?: return

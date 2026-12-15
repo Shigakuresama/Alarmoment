@@ -6,7 +6,7 @@ import { termsVersion as terms } from '../auth.mjs'
 import { testDatabase } from '../testing/database.mjs'
 
 const origin = 'https://alarmoment.example'
-const headers = { 'x-vercel-forwarded-for': '192.0.2.4', 'content-type': 'application/json' }
+const headers = { 'content-type': 'application/json' }
 const signup = {name:'sample',password:'this is synthetic',action:'register',terms}
 
 function call(service, route, body, extra = {}) {
@@ -34,10 +34,10 @@ test('native API checks Postgres, bounds input, isolates origins and rate limits
   const sync={action:'sync'}
   assert.equal((await post(sync)).status,401)
   assert.equal((await call(other,'v1',sync,{authorization:'Bearer '+token})).status,200)
-  for(let i=0;i<14;i++) await call(i%2 ? other : service,'v1',{action:'googleChallenge'})
+  for(let i=0;i<14;i++) await call(i%2 ? other : service,'v1',{action:'googleChallenge',name:signup.name})
   assert.equal((await post(signup)).status,429)
   const rows = await store.all('SELECT bucket FROM rate_limits')
-  assert.ok(rows.every(r=>!r.bucket.includes(headers['x-vercel-forwarded-for'])))
+  assert.ok(rows.every(r=>!r.bucket.includes(signup.name)))
 })
 
 test('external deletion requires an explicit choice, proof of identity and a same-site request',async t=>{

@@ -48,7 +48,7 @@ internal class CalendarReader(
             val calendars = choices.associateBy { it.id }
             val bySource = saved.groupBy { it.source }
             val reads = mutableListOf<ReadCalendar>()
-            if (askAdapter && linked.isNotEmpty()) {
+            if (askAdapter && linked.isNotEmpty() && app.groups().access.allowed) {
                 val last = prefs.getLong("syncRequest", 0L)
                 val shouldRequest = manualRequest || now < last || now - last >= 120000L
                 if (shouldRequest) {

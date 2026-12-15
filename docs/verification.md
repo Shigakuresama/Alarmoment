@@ -13,6 +13,7 @@ source scripts/env.sh
 npm --prefix server ci --ignore-scripts --no-audit --no-fund
 npm --prefix server test
 npm --prefix server run build
+ALARMOMENT_SUPPORT=support@example.invalid npm --prefix server run bundle
 shellcheck -x scripts/*.sh ios/check.sh ios/Tests/fixture.sh
 ```
 
@@ -43,6 +44,10 @@ The Node suite uses disposable PostgreSQL test storage. It covers independent fu
 4. Test with the application process gone, without using Android’s Force stop. Force stop prevents normal alarm delivery. Do not depend on an emulator result for a specific manufacturer.
 
 The automated offline alarm cases disable the sound service on their disposable emulator to exercise playback recovery. They check a single backup alert, recovery, snooze, stop and blocked notifications. They cannot verify a physical speaker.
+
+## Family controls
+
+On a new install, open Groups. No date should be preselected. Skip the question, restart, then reopen Groups. Confirm that only personal tools are available. On a fresh instance repeat for a child and for someone turning 18 tomorrow. The date must stay on the phone and disappear after submission. With a secure device lock, reset the choice in Settings and complete the adult path. Check that Back from the safety notice stays offline. Disable Groups, cancel the device credential prompt and verify that the choice remains locked. An unlocked, reset phone must ask the neutral question again. Test a signed-in handover with no pending personal alarm on a disposable phone first.
 
 ## Two Android phones and hosted staging
 

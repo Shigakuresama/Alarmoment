@@ -18,8 +18,19 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-internal fun GroupPage(a: MainActivity, data: ViewData, device: DeviceStatus, setup: () -> Unit) {
+internal fun GroupPage(
+    a: MainActivity,
+    data: ViewData,
+    device: DeviceStatus,
+    toAlarms: () -> Unit,
+    setup: () -> Unit,
+) {
     val service = a.groups()
+    val mode by service.access.mode.collectAsStateWithLifecycle()
+    if (pinned(BuildConfig.SHARING_ORIGIN) && !mode.connected) {
+        FamilyMode(a, mode, toAlarms)
+        return
+    }
     val state by service.state.collectAsStateWithLifecycle()
     val view = state.view
     var selected by rememberSaveable { mutableStateOf("") }

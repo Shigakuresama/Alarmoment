@@ -1,17 +1,21 @@
 # Alarmoment on Google Play
 
-The Android release uses **com.alarmoment.myapp**. The preview installs separately. It uses a test certificate, has its own storage, and cannot update an old Beta 10 installation. Existing alarms stay with the app that created them. Tell testers to check that app before scheduling a duplicate wake-up.
+The Android release uses **com.alarmoment.myapp**. The preview installs separately. The published preview uses its own signing key, has its own storage, and cannot update an old Beta 10 installation. Existing alarms stay with the app that created them. Tell testers to check that app before scheduling a duplicate wake-up.
 
 This is a working checklist for the release owner. Google reviews the actual bundle, listing, declarations, behavior and service. A local build or a passing checklist cannot establish approval.
 
 ## 1. Confirm the product and the service
 
 - Use the correct Play Console draft. Check developer identity, contact details, account permissions and package registration in [Android developer verification](https://developer.android.com/developer-verification/guides/google-play-console). Decide where to distribute and confirm the owner's trader status if applicable. Never infer legal or audience answers from the source code.
-- Choose a stable HTTPS origin and monitored support email. Use the [hosted service instructions](../server/README.md) for Vercel, Neon, Google clients, moderation and the two-phone protocol. Keep preview and production data separate. No local server is required by the app.
+- Choose a stable HTTPS origin and monitored support email. Use the [hosted service instructions](../server/README.md) for Neon Functions, PostgreSQL, Google clients, moderation and the two-phone protocol. The connected preview uses the live service. Keep automated fixtures and staging data separate. No local server is required by the app.
 - The current connected product needs a working service. With no service the preview explains Groups and hides account entry. Do not promote live sharing or upload the offline preview as the connected release.
 - Publish the [privacy policy](../server/legal/privacy-en.txt), [terms](../server/legal/terms-en.txt) and a working deletion form at `/privacy`, `/terms` and `/delete-account`. Check the Spanish versions under `/es`. Verify public access on a signed-out browser and on mobile, without a password wall, file download, region block or redirect to a dashboard. Use the matching privacy URL in Play and check Settings → About & privacy. See [User Data](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en).
 - For [account deletion](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en), test both Groups → Account → Delete account and the public deletion link without the app installed. Use separate designated accounts. Verify fresh sign-in, actual removal, what the partner sees, remaining offline copies, log retention, backups and support escalation. Keep the public developer identity and contact consistent with the listing.
 - For [user-generated content](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en), test acceptance of the rules before registration, invitation consent, leaving, report and block, and a human moderation response. Assign an operator to review the queue and support inbox before opening registration. Review any additional audience or social-app obligations for the countries and age groups selected.
+
+### Mixed-age testing
+
+Select 9–12, 13–15, 16–17 and 18+ in Target audience. Children and teens use personal tools. On a fresh phone, check both skipping the neutral age screen and entering a date for someone under 18. Neither path may sign in, restore a session, join a group, request a code or contact the Groups service. Close the app, reopen it and repeat. On a separate adult phone check the safety message and the family control in Settings before handing over the device. Resetting the choice requires the device lock and starts the age check again. A date entry does not independently verify age. Review any additional local requirements before expanding distribution.
 
 ## 2. Produce the exact upload
 
@@ -59,7 +63,7 @@ Copy these descriptions only if they still describe the submitted version. Confi
 | Calendar | Ask only after the person chooses a calendar feature. Explain the accounts, titles and times accessed, background checks, local use and voluntary sharing before asking. Show decline and the independent personal path. See [prominent disclosures](https://support.google.com/googleplay/android-developer/answer/11150561). |
 | App access | Give reviewers [durable, working access instructions in English](https://support.google.com/googleplay/android-developer/answer/15748846?hl=en). Personal alarms work signed out. For Groups, supply two dedicated accounts and a prearranged scenario privately in Console. Document invite, acceptance, scheduling, helper response and the one-active-phone rule. Keep logins valid internationally without one-time access barriers. |
 | Listing | Use [English and Spanish listing drafts](Play-listing.md), the icon, feature graphic and language-matched screenshots. Check category, support contacts, short description, actual paid features and all required localizations. The release currently contains no advertising, paid checkout, usage-stat access or display-over-other-apps permission. |
-| Other forms | Confirm Ads, IARC content rating, target audience, government affiliation, financial features, health features and any region-specific forms against the actual business. Review the rules again if children are in scope or any marketing or monetization changes. |
+| Other forms | Confirm Ads, IARC content rating, target audience, government affiliation, financial features, health features and any region-specific forms against the actual business. Review the [Families requirements](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en) before each submission and whenever marketing, access or monetization changes. |
 
 ## 4. Reconcile Data safety with the live service
 

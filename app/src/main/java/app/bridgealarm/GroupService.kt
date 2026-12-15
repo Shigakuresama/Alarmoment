@@ -45,8 +45,6 @@ private class Login(
     var contacts: Map<String, String> = emptyMap(),
     var pending: PendingReview? = null,
 ) {
-    val api = GroupConnection(server)
-
     fun encode() =
         payload(
                 "server" to server,
@@ -93,14 +91,20 @@ private class Login(
  * queue, and a failed or partial network read cannot revoke any schedules.
  */
 class GroupService internal constructor(private val app: Context) {
-    val state = MutableStateFlow(GroupState())
+    internal val access = SharingAccess(app)
+    private val Login.api
+        get() = GroupConnection(server, access)
+
+    internal fun checkConnection(server: String) = GroupConnection(server, access).check()
+
+    val state = MutableStateFlow(GroupState(ready = !pinned(BuildConfig.SHARING_ORIGIN)))
     internal val pending = MutableStateFlow<PendingReview?>(null)
     private val serial = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val queued = AtomicBoolean()
     private val saving = AtomicBoolean()
     private val vault by lazy { SessionVault(app) }
-    private val restore by lazy { AndroidRestore(app) }
+    private val restore by lazy { AndroidRestore(app, access) }
     private val checkedRestore = AtomicBoolean()
     private var loaded = false
     private var login: Login? = null
@@ -109,6 +113,7 @@ class GroupService internal constructor(private val app: Context) {
     private val published = mutableMapOf<String, Long>()
 
     private fun load() {
+        if (!access.allowed) throw RemoteError("personal")
         if (loaded) return
         val session = vault.load()?.let(Login::read)
         val cached = session?.snapshot?.let(SharedView::parse)?.excluding(session.exits.keys)
@@ -133,11 +138,16 @@ class GroupService internal constructor(private val app: Context) {
         if (session != null) runCatching { GroupJob.watch(app, pinned(session.server)) }
     }
 
-    // Only a transfer already supplied by the system can contact the service on a new install.
-    // No credential picker, personal calendar read or remote account check blocks onboarding.
+    // A new device must make its own local choice before we ask Android for a transfer.
     fun restoreOnLaunch() {
         val origin = BuildConfig.SHARING_ORIGIN
-        if (!pinned(origin) || !app.unlocked() || !checkedRestore.compareAndSet(false, true)) return
+        if (
+            !access.allowed ||
+                !pinned(origin) ||
+                !app.unlocked() ||
+                !checkedRestore.compareAndSet(false, true)
+        )
+            return
         serial.execute {
             try {
                 load()
@@ -153,10 +163,10 @@ class GroupService internal constructor(private val app: Context) {
 
     private fun consumeTransfer(origin: String, transfer: String) {
         serial.execute {
-            if (login != null || saving.get() || !app.unlocked()) return@execute
+            if (!access.allowed || login != null || saving.get() || !app.unlocked()) return@execute
             try {
                 val reply =
-                    GroupConnection(origin)
+                    GroupConnection(origin, access)
                         .send(
                             payload("action" to "restore", "transfer" to transfer),
                         )
@@ -220,7 +230,7 @@ class GroupService internal constructor(private val app: Context) {
     }
 
     fun refresh(done: (() -> Unit)? = null) {
-        if (!app.unlocked()) {
+        if (!access.allowed || !app.unlocked()) {
             done?.invoke()
             return
         }
@@ -250,7 +260,7 @@ class GroupService internal constructor(private val app: Context) {
     }
 
     private fun submit(done: (Boolean) -> Unit, action: () -> Unit) {
-        if (!app.unlocked() || !saving.compareAndSet(false, true)) {
+        if (!access.allowed || !app.unlocked() || !saving.compareAndSet(false, true)) {
             main.post { done(false) }
             return
         }
@@ -300,7 +310,7 @@ class GroupService internal constructor(private val app: Context) {
                     "confirm" to replace,
                     "terms" to if (register) GROUP_TERMS else "",
                 )
-            start(url, GroupConnection(url).send(body))
+            start(url, GroupConnection(url, access).send(body))
         }
 
     internal fun googleStart(server: String, callback: (GoogleChallenge?) -> Unit) {
@@ -311,7 +321,8 @@ class GroupService internal constructor(private val app: Context) {
             if (!pinned(url)) throw RemoteError("previous_server")
             require(active == null || active.server == url)
             val response =
-                GroupConnection(url).send(payload("action" to "googleChallenge"), active?.token)
+                GroupConnection(url, access)
+                    .send(payload("action" to "googleChallenge"), active?.token)
             challenge = GoogleChallenge(response.getString("clientId"), response.getString("nonce"))
         }
     }
@@ -329,7 +340,7 @@ class GroupService internal constructor(private val app: Context) {
             if (!pinned(url)) throw RemoteError("previous_server")
             require((active != null) == linking && (active == null || active.server == url))
             val reply =
-                GroupConnection(url)
+                GroupConnection(url, access)
                     .send(
                         payload(
                             "action" to "google",
@@ -354,7 +365,16 @@ class GroupService internal constructor(private val app: Context) {
         protect(s, fresh = true)
     }
 
-    fun signOut(delete: Boolean = false, done: (Boolean) -> Unit = {}) =
+    // Turning off sharing must also work when the phone has no connection.
+    internal fun turnOff(done: (Boolean) -> Unit) {
+        if (!access.allowed) {
+            done(access.disable())
+            return
+        }
+        signOut(disable = true, done = done)
+    }
+
+    fun signOut(delete: Boolean = false, disable: Boolean = false, done: (Boolean) -> Unit = {}) =
         submit(done) {
             val s = login
             if (delete) {
@@ -363,6 +383,7 @@ class GroupService internal constructor(private val app: Context) {
                 runCatching { s.api.send(groupAction("logout"), s.token) }
             }
             clear()
+            if (disable) check(access.disable())
         }
 
     // Short-lived check-in codes never enter the saved draft.

@@ -32,7 +32,7 @@ internal fun Setup(
     data: ViewData,
     status: DeviceStatus,
     start: SetupStep,
-    fromSettings: Boolean,
+    origin: Destination,
     add: () -> Unit,
     exit: (Destination?) -> Unit,
 ) {
@@ -130,7 +130,7 @@ internal fun Setup(
                                 a,
                                 data,
                                 status,
-                                fromSettings,
+                                origin,
                                 {
                                     val missing = SetupStep.outstanding(status)
                                     if (missing.isNotEmpty())
@@ -385,7 +385,7 @@ private fun SetupCheck(
     a: MainActivity,
     data: ViewData,
     status: DeviceStatus,
-    fromSettings: Boolean,
+    origin: Destination,
     review: () -> Unit,
     add: () -> Unit,
     calendar: () -> Unit,
@@ -430,7 +430,10 @@ private fun SetupCheck(
         }
         VolumeWarning(a, status)
         if (status.exact || data.alarms.any { it.soundTest }) SoundTest(a, data, status)
-        if (fromSettings) Action(tr("Back to settings", "Volver a ajustes")) { exit(null) }
+        if (origin == Destination.GROUPS)
+            Action(tr("Back to groups", "Volver a grupos")) { exit(null) }
+        else if (origin == Destination.SETTINGS)
+            Action(tr("Back to settings", "Volver a ajustes")) { exit(null) }
         else {
             if (data.alarms.none { it.soundTest }) FirstAlarm(add, calendar)
             TextButton({ exit(Destination.ALARMS) }, Modifier.fillMaxWidth()) {

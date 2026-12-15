@@ -1,6 +1,6 @@
 # Alarmoment · Google Play listing draft
 
-Use the name **Alarmoment** in both languages. The suggested category is **Tools**. Check the final signed build against the copy before publishing. Only advertise Groups after two real phones have completed a check-in through the live service. No special relationship with Google or a voice assistant is implied.
+Use **Alarmoment** in both languages, under **Tools**. These descriptions are for the connected Android build. Verify the service, adult gate and reviewer access before rollout.
 
 ## English (United States)
 
@@ -28,6 +28,10 @@ Connect a Google calendar that already syncs to your phone. Choose timed events,
 
 Personal alarms need no account. Once scheduled, they work offline. Calendar updates depend on your phone’s sync settings. Check alarm volume, Do Not Disturb and power settings before relying on an alarm. A powered-off or force-stopped phone cannot ring.
 
+**Optional sharing for adults**
+
+Children, teens and anyone who skips the age question can use personal alarms without signing in. Adults can invite someone they trust to a shared alarm. Each phone confirms its own time. For a friend check-in, only your alarm rings and your helper can send a one-use code. You both need accounts, internet access and separate phones. Changes can arrive late if a phone is offline.
+
 ## Español
 
 ### Descripción breve
@@ -54,13 +58,9 @@ Conecta un calendario de Google que ya se sincronice con tu teléfono. Elige cit
 
 Puedes crear alarmas personales sin cuenta. Una vez programadas, funcionan sin internet. Los cambios del calendario dependen de la sincronización del teléfono. Revisa el volumen de las alarmas, el modo No molestar y el ahorro de batería. Si apagas el teléfono o fuerzas la detención de la app, las alarmas no sonarán.
 
-## Optional copy for a connected release
+**Uso compartido opcional para adultos**
 
-Use only after live verification. This paragraph is separate from the descriptions above.
-
-**English.** Invite someone you trust to share an alarm. Each phone confirms its time. For a friend check-in, only your alarm rings and your helper can send a short-lived code. Both people need an account, internet access and separate phones. An offline phone can receive changes late.
-
-**Español.** Invita a alguien de confianza a compartir una alarma. Cada teléfono confirma su horario. En un reto con amigo, solo suena tu alarma y la otra persona puede enviarte un código de corta duración. Ambos necesitan una cuenta, acceso a internet y teléfonos distintos. Si un teléfono está sin conexión, los cambios pueden llegar tarde.
+Los menores de edad y quienes omitan la pregunta sobre su edad pueden usar alarmas personales sin iniciar sesión. Los adultos pueden invitar a alguien de confianza a compartir una alarma. Cada teléfono confirma su horario. En un reto con amigo, solo suena tu alarma y la otra persona puede enviarte un código de un solo uso. Ambos necesitan una cuenta, acceso a internet y teléfonos distintos. Si un teléfono está sin conexión, los cambios pueden llegar tarde.
 
 ## Artwork and captions
 

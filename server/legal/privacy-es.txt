@@ -13,8 +13,13 @@ Quien mire la pantalla puede ver palabras de tus citas o frases en retos de la p
 Sonidos y recordatorios opcionales
 Al importar un sonido guardamos una copia privada, su nombre, duración y huella. Elimínala en los ajustes de sonido. El original se conserva. Los recordatorios de la app se quedan en el teléfono. Algunas versiones de desarrollo ofrecen mostrarlos sobre otras apps y acceso de uso para evitarlos sobre juegos. Esas versiones revisan los cambios de app en el teléfono sin guardar nombres ni leer la pantalla. Desactiva la función en Ajustes o revoca el acceso especial en Android.
 
-Grupos en línea opcionales
-Abrir Grupos en una versión conectada comprueba el servicio. Usamos Vercel para alojarlo y Neon para PostgreSQL. Se procesan direcciones de red y datos técnicos de las solicitudes para prestar el servicio y limitar abusos. Usamos HTTPS. La base de datos de la app usa una huella con clave para limitar las solicitudes de red. Los proveedores pueden conservar registros operativos y copias de seguridad según sus ajustes de conservación.
+Menores y familias
+Puedes usar las alarmas personales sin iniciar sesión. Los niños y adolescentes pueden usar las alarmas personales, la práctica y las reglas opcionales del calendario en el teléfono. Al abrir Grupos, la app pregunta tu fecha de nacimiento para ofrecerte una experiencia adecuada. La app la comprueba en el teléfono, descarta la fecha y solo recuerda si se puede compartir. Ninguna opción viene marcada. Si omites la pregunta o tienes menos de 18 años, la app no se conecta a Grupos, no inicia sesión, no restaura cuentas ni intercambia códigos. Un adulto puede desactivar Grupos en Ajustes.
+
+No recopilamos a sabiendas información personal de niños a través de Grupos. Si crees que un menor nos ha enviado información, contacta con soporte para pedir su revisión o eliminación. No envíes fechas de nacimiento, contraseñas, calendarios ni códigos.
+
+Grupos en línea opcionales para adultos
+Si tienes al menos 18 años y decides continuar, la app se conecta por HTTPS al servicio de Alarmoment. Neon aloja el servidor y la base de datos PostgreSQL en Estados Unidos. El servicio y el sitio web procesan direcciones de red y datos técnicos para tramitar solicitudes y limitar abusos. En la base de datos usamos huellas con clave para limitar las solicitudes por cuenta y sesión. Los proveedores pueden conservar registros operativos y copias de seguridad según sus ajustes de conservación.
 
 Al registrarte guardamos tu nombre de usuario, identificador de cuenta, aceptación de las condiciones, preferencias y un verificador de contraseña o huella del identificador de tu cuenta de Google. Si eliges Google, Google te identifica. Verificamos la cuenta con un token temporal sin guardar el token, correo o foto. Iniciar sesión con Google no concede acceso al calendario. Solo puede haber un teléfono conectado por cuenta. Las credenciales de sesión y los ajustes locales de grupos se protegen con Android Keystore. El servicio guarda una huella de la sesión.
 

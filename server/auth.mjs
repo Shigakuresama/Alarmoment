@@ -17,7 +17,7 @@ async function keySet() {
   return { keys, ttl: Math.min(age * 1000, 6 * 60 * minute) }
 }
 
-export const termsVersion = '2026-12-15'
+export const termsVersion = '2026-12-15-adults'
 
 export function googleVerifier(store, clientId, getKeys = keySet) {
   let cached = [], expiry = 0, refresh = null

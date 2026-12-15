@@ -46,13 +46,29 @@ class GroupFlowsTest : PhoneFlow() {
 
     private fun login() {
         tab("Groups")
+        if (service.access.mode.value == SharingMode.ASK) {
+            ready("When were you born?")
+            fill("Month", "3")
+            fill("Day", "12")
+            fill("Year", "1991")
+            choose("Continue")
+            ready("Before you connect")
+            shot("safety")
+            choose("Continue to Groups")
+        }
         waitFor { service.state.value.ready }
         if (service.state.value.view == null) {
             ready("Create Alarmoment account")
             if (args.getString("login") == "yes") tap("Sign in")
             if (person == "alex") shot("signup")
             fill("Username", person)
-            fill("Password", "Disposable test login 593")
+            val password =
+                if (person.startsWith("qa_")) {
+                    val login = java.io.File(ui.activity.noBackupFilesDir, "synthetic-passphrase")
+                    check(login.isFile)
+                    login.readText().trim()
+                } else "Disposable test login 593"
+            fill("Password", password)
             if (args.getString("login") != "yes") choose("I accept the group terms")
             choose(
                 if (args.getString("login") == "yes") "Sign in to Alarmoment"
@@ -492,6 +508,35 @@ class GroupFlowsTest : PhoneFlow() {
         tap("Send code")
         tap("Confirm")
         awaitSync { group!!.checks.any { it.id == check.id && it.sent } }
+    }
+
+    @Test
+    fun friendRingAndVerify() {
+        openGroup()
+        val s = service
+        val bridge = engine
+        val id = checkNotNull(group).id
+        fun accepted() =
+            s.state.value.view?.group(id)?.checks?.singleOrNull { it.state == "accepted" }
+        ui.waitUntil(30000) { accepted() != null }
+        val check = checkNotNull(accepted())
+        assertTrue(check.code.isEmpty())
+        ui.waitUntil(140000) { bridge.data.value.ringing.any { it.friend && it.event == check.id } }
+        ready("Message my friend", 25000)
+        choose("Message my friend")
+        tap("Send request")
+        ready("Your friend replied", 75000)
+        val answer = checkNotNull(accepted()).code
+        assertTrue(answer.length == 6 && answer.all(Char::isDigit))
+        fill("Six-digit code", answer)
+        choose("Verify and stop")
+        ui.waitUntil(30000) {
+            val result = s.state.value.view?.group(id)?.checks?.find { it.id == check.id }
+            result?.state == "confirmed" &&
+                result.code.isEmpty() &&
+                bridge.data.value.ringing.none { it.event == check.id }
+        }
+        println("Friend confirmed and requester stopped")
     }
 
     @Test

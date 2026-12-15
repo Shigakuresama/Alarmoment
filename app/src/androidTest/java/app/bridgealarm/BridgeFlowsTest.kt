@@ -3,11 +3,16 @@ package app.bridgealarm
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.*
 import org.junit.Assert.*
 
 open class PhoneFlow {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    // Queue background Room updates for the next test frame, so they cannot re-enter
+    // Compose's measure pass on the publishing thread.
+    @OptIn(ExperimentalTestApi::class)
+    @get:Rule
+    val ui = createAndroidComposeRule<MainActivity>(effectContext = StandardTestDispatcher())
     val engine
         get() = ui.activity.engine()
 
@@ -57,6 +62,12 @@ open class PhoneFlow {
                 viewFor(300)
             }
         }
+    }
+
+    // Keep the Compose test clock moving while wall-clock work (Room, alarms,
+    // calendar reads) finishes. A result may need another UI frame to be applied.
+    fun waitFor(timeout: Long = 10000, match: () -> Boolean) {
+        ui.waitUntil(timeout, match)
     }
 
     fun ready(what: String, timeout: Long = 10000) {
