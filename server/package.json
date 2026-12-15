@@ -1,8 +1,22 @@
 {
-  "name": "bridge-alarm-local",
+  "name": "alarmoment-sharing",
   "private": true,
   "version": "0.5.0",
   "type": "module",
-  "engines": { "node": ">=26" },
-  "scripts": { "start": "node index.mjs", "test": "node --test" }
+  "engines": {
+    "node": "24.x || 26.x"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "bash ../scripts/test-server.sh",
+    "test:isolated": "node --test test/*.test.mjs",
+    "bundle": "node bundle.mjs"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

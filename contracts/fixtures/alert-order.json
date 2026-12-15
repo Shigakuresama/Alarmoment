@@ -1,0 +1,102 @@
+{
+  "response": {
+    "protocol": 1,
+    "now": 1797350400000,
+    "name": "alex",
+    "uid": "98627d4f-8b7f-4c26-8c3c-0960f335d33b",
+    "notices": [],
+    "google": false,
+    "linked": false,
+    "groups": [
+      {
+        "id": "7daa64bb-f976-475b-9423-4a4d583499b3",
+        "name": "Studio",
+        "owner": "alex",
+        "guest": "sam",
+        "rev": 3,
+        "grants": 3,
+        "joined": true,
+        "alarms": [
+          {
+            "id": "morning",
+            "by": "alex",
+            "title": "Practice",
+            "at": 1797354000000,
+            "zone": "America/Los_Angeles",
+            "days": 0,
+            "others": 0
+          }
+        ],
+        "feeds": [
+          {
+            "id": "studio",
+            "by": "sam",
+            "source": "source",
+            "rule": "rule",
+            "lead": 60,
+            "generation": 1,
+            "checked": 1797350400000
+          }
+        ],
+        "events": [
+          {
+            "id": "morning/once",
+            "at": 1797354000000,
+            "lead": 0,
+            "revision": 2,
+            "alarm": "morning",
+            "date": "once",
+            "title": "Practice"
+          },
+          {
+            "id": "studio/lesson",
+            "at": 1797355800000,
+            "lead": 60,
+            "revision": 3,
+            "feed": "studio"
+          }
+        ],
+        "receipts": [],
+        "checks": []
+      }
+    ]
+  },
+  "firstSync": [
+    {
+      "now": 1797350400000,
+      "ids": [
+        "studio/lesson",
+        "morning/once"
+      ],
+      "alerts": [
+        1797352200000,
+        1797354000000
+      ]
+    },
+    {
+      "now": 1797353100000,
+      "ids": [
+        "morning/once",
+        "studio/lesson"
+      ],
+      "alerts": [
+        1797354000000,
+        1797355800000
+      ]
+    },
+    {
+      "now": 1797354000000,
+      "ids": [
+        "studio/lesson"
+      ],
+      "alerts": [
+        1797355800000
+      ]
+    },
+    {
+      "now": 1797355800000,
+      "ids": [],
+      "alerts": []
+    }
+  ]
+}

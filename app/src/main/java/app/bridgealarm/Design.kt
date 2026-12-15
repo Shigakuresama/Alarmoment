@@ -11,12 +11,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 
-val Ink = Color(0xFF0B363B)
-val Mint = Color(0xFFBDF4D6)
-val Peach = Color(0xFFFFB77D)
+val Ink = Color(0xFF201F4C)
+val Lavender = Color(0xFFD4CBFF)
+val Peach = Color(0xFFFFB587)
 val Shell = RoundedCornerShape(26.dp)
 val colors
     @Composable get() = MaterialTheme.colorScheme
@@ -29,41 +30,41 @@ fun BridgeTheme(content: @Composable () -> Unit) {
     val palette =
         if (dark)
             darkColorScheme(
-                primary = Mint,
+                primary = Lavender,
                 onPrimary = Ink,
-                background = Color(0xff0e1b1b),
-                onBackground = Color(0xfff3f7ef),
-                surface = Color(0xff192a2a),
-                surfaceContainer = Color(0xff142828),
-                surfaceContainerHigh = Color(0xff1a3130),
-                outlineVariant = Color(0xff587270),
-                onSurface = Color(0xfff3f7ef),
-                surfaceVariant = Color(0xff263e3c),
-                onSurfaceVariant = Color(0xffbdd0cb),
-                secondaryContainer = Color(0xff2e5350),
-                onSecondaryContainer = Mint,
-                tertiaryContainer = Color(0xff59371e),
+                background = Color(0xff111123),
+                onBackground = Color(0xffF7F5FF),
+                surface = Color(0xff1E1D34),
+                surfaceContainer = Color(0xff212038),
+                surfaceContainerHigh = Color(0xff2A2944),
+                outlineVariant = Color(0xff565470),
+                onSurface = Color(0xffF7F5FF),
+                surfaceVariant = Color(0xff34334F),
+                onSurfaceVariant = Color(0xffC3C1D8),
+                secondaryContainer = Color(0xff403B72),
+                onSecondaryContainer = Lavender,
+                tertiaryContainer = Color(0xff55353A),
                 onTertiaryContainer = Peach,
-                outline = Color(0xff91aaa5),
+                outline = Color(0xffAAA7C2),
             )
         else
             lightColorScheme(
-                primary = Color(0xff09645b),
+                primary = Color(0xff5446B7),
                 onPrimary = Color.White,
-                background = Color(0xfff4f5ef),
-                onBackground = Color(0xff122d2d),
+                background = Color(0xffF6F5FB),
+                onBackground = Color(0xff1F1E39),
                 surface = Color.White,
-                surfaceContainer = Color(0xffF3F8F4),
-                surfaceContainerHigh = Color(0xffFCFEFC),
-                outlineVariant = Color(0xffA6BCB5),
-                onSurface = Color(0xff122d2d),
-                surfaceVariant = Color(0xffe9efea),
-                onSurfaceVariant = Color(0xff516661),
-                secondaryContainer = Color(0xffd2f1df),
+                surfaceContainer = Color(0xffF2F0FA),
+                surfaceContainerHigh = Color(0xffFDFCFF),
+                outlineVariant = Color(0xffD7D4E5),
+                onSurface = Color(0xff1F1E39),
+                surfaceVariant = Color(0xffECEAF6),
+                onSurfaceVariant = Color(0xff5C5975),
+                secondaryContainer = Color(0xffE4DFFF),
                 onSecondaryContainer = Ink,
-                tertiaryContainer = Color(0xffffe3ca),
-                onTertiaryContainer = Color(0xff713800),
-                outline = Color(0xff647b76),
+                tertiaryContainer = Color(0xffFFE4D0),
+                onTertiaryContainer = Color(0xff763613),
+                outline = Color(0xff77738E),
             )
     MaterialTheme(colorScheme = palette, content = content)
 }
@@ -71,9 +72,9 @@ fun BridgeTheme(content: @Composable () -> Unit) {
 @Composable
 fun Landscape(modifier: Modifier = Modifier) {
     Image(
-        painter = androidx.compose.ui.res.painterResource(R.drawable.horizon),
+        painter = androidx.compose.ui.res.painterResource(R.drawable.sunrise),
         contentDescription = null,
-        modifier = modifier.aspectRatio(1200f / 430f),
+        modifier = modifier.aspectRatio(1440f / 448f),
         contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
     )
 }
@@ -83,6 +84,7 @@ fun Heading(title: String, subtitle: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             title,
+            modifier = Modifier.semantics { heading() },
             fontSize = 31.sp,
             lineHeight = 37.sp,
             fontWeight = FontWeight.Bold,

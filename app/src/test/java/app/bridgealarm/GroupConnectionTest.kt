@@ -5,6 +5,20 @@ import org.junit.Test
 
 class GroupConnectionTest {
     @Test
+    fun healthRequiresTheCurrentProtocolAndTerms() {
+        val status =
+            payload("ok" to true, "protocol" to 1, "terms" to GROUP_TERMS, "google" to false)
+        assertFalse(ServiceHealth.read(status).google)
+        assertTrue(ServiceHealth.read(status.put("google", true)).google)
+        assertThrows(RemoteError::class.java) {
+            ServiceHealth.read(status.put("terms", "previous"))
+        }
+        assertThrows(RemoteError::class.java) {
+            ServiceHealth.read(status.put("terms", GROUP_TERMS).put("protocol", 0))
+        }
+    }
+
+    @Test
     fun driftCannotBeReportedAsTwoMatchingAlarms() {
         val now = 1797315136095L
         assertTrue(clockAgrees(now, now + 4900L))
@@ -14,15 +28,16 @@ class GroupConnectionTest {
     }
 
     @Test
-    fun cleartextOnlyForTheDevelopmentLoopbackTunnel() {
-        assertEquals(LOCAL_BRIDGE, endpoint(LOCAL_BRIDGE + "/", true))
-        assertNull(endpoint(LOCAL_BRIDGE, false))
-        assertEquals(
-            "https://groups.example.invalid",
-            endpoint("https://groups.example.invalid/", false),
-        )
+    fun onlyARegisteredHttpsOriginCanReceiveARequest() {
+        assertFalse(pinned(""))
+        assertFalse(pinned("https://different.example.invalid"))
+        assertEquals("https://groups.example.invalid", endpoint("https://groups.example.invalid/"))
         for (url in
             listOf(
+                "https://localhost",
+                "https://127.0.0.1",
+                "https://test.local",
+                "http://127.0.0.1:8787",
                 "http://example.invalid",
                 "http://127.0.0.1.example.invalid",
                 "http://10.0.2.2",
@@ -34,6 +49,6 @@ class GroupConnectionTest {
                 "https://host/path",
                 "https://host\\@confusing",
                 "http://127.0.0.1@other",
-            )) assertNull(url, endpoint(url, true))
+            )) assertNull(url, endpoint(url))
     }
 }

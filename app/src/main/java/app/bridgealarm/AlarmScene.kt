@@ -38,7 +38,7 @@ enum class AlarmFace {
 
     fun description() =
         when (this) {
-            HORIZON -> tr("A sunrise over the bridge", "Un amanecer sobre el puente")
+            HORIZON -> tr("Sunrise over a lake", "Amanecer sobre un lago")
             MIDNIGHT -> tr("Warm lettering on deep black", "Letras cálidas sobre negro")
             FOCUS -> tr("Bold type and high contrast", "Letra gruesa y alto contraste")
             CLASSIC -> tr("Follows the phone theme", "Sigue el tema del teléfono")
@@ -51,15 +51,15 @@ private fun scenePalette(face: AlarmFace): ColorScheme =
         AlarmFace.CLASSIC -> colors
         AlarmFace.HORIZON ->
             darkColorScheme(
-                primary = Mint,
+                primary = Lavender,
                 onPrimary = Ink,
                 background = Ink,
                 onBackground = Color.White,
-                surface = Color(0xff14474b),
+                surface = Color(0xff323059),
                 onSurface = Color.White,
-                onSurfaceVariant = Color(0xffd4eaea),
-                outline = Color(0xff96c2bf),
-                secondaryContainer = Mint,
+                onSurfaceVariant = Color(0xffE6E3FA),
+                outline = Color(0xffB6B3D8),
+                secondaryContainer = Lavender,
                 onSecondaryContainer = Ink,
                 error = Color(0xffffc4b3),
             )
@@ -172,7 +172,7 @@ private fun AlarmHero(face: AlarmFace, time: String, count: Int, compact: Boolea
         ) {
             Icon(Icons.Outlined.Alarm, null, Modifier.size(21.dp), tint = colors.primary)
             Text(
-                (if (count == 0) tr("Practice", "Práctica") else "Bridge Alarm") +
+                (if (count == 0) tr("Practice", "Práctica") else "Alarmoment") +
                     if (count > 1) "  × $count" else "",
                 color = ink,
                 style = type.titleMedium,
@@ -279,8 +279,8 @@ fun AlarmScene(
                             val label =
                                 when {
                                     count == 0 -> tr("Practice", "Práctica")
-                                    count > 1 -> "Bridge Alarm × $count"
-                                    else -> "Bridge Alarm"
+                                    count > 1 -> "Alarmoment × $count"
+                                    else -> "Alarmoment"
                                 }
                             Text(
                                 "$time  ·  $label",

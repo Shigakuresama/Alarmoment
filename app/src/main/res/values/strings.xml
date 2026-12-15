@@ -1,9 +1,10 @@
 <resources>
-    <string name="app_name" translatable="false">Bridge Alarm</string>
+    <string name="app_name" translatable="false">Alarmoment</string>
     <string name="notices">Confirmations</string>
-    <style name="BridgeTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">@color/bridge_start</item>
+    <style name="BridgeTheme" parent="AlarmomentBase"/>
+    <style name="AlarmomentBase" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/bridge_ring_start</item>
         <item name="android:fontFamily">sans</item>
     </style>
     <!-- The system draws this window before the first Compose frame, even over a locked phone. -->

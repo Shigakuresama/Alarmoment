@@ -1,13 +1,22 @@
 package app.bridgealarm
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 
-fun waitFor(timeout: Long = 10000, match: () -> Boolean) {
-    val end = System.currentTimeMillis() + timeout
-    while (!match() && System.currentTimeMillis() < end) Thread.sleep(100)
-    check(match()) { "Timed out after $timeout ms" }
+fun waitFor(
+    timeout: Long = 10000,
+    details: () -> String = { "" },
+    match: () -> Boolean,
+) {
+    val start = SystemClock.elapsedRealtime()
+    // Read each snapshot once. A second call can see a different state before the deadline.
+    while (!match()) {
+        val elapsed = SystemClock.elapsedRealtime() - start
+        if (elapsed >= timeout) error("Timed out after $elapsed ms ${details()}".trimEnd())
+        Thread.sleep(minOf(100L, timeout - elapsed))
+    }
 }
 
 fun captureScreen(name: String) {

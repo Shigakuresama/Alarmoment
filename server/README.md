@@ -1,49 +1,84 @@
-# Bridge Alarm sharing service
+# Alarmoment sharing on Neon
 
-This server coordinates two-person groups. Phones fetch upcoming times, set their own alarms and report back. The service never plays sound, silences another phone or connects to a calendar. Personal alarms work with the server off.
+Personal alarms do not require a server. For adults who choose Groups, a [Neon Function](https://neon.com/docs/compute/functions/deploy) serves the website and API over HTTPS in the same region as a dedicated PostgreSQL database. No computer at home needs to stay on. Each Android phone registers its own alarms. The service coordinates consent, changes, acknowledgments and one-use codes.
 
-## Run on this computer
+The Android client starts with Groups disconnected. It checks a date locally and discards it. The app remembers only the access mode on that device. Skipping the question or being under 18 leaves personal tools available without a network request to the sharing service. The adult path displays safety information before it connects. This is a self-declared age screen. It cannot verify a person's identity or protect an unlocked adult session left open for another user.
 
-Use Node.js 26 with its built-in SQLite and Temporal support. No dependency install, Google account or cloud project is needed. From this directory, run
+## Hosting and cost
+
+[Neon Free](https://neon.com/pricing) includes 100 compute unit hours per project per month. Continuous activity at 0.25 compute units for 30 days would use 180 hours. Keep scale to zero enabled and check the project's compute, storage, transfer and function limits before expanding a test. Many background refreshes can keep a database active. If capacity runs out, codes and updates can be delayed. Previously registered alarms can still ring on each phone. Do not upgrade the project automatically.
+
+## Connect a hosted environment
+
+1. Select the intended project, branch, database and role in Neon. Give staging its own data. In an **empty** database, run [001-init.sql](migrations/001-init.sql) once. The transaction creates the schema and the private value used for friend codes. Never replay it in an initialized database or on cold start.
+2. Use Node.js 24 from this directory. Set `ALARMOMENT_SUPPORT` to the public support address. Leave `GOOGLE_CLIENT_ID` unset for password-only access. The bundle contains the public pages and function code. It excludes the database connection, operator tool and tests.
+
+   ```sh
+   npm ci --ignore-scripts --no-audit --no-fund
+   npm run bundle
+   ```
+
+3. Deploy only `dist/neon/index.mjs` to the linked project as a Node 24 Neon Function. The Neon CLI equivalent for the prebuilt folder is `neon functions deploy alarmoment --src dist/neon --no-bundle --wait`. Check the target first. Neon supplies `DATABASE_URL` at runtime. Use the same Google setting at build and runtime. If enabling Google, configure the Web ID in the function environment as well. Redeploy after changes.
+4. Check `GET /health` anonymously and after an idle period. Expect HTTP 200, `ok=true`, `protocol=1`, the matching terms version and the intended `google` flag. The app waits for a successful check before showing registration. The API limits requests across instances and by account or session. It does not trust caller-supplied client address headers.
+5. Open `/privacy`, `/terms`, `/delete-account` and the same paths under `/es`. Check the support address, deletion flow, retention, backup settings and moderation process. Test only with designated accounts. Use the public links in Play Console.
+6. Set the Android values below, build, and run the [two-phone checklist](../docs/verification.md#two-android-phones-and-hosted-staging) against staging. Repeat on a release track with designated accounts. The client requires the exact HTTPS origin without redirects. A host change needs a new build and a fresh sign-in.
+
+| Value | Where it goes | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Neon runtime only | Private PostgreSQL connection supplied by Neon. The function validates the TLS certificate. |
+| `ALARMOMENT_SUPPORT` | Function build and Android build | The same public address in both languages. |
+| `GOOGLE_CLIENT_ID` | Optional function build and runtime | The public Web OAuth client ID. Leave unset to disable Google. |
+| `ALARMOMENT_ORIGIN` | Android build | Exact public HTTPS origin, lowercase with no path, port or trailing slash. Leave blank for a personal preview. |
+
+Android also accepts `-PalarmomentOrigin` and `-PalarmomentSupport`. Keep database credentials, signing keys and OAuth secrets out of Android and public assets.
+
+## Google sign-in
+
+Use one Google Cloud project for the Android and Web clients. If the cloud project changes, existing Google associations need a continuity plan.
+
+1. Configure the Google Auth Platform app name, audience, support email, homepage, privacy policy, terms and developer contacts. Start with designated test users. [Verify the production brand and authorized domains](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification) as Google requires. Confirm ownership of any production domain. An automatically assigned hosting URL alone cannot prove domain ownership.
+2. Create an **Android** OAuth client for `com.alarmoment.myapp`. Use the **SHA-1 fingerprints of the Play app signing certificates** for Play-delivered installs. Register one client per package and certificate pairing. For [quantum-ready signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en), use both current keys and the earlier classical certificate for older devices. Register additional test packages and signing certificates separately. The side-by-side preview uses `com.alarmoment.myapp.preview`, and development uses `app.bridgealarm.dev`. See [Google’s client authentication guide](https://developers.google.com/android/guides/client-auth).
+3. Create a **Web application** OAuth client. Add the exact HTTPS site origin for the browser deletion flow under [Authorized JavaScript origins](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Configure its public ID as `GOOGLE_CLIENT_ID`. Use no secret in the browser or app.
+4. [Android Credential Manager](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation) receives the Web ID and a fresh challenge from the service. The function [verifies the ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), including the signature, issuer, audience, time and single-use challenge. It stores a fingerprint of the Google account identifier. It does not use email for account matching. Calendar access stays a separate Android permission. No Google Calendar API key is required.
+5. Test a first registration, cancellation, return sign-in, linking from an existing password account, switching phones, reauthentication and deletion from Android and the browser. Use a Play-installed build for the final check. The automated identity tests use synthetic keys and cannot attest to a real OAuth configuration.
+
+### When someone changes phones
+
+Android uses [Restore Credentials](https://developer.android.com/identity/sign-in/restore-credentials-implementation) for a supported device transfer or encrypted backup. The app writes a single-use transfer credential using the `largeBlob` extension. The service stores a fingerprint. Redemption cannot extend the original session and does not replace a fresh login for account deletion. An offline former phone can keep an old schedule. Sign out while online before handing over a device.
+
+This extension requires Google Play services 26.43 or newer on Android 9 or later. Check an actual phone-to-phone transfer and an encrypted cloud restore for both sign-in methods. Confirm ordinary login still works with unavailable services, an old transfer or an expired session. Check that a signed-out account stays signed out and that no calendar permission or personal alarm transfers through the service.
+
+## What the two people do
+
+Each uses a separate account and agrees to the group terms before joining. One invites the other by username. The recipient must accept. Changes to access, shared labels and times require review. The creator controls Add, Connect, Edit and Delete. Either person can leave. Calendar feeds send matching times, lead intervals and group-specific keys. Private calendar titles, names, locations, participants and challenge answers stay on the device.
+
+- **Shared alarm.** Each phone registers the time with Android, then reports the outcome. Wait for **Scheduled on both** for the current time and revision. A disconnected phone may keep an earlier time until it reconnects. Schedule rules use their own time zone.
+- **Friend check-in.** Only the requesting phone rings. The helper accepts ahead of time and can send the six-digit code when due. The code expires after use or 30 minutes. Five verification attempts are allowed. The backup challenge opens after two minutes and the safety exit remains available.
+- **Delivery.** Open Groups on both phones to refresh invitations, times and status. The foreground checks frequently during a due check-in and slows down to about once a minute on an idle screen. The app also requests periodic background refresh subject to Android power and network conditions. There is no remote push provider. Do not rely on instant delivery, particularly for last-minute changes.
+
+## Operating the service
+
+Native clients use `POST /v1` with JSON and an opaque bearer session after login. The same-origin browser form uses `/api/deletion` and fresh credentials. Password accounts use a username of 3–24 characters starting with a letter, followed by letters, digits or underscores, and a 12–128 character password. Password verifiers use salted scrypt. There is no email reset flow. A confirmed new login replaces a previous phone session. A session lasts up to 90 days. In-app deletion requires a login within the preceding ten minutes.
+
+The service keeps operation IDs and fingerprints for seven days. Reconcile a lost response before replay. Retry only the identical request with the same ID while still within that window. A stale revision requires a new review. Rescheduling cannot undo a recorded stop. Limit access to database records, logs and backups. Never log request bodies, authorization headers, passwords or friend codes. See the [privacy text](legal/privacy-en.txt) and [group terms](legal/terms-en.txt) for retention and member controls.
+
+**Report and block** immediately ends the relationship and prevents new invitations between those accounts. A human operator must monitor the report queue and the support inbox, investigate within the 30-day retention period and handle appeals. There is no public administrator route. On an authorized operator machine, supply the database connection privately and run these read commands from this directory.
 
 ```sh
-node --test
-node index.mjs
+node operator.mjs list
+node operator.mjs inspect "$CASE_ID"
 ```
 
-Open another terminal and run `curl --noproxy '*' http://127.0.0.1:8787/health`. A local run should report `{"ok":true,"protocol":1,"google":false}`. Stop with Control+C. By default the database lives in `data/bridge.sqlite` under the starting directory. The Mac launcher chooses a separate per-user location. Keep the same database between starts.
+Only after an individual decision, `review CASE_ID dismiss --apply` records dismissal or `review CASE_ID restrict --apply` restricts the account and ends its active groups. These are arguments to `node operator.mjs`. Keep case information private. For an approved appeal, `restore ACCOUNT_ID SINCE_MS --apply` checks the matching restriction timestamp. It never reopens closed groups. Personal alarms, sign-in and account deletion remain available.
 
-The iPhone simulator uses the Mac’s loopback interface. For a dedicated Android emulator or approved USB test phone, use the provided launcher or `adb -s SERIAL reverse --no-rebind tcp:8787 tcp:8787`. Remove that specific forward after testing. Only use sample data and fresh test passwords. An Android installation on a different machine cannot reach this Mac by entering its own loopback address.
+## Isolated verification
 
-## Run as a container
-
-Build from this directory. The first stage runs the complete service test suite. The second contains only the service, runs as the unprivileged `node` user and checks its own health.
+With Node 24 and Docker available, run from this folder.
 
 ```sh
-docker build --network=none -t bridge-alarm:local .
-docker run --rm --name bridge-local --read-only \
-  --mount type=volume,source=bridge-alarm-local,target=/state \
-  -p 127.0.0.1:8787:8787 bridge-alarm:local
+npm ci --ignore-scripts --no-audit --no-fund
+npm test
+npm run build
 ```
 
-A fresh volume is initialized with the container’s file ownership. Reuse the same volume to keep accounts. Use one process per database. Set `BRIDGE_DB` to a private, writable local file if changing the location. `BIND` and `PORT` select the internal listener. The container listens on all interfaces inside its network namespace, so keep the host port binding explicit. Stop the service before copying the entire data directory, including any SQLite companion files. Test restores to a different isolated directory.
-
-## Connection and delivery
-
-* `GET /health` returns protocol and Google capability. `POST /v1` accepts a JSON object with an `action`. After registration or sign-in the client sends its opaque session in the Bearer header. Use a different username for each person. A new login invalidates the previous phone’s session. Readiness resets, while previous stops for that account and occurrence are retained until cleanup. An outdated schedule cannot reverse a recorded stop. The old phone may retain alarms until it reconnects.
-* `register` and `login` take a username starting with a letter, 3–24 ASCII letters, digits or underscores in total, and a 12–128 character password. Server checks use salted scrypt. A session lasts up to 90 days. Account deletion requires a sign-in within ten minutes. There is no email or password reset service in the local beta.
-* `invite`, `join`, `rights`, `add`, `edit`, `remove`, `connect` and other shared changes require affirmative confirmation and a unique operation ID. Updates to an existing group include its reviewed revision. If a response is lost, retry only the identical request with the same ID. On a stale revision, refresh, show the changes and review again. An opt-out tied to the same immutable membership can proceed despite a newer schedule.
-* The creator assigns Add, Connect, Edit and Delete independently. Per-alarm permissions can restrict another user further. Delete off also applies to a member’s own group alarms. Both members can always leave. A member can disconnect their own calendar.
-* `sync` returns the signed-in user’s current groups and recent notices. Receipts record the device, occurrence, revision, local outcome and instant. Schedules are evaluated in the rule’s time zone. A daily schedule includes the current date through seven days ahead as applicable. Open both apps to replenish the window, receive invites and reconcile changes. A late or offline phone may still ring at an old time.
-* `publish` accepts a complete scan of a previously approved feed, with matching generation and rule. Up to four feeds per pair and 60 entries per feed are supported. The phone supplies times and opaque group-specific identifiers. Titles, descriptions, account labels, guests, locations and private challenge text are excluded. Shared manual labels and friend-check labels are visible to both people and the server.
-* Friend checks need separate consent. Only the requester rings. A six-digit code is available to the helper when due. It expires on completion or after 30 minutes. Verification permits five attempts. A backup can be recorded after two minutes and a safety exit immediately. These outcomes stay distinct.
-
-See `test/bridge.test.mjs` for executable request sequences, `test/auth.test.mjs` for identity and persistence tests, and `test/http.test.mjs` for the native HTTP boundary. No remote push provider is configured. The app shows updates after sync, and phones can schedule due notifications in advance.
-
-## Privacy and deployment boundaries
-
-The database holds credentials in verifier form, session fingerprints, membership, time zones, labels, alarm times, receipts, a secret used for check-in codes, and limited activity. The operator can read shared information. Protect the disk and backups. Never log bodies, authorization headers or codes. Pending invitations expire after seven days. Cleanup runs on requests, retaining up to 12 recent changes per group within seven days, recent outcomes and receipts for up to seven days and reports for up to 30 days. A report stays with this server. No third party receives it.
-
-The supplied configuration is for a local pilot. Before any external deployment, terminate HTTPS at a trusted proxy, keep the service port private, set appropriate request limits there, verify clock synchronization and test recovery. The application limits requests by socket address and ignores forwarded identity headers. Review capacity and abuse handling before adding users behind a proxy. Do not expose the development HTTP endpoint to a public network.
-
-For an independently configured HTTPS service, the Android client includes a Google identity adapter. `GOOGLE_CLIENT_ID` takes a Google **web client ID** for the token audience. A compatible Android OAuth registration must also match the application ID and signing certificate. Server-issued nonces, signature, issuer, expiry and audience are checked. The Google subject is fingerprinted. Signing in grants no calendar access. Leave the variable unset for local use. The Mac launcher clears it. Tests use generated keys, with no live Google login or external requests. The iPhone pilot uses Bridge credentials.
+Tests create temporary PostgreSQL storage, discard it on exit and ignore production connection settings. No local sharing service is used by the Android app. [Hosted tests](test/hosted.test.mjs) exercise independent function instances, service checks, lost responses, expiry, moderation and deletion. [Schedule tests](test/schedule.test.mjs) use the [same fixture as Android](../contracts/fixtures/alert-order.json). The public files are generated from [legal](legal) and [site](site). A static build by itself cannot enable sharing or Google sign-in.

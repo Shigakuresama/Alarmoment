@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign, randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { testDatabase, testService } from '../testing/database.mjs'
+import { termsVersion as terms } from '../auth.mjs'
 import test from 'node:test'
 import { bridge } from '../bridge.mjs'
 import { day, minute } from '../clock.mjs'
@@ -10,22 +9,20 @@ import { day, minute } from '../clock.mjs'
 const password = 'synthetic enough for testing'
 const rejects = (promise, message) => assert.rejects(promise, e => e.message === message)
 
-test('production scrypt configuration, session invalidation and persistent SQLite restart',async t=>{
-  const folder=mkdtempSync(join(tmpdir(),'bridge-auth-'))
-  const file=join(folder,'test.sqlite')
+test('production scrypt, session invalidation and a fresh PostgreSQL connection',async t=>{
+  const {store,connect}=await testDatabase(t)
   let now=Date.now()
-  let app=bridge({file,clock:()=>now})
-  t.after(()=>{app.close();rmSync(folder,{recursive:true,force:true})})
-  const registration = {action:'register',name:'Sample_A',password}
+  let app=bridge({store,clock:()=>now})
+  const registration = {action:'register',terms,name:'Sample_A',password}
   await rejects(app.request({...registration,name:'wrong handle'}),'handle')
   await rejects(app.request({...registration,password:'short'}),'password')
   const initial=await app.request(registration)
   assert.equal(initial.name,'sample_a')
-  app.close()
-  const bytes=readFileSync(file)
-  assert.equal(bytes.includes(password),false)
-  assert.equal(bytes.includes(initial.token),false)
-  app=bridge({file,clock:()=>now})
+  const account = await store.one('SELECT pass FROM accounts')
+  const session = await store.one('SELECT hash FROM sessions')
+  assert.notEqual(account.pass, password)
+  assert.notEqual(session.hash, initial.token)
+  app=bridge({store:connect(),clock:()=>now})
   assert.equal((await app.request({action:'sync'},initial.token)).name,initial.name)
   await rejects(app.request({...registration,action:'login',password:password+'typo'}),'login')
   await rejects(app.request({...registration,action:'login'}),'replacement')
@@ -37,8 +34,7 @@ test('production scrypt configuration, session invalidation and persistent SQLit
 })
 
 test('Google disabled without credentials, no fallback when signed token is absent',async t=>{
-  const app=bridge()
-  t.after(app.close)
+  const app=await testService(t)
   await rejects(app.request({action:'googleChallenge'}),'google_off')
   await rejects(app.request({action:'google',credential:'fabricated'}),'google_off')
 })
@@ -49,8 +45,9 @@ test('Google ID signature, audience, issuer, expiry, account binding and single-
   const key={...publicKey.export({format:'jwk'}),kid,alg:'RS256',use:'sig'}
   const clientId='synthetic.example.invalid'
   let now=Date.now(), fetches=0
-  const app=bridge({clock:()=>now,clientId,cost:1024,getKeys:async()=>{fetches++;return {keys:[key],ttl:minute}}})
-  t.after(app.close)
+  const {store, connect} = await testDatabase(t)
+  const second = bridge({ store:connect(), clock:()=>now, clientId })
+  const app=bridge({store,clock:()=>now,clientId,cost:1024,getKeys:async()=>{fetches++;return {keys:[key],ttl:minute}}})
   const encode=part=>Buffer.from(JSON.stringify(part)).toString('base64url')
   const jwt=(nonce, fields={})=>{
     const head=encode({kid,alg:'RS256'})
@@ -59,8 +56,8 @@ test('Google ID signature, audience, issuer, expiry, account binding and single-
     const signature=sign('RSA-SHA256',Buffer.from(head+'.'+payload),privateKey).toString('base64url')
     return head+'.'+payload+'.'+signature
   }
-  const challenge = async token=>(await app.request({action:'googleChallenge'},token)).nonce
-  const login=(credential,token, name='alex')=>app.request({action:'google',credential,name,confirm:true},token)
+  const challenge = async token=>(await second.request({action:'googleChallenge'},token)).nonce
+  const login=(credential,token, name='alex')=>app.request({action:'google',terms,credential,name,confirm:true},token)
   const n=await challenge()
   for(const fields of [{exp:1},{aud:'untrusted'},{iss:'other'},{nonce:'other'},{sub:''},{iat:9999999999999}])
     await rejects(login(jwt(n,fields)),'google_failed')
@@ -69,7 +66,7 @@ test('Google ID signature, audience, issuer, expiry, account binding and single-
   assert.equal(a.linked,true)
   await rejects(login(jwt(n)),'google_failed')
   assert.equal((await login(jwt(await challenge()),undefined,'wrong_name')).uid,a.uid)
-  const b=await app.request({action:'register',name:'sam',password})
+  const b=await app.request({action:'register',terms,name:'sam',password})
   await rejects(login(jwt(await challenge()),b.token),'google_failed')
   await rejects(login(jwt(await challenge(b.token)),b.token),'linked')
   const linked=await login(jwt(await challenge(b.token),{sub:'456'}),b.token)
@@ -80,12 +77,18 @@ test('Google ID signature, audience, issuer, expiry, account binding and single-
   const stale=await challenge()
   now+=6*minute
   await rejects(login(jwt(stale)),'google_failed')
+  const erase = async (name, confirm) => app.request({
+    action: 'deleteWithGoogle', credential: jwt(await challenge()), name, confirm
+  })
+  await rejects(erase('sam',true),'login')
+  await rejects(erase('alex',false),'confirm')
+  assert.equal((await erase('alex',true)).signedOut,true)
+  assert.deepEqual(await store.all('SELECT name FROM accounts'),[{name:'sam'}])
 })
 
 test('delete account removes schedules, receipts and sessions on both views',async t=>{
-  const app=bridge({cost:1024})
-  t.after(app.close)
-  const register=name=>app.request({action:'register',name,password})
+  const app=await testService(t,{cost:1024})
+  const register=name=>app.request({action:'register',terms,name,password})
   const [a,b]=await Promise.all(['alex','sam'].map(register))
   const invite=await app.request({action:'invite',name:'Work',guest:'sam',op:randomUUID(),grants:3,confirm:true},a.token)
   const {id:group,rev}=invite.groups[0]

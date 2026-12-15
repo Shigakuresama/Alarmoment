@@ -321,7 +321,7 @@ private fun SoundPicker(
                                 },
                             )
                         }
-                        item("builtlabel") { Text("Bridge Alarm", style = type.titleMedium) }
+                        item("builtlabel") { Text("Alarmoment", style = type.titleMedium) }
                         items(sounds.filterNot { it.imported }, key = { it.id }) { sound ->
                             SoundRow(
                                 sound,

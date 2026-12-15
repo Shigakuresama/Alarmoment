@@ -17,6 +17,7 @@ import androidx.compose.ui.focus.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
@@ -61,7 +62,10 @@ class RingActivity : ComponentActivity() {
                                 quietSeconds = options.quietSeconds,
                                 footer = {
                                     if (
-                                        options.limit > a.snoozes && options.minutes > 0 && exact()
+                                        !a.soundTest &&
+                                            options.limit > a.snoozes &&
+                                            options.minutes > 0 &&
+                                            exact()
                                     ) {
                                         OutlinedButton(
                                             { engine.snooze(a.id) { retry = true } },
@@ -163,7 +167,7 @@ private fun Solve(
             saver =
                 androidx.compose.runtime.saveable.listSaver<Puzzle, String>(
                     save = { listOf(it.question, it.answer) },
-                    restore = { Puzzle(it[0], it[1]) },
+                    restore = { Puzzle(it[0], it[1], task == Task.PHRASE) },
                 ),
         ) {
             Challenges.create(task, phrase)
@@ -174,6 +178,7 @@ private fun Solve(
     var wrong by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     var answered by remember { mutableStateOf(false) }
+    val requester = remember { FocusRequester() }
     fun check(value: String = input) {
         if (answered) return
         if (puzzle.matches(value)) {
@@ -183,12 +188,28 @@ private fun Solve(
         } else {
             wrongAnswer()
             haptic.performHapticFeedback(HapticFeedbackType.Reject)
-            answer = TextFieldValue()
+            if (task == Task.PHRASE) {
+                answer = TextFieldValue(value, TextRange(firstDifference(value, puzzle.answer)))
+                requester.requestFocus()
+            } else answer = TextFieldValue()
             wrong = true
         }
     }
     AlarmScene(face, time, count) {
         Panel {
+            if (count > 0) {
+                val failed by
+                    LocalContext.current.engine().delivery.failed.collectAsStateWithLifecycle()
+                if (failed)
+                    Text(
+                        tr(
+                            "Alarm audio couldn’t start. Check your backup sound in Settings.",
+                            "Falló el audio de la alarma. Revisa el respaldo en Ajustes.",
+                        ),
+                        color = colors.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+            }
             if (shared)
                 Hint(
                     tr(
@@ -216,7 +237,6 @@ private fun Solve(
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = if (task == Task.CODE) FontFamily.Monospace else FontFamily.SansSerif,
             )
-            val requester = remember { FocusRequester() }
             val keyboard = LocalSoftwareKeyboardController.current
             LaunchedEffect(Unit) {
                 if (input.isNotEmpty() && !answered) {
@@ -268,10 +288,16 @@ private fun Solve(
                 )
             AnimatedVisibility(wrong) {
                 Text(
-                    tr(
-                        "Try again. Check each character.",
-                        "Inténtalo de nuevo. Revisa cada carácter.",
-                    ),
+                    if (task == Task.PHRASE)
+                        tr(
+                            "Check the letter at the cursor, including accents and spaces.",
+                            "Revisa la letra junto al cursor, los acentos y los espacios.",
+                        )
+                    else
+                        tr(
+                            "Try again. Check each character.",
+                            "Inténtalo de nuevo. Revisa cada carácter.",
+                        ),
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     color = colors.error,
                 )

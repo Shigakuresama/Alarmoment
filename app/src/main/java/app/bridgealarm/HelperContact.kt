@@ -105,8 +105,8 @@ internal fun FriendDialer(a: RingActivity, alarm: Alarm, number: String) {
                 Text(
                     (if (number.isEmpty()) "" else "$number\n\n") +
                         tr(
-                            "Choose whether to place the call in Phone. Your check-in stays open. Come back to Bridge for the code or safety stop.",
-                            "Elige si quieres llamar en Teléfono. El reto queda pendiente. Vuelve a Bridge para introducir el código o usar la parada segura.",
+                            "Choose whether to place the call in Phone. Your check-in stays open. Come back to Alarmoment for the code or safety stop.",
+                            "Elige si quieres llamar en Teléfono. El reto queda pendiente. Vuelve a Alarmoment para introducir el código o usar la parada segura.",
                         ),
                 )
             },

@@ -54,7 +54,7 @@ class AudioSession {
         output?.stop()
         quiet.value = true
         main.postDelayed(timeout, ms)
-        Log.i("Bridge", "audio paused ms=" + ms)
+        Log.i("Alarmoment", "audio paused ms=" + ms)
     }
 
     fun resume() {

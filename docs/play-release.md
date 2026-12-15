@@ -1,0 +1,85 @@
+# Alarmoment on Google Play
+
+The Android release uses **com.alarmoment.myapp**. The preview installs separately. The published preview uses its own signing key, has its own storage, and cannot update an old Beta 10 installation. Existing alarms stay with the app that created them. Tell testers to check that app before scheduling a duplicate wake-up.
+
+This is a working checklist for the release owner. Google reviews the actual bundle, listing, declarations, behavior and service. A local build or a passing checklist cannot establish approval.
+
+## 1. Confirm the product and the service
+
+- Use the correct Play Console draft. Check developer identity, contact details, account permissions and package registration in [Android developer verification](https://developer.android.com/developer-verification/guides/google-play-console). Decide where to distribute and confirm the owner's trader status if applicable. Never infer legal or audience answers from the source code.
+- Choose a stable HTTPS origin and monitored support email. Use the [hosted service instructions](../server/README.md) for Neon Functions, PostgreSQL, Google clients, moderation and the two-phone protocol. The connected preview uses the live service. Keep automated fixtures and staging data separate. No local server is required by the app.
+- The current connected product needs a working service. With no service the preview explains Groups and hides account entry. Do not promote live sharing or upload the offline preview as the connected release.
+- Publish the [privacy policy](../server/legal/privacy-en.txt), [terms](../server/legal/terms-en.txt) and a working deletion form at `/privacy`, `/terms` and `/delete-account`. Check the Spanish versions under `/es`. Verify public access on a signed-out browser and on mobile, without a password wall, file download, region block or redirect to a dashboard. Use the matching privacy URL in Play and check Settings → About & privacy. See [User Data](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en).
+- For [account deletion](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en), test both Groups → Account → Delete account and the public deletion link without the app installed. Use separate designated accounts. Verify fresh sign-in, actual removal, what the partner sees, remaining offline copies, log retention, backups and support escalation. Keep the public developer identity and contact consistent with the listing.
+- For [user-generated content](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en), test acceptance of the rules before registration, invitation consent, leaving, report and block, and a human moderation response. Assign an operator to review the queue and support inbox before opening registration. Review any additional audience or social-app obligations for the countries and age groups selected.
+
+### Mixed-age testing
+
+Select 9–12, 13–15, 16–17 and 18+ in Target audience. Children and teens use personal tools. On a fresh phone, check both skipping the neutral age screen and entering a date for someone under 18. Neither path may sign in, restore a session, join a group, request a code or contact the Groups service. Close the app, reopen it and repeat. On a separate adult phone check the safety message and the family control in Settings before handing over the device. Resetting the choice requires the device lock and starts the age check again. A date entry does not independently verify age. Review any additional local requirements before expanding distribution.
+
+## 2. Produce the exact upload
+
+Use JDK 17, SDK and Build Tools 36. See [build setup](../CONTRIBUTING.md). Confirm the version code exceeds any previously uploaded version for this package. The project uses API 36 and supports API 28 and later. Check the current [target requirement](https://support.google.com/googleplay/android-developer/answer/16561298?hl=en) and [16 KB page compatibility](https://developer.android.com/guide/practices/page-sizes) at submission time.
+
+Set `ALARMOMENT_ORIGIN` to the approved public service origin and `ALARMOMENT_SUPPORT` to the public support email before the release build. Check for overriding Gradle properties. Keep database credentials and secrets out of Android and Git. Point `BUNDLETOOL_JAR` to an official [bundletool](https://developer.android.com/tools/bundletool) release.
+
+```sh
+source scripts/env.sh
+./scripts/ci.sh --bundle
+# Keep synthetic journeys separate from the hosted release.
+./gradlew -PalarmomentOrigin= :app:assembleDebug :app:assembleDebugAndroidTest
+./scripts/emulator-check.sh
+npm --prefix server ci --ignore-scripts --no-audit --no-fund
+npm --prefix server test
+npm --prefix server run build
+scripts/verify-play.py app/build/ci/Alarmoment-unsigned.aab
+```
+
+Inspect the actual manifest, permissions, shrinker mapping and SDKs. The bundle check validates the merged package, target, permission list, foreground service, 16 KB layout, ELF segments and both languages of the legal documents. Install an APK set from the same bundle on a 16 KB device. Repeat the [manual tests](verification.md) on physical phones including Android 9 and a recent Android version. Reboot while locked and offline. Check volume, Do Not Disturb, vendor battery restrictions, revoked access, fallback audio, snooze, DST and cancellation. Record what a person actually heard.
+
+[Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) separates the owner's **upload** certificate from Google's **app signing** certificates. Confirm the expected upload certificate or arrange the first upload key with the owner. Store the key outside the checkout and keep a protected backup. Never use the debug signer to submit. Google sign-in uses the app signing fingerprints for Play installations, including the applicable older key and both current keys with quantum-ready signing.
+
+Use Android Studio's [signed app bundle workflow](https://developer.android.com/studio/publish/app-signing) or an authorized signing process. One command-line option follows. Set `UPLOAD_KEYSTORE`, `UPLOAD_ALIAS` and the independently verified public `ALARMOMENT_UPLOAD_SHA256` in your shell first. Let the signing tool prompt privately. Use a new output filename for each release.
+
+```sh
+jarsigner -keystore "$UPLOAD_KEYSTORE" -signedjar "$HOME/Alarmoment-signed.aab" \
+  app/build/ci/Alarmoment-unsigned.aab "$UPLOAD_ALIAS"
+scripts/verify-play.py --submission "$HOME/Alarmoment-signed.aab"
+```
+
+The second command checks the signature, upload fingerprint, embedded contact and origin, live service protocol and public links. It does not test a provider login, moderation, deletion or phone delivery. Record the hash of the signed output, keep the matching R8 mapping and use the same tested artifact on Play tracks.
+
+## 3. Complete the declarations
+
+Copy these descriptions only if they still describe the submitted version. Confirm every applicable task under [App content](https://support.google.com/googleplay/android-developer/answer/9859455?hl=en).
+
+| Item | Release behavior to declare and demonstrate |
+| --- | --- |
+| Exact alarms | A user schedules a specific alarm time. Android 12 and newer may require the user to allow Alarms & reminders. The app requests `SCHEDULE_EXACT_ALARM`, with no `USE_EXACT_ALARM` permission. Time-sensitive alarms use the platform alarm clock. Pending alarms are visibly separate. See [Android exact alarms](https://developer.android.com/develop/background-work/services/alarms/schedule). |
+| Notifications | Android 13 and newer use a runtime request. Explain alerts and backup sound, handle denial, and test muted channels. The phone controls notification delivery. |
+| Full-screen intent | Core purpose is an alarm clock. A due, user-scheduled alarm can display its challenge over the lock screen. No promotions or unrelated background activities use this permission. Complete the [full-screen declaration](https://support.google.com/googleplay/android-developer/answer/13392821?hl=en) and check both granted and refused behavior on Android 14+. |
+| Foreground service | `mediaPlayback` plays the alarm chosen by the user at the selected time, including when the screen is off. Deferral can cause a missed wake-up. The ongoing notification opens the alarm. Snooze or stop ends playback when no other alarm remains. Boot restores schedules. Only a due alarm starts playback. |
+| Evidence | Follow [Google's service video requirements](https://support.google.com/googleplay/android-developer/answer/13392821?hl=en). Provide a reviewer-accessible video URL showing the initiating tap, confirmed time, locked device, audible result, visible alarm notification and dismissal. Label any time cut. Capture fresh footage of the final build without private information. A file on a developer laptop is insufficient. |
+| Calendar | Ask only after the person chooses a calendar feature. Explain the accounts, titles and times accessed, background checks, local use and voluntary sharing before asking. Show decline and the independent personal path. See [prominent disclosures](https://support.google.com/googleplay/android-developer/answer/11150561). |
+| App access | Give reviewers [durable, working access instructions in English](https://support.google.com/googleplay/android-developer/answer/15748846?hl=en). Personal alarms work signed out. For Groups, supply two dedicated accounts and a prearranged scenario privately in Console. Document invite, acceptance, scheduling, helper response and the one-active-phone rule. Keep logins valid internationally without one-time access barriers. |
+| Listing | Use [English and Spanish listing drafts](Play-listing.md), the icon, feature graphic and language-matched screenshots. Check category, support contacts, short description, actual paid features and all required localizations. The release currently contains no advertising, paid checkout, usage-stat access or display-over-other-apps permission. |
+| Other forms | Confirm Ads, IARC content rating, target audience, government affiliation, financial features, health features and any region-specific forms against the actual business. Review the [Families requirements](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en) before each submission and whenever marketing, access or monetization changes. |
+
+## 4. Reconcile Data safety with the live service
+
+This worksheet identifies flows to check. The owner must reconcile provider settings, SDK behavior, definitions, exceptions, retention and all active Play versions with the [Data safety form](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en). A hashed identifier or optional feature can still involve collection.
+
+| Flow | Information and purpose |
+| --- | --- |
+| Personal use | Personal alarms, custom audio, phrases and ordinary calendar reads remain on-device. Inspect any user-initiated exports separately. Never assume all calendar use is local if the person connects a shared schedule. |
+| Account and transfer | Username, account IDs, terms acceptance, password verifier or Google account fingerprint, session and one-use transfer fingerprints support optional account management. Check Google Identity and encrypted device-transfer behavior including temporary data. |
+| Groups | Alarm labels, group names, selected event times, warning intervals, group-specific event identifiers, time zones, changes, receipts, check-in requests, codes and results enable sharing. Review user IDs, calendar events, other user content, messages and app interactions as applicable. Calendar names, private event titles, notes, locations, guests and personal phrases are excluded from the sharing payload. |
+| Operations | Hosting processes network metadata. The service limits abusive requests, handles reports, records blocks and enforces restrictions. Check identifiers, diagnostics, actual log and backup windows, provider contracts, data sharing with a chosen partner and applicable service-provider exceptions. |
+| Control | Check encryption in transit, account deletion inside and outside the app, optional collection and user choices. Confirm the policy describes when expired records are cleaned and what an offline phone retains. |
+
+## 5. Verify through Play
+
+1. With owner approval, configure internal testers, create the internal release and review it before confirming. Install through Play. Check the signed package and Google login with the real Play certificates. Inspect pre-launch reports, app bundle warnings and Android vitals. Repeat two-phone, offline and account tests.
+2. If the dashboard requires the [new personal account closed test](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en), run a closed track with at least 12 testers continuously opted in for 14 days. Collect genuine feedback, address problems and apply for production access. Internal testing does not satisfy that requirement.
+3. Recheck [technical quality requirements](https://support.google.com/googleplay/android-developer/answer/17492799?hl=en). From February 15, 2027 check [Play memory and DEX metrics](https://support.google.com/googleplay/android-developer/answer/18852573) on the uploaded bundle. The app uses R8. Emulator memory snapshots cannot establish Play's 90th-percentile results. For the April 2027 sign-in restoration requirement, exercise both direct and encrypted cloud transfer with [Restore Credentials](https://developer.android.com/identity/sign-in/restore-credentials-implementation), including sign-out, account deletion and ordinary login fallback.
+4. Only release after the owner approves the countries, declarations, support plan and final tested version, and Google grants the necessary access. Monitor missed-alarm feedback, crash and ANR rates, delivery failures, abuse reports, hosting limits and deletion requests.

@@ -1,3 +1,6 @@
+// Neon runs Node 24. Use the same wall-clock rules there and on newer dev machines.
+import { Temporal } from '@js-temporal/polyfill'
+
 export const minute = 60_000
 export const day = 1440 * minute
 export const codeWindow = 30 * minute
@@ -71,3 +74,15 @@ export function dates(alarm, now) {
   }
   return entries
 }
+
+// Sort the response for a first sync. Keep recent past occurrences in the payload
+// for reconciliation. The phone applies its own stop, snooze and receipt history.
+export function firstAlert(event, now) {
+  if (event.at <= now) return null
+  const requested = event.at - event.lead * minute
+  return requested > now ? requested : event.at
+}
+
+export const alertOrder = now => (left, right) =>
+  (firstAlert(left, now) ?? Infinity) - (firstAlert(right, now) ?? Infinity) ||
+  left.at - right.at || (left.id < right.id ? -1 : Number(left.id > right.id))

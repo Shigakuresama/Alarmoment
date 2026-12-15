@@ -1,0 +1,398 @@
+{
+  "pending": {
+    "protocol": 1,
+    "now": 1797350400000,
+    "name": "sam",
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Studio",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [],
+        "feeds": [],
+        "checks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "by": "alex",
+            "at": 1797350700000,
+            "title": "Practice",
+            "state": "pending",
+            "asked": false,
+            "sent": false,
+            "revision": 3
+          }
+        ],
+        "history": [
+          {
+            "by": "sam",
+            "kind": "join",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "check_invite",
+            "at": 1797350400000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "sam",
+        "rev": 3,
+        "events": [],
+        "receipts": [],
+        "expires": null,
+        "zones": {}
+      }
+    ],
+    "notices": []
+  },
+  "accepted": {
+    "protocol": 1,
+    "now": 1797350400000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Studio",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [],
+        "feeds": [],
+        "checks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "by": "alex",
+            "at": 1797350700000,
+            "title": "Practice",
+            "state": "accepted",
+            "asked": false,
+            "sent": false,
+            "revision": 4
+          }
+        ],
+        "history": [
+          {
+            "by": "sam",
+            "kind": "join",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "check_invite",
+            "at": 1797350400000
+          },
+          {
+            "by": "sam",
+            "kind": "accepted",
+            "at": 1797350400000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "sam",
+        "rev": 4,
+        "events": [],
+        "receipts": [],
+        "expires": null,
+        "zones": {}
+      }
+    ],
+    "notices": []
+  },
+  "helper": {
+    "protocol": 1,
+    "now": 1797350700000,
+    "name": "sam",
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Studio",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [],
+        "feeds": [],
+        "checks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "by": "alex",
+            "at": 1797350700000,
+            "title": "Practice",
+            "state": "accepted",
+            "asked": true,
+            "sent": false,
+            "revision": 4,
+            "code": "001234",
+            "remaining": 5
+          }
+        ],
+        "history": [
+          {
+            "by": "sam",
+            "kind": "join",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "check_invite",
+            "at": 1797350400000
+          },
+          {
+            "by": "sam",
+            "kind": "accepted",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "code_requested",
+            "at": 1797350700000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "sam",
+        "rev": 5,
+        "events": [],
+        "receipts": [],
+        "expires": null,
+        "zones": {}
+      }
+    ],
+    "notices": []
+  },
+  "waiting": {
+    "protocol": 1,
+    "now": 1797350700000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Studio",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [],
+        "feeds": [],
+        "checks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "by": "alex",
+            "at": 1797350700000,
+            "title": "Practice",
+            "state": "accepted",
+            "asked": true,
+            "sent": false,
+            "revision": 4,
+            "remaining": 5
+          }
+        ],
+        "history": [
+          {
+            "by": "sam",
+            "kind": "join",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "check_invite",
+            "at": 1797350400000
+          },
+          {
+            "by": "sam",
+            "kind": "accepted",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "code_requested",
+            "at": 1797350700000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "sam",
+        "rev": 5,
+        "events": [],
+        "receipts": [],
+        "expires": null,
+        "zones": {}
+      }
+    ],
+    "notices": []
+  },
+  "received": {
+    "protocol": 1,
+    "now": 1797350700000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Studio",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [],
+        "feeds": [],
+        "checks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "by": "alex",
+            "at": 1797350700000,
+            "title": "Practice",
+            "state": "accepted",
+            "asked": true,
+            "sent": true,
+            "revision": 4,
+            "code": "001234",
+            "remaining": 5
+          }
+        ],
+        "history": [
+          {
+            "by": "sam",
+            "kind": "join",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "check_invite",
+            "at": 1797350400000
+          },
+          {
+            "by": "sam",
+            "kind": "accepted",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "code_requested",
+            "at": 1797350700000
+          },
+          {
+            "by": "sam",
+            "kind": "code_shared",
+            "at": 1797350700000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "sam",
+        "rev": 6,
+        "events": [],
+        "receipts": [],
+        "expires": null,
+        "zones": {}
+      }
+    ],
+    "notices": []
+  },
+  "done": {
+    "protocol": 1,
+    "now": 1797350700000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Studio",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [],
+        "feeds": [],
+        "checks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "by": "alex",
+            "at": 1797350700000,
+            "title": "Practice",
+            "state": "confirmed",
+            "asked": true,
+            "sent": true,
+            "revision": 4,
+            "finished": 1797350700000
+          }
+        ],
+        "history": [
+          {
+            "by": "sam",
+            "kind": "join",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "check_invite",
+            "at": 1797350400000
+          },
+          {
+            "by": "sam",
+            "kind": "accepted",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "code_requested",
+            "at": 1797350700000
+          },
+          {
+            "by": "sam",
+            "kind": "code_shared",
+            "at": 1797350700000
+          },
+          {
+            "by": "alex",
+            "kind": "confirmed",
+            "at": 1797350700000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "sam",
+        "rev": 7,
+        "events": [],
+        "receipts": [],
+        "expires": null,
+        "zones": {}
+      }
+    ],
+    "notices": []
+  }
+}

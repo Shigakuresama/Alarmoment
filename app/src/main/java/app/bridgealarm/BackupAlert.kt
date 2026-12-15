@@ -1,0 +1,123 @@
+package app.bridgealarm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Handler
+import android.os.Looper
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * A failed foreground-service launch has no player to recover. Post one system-owned alarm instead.
+ * Never try to bypass notification, volume or channel settings. The player still owns its separate
+ * bad-file recovery path.
+ */
+internal class BackupAlert(private val app: Context) {
+    private val main = Handler(Looper.getMainLooper())
+    private val notifications = app.getSystemService(NotificationManager::class.java)
+    private val engine
+        get() = app.engine()
+
+    private var attached = false
+    val failed = MutableStateFlow(false)
+    private val timeout = Runnable { warn() }
+
+    fun start(
+        launch: () -> Unit = {
+            checkNotNull(app.startForegroundService(Intent(app, SoundService::class.java)))
+        },
+    ) {
+        main.post {
+            if (engine.data.value.ringing.isEmpty() || attached || failed.value) return@post
+            main.removeCallbacks(timeout)
+            main.postDelayed(timeout, 3500)
+            try {
+                launch()
+            } catch (_: RuntimeException) {
+                warn()
+            }
+        }
+    }
+
+    fun warn() {
+        main.removeCallbacks(timeout)
+        if (attached || failed.value || engine.data.value.ringing.isEmpty()) return
+        failed.value = true
+        engine.prefs.edit { putBoolean("audioStartFailed", true) }
+        runCatching {
+            Notices.channels(app)
+            if (!notifications.areNotificationsEnabled()) return@runCatching
+            val n = Notices.ringing(app, backup = true)
+            n.flags = n.flags or Notification.FLAG_INSISTENT
+            notifications.notify(ID, n)
+        }
+    }
+
+    /** Called on the main thread before starting any media, including sticky recovery. */
+    fun acquired() {
+        attached = true
+        cancel()
+    }
+
+    fun detached() {
+        attached = false
+    }
+
+    fun clear() {
+        main.post {
+            if (engine.data.value.ringing.isEmpty()) {
+                attached = false
+                cancel()
+            }
+        }
+    }
+
+    private fun cancel() {
+        main.removeCallbacks(timeout)
+        notifications.cancel(ID)
+        failed.value = false
+    }
+
+    companion object {
+        const val ID = 79
+        const val CHANNEL = "alarm_backup"
+
+        fun createChannel(manager: NotificationManager) {
+            val channel =
+                NotificationChannel(
+                        CHANNEL,
+                        tr("Backup alarm sound", "Sonido de respaldo"),
+                        NotificationManager.IMPORTANCE_HIGH,
+                    )
+                    .apply {
+                        description =
+                            tr(
+                                "Sounds only if alarm playback cannot start.",
+                                "Solo suena si no se puede iniciar la alarma.",
+                            )
+                        setSound(
+                            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build(),
+                        )
+                        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    }
+            manager.createNotificationChannel(channel)
+        }
+
+        fun enabled(c: Context): Boolean {
+            val manager = c.getSystemService(NotificationManager::class.java)
+            val channel = manager.getNotificationChannel(CHANNEL) ?: return false
+            return manager.areNotificationsEnabled() &&
+                channel.sound != null &&
+                channel.importance >= NotificationManager.IMPORTANCE_DEFAULT
+        }
+    }
+}

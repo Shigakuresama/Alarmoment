@@ -53,30 +53,27 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 ?.takeIf { mode == Mode.PREFIX || PrefixRule.valid(it) }
                 ?.let(PrefixRule::normalize) ?: if (mode != Mode.PREFIX) current?.prefix else null,
         )
-    // Only read a disconnected calendar after its owner opens this specific rule.
+    // Read a disconnected calendar only while its owner is setting up this specific rule.
     val initial by
-        produceState<CalendarReport?>(null, c, expanded, connected, mode, canAdd) {
+        produceState<CalendarReport?>(null, c, expanded, connected, canAdd) {
             value = null
-            if (expanded && !connected && canAdd && c.sync && mode == Mode.PREFIX) {
+            if (expanded && !connected && canAdd && c.sync) {
                 value =
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val now = System.currentTimeMillis()
-                        try {
-                            CalendarReport.from(
-                                CalendarFeed(a.contentResolver).read(c, now, emptyList()),
-                                now,
-                            )
-                        } catch (_: RuntimeException) {
-                            null
-                        }
+                        readRuleReport(
+                            CalendarFeed(a.contentResolver),
+                            c.id,
+                            emptyList(),
+                            System.currentTimeMillis(),
+                        )
                     }
             }
         }
-    val report = v.reports[c.id] ?: initial
+    val report = if (connected) v.reports[c.id] else initial
     val impact =
-        remember(updated, report, v.alarms) {
+        remember(updated, report, v.alarms, expanded) {
             report
-                ?.takeUnless { it.reduced || it.seriesUnavailable }
+                ?.takeIf { expanded && !it.reduced && !it.seriesUnavailable }
                 ?.let { ruleImpact(updated, it, v.alarms, System.currentTimeMillis()) }
         }
     val smartAllowed = Policy.canUsePhrase(access, PhraseStyle.SMART, current)
@@ -84,17 +81,19 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
         (mode == Mode.PREFIX && !PrefixRule.valid(prefix)) ||
             (style == PhraseStyle.CUSTOM && updated.customPhrase.isBlank()) ||
             (style == PhraseStyle.SMART && !smartAllowed)
-    fun save() {
+    val save: () -> Unit = {
         review = false
         e.connect(updated)
         expanded = false
         confirmPrimary = false
     }
-    val filterChanged =
-        current?.mode != updated.mode ||
-            (updated.mode == Mode.PREFIX && current.prefix != updated.prefix)
-    if (review)
-        ReviewCalendarRule(a, c.name, updated, impact, filterChanged, { review = false }, ::save)
+    // A settings-only change (e.g. making the phrase private) still works offline.
+    val scheduleChanges =
+        current == null ||
+            current.mode != updated.mode ||
+            current.lead != updated.lead ||
+            (updated.mode == Mode.PREFIX && updated.prefix != current.prefix)
+    if (review) ReviewCalendarRule(a, c, updated, impact, { review = false }, save)
     if (confirmPrimary)
         AlertDialog(
             onDismissRequest = { confirmPrimary = false },
@@ -110,7 +109,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
             confirmButton = {
                 TextButton({
                     confirmPrimary = false
-                    if (current?.mode == Mode.PREFIX) review = true else save()
+                    review = true
                 }) {
                     Text(tr("Use all timed events", "Usar todas las citas"))
                 }
@@ -201,8 +200,8 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 } else if (!connected && !canAdd) {
                     Hint(
                         tr(
-                            "These events won’t appear in Coming up yet. Free connects one calendar. Switch calendars or use Pro to keep both.",
-                            "Estas citas aún no aparecen en Próximas. Free conecta un calendario. Puedes cambiarlo o usar Pro para mantener ambos.",
+                            "One calendar is connected. Disconnect it first to switch calendars.",
+                            "Ya hay un calendario conectado. Desconéctalo antes de cambiarlo.",
                         ),
                     )
                     if (BuildConfig.PRO_PREVIEW) {
@@ -279,9 +278,11 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                             val customAllowed = Policy.allows(access, Feature.PROFILE)
                             Choices(
                                 PhraseStyle.entries.filter {
-                                    it != PhraseStyle.CUSTOM ||
-                                        customAllowed ||
-                                        current?.phraseStyle == it
+                                    current?.phraseStyle == it ||
+                                        (it != PhraseStyle.CUSTOM || customAllowed) &&
+                                            (it != PhraseStyle.SMART ||
+                                                smartAllowed ||
+                                                BuildConfig.PRO_PREVIEW)
                                 },
                                 style,
                                 { it.label() },
@@ -344,9 +345,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         ) {
                             if (c.primary && mode == Mode.TIMED && current?.mode != Mode.TIMED)
                                 confirmPrimary = true
-                            else if (mode == Mode.PREFIX || current?.mode == Mode.PREFIX)
-                                review = true
-                            else save()
+                            else if (scheduleChanges) review = true else save()
                         }
                 }
                 if (connected)

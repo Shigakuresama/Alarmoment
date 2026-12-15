@@ -128,7 +128,7 @@ class CalendarStatusTest {
                 listOf(choice.copy(primary = true, name = choice.account)),
                 listOf(source.copy(mode = Mode.PREFIX)),
             )
-        assertTrue(example.example.contains("Bridge Alarm "))
+        assertTrue(example.example.contains("Alarmoment "))
         assertFalse(example.example.contains(choice.account))
     }
 
@@ -141,12 +141,20 @@ class CalendarStatusTest {
     }
 
     @Test
-    fun automaticExampleIsPreferredOverAnOptInRule() {
+    fun twoSourcesRequireAnExplicitChoiceEvenWhenOneIsAutomatic() {
         val other = choice.copy(id = "auto", name = "Work")
+        val choices = listOf(choice, other)
+        val sources = listOf(source.copy(mode = Mode.SELECT), source.copy(id = "auto"))
+        val undecided = voiceExample(choices, sources)
+        assertFalse(undecided.example.contains("Work"))
+        assertFalse(undecided.example.contains("Appointments"))
+        assertFalse(voiceExample(listOf(other), sources, choice.id).example.contains("Work"))
+        assertFalse(voiceExample(emptyList(), emptyList()).example.contains("Alarmas Reto"))
         val example =
             voiceExample(
-                listOf(choice, other),
-                listOf(source.copy(mode = Mode.SELECT), source.copy(id = "auto")),
+                choices,
+                sources,
+                "auto",
             )
         assertTrue(example.example.contains("Work"))
         assertFalse(example.example.contains("Appointments"))

@@ -1,9 +1,9 @@
-import { database } from '../store.mjs'
+import { testDatabase, testService } from '../testing/database.mjs'
+import { termsVersion as terms } from '../auth.mjs'
 import { pairs } from '../pair.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
-import { bridge } from '../bridge.mjs'
 import { day, minute } from '../clock.mjs'
 import { digest } from '../store.mjs'
 
@@ -11,10 +11,9 @@ const secret = 'sample passphrase only'
 const rejects = (call, code) => assert.rejects(call, e => e.message === code)
 async function people(t, grants = 3, pending = false) {
   let now = Date.parse('2026-12-15T15:00:00Z')
-  const app = bridge({ clock: () => now, cost: 1024 })
-  t.after(app.close)
+  const app = await testService(t, { clock: () => now, cost: 1024 })
   const person = async name => {
-    const { token } = await app.request({ action:'register', name, password:secret })
+    const { token } = await app.request({ action:'register', terms, name, password:secret })
     const request = input => app.request(input,token)
     const sync = receipts => request({ action:'sync', receipts })
     const group = async () => (await sync()).groups[0]
@@ -351,25 +350,44 @@ test('declining or cancelling many future checks does not retain them indefinite
   assert.equal((await a.group()).checks.length,0)
 })
 
-test('cleanup drops expired invitations and stale pair content even with both phones offline', t => {
-  const db = database()
-  t.after(db.close)
+test('cleanup drops expired invitations and stale pair content even with both phones offline', async t => {
+  const { store:db } = await testDatabase(t)
   const service = pairs(db)
   const now = Date.UTC(2026,11,15)
-  for (const who of ['alex','sam']) db.run('INSERT INTO accounts VALUES(?,?,?,?,?)',who,who,'unused',null,now)
+  for (const who of ['alex','sam']) await db.run('INSERT INTO accounts VALUES($1,$2,$3,$4,$5,$6)',who,who,'unused',null,now,terms)
   const old = now - 8 * day
   for (const joined of [false,true]) {
     const body = { name:'Daybreak', joined, invited:old, grants:0, history:[{ at:old }], alarms:[{ days:0, at:old }],
       checks:[{ at:old }], feeds:[{ entries:[{ at:old },{ at:now+minute }] }] }
-    db.run('INSERT INTO pairs VALUES(?,?,?,?,?)',String(joined),'alex','sam',3,JSON.stringify(body))
+    await db.run('INSERT INTO pairs(id,owner,guest,rev,body) VALUES($1,$2,$3,$4,$5)',String(joined),'alex','sam',3,JSON.stringify(body))
   }
-  service.prune(now)
-  const saved = db.all('SELECT * FROM pairs')
+  await service.prune(now)
+  const saved = await db.all('SELECT * FROM pairs')
   assert.equal(saved.length,1)
   const item = JSON.parse(saved[0].body)
   assert.equal(item.joined,true)
   assert.equal(saved[0].rev,3)
   assert.deepEqual([item.alarms,item.history,item.checks],[[],[],[]])
   assert.deepEqual(item.feeds[0].entries,[{at:now+minute}])
-  assert.equal(db.one("SELECT count(*) n FROM notices WHERE kind='expired'").n,1)
+  assert.equal((await db.one("SELECT count(*) n FROM notices WHERE kind='expired'")).n,1)
+})
+
+test('cleanup processes only a bounded number of due pairs and leaves future rows alone', async t => {
+  const { store } = await testDatabase(t)
+  const now = Date.UTC(2026,11,15)
+  const app = pairs(store)
+  for (const name of ['alex','sam']) {
+    await store.run('INSERT INTO accounts VALUES($1,$2,$3,$4,$5,$6)',name,name,'unused',null,now,terms)
+  }
+  const expired = JSON.stringify({ joined:false, invited:now-9*day })
+  await store.run(`INSERT INTO pairs(id,owner,guest,rev,body)
+    SELECT i::text,'alex','sam',1,$1 FROM generate_series(1,65) i`,expired)
+  // A future row must never be decoded in this batch.
+  await store.run(`INSERT INTO pairs(id,owner,guest,rev,body,cleanup_at)
+    VALUES('future','sam','alex',1,'untouched',$1)`,now+minute)
+  assert.equal(await app.prune(now),true)
+  assert.equal((await store.one('SELECT COUNT(*) n FROM pairs')).n,2)
+  assert.equal(await app.prune(now),false)
+  assert.deepEqual(await store.all('SELECT id FROM pairs'),[{id:'future'}])
+  assert.equal((await store.one("SELECT COUNT(*) n FROM notices WHERE kind='expired'")).n,65)
 })

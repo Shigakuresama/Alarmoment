@@ -45,7 +45,7 @@ data class CalendarStatus(
             }
         fun number(n: Int?) = n?.toString() ?: "—"
         return listOf(
-                "Bridge Alarm $version · Android $android",
+                "Alarmoment $version · Android $android",
                 tr("Phone auto-sync $sync", "Sincronización automática $sync"),
                 "$readable · ${mode.label()}",
                 tr(
@@ -95,31 +95,47 @@ data class CalendarStatus(
 // It is never sent to an assistant by this application.
 data class VoiceExample(val example: String, val note: String)
 
-fun voiceExample(choices: List<CalendarChoice>, sources: List<Source>): VoiceExample {
+fun voiceExample(
+    choices: List<CalendarChoice>,
+    sources: List<Source>,
+    selectedId: String? = null,
+): VoiceExample {
     val linked = sources.associateBy { it.id }
     val connected = choices.filter { it.sync && it.id in linked }
     val calendar =
-        connected.firstOrNull { linked.getValue(it.id).mode != Mode.SELECT }
-            ?: connected.firstOrNull()
-    val mode = calendar?.let { linked.getValue(it.id).mode }
-    val prefix = calendar?.let { linked.getValue(it.id).prefix } ?: "Bridge Alarm"
-    if (sources.isNotEmpty() && calendar == null)
+        if (selectedId == null) connected.singleOrNull() else connected.find { it.id == selectedId }
+    if (calendar == null)
         return VoiceExample(
+            when {
+                sources.isEmpty() ->
+                    tr("Connect a calendar first.", "Primero conecta un calendario.")
+                connected.isEmpty() || selectedId != null ->
+                    tr(
+                        "Check calendar sync on this phone first.",
+                        "Primero revisa la sincronización en este teléfono.",
+                    )
+                else ->
+                    tr(
+                        "Choose a calendar for your example.",
+                        "Elige un calendario para tu ejemplo.",
+                    )
+            },
             tr(
-                "Check calendar sync on this phone first.",
-                "Primero revisa la sincronización en este teléfono.",
+                "Only a connected calendar can confirm an event.",
+                "La cita debe aparecer en un calendario conectado.",
             ),
-            tr("Existing alarms stay on this phone.", "Se conservan las alarmas existentes."),
         )
+    val source = linked.getValue(calendar.id)
+    val mode = source.mode
+    val prefix = source.prefix ?: "Alarmoment"
     val name =
-        calendar?.name?.trim()?.takeIf {
+        calendar.name.trim().takeIf {
             it.isNotEmpty() && it.length <= 52 && '@' !in it && "://" !in it && !it.contains('\n')
         }
     val target =
         when {
-            calendar == null -> tr("my Alarmas Reto calendar", "mi calendario Alarmas Reto")
-            calendar.primary -> tr("my primary calendar", "mi calendario principal")
             name != null -> tr("my calendar “$name”", "mi calendario «$name»")
+            calendar.primary -> tr("my primary calendar", "mi calendario principal")
             else ->
                 return VoiceExample(
                     tr(
@@ -143,14 +159,14 @@ fun voiceExample(choices: List<CalendarChoice>, sources: List<Source>): VoiceExa
     val title = (if (mode == Mode.PREFIX) "$prefix " else "") + tr("Wake up", "Despertar")
     return VoiceExample(
         tr(
-            "In Google Calendar, create an event called “$title” on $target tomorrow at 7 AM.",
-            "Crea en Google Calendar, en $target, un evento mañana a las siete de la mañana llamado «$title».",
+            "In Google Calendar, create an event called “$title” on $target tomorrow at 8 AM.",
+            "Crea en Google Calendar, en $target, un evento mañana a las ocho de la mañana llamado «$title».",
         ),
         when (mode) {
             Mode.SELECT ->
                 tr(
-                    "Pick events is on. Once the event syncs, choose it in View events. For automatic alarms, use All timed or Prefix.",
-                    "Has elegido la selección manual. Cuando llegue la cita, actívala en Ver eventos. Para automatizar, elige Con hora o Prefijo.",
+                    "Pick events is on. Select the event below and add its alarm. Nothing rings automatically.",
+                    "Selección manual activa. Elige la cita abajo y añade su alarma. No sonará automáticamente.",
                 )
             Mode.PREFIX ->
                 tr(

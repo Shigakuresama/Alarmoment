@@ -54,7 +54,7 @@ internal enum class BubbleResult {
                 tr("Skipped because a game was open.", "Se omitió porque había un juego abierto.")
             UNKNOWN ->
                 tr(
-                    "Skipped because Bridge couldn't verify the app. Try the Home screen.",
+                    "Skipped because Alarmoment couldn't verify the app. Try the Home screen.",
                     "No se pudo identificar la app. Prueba en la pantalla de inicio.",
                 )
             LOCKED ->
@@ -245,7 +245,7 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
                 .apply {
                     gravity = Gravity.CENTER
                     alpha = 0f
-                    title = "Bridge reminder"
+                    title = "Alarmoment reminder"
                 }
         content = view
         try {

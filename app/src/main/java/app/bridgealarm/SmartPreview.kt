@@ -112,8 +112,8 @@ fun SmartPreview(
         } else
             Hint(
                 tr(
-                    "Smart text requires Pro. You can restore a purchase in Settings.",
-                    "Texto inteligente requiere Pro. Puedes restaurar una compra en Ajustes.",
+                    "Smart text is unavailable for this rule.",
+                    "El texto inteligente no está disponible para esta regla.",
                 ),
             )
     }

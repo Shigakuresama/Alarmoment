@@ -1,97 +1,98 @@
-import { DatabaseSync } from 'node:sqlite'
-import { createHash, randomBytes } from 'node:crypto'
-import { chmodSync, mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
-import { day, requireThat } from './clock.mjs'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
+import { setTimeout as wait } from 'node:timers/promises'
+import pg from 'pg'
+import { day, minute, requireThat } from './clock.mjs'
 
 export const random = () => randomBytes(32).toString('base64url')
 export const digest = value => createHash('sha256').update(value).digest('hex')
 
-export function database(file = ':memory:') {
-  if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  const db = new DatabaseSync(file)
-  if (file !== ':memory:') chmodSync(file, 0o600)
-  db.exec(`
-    PRAGMA foreign_keys = ON;
-    PRAGMA busy_timeout = 3000;
-    PRAGMA journal_mode = WAL;
-    PRAGMA secure_delete = ON;
-    CREATE TABLE IF NOT EXISTS accounts (
-      name TEXT PRIMARY KEY, uid TEXT UNIQUE NOT NULL, pass TEXT, google TEXT UNIQUE,
-      created INTEGER NOT NULL, CHECK (pass IS NOT NULL OR google IS NOT NULL)
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS preferences (
-      name TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE,
-      muted INTEGER NOT NULL DEFAULT 0 CHECK(muted IN (0,1)), zone TEXT
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS reports (
-      name TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE,
-      other TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE,
-      reason TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(name,other)
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS invitations (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE,
-      other TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE, at INTEGER NOT NULL
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS limit_invites ON invitations(name, other, at);
-    CREATE TABLE IF NOT EXISTS sessions (
-      hash TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL REFERENCES accounts ON DELETE CASCADE,
-      expires INTEGER NOT NULL, created INTEGER NOT NULL
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS pairs (
-      id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE,
-      guest TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE, rev INTEGER NOT NULL, body TEXT NOT NULL,
-      CHECK (owner <> guest)
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS by_owner ON pairs(owner);
-    CREATE INDEX IF NOT EXISTS by_guest ON pairs(guest);
-    CREATE TABLE IF NOT EXISTS notices (
-      seq INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE,
-      kind TEXT NOT NULL, gid TEXT NOT NULL, at INTEGER NOT NULL
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS by_member ON notices(name, seq);
-    CREATE TABLE IF NOT EXISTS receipts (
-      name TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE, gid TEXT NOT NULL REFERENCES pairs ON DELETE CASCADE,
-      event TEXT NOT NULL, revision INTEGER NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL, seen INTEGER NOT NULL,
-      PRIMARY KEY (name,gid,event)
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS operations (
-      name TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE, id TEXT NOT NULL, at INTEGER NOT NULL,
-      fingerprint TEXT NOT NULL, PRIMARY KEY (name,id)
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS blocks (
-      name TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE, other TEXT NOT NULL REFERENCES accounts ON DELETE CASCADE,
-      PRIMARY KEY(name,other)
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
-  `)
-  db.prepare("INSERT OR IGNORE INTO config VALUES('codeKey',?)").run(random())
-  const codeKey = db.prepare("SELECT value FROM config WHERE key='codeKey'").get().value
-  const run = (sql, ...args) => db.prepare(sql).run(...args)
-  const one = (sql, ...args) => db.prepare(sql).get(...args)
-  const all = (sql, ...args) => db.prepare(sql).all(...args)
-  return {
-    run, one, all, codeKey,
-    transaction(action) {
-      db.exec('BEGIN IMMEDIATE')
+// Millisecond timestamps are BIGINT in PostgreSQL. Do not lose precision at the JSON boundary.
+function safeInteger(raw) {
+  const value = Number(raw)
+  if (!Number.isSafeInteger(value)) throw new RangeError('Invalid integer')
+  return value
+}
+
+function queries(client) {
+  const run = (sql, ...values) => client.query(sql, values)
+  const all = async (...args) => (await run(...args)).rows
+  const one = async (...args) => (await all(...args))[0]
+  return { run, all, one }
+}
+
+export function database(options) {
+  const types = {
+    getTypeParser(oid, format) {
+      return oid === pg.types.builtins.INT8 && format !== 'binary' ? safeInteger : pg.types.getTypeParser(oid, format)
+    }
+  }
+  const pool = new pg.Pool({
+    ...options, types, max: 4, idleTimeoutMillis: 5000, connectionTimeoutMillis: 6000,
+    query_timeout: 10000, allowExitOnIdle: true
+  })
+  pool.on('error', () => console.warn('An idle database connection closed'))
+  const { run, all, one } = queries(pool)
+  let codeKey
+  async function ready() {
+    if (!codeKey) codeKey = (await one("SELECT value FROM config WHERE key='codeKey'"))?.value
+    requireThat(codeKey?.length >= 32, 'unavailable', 503)
+    return codeKey
+  }
+
+  // Retry only a transaction that Postgres has explicitly aborted. Never repeat a write
+  // after an unknown network outcome. Member, revision, operation and notice commit together.
+  async function transaction(action) {
+    const secret = await ready()
+    for (let attempt = 0; ; attempt++) {
+      const client = await pool.connect()
+      let discard = false
       try {
-        const result = action()
-        requireThat(!(result instanceof Promise), 'transaction', 500)
-        db.exec('COMMIT')
+        await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE')
+        const result = await action({ ...queries(client), codeKey: secret })
+        await client.query('COMMIT')
         return result
       } catch (error) {
-        db.exec('ROLLBACK')
-        throw error
+        try { await client.query('ROLLBACK') } catch { discard = true }
+        if (attempt >= 3 || !['40001', '40P01'].includes(error.code)) throw error
+      } finally {
+        client.release(discard)
       }
-    },
-    prune(now) {
-      run('DELETE FROM sessions WHERE expires <= ?', now)
-      run('DELETE FROM invitations WHERE at <= ?', now - day)
-      run('DELETE FROM reports WHERE at <= ?', now - 30 * day)
-      run('DELETE FROM notices WHERE at < ?', now - 7 * day)
-      run('DELETE FROM operations WHERE at < ?', now - 7 * day)
-      run('DELETE FROM receipts WHERE seen < ?', now - 7 * day)
-    },
-    close: () => db.close()
+      await wait((2 ** attempt) * 8 + Math.floor(Math.random() * 12))
+    }
   }
+
+  // Never put an account name, session or network address in a rate-limit row.
+  async function limit(principal, kind, now) {
+    const secret = await ready()
+    const buckets = ['all']
+    if (kind) {
+      const key = createHmac('sha256', secret).update('limit/' + principal).digest('hex')
+      buckets.push(kind + 'Total', kind + '/' + key)
+    }
+    const rows = await all(`INSERT INTO rate_limits (bucket, hits, expires)
+      SELECT bucket, 1, $2::bigint FROM unnest($1::text[]) AS bucket
+      ON CONFLICT (bucket) DO UPDATE SET
+        hits = CASE WHEN rate_limits.expires <= $3 THEN 1 ELSE rate_limits.hits + 1 END,
+        expires = CASE WHEN rate_limits.expires <= $3 THEN excluded.expires ELSE rate_limits.expires END
+      RETURNING bucket, hits`, buckets, now + minute, now)
+    const maximum = { all: 960, authTotal: 60, auth: 15, writeTotal: 300, write: 75 }
+    for (const row of rows) requireThat(row.hits <= maximum[row.bucket.split('/')[0]], 'slow', 429)
+  }
+
+  return { run, one, all, pool, ready, transaction, limit, close: () => pool.end() }
+}
+
+export async function prune(tx, now) {
+  const due = await tx.one("UPDATE maintenance SET due=$1 WHERE task='prune' AND due <= $2 RETURNING task",
+    now + 15 * minute, now)
+  if (!due) return false
+  await tx.run('DELETE FROM sessions WHERE expires <= $1', now)
+  await tx.run('DELETE FROM challenges WHERE expires <= $1', now)
+  await tx.run('DELETE FROM rate_limits WHERE expires <= $1', now)
+  await tx.run('DELETE FROM invitations WHERE at <= $1', now - day)
+  await tx.run('DELETE FROM reports WHERE at <= $1', now - 30 * day)
+  await tx.run('DELETE FROM notices WHERE at < $1', now - 7 * day)
+  await tx.run('DELETE FROM operations WHERE at < $1', now - 7 * day)
+  await tx.run('DELETE FROM receipts WHERE seen < $1', now - 7 * day)
+  return true
 }

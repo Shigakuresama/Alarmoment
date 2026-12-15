@@ -1,7 +1,5 @@
 package app.bridgealarm
 
-import android.app.TimePickerDialog
-import android.text.format.DateFormat
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -13,11 +11,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.*
@@ -53,16 +49,15 @@ fun LazyListScope.home(
     device: DeviceStatus,
     edit: (Alarm?) -> Unit,
     calendar: () -> Unit,
-    practice: () -> Unit,
     browse: (String) -> Unit,
+    practice: () -> Unit,
     rehearse: (String) -> Unit,
     showRepeats: Boolean,
     toggleRepeats: () -> Unit,
 ) {
-    val future = view.alarms.comingUp()
-    val summary = future.nextPerSeries()
-    val displayed = if (showRepeats) future else summary
-    val next = future.firstOrNull()
+    val schedule = homeSchedule(view.alarms)
+    val displayed = if (showRepeats) schedule.later else schedule.summary
+    val next = schedule.next
     val names =
         view.choices.associate {
             it.id to (view.category(it.id)?.name?.plus(" · ").orEmpty() + it.name)
@@ -72,17 +67,7 @@ fun LazyListScope.home(
         view.alarms.filter {
             it.state == State.SKIP && it.custom && it.start > System.currentTimeMillis()
         }
-    item {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(Modifier.weight(1f)) { Heading("Bridge Alarm") }
-            FilledTonalIconButton(onClick = { edit(null) }, modifier = Modifier.size(50.dp)) {
-                Icon(Icons.Outlined.Add, tr("Add alarm", "Añadir alarma"))
-            }
-        }
-    }
+    item(key = "brand") { BrandHeader { edit(null) } }
     // Never tell a returning user their alarms disappeared while Room is opening.
     if (!view.ready) {
         item {
@@ -92,7 +77,7 @@ fun LazyListScope.home(
                         tr("Checking your alarms…", "Consultando tus alarmas…")
                     else view.error,
                     style = type.titleMedium,
-                    color = Mint,
+                    color = Lavender,
                     modifier = Modifier.padding(23.dp),
                 )
                 if (view.error.isNotEmpty())
@@ -107,33 +92,73 @@ fun LazyListScope.home(
         }
         return
     }
-    item {
-        if (wide)
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Box(Modifier.weight(1f)) { Hero(a, next, nextSource, edit, rehearse) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Requirements(a, device)
-                    VolumeWarning(a, device)
-                    SyncCard(a, view, device, calendar, browse)
-                    Action(tr("Try a challenge", "Probar reto"), Icons.Outlined.Extension, practice)
+    if (schedule.attention.isNotEmpty())
+        item(key = "needs-action") {
+            var details by rememberSaveable { mutableStateOf(false) }
+            Attention(a, schedule.attention, device) { details = true }
+            if (details) PendingAlarms(a, schedule.attention, names, edit) { details = false }
+        }
+    val fresh =
+        view.sources.isEmpty() && schedule.empty && view.alarms.none { it.state == State.PAUSED }
+    val test = view.alarms.firstOrNull { it.soundTest }
+    val openSource: (() -> Unit)? =
+        if (
+            next != null &&
+                !next.shared &&
+                !next.manual &&
+                device.calendar &&
+                view.calendarReady &&
+                nextSource != null &&
+                view.sources.any { it.id == next.source }
+        )
+            ({ browse(next.source) })
+        else null
+    val checkSync =
+        view.sources.isNotEmpty() &&
+            (!device.calendar || view.error.isNotBlank() || view.automaticSync == false)
+    val hasTools = fresh || test != null || checkSync
+    val tools: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (fresh && test == null) {
+                FirstAlarm({ edit(null) }, calendar)
+                TextButton(practice, Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.Extension, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Practice silently", "Practicar en silencio"))
                 }
             }
-        else Hero(a, next, nextSource, edit, rehearse)
-    }
-    if (!wide) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Requirements(a, device)
-                VolumeWarning(a, device)
-                SyncCard(a, view, device, calendar, browse)
-            }
+            if (test != null) SoundTest(a, view, device)
+            if (checkSync)
+                Panel(Modifier.clickable(onClick = calendar)) {
+                    Info(
+                        Icons.Outlined.SyncProblem,
+                        tr("Check calendar sync", "Revisar sincronización"),
+                        view.error.ifBlank {
+                            tr(
+                                "Calendar changes may be missing. Open Calendars to check.",
+                                "Quizá falten cambios. Abre Calendarios para revisarlo.",
+                            )
+                        },
+                    ) {
+                        Icon(Icons.Outlined.ChevronRight, null)
+                    }
+                }
         }
     }
-    if (future.isNotEmpty() || view.sources.isNotEmpty()) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Section(tr("Coming up", "Próximas")) }
-                if (future.isNotEmpty())
+    item(key = "hero") {
+        if (wide && hasTools)
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Box(Modifier.weight(1f)) { Hero(a, next, nextSource, openSource, edit, rehearse) }
+                Box(Modifier.weight(1f)) { tools() }
+            }
+        else Hero(a, next, nextSource, openSource, edit, rehearse, wide)
+    }
+    if (!wide && hasTools) item(key = "home-tools") { tools() }
+    if (schedule.later.isNotEmpty() || (schedule.empty && view.sources.isNotEmpty())) {
+        if (displayed.isNotEmpty())
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Section(tr("Coming up", "Próximas")) }
                     Text(
                         displayed.size.toString(),
                         style = type.titleMedium,
@@ -144,9 +169,9 @@ fun LazyListScope.home(
                                     tr("${displayed.size} upcoming", "${displayed.size} próximas")
                             },
                     )
+                }
             }
-        }
-        if (future.isEmpty())
+        if (schedule.empty)
             item {
                 Panel {
                     Hint(
@@ -160,14 +185,14 @@ fun LazyListScope.home(
                     }
                 }
             }
-        if (future.size > summary.size)
+        if (schedule.hiddenDates > 0)
             item(key = "series-overview") {
                 TextButton(onClick = toggleRepeats) {
                     Text(
                         if (showRepeats) tr("Show next date only", "Ver solo la próxima fecha")
                         else tr("Show all repeat dates", "Ver todas las repeticiones"),
                     )
-                    if (!showRepeats) Text("  +${future.size - summary.size}")
+                    if (!showRepeats) Text("  +${schedule.hiddenDates}")
                     Icon(
                         if (showRepeats) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                         null,
@@ -187,23 +212,6 @@ fun LazyListScope.home(
         item { Section(tr("Paused", "En pausa")) }
         items(paused, key = { it.id }) { AlarmRow(a, it, names[it.source], edit) }
     }
-    if (next == null && !wide)
-        item {
-            Panel {
-                Info(
-                    Icons.Outlined.WbSunny,
-                    tr("Try before bedtime", "Prueba antes de dormir"),
-                    tr(
-                        "Preview the sound and solve a challenge.",
-                        "Prueba el sonido y resuelve un reto.",
-                    ),
-                    true,
-                )
-                OutlinedButton(practice, Modifier.fillMaxWidth()) {
-                    Text(tr("Explore challenges", "Explorar retos"))
-                }
-            }
-        }
     val history =
         view.alarms.filter { it.state in listOf(State.MISSED, State.DONE) }.takeLast(5).reversed()
     if (history.isNotEmpty())
@@ -218,226 +226,7 @@ fun LazyListScope.home(
         }
 }
 
-@Composable
-private fun Hero(
-    a: MainActivity,
-    next: Alarm?,
-    source: String?,
-    edit: (Alarm?) -> Unit,
-    rehearse: (String) -> Unit,
-) {
-    var expand by rememberSaveable(next?.id) { mutableStateOf(false) }
-    Column(
-        Modifier.clip(Shell)
-            .background(Ink)
-            .clickable { if (next == null) edit(null) else expand = !expand }
-            .semantics {
-                if (next != null)
-                    stateDescription =
-                        if (expand) tr("Expanded", "Abierta") else tr("Collapsed", "Cerrada")
-            },
-    ) {
-        Column(Modifier.fillMaxWidth().padding(start = 23.dp, end = 20.dp, top = 22.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Outlined.Alarm, null, tint = Mint, modifier = Modifier.size(19.dp))
-                Text(
-                    if (next != null && next.state == State.ARMED)
-                        tr("NEXT ALARM", "PRÓXIMA ALARMA") +
-                            "   ·   " +
-                            remainingText(next.fire, a.wallTime)
-                    else tr("NEXT ALARM", "PRÓXIMA ALARMA"),
-                    Modifier.weight(1f),
-                    color = Mint,
-                    style = type.labelLarge,
-                    letterSpacing = 0.6.sp,
-                )
-                Icon(
-                    if (next == null) Icons.Outlined.Add
-                    else if (expand) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    tr("Alarm options", "Opciones"),
-                    tint = Mint,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            if (next == null) {
-                Text(
-                    tr("No alarms yet", "Sin alarmas"),
-                    style = type.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-                Text(tr("Tap to create one", "Toca para crear una"), color = Mint)
-            } else {
-                val t = a.time(next.fire)
-                AlarmTime(
-                    t,
-                    if (t.length > 6) 49 else 60,
-                    align = androidx.compose.ui.text.style.TextAlign.Start,
-                    color = Color.White,
-                )
-                Text(
-                    day(next.fire) + "  ·  " + next.title,
-                    style = type.titleMedium,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    next.statusText() +
-                        next.startSuffix() +
-                        "  ·  " +
-                        next.challengeLabel() +
-                        source?.let { "  ·  " + it }.orEmpty(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = if (next.state == State.ARMED) Mint else Peach,
-                    style = type.labelLarge,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        }
-        Landscape(Modifier.fillMaxWidth())
-        AnimatedVisibility(expand && next != null) {
-            if (next != null)
-                Panel {
-                    Text(next.title, style = type.titleMedium)
-                    if (!next.manual && next.lead > 0 && next.snoozes == 0)
-                        Hint(next.leadSummary(a))
-                    Options(a, next, edit, rehearse)
-                }
-        }
-    }
-}
-
-@Composable
-private fun SyncCard(
-    a: MainActivity,
-    v: ViewData,
-    device: DeviceStatus,
-    calendar: () -> Unit,
-    browse: (String) -> Unit,
-) {
-    val connected = v.sources.isNotEmpty()
-    val name = v.choices.firstOrNull { c -> v.sources.any { it.id == c.id } }?.name
-    val showButton = !connected && device.calendar
-    val single = v.sources.singleOrNull()
-    val selected = v.choices.find { it.id == single?.id }
-    Panel(if (showButton) Modifier else Modifier.clickable(onClick = calendar)) {
-        Info(
-            if (v.error.isEmpty()) Icons.Outlined.DateRange else Icons.Outlined.WarningAmber,
-            if (v.sources.size > 1)
-                v.sources.size.toString() + tr(" calendars connected", " calendarios conectados")
-            else name ?: "Google Calendar",
-            v.error.ifEmpty {
-                if (!connected)
-                    tr(
-                        "Turn calendar events into alarms",
-                        "Crea alarmas para tus citas",
-                    )
-                else if (v.automaticSync == false)
-                    tr(
-                        "Phone auto-sync is off. Review sync.",
-                        "Sincronización automática desactivada. Revisar.",
-                    )
-                else if (v.checked == 0L) tr("Waiting for events", "Esperando eventos")
-                else tr("Phone checked at ", "Revisión local a las ") + a.time(v.checked)
-            },
-            v.error.isNotEmpty(),
-        ) {
-            if (connected && device.calendar) RefreshButton(a)
-            else if (!showButton) Icon(Icons.Outlined.ChevronRight, null)
-        }
-        if (device.background.warnOnHome(connected)) BatteryLink(a, device.background)
-        if (connected && device.calendar && selected != null && single != null) {
-            OutlinedButton({ browse(single.id) }, Modifier.fillMaxWidth()) {
-                Text(
-                    tr("View events", "Ver eventos") +
-                        " · " +
-                        (v.reports[single.id]?.upcoming?.size?.toString() ?: "—"),
-                )
-            }
-        }
-        if (v.sources.size > 1 && device.calendar) {
-            var list by rememberSaveable { mutableStateOf(false) }
-            val links =
-                v.choices.filter { calendarChoice -> v.sources.any { it.id == calendarChoice.id } }
-            val complete = links.size == v.sources.size && links.all { it.id in v.reports }
-            val count = if (complete) " · " + v.reports.values.sumOf { it.upcoming.size } else ""
-            OutlinedButton({ list = !list }, Modifier.fillMaxWidth()) {
-                Text(tr("View events", "Ver eventos") + count)
-                Spacer(Modifier.width(6.dp))
-                Icon(if (list) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
-            }
-            AnimatedVisibility(list) {
-                Column {
-                    for (link in links) {
-                        TextButton({ browse(link.id) }, Modifier.fillMaxWidth()) {
-                            Column(Modifier.weight(1f)) {
-                                Text(link.name, style = type.titleSmall)
-                                if (links.count { it.name == link.name } > 1) Hint(link.account)
-                                Hint(v.calendarCount(link.id))
-                            }
-                            Icon(Icons.Outlined.ChevronRight, tr("Open", "Abrir"))
-                        }
-                    }
-                    if (links.size != v.sources.size)
-                        TextButton(calendar) {
-                            Text(
-                                tr(
-                                    "Review unavailable calendars",
-                                    "Revisar calendarios no disponibles",
-                                ),
-                            )
-                        }
-                }
-            }
-        }
-        if (showButton) Action(tr("Choose a calendar", "Elegir calendario"), action = calendar)
-    }
-}
-
-@Composable
-private fun RefreshButton(a: MainActivity) {
-    val engine = a.engine()
-    val checking by engine.checking.collectAsStateWithLifecycle()
-    var requested by remember { mutableStateOf(false) }
-    val message =
-        tr(
-            "Phone checked. Google Calendar may still be syncing.",
-            "Teléfono revisado. Google Calendar puede seguir sincronizando.",
-        )
-    val label = tr("Check for changes", "Buscar cambios")
-    val tick = engine.inspections.collectAsStateWithLifecycle()
-    LaunchedEffect(tick.value) {
-        if (requested) {
-            requested = false
-            val error = engine.data.value.error
-            android.widget.Toast.makeText(
-                    a,
-                    error.ifEmpty { message },
-                    android.widget.Toast.LENGTH_SHORT,
-                )
-                .show()
-        }
-    }
-    FilledTonalIconButton(
-        onClick = {
-            requested = true
-            engine.inspect()
-        },
-        enabled = !checking,
-        modifier = Modifier.size(48.dp),
-    ) {
-        if (checking) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        else Icon(Icons.Outlined.Refresh, label)
-    }
-}
-
-private fun Alarm.challengeLabel() =
+internal fun Alarm.challengeLabel() =
     if (friend) tr("Friend code", "Código de amigo") else challenge().label()
 
 fun Alarm.leadSummary(a: android.content.Context): String {
@@ -496,7 +285,7 @@ private fun AlarmRow(
 }
 
 @Composable
-private fun Options(
+internal fun Options(
     a: MainActivity,
     alarm: Alarm,
     edit: (Alarm?) -> Unit,
@@ -510,6 +299,10 @@ private fun Options(
         HorizontalDivider()
         if (!alarm.manual && alarm.armed >= alarm.detected && alarm.state == State.ARMED) {
             Hint(tr("Detected on phone · ", "Detectada en el teléfono · ") + a.time(alarm.detected))
+        }
+        if (alarm.soundTest) {
+            OutlinedButton({ e.cancelSoundTest() }) { Text(tr("Cancel test", "Cancelar prueba")) }
+            return@Column
         }
         if (alarm.friend) {
             Hint(
@@ -528,39 +321,7 @@ private fun Options(
                 Text(tr("Why this time?", "¿Por qué a esta hora?"))
             }
             AnimatedVisibility(why) {
-                val at = a.stamp(alarm.fire)
-                val event = a.stamp(alarm.start)
-                val whyText =
-                    when {
-                        alarm.snoozes > 0 ->
-                            tr(
-                                "Snoozed on this phone. The next ring is at $at.",
-                                "Pospuesta en este teléfono. Sonará a las $at.",
-                            )
-                        alarm.manual ->
-                            alarm.pattern().label() + " · $at · " + ZoneId.systemDefault().id
-                        alarm.shared && alarm.lead == 0 ->
-                            tr(
-                                "Your group chose $at in your time zone.",
-                                "Tu grupo eligió $at en tu zona horaria.",
-                            )
-                        alarm.atStartInsteadOfLead ->
-                            tr(
-                                "The ${alarm.lead}-minute reminder had already passed when this phone checked. Ringing at the event start, $event.",
-                                "El aviso de ${alarm.lead} minutos ya había pasado. Sonará al comenzar la cita, $event.",
-                            )
-                        alarm.lead > 0 ->
-                            tr(
-                                "Event at $event. Ring ${alarm.lead} min earlier, at $at.",
-                                "Cita a las $event. Sonará ${alarm.lead} minutos antes, a las $at.",
-                            )
-                        else ->
-                            tr(
-                                "This calendar rings at the event start, $event.",
-                                "Este calendario suena al comenzar la cita, $event.",
-                            )
-                    }
-                Hint(whyText)
+                TimeReason(a, alarm)
             }
         }
         if (rehearse != null && alarm.active) {
@@ -613,13 +374,7 @@ private fun Options(
             return@Column
         }
         if (alarm.manual) {
-            Hint(
-                if (alarm.pattern() == Pattern.CUSTOM)
-                    DayOfWeek.entries
-                        .filter { alarm.days and it.bit() != 0 }
-                        .joinToString(" · ") { it.shortName() }
-                else alarm.pattern().label(),
-            )
+            Hint(alarm.repeatLabel())
             OutlinedButton(
                 { e.enabled(alarm.id, alarm.state == State.PAUSED) },
                 Modifier.fillMaxWidth(),
@@ -666,121 +421,88 @@ private fun Options(
 }
 
 @Composable
-fun ManualDialog(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
-    val access by a.engine().access.collectAsStateWithLifecycle()
-    var title by rememberSaveable { mutableStateOf(alarm?.title.orEmpty()) }
-    var clock by rememberSaveable { mutableStateOf(alarm?.clock ?: "07:00") }
-    var repeat by rememberSaveable { mutableStateOf(alarm?.pattern() ?: Pattern.ONCE) }
-    var custom by rememberSaveable { mutableIntStateOf(alarm?.days ?: 0) }
-    val days = if (repeat == Pattern.CUSTOM) custom else repeat.days
-    var task by rememberSaveable { mutableStateOf(alarm?.task ?: a.engine().defaultTask) }
-    var sound by rememberSaveable { mutableStateOf(alarm?.sound.orEmpty()) }
-    var mode by rememberSaveable { mutableStateOf(alarm?.phraseMode ?: ManualPhrase.SMART) }
-    var fixed by rememberSaveable { mutableStateOf(alarm?.phrase ?: a.engine().phrase) }
-    var trying by rememberSaveable { mutableStateOf<String?>(null) }
-    val usesPhrase = task == Task.PHRASE || task == Task.RANDOM
-    val spanish = BridgeLanguage.spanish
-    val answer by
-        key(title, mode, fixed, spanish, usesPhrase) {
-            produceState<String?>(null) {
-                value =
-                    if (!usesPhrase) alarm?.phrase ?: a.engine().phrase
-                    else
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                            mode.resolve(title, fixed, alarm, a.engine().smart, spanish)
-                        }
+internal fun TimeReason(a: MainActivity, alarm: Alarm) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val at = a.stamp(alarm.fire)
+        val event = a.time(alarm.start)
+        val whyText =
+            when {
+                alarm.snoozes > 0 ->
+                    tr(
+                        "Snoozed on this phone. Next alarm · $at",
+                        "Pospuesta en este teléfono. Próxima alarma · $at",
+                    )
+                alarm.manual -> alarm.pattern().label() + " · $at · " + ZoneId.systemDefault().id
+                alarm.shared && alarm.lead == 0 ->
+                    tr(
+                        "Group time in your time zone · $at",
+                        "Hora del grupo en tu zona horaria · $at",
+                    )
+                alarm.atStartInsteadOfLead ->
+                    tr(
+                        "The ${alarm.lead}-minute reminder had already passed when this phone checked. Ringing at the event start, $event.",
+                        "El aviso de ${alarm.lead} minutos ya había pasado. Sonará al comenzar la cita, $event.",
+                    )
+                alarm.lead > 0 ->
+                    tr(
+                        "The event starts at $event. Your rule sets the alarm ${alarm.lead} min earlier.",
+                        "Tu regla programa la alarma ${alarm.lead} min antes de la cita de las $event.",
+                    )
+                else ->
+                    tr(
+                        "This calendar rings at the event start, $event.",
+                        "Este calendario suena al comenzar la cita, $event.",
+                    )
+            }
+        Hint(whyText)
+        if (!alarm.manual && !alarm.shared && alarm.state == State.ARMED) {
+            val view by a.engine().data.collectAsStateWithLifecycle()
+            CalendarReceipt(a, alarm, view)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PendingAlarms(
+    a: MainActivity,
+    alarms: List<Alarm>,
+    names: Map<String, String>,
+    edit: (Alarm?) -> Unit,
+    close: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.background,
+        dragHandle = null,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                tr("Pending alarms", "Alarmas pendientes"),
+                Modifier.weight(1f),
+                style = type.titleLarge,
+            )
+            IconButton(close) { Icon(Icons.Outlined.Close, tr("Close", "Cerrar")) }
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(alarms, key = { it.id }) { row ->
+                AlarmRow(
+                    a,
+                    row,
+                    names[row.source],
+                    edit = { alarm ->
+                        close()
+                        edit(alarm)
+                    },
+                )
             }
         }
-    trying?.let { text -> ChallengePreview(a, text) { trying = null } }
-    AlertDialog(
-        modifier = Modifier.safeDrawingPadding().imePadding(),
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
-        onDismissRequest = close,
-        title = { Text(tr("Manual alarm", "Alarma manual")) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Action(
-                    a.time(nextDayTime(clock, System.currentTimeMillis())),
-                    Icons.Outlined.Schedule,
-                ) {
-                    val t = LocalTime.parse(clock)
-                    TimePickerDialog(
-                            a,
-                            { _, h, m -> clock = LocalTime.of(h, m).toString() },
-                            t.hour,
-                            t.minute,
-                            DateFormat.is24HourFormat(a),
-                        )
-                        .show()
-                }
-                OutlinedTextField(
-                    title,
-                    { title = it.take(70) },
-                    Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(tr("Label", "Nombre")) },
-                )
-                Text(tr("Repeat", "Repetir"), fontWeight = FontWeight.Medium)
-                Choices(Pattern.entries, repeat, { it.label() }) { repeat = it }
-                AnimatedVisibility(repeat == Pattern.CUSTOM) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        DayOfWeek.entries.forEach { day ->
-                            OptionChip(
-                                custom and day.bit() != 0,
-                                day.shortName(),
-                                Modifier.widthIn(min = 83.dp),
-                            ) {
-                                custom = custom xor day.bit()
-                            }
-                        }
-                    }
-                }
-                Text(tr("Challenge", "Reto"), fontWeight = FontWeight.Medium)
-                Choices(availableTasks(access), task, { it.label() }) { task = it }
-                AnimatedVisibility(usesPhrase) {
-                    ManualPhraseEditor(
-                        mode,
-                        fixed,
-                        answer,
-                        { mode = it },
-                        { fixed = it },
-                        { trying = it },
-                    )
-                }
-                SoundChoice(a, sound) { sound = it }
-            }
-        },
-        confirmButton = {
-            Button(
-                {
-                    val resolved = answer ?: return@Button
-                    a.engine()
-                        .manual(
-                            title,
-                            clock,
-                            days,
-                            task,
-                            alarm?.id,
-                            sound,
-                            if (usesPhrase) mode else alarm?.phraseMode ?: ManualPhrase.FIXED,
-                            resolved,
-                        )
-                    close()
-                },
-                enabled = (repeat != Pattern.CUSTOM || days != 0) && answer != null,
-            ) {
-                Text(
-                    if (alarm?.state == State.PAUSED) tr("Save & enable", "Guardar y activar")
-                    else tr("Save", "Guardar"),
-                )
-            }
-        },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
-    )
+    }
 }

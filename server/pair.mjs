@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { allowedBits, day, dates, handle, label, manualRule, minute, requireThat, timeZone } from './clock.mjs'
+import { Temporal } from '@js-temporal/polyfill'
+import { alertOrder, allowedBits, day, dates, handle, label, manualRule, minute, requireThat, timeZone } from './clock.mjs'
 import { publicCheck, changeCheck } from './checks.mjs'
 import { editFeed, publishFeed } from './feeds.mjs'
 
@@ -17,7 +18,7 @@ function occurrences(pair, now) {
     if (e.at < now - 120 * minute) continue
     result.push({ id: feed.id + '/' + e.key, feed: feed.id, at: e.at, lead: feed.lead, revision: e.revision })
   }
-  return result.sort((a,b) => a.at - b.at)
+  return result.sort(alertOrder(now))
 }
 
 function compact(pair, now) {
@@ -32,44 +33,81 @@ function compact(pair, now) {
   return pair
 }
 
-export function pairs(store) {
-  const memberRows = actor => store.all('SELECT * FROM pairs WHERE owner=? OR guest=? ORDER BY rowid DESC', actor, actor)
-  const muted = actor => Boolean(store.one('SELECT muted FROM preferences WHERE name=?', actor)?.muted)
-  const readZone = name => store.one('SELECT zone FROM preferences WHERE name=?', name)?.zone
+// A serverless request must not load every group's schedule. Index the next time a
+// stored record can expire. A recurring alarm with no old data needs no housekeeping.
+function nextCleanup(pair) {
+  let due = pair.joined ? Infinity : pair.invited + 7 * day
+  for (const entry of pair.history ?? []) due = Math.min(due, entry.at + 7 * day)
+  for (const item of pair.checks) {
+    due = Math.min(due, Math.min(item.at, item.finished ?? Infinity) + 7 * day)
+  }
+  for (const alarm of pair.alarms) {
+    if (!alarm.days) due = Math.min(due, alarm.at + 120 * minute + 1)
+    for (const skipped of alarm.skipped ?? []) {
+      const expires = Temporal.PlainDate.from(skipped).add({ days: 3 })
+      due = Math.min(due, expires.toZonedDateTime(alarm.zone).epochMilliseconds)
+    }
+  }
+  for (const feed of pair.feeds) for (const entry of feed.entries) {
+    due = Math.min(due, entry.at + 120 * minute + 1)
+  }
+  return Number.isFinite(due) ? due : null
+}
 
-  function expire(actor, now) {
-    for (const row of memberRows(actor)) {
+const cleanupBatch = 64
+
+export function pairs(store) {
+  const memberRows = actor => store.all('SELECT * FROM pairs WHERE owner=$1 OR guest=$2 ORDER BY position_id DESC', actor, actor)
+  const muted = async actor => Boolean((await store.one('SELECT muted FROM preferences WHERE name=$1', actor))?.muted)
+  const readZone = async name => (await store.one('SELECT zone FROM preferences WHERE name=$1', name))?.zone
+
+  async function expire(actor, now) {
+    for (const row of await memberRows(actor)) {
       const pair = decode(row)
-      if (!pair.joined && pair.invited + 7 * day <= now) remove(pair, pair.owner, now, 'expired')
+      if (!pair.joined && pair.invited + 7 * day <= now) await remove(pair, pair.owner, now, 'expired')
     }
   }
 
   // A departed phone may never sync again. Remove expired content even when
   // the next visitor is an unrelated account. No schedule revision changes.
-  function prune(now) {
-    for (const row of store.all('SELECT * FROM pairs')) {
+  async function prune(now) {
+    const rows = await store.all(`SELECT * FROM pairs WHERE cleanup_at <= $1
+      ORDER BY cleanup_at,position_id LIMIT $2 FOR UPDATE SKIP LOCKED`, now, cleanupBatch)
+    const expired = []
+    const changes = []
+    for (const row of rows) {
       const pair = decode(row)
-      if (!pair.joined && pair.invited + 7 * day <= now) {
-        remove(pair, pair.owner, now, 'expired')
-      } else {
-        const before = JSON.stringify(pair)
+      if (!pair.joined && pair.invited + 7 * day <= now) expired.push(pair.id)
+      else {
         compact(pair, now)
-        if (before !== JSON.stringify(pair)) write(pair)
+        const { id, owner, guest, rev, ...body } = pair
+        changes.push({ id, body: JSON.stringify(body), due: nextCleanup(pair) })
       }
     }
+    if (expired.length) {
+      await store.run('DELETE FROM notices WHERE gid = ANY($1::text[])', expired)
+      await store.run(`WITH removed AS (DELETE FROM pairs WHERE id = ANY($1::text[]) RETURNING id,owner)
+        INSERT INTO notices(name,kind,gid,at) SELECT owner,'expired',id,$2 FROM removed`, expired, now)
+    }
+    if (changes.length) {
+      await store.run(`UPDATE pairs AS p SET body=c.body, cleanup_at=c.due
+        FROM jsonb_to_recordset($1::jsonb) AS c(id text, body text, due bigint) WHERE p.id=c.id`,
+        JSON.stringify(changes))
+    }
+    return rows.length === cleanupBatch
   }
 
-  function zone(actor, name, now) {
+  async function zone(actor, name, now) {
     // No location permission or device identifier. Only accepted partners see the time zone.
     const zone = timeZone(name, now)
-    if (readZone(actor) === zone) return
-    store.run(`INSERT INTO preferences(name,zone) VALUES(?,?)
+    if ((await readZone(actor)) === zone) return
+    await store.run(`INSERT INTO preferences(name,zone) VALUES($1,$2)
       ON CONFLICT(name) DO UPDATE SET zone=excluded.zone`, actor, zone)
-    for (const row of memberRows(actor)) {
+    for (const row of await memberRows(actor)) {
       const pair = decode(row)
       if (!pair.joined) continue
       pair.rev++
-      write(pair)
+      await write(pair)
     }
   }
 
@@ -77,61 +115,61 @@ export function pairs(store) {
     pair.history = [...(pair.history ?? []), { by, kind, at }].slice(-12)
   }
 
-  function get(actor, id, now) {
+  async function get(actor, id, now) {
     requireThat(typeof id === 'string')
-    const row = store.one('SELECT * FROM pairs WHERE id=? AND (owner=? OR guest=?)', id, actor, actor)
+    const row = await store.one('SELECT * FROM pairs WHERE id=$1 AND (owner=$2 OR guest=$3)', id, actor, actor)
     requireThat(row, 'missing', 404)
     return compact(decode(row), now)
   }
 
-  function write(pair) {
+  async function write(pair) {
     const { id, owner, guest, rev, ...body } = pair
-    store.run(`INSERT INTO pairs VALUES(?,?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET rev=excluded.rev, body=excluded.body`,
-      id, owner, guest, rev, JSON.stringify(body))
+    await store.run(`INSERT INTO pairs(id,owner,guest,rev,body,cleanup_at) VALUES($1,$2,$3,$4,$5,$6)
+      ON CONFLICT(id) DO UPDATE SET rev=excluded.rev, body=excluded.body, cleanup_at=excluded.cleanup_at`,
+      id, owner, guest, rev, JSON.stringify(body), nextCleanup(pair))
   }
 
-  function notify(recipient, kind, gid, now) {
-    store.run('INSERT INTO notices(name,kind,gid,at) VALUES(?,?,?,?)', recipient, kind, gid, now)
+  async function notify(recipient, kind, gid, now) {
+    await store.run('INSERT INTO notices(name,kind,gid,at) VALUES($1,$2,$3,$4)', recipient, kind, gid, now)
   }
 
-  function remove(pair, who, now, kind = 'ended') {
-    store.run('DELETE FROM pairs WHERE id=?', pair.id)
-    store.run('DELETE FROM notices WHERE gid=?', pair.id)
-    notify(who, kind, pair.id, now)
+  async function remove(pair, who, now, kind = 'ended') {
+    await store.run('DELETE FROM pairs WHERE id=$1', pair.id)
+    await store.run('DELETE FROM notices WHERE gid=$1', pair.id)
+    await notify(who, kind, pair.id, now)
   }
 
-  function invite(actor, input, now) {
+  async function invite(actor, input, now) {
     const guest = handle(input.guest)
     requireThat(actor !== guest, 'self')
-    requireThat(store.one('SELECT 1 FROM accounts WHERE name=?', guest) &&
-      !store.one('SELECT 1 FROM blocks WHERE (name=? AND other=?) OR (name=? AND other=?)',
+    requireThat(await store.one('SELECT 1 FROM accounts WHERE name=$1 AND restricted_since IS NULL', guest) &&
+      !await store.one('SELECT 1 FROM blocks WHERE (name=$1 AND other=$2) OR (name=$3 AND other=$4)',
         actor, guest, guest, actor), 'no_match', 404)
-    requireThat(!muted(guest), 'no_match', 404)
-    expire(guest, now)
-    const requests = store.one('SELECT count(*) n FROM invitations WHERE name=? AND other=? AND at>?', actor, guest, now - day)
+    requireThat(!(await muted(guest)), 'no_match', 404)
+    await expire(guest, now)
+    const requests = await store.one('SELECT count(*) n FROM invitations WHERE name=$1 AND other=$2 AND at>$3', actor, guest, now - day)
     requireThat(requests.n < 5, 'slow', 429)
-    const mine = memberRows(actor)
-    requireThat(mine.length < 10 && memberRows(guest).length < 10, 'limit')
+    const mine = await memberRows(actor)
+    requireThat(mine.length < 10 && (await memberRows(guest)).length < 10, 'limit')
     const name = label(input.name, 32)
     requireThat(!mine.some(r => r.owner === actor && r.guest === guest && decode(r).name === name), 'duplicate', 409)
     const id = randomUUID()
-    write({ id, name, owner: actor, guest, rev: 1, grants: allowedBits(input.grants), joined: false,
+    await write({ id, name, owner: actor, guest, rev: 1, grants: allowedBits(input.grants), joined: false,
       invited: now, alarms: [], feeds: [], checks: [] })
-    store.run('INSERT INTO invitations VALUES(?,?,?,?)', id, actor, guest, now)
-    notify(guest, 'invitation', id, now)
+    await store.run('INSERT INTO invitations VALUES($1,$2,$3,$4)', id, actor, guest, now)
+    await notify(guest, 'invitation', id, now)
   }
 
-  function change(actor, input, now) {
+  async function change(actor, input, now) {
     requireThat(input.confirm === true, 'confirm')
     if (input.action === 'invitations') {
       requireThat(typeof input.muted === 'boolean')
-      store.run(`INSERT INTO preferences(name,muted) VALUES(?,?)
+      await store.run(`INSERT INTO preferences(name,muted) VALUES($1,$2)
         ON CONFLICT(name) DO UPDATE SET muted=excluded.muted`, actor, Number(input.muted))
       return
     }
     if (input.action === 'invite') return invite(actor, input, now)
-    const pair = get(actor, input.group, now)
+    const pair = await get(actor, input.group, now)
     const owner = actor === pair.owner
     const other = owner ? pair.guest : pair.owner
     // A confirmed opt-out follows the immutable pair ID through schedule changes.
@@ -153,11 +191,13 @@ export function pairs(store) {
       case 'block':
         if (input.report !== undefined) {
           requireThat(['abuse','spam','safety'].includes(input.report))
-          store.run('INSERT OR REPLACE INTO reports VALUES(?,?,?,?)', actor, other, input.report, now)
+          await store.run(`INSERT INTO reports(name,other,reason,at) VALUES($1,$2,$3,$4)
+            ON CONFLICT(name,other) DO UPDATE SET reason=excluded.reason, at=excluded.at,
+              case_id=excluded.case_id, decision=NULL, reviewed=NULL`, actor, other, input.report, now)
         }
-        store.run('INSERT OR IGNORE INTO blocks VALUES(?,?)', actor, other)
-        for (const row of memberRows(actor))
-          if (row.owner === other || row.guest === other) remove(row, other, now)
+        await store.run('INSERT INTO blocks VALUES($1,$2) ON CONFLICT DO NOTHING', actor, other)
+        for (const row of await memberRows(actor))
+          if (row.owner === other || row.guest === other) await remove(row, other, now)
         return
       case 'rights':
         requireThat(owner, 'permission', 403)
@@ -196,65 +236,86 @@ export function pairs(store) {
     }
     if (notice) record(pair, actor, notice, now)
     pair.rev++
-    write(pair)
-    if (notice) notify(other, notice, pair.id, now)
+    await write(pair)
+    if (notice) await notify(other, notice, pair.id, now)
   }
 
-  function publish(actor, input, now) {
-    const pair = get(actor, input.group, now)
+  async function publish(actor, input, now) {
+    const pair = await get(actor, input.group, now)
     requireThat(pair.joined, 'permission', 403)
     if (publishFeed(pair, input, actor, now)) {
       pair.rev++
       record(pair, actor, 'calendar', now)
-      notify(actor === pair.owner ? pair.guest : pair.owner, 'calendar', pair.id, now)
+      await notify(actor === pair.owner ? pair.guest : pair.owner, 'calendar', pair.id, now)
     }
-    write(pair)
+    await write(pair)
   }
 
-  function list(actor, now) {
-    return memberRows(actor).map(row => {
+  async function list(actor, now) {
+    const rows = await memberRows(actor)
+    if (!rows.length) return []
+    const preferences = await store.all('SELECT name,zone FROM preferences WHERE name = ANY($1::text[])',
+      [...new Set(rows.flatMap(r => [r.owner,r.guest]))])
+    const zones = new Map(preferences.map(row => [row.name, row.zone]))
+    const reports = await store.all(
+      'SELECT gid,name,event,revision,at,state,seen FROM receipts WHERE gid = ANY($1::text[]) AND seen>$2 ORDER BY gid,name,event',
+      rows.map(r => r.id), now - 7 * day)
+    return rows.map(row => {
       const pair = compact(decode(row), now)
       const checks = pair.checks.map(c => publicCheck(store.codeKey, c, actor, now))
       const feeds = pair.feeds.map(({ entries, ...feed }) => feed)
-      const receipts = store.all('SELECT name,event,revision,at,state,seen FROM receipts WHERE gid=? AND seen>?', pair.id, now - 7 * day)
+      const receipts = reports.filter(r => r.gid === pair.id).map(({ gid, ...r }) => r)
       const events = occurrences(pair, now)
       const expires = pair.joined ? null : pair.invited + 7 * day
-      const zones = pair.joined ? { [pair.owner]: readZone(pair.owner), [pair.guest]: readZone(pair.guest) } : {}
-      return { ...pair, feeds, checks, events, receipts, expires, zones }
+      const memberZones = pair.joined ? { [pair.owner]: zones.get(pair.owner), [pair.guest]: zones.get(pair.guest) } : {}
+      return { ...pair, feeds, checks, events, receipts, expires, zones: memberZones }
     })
   }
 
-  function acknowledge(actor, receipts, now) {
+  // Batch the phone's schedule into one SQL write. Validate each row against membership and
+  // the current occurrence. A previous stop cannot be overwritten by an older snapshot.
+  async function acknowledge(actor, receipts, now) {
     requireThat(Array.isArray(receipts) && receipts.length <= 5000)
+    if (!receipts.length) return
     const groups = new Map()
+    for (const row of await memberRows(actor)) {
+      const pair = decode(row)
+      if (pair.joined) groups.set(pair.id, new Map(occurrences(pair, now).map(e => [e.id, e])))
+    }
+    const accepted = new Map()
     for (const item of receipts) {
       requireThat(item && typeof item.group === 'string' && typeof item.event === 'string' &&
         Number.isSafeInteger(item.revision) && Number.isSafeInteger(item.at) &&
         ['armed','personal','unavailable','permission','queued','missed','ringing','stopped','snoozed'].includes(item.state))
-      if (!groups.has(item.group)) {
-        const row = store.one('SELECT * FROM pairs WHERE id=? AND (owner=? OR guest=?)', item.group, actor, actor)
-        const pair = row && decode(row)
-        const events = pair?.joined ? occurrences(pair,now) : []
-        groups.set(item.group,new Map(events.map(e => [e.id,e])))
-      }
-      const event = groups.get(item.group).get(item.event)
+      const event = groups.get(item.group)?.get(item.event)
       if (!event || event.revision !== item.revision) continue
       if (item.state === 'armed' && (item.at <= now ||
           ![event.at, event.at - event.lead * minute].includes(item.at))) continue
-      // A stop belongs only to this participant and occurrence. Out-of-order replies
-      // and older snapshots must not turn it back into a pending or snoozed alarm.
-      store.run(`INSERT INTO receipts(name,gid,event,revision,at,state,seen)
-        VALUES(?,?,?,?,?,?,?) ON CONFLICT(name,gid,event) DO UPDATE SET
+      const key = item.group + '/' + item.event
+      if (accepted.get(key)?.state !== 'stopped') {
+        accepted.set(key, { gid: item.group, event: item.event, revision: item.revision, at: item.at, state: item.state })
+      }
+    }
+    if (!accepted.size) return
+    await store.run(`INSERT INTO receipts(name,gid,event,revision,at,state,seen)
+      SELECT $1,gid,event,revision,at,state,$2 FROM jsonb_to_recordset($3::jsonb)
+        AS r(gid text,event text,revision bigint,at bigint,state text)
+      ON CONFLICT(name,gid,event) DO UPDATE SET
         revision=excluded.revision, at=excluded.at, state=excluded.state, seen=excluded.seen
         WHERE receipts.state <> 'stopped' OR
           (excluded.state='stopped' AND excluded.revision>receipts.revision)`,
-        actor, item.group, item.event, item.revision, item.at, item.state, now)
-    }
+      actor, now, JSON.stringify([...accepted.values()]))
   }
 
-  function removeAccount(actor, now) {
-    for (const row of memberRows(actor)) remove(row, row.owner === actor ? row.guest : row.owner, now)
-    store.run('DELETE FROM accounts WHERE name=?',actor)
+  async function endMemberships(actor, now) {
+    const rows = await memberRows(actor)
+    for (const row of rows) await remove(row, row.owner === actor ? row.guest : row.owner, now)
+    return rows.length
   }
-  return { change, publish, list, acknowledge, removeAccount, expire, prune, zone, muted }
+
+  async function removeAccount(actor, now) {
+    await endMemberships(actor, now)
+    await store.run('DELETE FROM accounts WHERE name=$1',actor)
+  }
+  return { change, publish, list, acknowledge, endMemberships, removeAccount, expire, prune, zone, muted }
 }

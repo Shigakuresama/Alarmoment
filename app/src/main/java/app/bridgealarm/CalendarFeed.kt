@@ -7,7 +7,7 @@ import android.provider.CalendarContract.Calendars as Calendars
 import android.provider.CalendarContract.Events as E
 import android.provider.CalendarContract.Instances as I
 
-// The Mac kit inserts only this local calendar, on its own empty emulator. Keep the
+// The device test inserts this one synthetic calendar on an empty emulator. Keep the
 // normal Google identifier unchanged for every existing account and upgrade.
 internal fun calendarIdentity(
     type: String,

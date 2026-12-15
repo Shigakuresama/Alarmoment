@@ -48,7 +48,7 @@ internal class CalendarReader(
             val calendars = choices.associateBy { it.id }
             val bySource = saved.groupBy { it.source }
             val reads = mutableListOf<ReadCalendar>()
-            if (askAdapter && linked.isNotEmpty()) {
+            if (askAdapter && linked.isNotEmpty() && app.groups().access.allowed) {
                 val last = prefs.getLong("syncRequest", 0L)
                 val shouldRequest = manualRequest || now < last || now - last >= 120000L
                 if (shouldRequest) {
@@ -83,7 +83,7 @@ internal class CalendarReader(
                 } catch (e: Exception) {
                     if (e is SecurityException) throw e
                     readError()
-                    Log.w("Bridge", "Calendar read unavailable: " + e.javaClass.simpleName)
+                    Log.w("Alarmoment", "Calendar read unavailable: " + e.javaClass.simpleName)
                 }
             }
             if (!app.has(Manifest.permission.READ_CALENDAR)) throw SecurityException()
@@ -99,7 +99,7 @@ internal class CalendarReader(
                     )
             return CalendarBatch(checked, choices, reports, automaticSync, changes, error)
         } catch (e: Exception) {
-            Log.w("Bridge", "Calendar unavailable: " + e.javaClass.simpleName)
+            Log.w("Alarmoment", "Calendar unavailable: " + e.javaClass.simpleName)
             readError()
             return CalendarBatch(now, error = error)
         }

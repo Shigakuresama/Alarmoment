@@ -19,7 +19,7 @@ import java.time.ZoneId
 
 @Composable
 internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
-    val now = System.currentTimeMillis()
+    val now = a.wallTime
     val connection by a.groups().state.collectAsStateWithLifecycle()
     val both = !connection.offline && g.both(e, now)
     Surface(
@@ -48,18 +48,19 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
                 val r = g.receipt(person, e)
                 val detail =
                     when {
-                        r == null -> tr("Waiting for phone", "Esperando al teléfono")
+                        r == null ->
+                            tr("Waiting for this phone to sync", "Falta sincronizar este teléfono")
+                        r.revision != e.revision && r.state != "stopped" ->
+                            tr(
+                                "Waiting for this phone to sync the change",
+                                "Falta sincronizar el cambio en este teléfono",
+                            )
                         r.state == "permission" ->
                             tr("Allow exact alarms", "Permite alarmas exactas")
                         r.state == "queued" -> tr("Waiting for space", "Esperando espacio")
                         connection.offline && r.state == "armed" ->
                             tr("Last set for ", "Última hora ") +
                                 a.memberTime(g, person, r.at, true)
-                        r.revision != e.revision ->
-                            tr("Last set for ", "Última hora ") +
-                                a.memberTime(g, person, r.at, true) +
-                                " · " +
-                                tr("Waiting for update", "Esperando cambios")
                         r.state == "stopped" -> tr("Stopped", "Detenida")
                         r.state == "snoozed" ->
                             tr("Snoozed until ", "Pospuesta hasta ") + a.memberTime(g, person, r.at)
@@ -104,8 +105,8 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
             ) {
                 Hint(
                     tr(
-                        "Starting soon. Open Bridge on both phones to check the latest time.",
-                        "Falta poco. Abre Bridge en ambos teléfonos para comprobar la última hora.",
+                        "Starting soon. Open Alarmoment on both phones to check the latest time.",
+                        "Falta poco. Abre Alarmoment en ambos teléfonos para comprobar la última hora.",
                     ),
                 )
             }
@@ -125,7 +126,8 @@ internal fun LazyListScope.groupDetails(
     val me = view.me
     val owner = me == g.owner
     val other = g.other(me)
-    val now = System.currentTimeMillis()
+    val now = a.wallTime
+    val upcoming = g.upcoming(me, now)
     val mayAdd = g.can(me, Rights.ADD)
     val invite = !g.joined
     item {
@@ -161,8 +163,8 @@ internal fun LazyListScope.groupDetails(
                                 ReviewChange(
                                     tr("Test both phones?", "¿Probar ambos teléfonos?"),
                                     tr(
-                                        "One real alarm for ${g.people()} · ${a.bothTimes(g,me,at)}. Keep Bridge open on both phones until they confirm. This test rings once.",
-                                        "Una alarma real para ${g.people()} · ${a.bothTimes(g,me,at)}. Mantén Bridge abierto en ambos teléfonos hasta que confirmen. Sonará una vez.",
+                                        "One real alarm for ${g.people()} · ${a.bothTimes(g,me,at)}. Keep Alarmoment open on both phones until they confirm. This test rings once.",
+                                        "Una alarma real para ${g.people()} · ${a.bothTimes(g,me,at)}. Mantén Alarmoment abierto en ambos teléfonos hasta que confirmen. Sonará una vez.",
                                     ),
                                     g.action(
                                         "add",
@@ -186,17 +188,17 @@ internal fun LazyListScope.groupDetails(
     items(outgoing, key = { "request-" + it.id }) { c -> FriendCard(a, view, g, c, review) }
     val alarms =
         g.alarms.sortedBy { r ->
-            g.events.firstOrNull { it.alarm == r.id && it.at > now }?.at ?: Long.MAX_VALUE
+            upcoming.firstOrNull { it.event.alarm == r.id }?.fire ?: Long.MAX_VALUE
         }
     if (alarms.isNotEmpty()) item { Section(tr("Group alarms", "Alarmas del grupo")) }
     items(alarms, key = { "manual-" + it.id }) { r ->
-        val events = g.events.filter { it.alarm == r.id }
-        val e = events.firstOrNull { it.at > now } ?: events.lastOrNull()
+        val next = upcoming.firstOrNull { it.event.alarm == r.id }
+        val e = next?.event ?: g.events.filter { it.alarm == r.id }.maxByOrNull { it.at }
         Panel {
             Info(
                 Icons.Outlined.Alarm,
                 r.title,
-                (e?.let { a.stamp(it.at) } ?: tr("No upcoming dates", "Sin fechas próximas")) +
+                (next?.let { a.stamp(it.fire) } ?: tr("No upcoming dates", "Sin fechas próximas")) +
                     " · @" +
                     r.by,
             )
@@ -280,7 +282,7 @@ internal fun LazyListScope.groupDetails(
             val grant = state.grants.firstOrNull { it.rule == f.rule }
             val local = data.sources.firstOrNull { it.id == grant?.source }
             val name = data.choices.firstOrNull { it.id == grant?.source }?.name
-            val entries = g.events.filter { it.feed == f.id && it.at > System.currentTimeMillis() }
+            val entries = upcoming.filter { it.event.feed == f.id }
             var showAll by rememberSaveable { mutableStateOf(false) }
             Panel {
                 Info(
@@ -312,15 +314,13 @@ internal fun LazyListScope.groupDetails(
                     Hint(
                         grant.mode.label() +
                             (if (grant.mode == Mode.PREFIX)
-                                " · " + (grant.prefix ?: "Bridge Alarm / Alarma Reto")
+                                " · " + (grant.prefix ?: "Alarmoment / Alarma Reto")
                             else "") +
                             " · ${f.lead} min",
                     )
-                for (e in entries.take(if (showAll) 60 else 1)) {
-                    Text(a.stamp(e.requested), style = type.titleMedium)
-                    if (e.lead > 0)
-                        Hint(tr("Event starts", "La cita comienza") + " · " + a.stamp(e.at))
-                    DeliverySummary(a, g, e)
+                for (alert in entries.take(if (showAll) 60 else 1)) {
+                    SharedTimeLabel(a, alert)
+                    DeliverySummary(a, g, alert.event)
                 }
                 if (entries.size > 1)
                     TextButton({ showAll = !showAll }) {

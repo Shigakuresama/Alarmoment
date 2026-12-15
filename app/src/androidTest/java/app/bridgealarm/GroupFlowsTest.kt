@@ -9,6 +9,19 @@ import org.junit.Test
 /** All accounts and calendar data are synthetic on a disposable pair of emulators. */
 class GroupFlowsTest : PhoneFlow() {
     private val args = InstrumentationRegistry.getArguments()
+
+    @org.junit.Before
+    fun requireDisposableService() {
+        val origin = args.getString("testOrigin")
+        check(origin != null && pinned(origin)) {
+            "Use a dedicated hosted test service and supply its testOrigin"
+        }
+        if (!engine.prefs.getBoolean(SETUP_DONE, false)) {
+            ready("Skip for now")
+            choose("Skip for now")
+        }
+    }
+
     private val person
         get() = args.getString("person") ?: "alex"
 
@@ -33,16 +46,33 @@ class GroupFlowsTest : PhoneFlow() {
 
     private fun login() {
         tab("Groups")
+        if (service.access.mode.value == SharingMode.ASK) {
+            ready("When were you born?")
+            fill("Month", "3")
+            fill("Day", "12")
+            fill("Year", "1991")
+            choose("Continue")
+            ready("Before you connect")
+            shot("safety")
+            choose("Continue to Groups")
+        }
         waitFor { service.state.value.ready }
         if (service.state.value.view == null) {
-            ready("Create Bridge account")
+            ready("Create Alarmoment account")
             if (args.getString("login") == "yes") tap("Sign in")
             if (person == "alex") shot("signup")
             fill("Username", person)
-            fill("Password", "Disposable test login 593")
+            val password =
+                if (person.startsWith("qa_")) {
+                    val login = java.io.File(ui.activity.noBackupFilesDir, "synthetic-passphrase")
+                    check(login.isFile)
+                    login.readText().trim()
+                } else "Disposable test login 593"
+            fill("Password", password)
+            if (args.getString("login") != "yes") choose("I accept the group terms")
             choose(
-                if (args.getString("login") == "yes") "Sign in to Bridge"
-                else "Create Bridge account",
+                if (args.getString("login") == "yes") "Sign in to Alarmoment"
+                else "Create Alarmoment account",
             )
             if (args.getString("login") == "yes") tap("Confirm")
         }
@@ -156,21 +186,22 @@ class GroupFlowsTest : PhoneFlow() {
     fun repeatOverview() {
         waitFor { engine.data.value.alarms.comingUp().let { it.size > it.nextPerSeries().size } }
         val future = engine.data.value.alarms.comingUp()
-        val count = future.nextPerSeries().size
+        val count = homeSchedule(future).summary.size
         val list = ui.onNode(hasScrollToIndexAction())
         list.performScrollToNode(hasText("Show all repeat dates"))
-        ui.onNodeWithContentDescription("$count upcoming").assertIsDisplayed()
+        if (count > 0) ui.onNodeWithContentDescription("$count upcoming").assertIsDisplayed()
         shot("dates-collapsed")
         choose("Show all repeat dates")
         ready("Show next date only")
-        ui.onNodeWithContentDescription("${future.size} upcoming").assertIsDisplayed()
+        ui.onNodeWithContentDescription("${homeSchedule(future).later.size} upcoming")
+            .assertIsDisplayed()
         shot("dates-expanded")
         list.performScrollToNode(hasText(day(future.last().fire), substring = true))
         shot("dates-later")
         list.performScrollToNode(hasText("Show next date only"))
         choose("Show next date only")
         ready("Show all repeat dates")
-        ui.onNodeWithContentDescription("$count upcoming").assertExists()
+        if (count > 0) ui.onNodeWithContentDescription("$count upcoming").assertExists()
         assertEquals(future.map { it.id }, engine.data.value.alarms.comingUp().map { it.id })
     }
 
@@ -477,6 +508,35 @@ class GroupFlowsTest : PhoneFlow() {
         tap("Send code")
         tap("Confirm")
         awaitSync { group!!.checks.any { it.id == check.id && it.sent } }
+    }
+
+    @Test
+    fun friendRingAndVerify() {
+        openGroup()
+        val s = service
+        val bridge = engine
+        val id = checkNotNull(group).id
+        fun accepted() =
+            s.state.value.view?.group(id)?.checks?.singleOrNull { it.state == "accepted" }
+        ui.waitUntil(30000) { accepted() != null }
+        val check = checkNotNull(accepted())
+        assertTrue(check.code.isEmpty())
+        ui.waitUntil(140000) { bridge.data.value.ringing.any { it.friend && it.event == check.id } }
+        ready("Message my friend", 25000)
+        choose("Message my friend")
+        tap("Send request")
+        ready("Your friend replied", 75000)
+        val answer = checkNotNull(accepted()).code
+        assertTrue(answer.length == 6 && answer.all(Char::isDigit))
+        fill("Six-digit code", answer)
+        choose("Verify and stop")
+        ui.waitUntil(30000) {
+            val result = s.state.value.view?.group(id)?.checks?.find { it.id == check.id }
+            result?.state == "confirmed" &&
+                result.code.isEmpty() &&
+                bridge.data.value.ringing.none { it.event == check.id }
+        }
+        println("Friend confirmed and requester stopped")
     }
 
     @Test

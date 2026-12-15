@@ -8,6 +8,15 @@ class TitleTopicsTest {
     private val model = SmartText { File("src/main/assets", it).inputStream() }
 
     @Test
+    fun allAlarmPrefixesAreRemovedBeforeGeneratingAChallenge() {
+        for (prefix in PrefixRule.defaults) assertEquals(
+            listOf("Park", "Walk"),
+            TitleWords.clean("$prefix: Park Walk"),
+        )
+        assertEquals(listOf("Alarmoments"), TitleWords.clean("Alarmoments"))
+    }
+
+    @Test
     fun namesCannotSetTheDestinationOfAnAppointment() {
         // Entirely synthetic. The first title previously produced an airport challenge.
         for (title in

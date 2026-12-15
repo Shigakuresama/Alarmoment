@@ -1,0 +1,38 @@
+Alarmoment privacy policy
+Updated December 15, 2026
+
+What stays on your phone
+You can use personal alarms and practice without an account. Alarmoment stores your alarm labels, schedules, phrases, calendar rules, identifiers, language, reminder preferences and local alarm history in app storage. Some files are available before the first unlock so alarms can work after a restart. Alarmoment has no ads or advertising trackers. We do not sell your data.
+
+Calendar access is optional
+With your permission the app lists calendar names and account labels on this phone. It reads event titles, times, recurrence, status and identifiers from calendars you select to set or update alarms, even while closed. It may ask Android to refresh linked calendars. It never edits your calendar or records your voice. Google and any voice assistant handle their own sync and voice requests. Revoking access stops updates. Disconnect a calendar to remove upcoming alarms from it. Calendar sharing is a separate choice.
+
+What others can see
+A lock-screen challenge or a reminder can expose words from a title or phrase to anyone looking at the screen. Choose Private in calendar rules to hide the topic in new challenges. Smart phrases are generated on this phone. Your events are never used for training. Your keyboard and document provider may process information according to their own settings. Copy status sends a settings summary to the clipboard when you ask.
+
+Sound and optional reminders
+If you import audio we store a private copy, its name, length and fingerprint. Remove it from sound settings to delete the copy. Your original stays intact. In-app reminders stay on this phone. Some development builds offer optional display over other apps and usage access to avoid showing reminders over games. These builds check recent app switches locally and do not retain app names or read screen contents. Turn this feature off in Settings or revoke special access in Android.
+
+Children and families
+You can use personal alarms without signing in. Children and teens can use personal alarms, practice and optional calendar rules on the phone. When you open Groups, the app asks for a birth date to choose the appropriate experience. The app checks it on the phone, discards the date and remembers only whether sharing is available. Nothing is preselected. If you skip the question or are under 18, the app does not connect to Groups, use account sign-in, restore a session or exchange friend codes. An adult can turn off Groups in Settings.
+
+We do not knowingly collect personal information from children through Groups. If you believe a child has sent us information, contact support below to request a review or deletion. Please do not send a birth date, password, calendar or code.
+
+Optional online groups for adults
+If you are at least 18 and choose to continue, the app connects over HTTPS to the Alarmoment service. Neon hosts our server and PostgreSQL database in the United States. The service and website process network addresses and technical request data to deliver requests and limit abuse. We use keyed fingerprints in the database to limit account and session requests. Hosting providers may keep operational logs and backup copies under their retention settings.
+
+Signing up stores your username, account ID, terms acceptance, preferences and a password verifier or fingerprint of your Google account ID. If you choose Google, Google authenticates you. We receive a temporary ID token to verify the account and do not store the token, email or profile photo. Google sign-in never grants calendar access. One phone is signed in per account. Session credentials and local sharing settings use Android Keystore protection. The service stores a session fingerprint.
+
+When you change Android phones
+On supported devices, Android can transfer your Groups sign-in using Restore Credentials. Google Play services protects a one-use transfer value with encrypted backup or a direct device transfer. We store its fingerprint with the current session. It cannot outlast that session. Signing in on the new phone ends the old session. A phone that has not reconnected can still ring. Personal alarms, calendar rules, passwords and account session tokens are excluded from this transfer. You can sign out while online before replacing your phone to cancel this option. Restoring never grants Android permissions.
+
+Information shared with a partner
+The service processes group names, members, permissions, shared alarm labels, times, time zones, changes, delivery status and actions such as snooze or stop. People in a group can see these details. An invitation shows your username and group name. Sharing a calendar sends matching times, notice intervals and group-specific identifiers. Its calendar name, event titles, locations, notes, guests, filter text and personal challenges stay off the sharing service. A friend check-in includes a label, time, acceptance, preset requests, reply and result. Its six-digit code expires after use or 30 minutes. An optional contact number is stored encrypted on your phone and passed to the dialer only at your request. Reports include the usernames, selected reason, time and review decision. The operator can restrict sharing after review. A restriction date stays with the account until it is lifted or the account is deleted.
+
+Retention
+Upcoming and paused alarms and settings persist until changed or removed. On scheduling passes the phone normally clears completed, excluded, cancelled and missed rows over 24 hours past their alarm time. Clear app storage or uninstall to erase local app data. Signing out removes the phone’s group session and schedules. It keeps your account.
+
+On the service, account information and active groups stay until deletion or removal. Sessions last up to 90 days. Unaccepted invitations expire after seven days. Cleanup runs with traffic. It normally removes one-off group times two hours after the event, group change history (up to 12 entries), receipts, notices, save confirmations and check-in results after seven days, and abuse reports after 30 days. Rate limits reset each minute. Blocks remain until an account is deleted. Offline phones can keep the last schedule until they reconnect.
+
+Delete your account
+Use Groups → Account → Delete account after signing in again, or use the Delete account page on the Alarmoment website. Deletion removes the account, group schedules and linked records from the live service and ends shared groups. A partner can receive a notice that the group ended. Provider backups expire on their normal rotation. Uninstalling alone does not delete the account. A personal calendar, its original events and your Google account are unaffected.

@@ -14,52 +14,66 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 
-internal const val LOCAL_BRIDGE = "http://127.0.0.1:8787"
+internal const val GROUP_TERMS = "2026-12-15-adults"
 
-internal fun endpoint(value: String, debug: Boolean = BuildConfig.DEBUG): String? {
+// The origin comes from the build. A device cannot switch an existing session to a new host.
+internal fun endpoint(value: String): String? {
     val clean = value.trim().removeSuffix("/")
-    if (clean.length > 240 || clean.any { it.isWhitespace() || it == '\\' }) return null
+    if (clean.length > 240) return null
     val uri = runCatching { URI(clean) }.getOrNull() ?: return null
     val host = uri.host ?: return null
-    val secure = uri.scheme == "https"
-    if (!secure && !(debug && uri.scheme == "http" && host == "127.0.0.1")) return null
-    if (
-        uri.rawUserInfo != null ||
-            uri.rawQuery != null ||
-            uri.rawFragment != null ||
-            !uri.rawPath.isNullOrEmpty() ||
-            uri.port !in -1..65535 ||
-            uri.port == 0 ||
-            clean.endsWith(':')
-    )
-        return null
+    if (clean != "https://$host" || !host.matches(Regex("([a-z0-9-]+[.])+[a-z]{2,63}"))) return null
+    if (host.endsWith(".local") || host.endsWith(".localhost")) return null
     return clean
+}
+
+internal fun pinned(server: String) =
+    server == BuildConfig.SHARING_ORIGIN && endpoint(server) == server
+
+internal data class ServiceHealth(val google: Boolean) {
+    companion object {
+        fun read(value: JSONObject): ServiceHealth {
+            if (
+                !value.optBoolean("ok") ||
+                    value.optInt("protocol") != 1 ||
+                    value.optString("terms") != GROUP_TERMS
+            )
+                throw RemoteError("upgrade")
+            return ServiceHealth(value.getBoolean("google"))
+        }
+    }
 }
 
 internal fun clockAgrees(server: Long, phone: Long) = server in (phone - 120000L)..(phone + 120000L)
 
 internal class RemoteError(val kind: String) : IOException()
 
-internal class GroupConnection(private val server: String) {
-    init {
-        require(endpoint(server) == server)
-    }
+internal class GroupConnection(private val server: String, private val access: SharingAccess) {
+    fun check() = ServiceHealth.read(exchange("/health", null, null))
 
-    fun send(body: JSONObject, token: String? = null): JSONObject {
-        val connection = URI("$server/v1").toURL().openConnection() as HttpURLConnection
+    fun send(body: JSONObject, token: String? = null) = exchange("/v1", body, token)
+
+    private fun exchange(path: String, body: JSONObject?, token: String?): JSONObject {
+        if (!access.allowed) throw RemoteError("personal")
+        if (!pinned(server)) throw RemoteError("previous_server")
+        val connection = URI(server + path).toURL().openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 4500
-            connection.readTimeout = 8500
+            connection.readTimeout = 15000
             connection.useCaches = false
-            connection.doOutput = true
-            connection.requestMethod = "POST"
-            connection.setRequestProperty("Content-Type", "application/json")
-            if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
-            val bytes = body.toString().toByteArray()
-            connection.setFixedLengthStreamingMode(bytes.size)
-            connection.outputStream.use { it.write(bytes) }
+            connection.setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                connection.doOutput = true
+                connection.requestMethod = "POST"
+                connection.setRequestProperty("Content-Type", "application/json")
+                if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
+                val bytes = body.toString().toByteArray()
+                connection.setFixedLengthStreamingMode(bytes.size)
+                connection.outputStream.use { it.write(bytes) }
+            }
             val status = connection.responseCode
+            if (status >= 500) throw IOException()
             if (status in 300..399) throw RemoteError("redirect")
             val stream =
                 (if (status == 200) connection.inputStream else connection.errorStream)
@@ -89,6 +103,8 @@ internal class GroupConnection(private val server: String) {
  * Only accessed by GroupService's serial worker while credential storage is unlocked. Session
  * secrets, cached membership and local calendar filters never enter the alarm database.
  */
+// The boolean result of commit is required for recovery. The KTX edit helper returns Unit.
+@android.annotation.SuppressLint("UseKtx")
 internal class SessionVault(context: Context) {
     private val prefs = context.getSharedPreferences("bridge_membership", Context.MODE_PRIVATE)
     private val alias = "bridge.membership.v1"

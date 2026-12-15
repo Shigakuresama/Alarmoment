@@ -9,7 +9,7 @@ export ANDROID_SERIAL="$1"
 verify_phone() {
   local name avd accounts base
   name=$(adb emu avd name | sed -n '1p' | tr -d '\r')
-  [[ "$name" =~ ^BridgePreview[AB]$ ]] || { echo "Use a dedicated Bridge test phone.";return 1; }
+  [[ "$name" =~ ^BridgePreview[AB]$ ]] || { echo "Use an isolated Alarmoment emulator.";return 1; }
   if [[ -n "${BRIDGE_SAMPLE_TARGET:-}" && "$BRIDGE_SAMPLE_TARGET" != "$name" ]];then
     echo "The selected virtual phone does not match Android A."
     return 1
@@ -18,7 +18,7 @@ verify_phone() {
   avd=$(adb emu avd path | sed -n '1p' | tr -d '\r')
   base="${BRIDGE_TEMP_AVDS:-$HOME/Library/Application Support/Bridge Alarm Beta/Emulators}"
   if [[ ! -d "$avd" || ! "$avd" -ef "$base/$name.avd" ]];then
-    echo "Use the emulator opened by this Mac kit."
+    echo "Use the emulator opened by scripts/android-preview.sh."
     return 1
   fi
   accounts=$(adb shell dumpsys account | tr -d '\r' | sed -n 's/^ *Accounts: *\([0-9]*\) *$/\1/p')
@@ -77,7 +77,7 @@ if [[ $count == 6 && "$future" == yes ]];then
 fi
 start=$((now/3600*3600+23400))
 i=0
-for title in 'Bridge Alarm Morning run' 'Focus Design review' 'Focus Project time' 'Alarma Reto Weekly review' 'Bridge Alarm Walk the dog' 'Focusing today';do
+for title in 'Alarmoment Morning run' 'Focus Design review' 'Focus Project time' 'Alarma Reto Weekly review' 'Alarmoment Walk the dog' 'Focusing today';do
   i=$((i+1))
   at=$(((start+i*3600)*1000))
   end=$((at+1800000))

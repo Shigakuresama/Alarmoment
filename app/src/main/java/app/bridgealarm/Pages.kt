@@ -26,14 +26,24 @@ fun LazyListScope.calendars(
     select: (Boolean) -> Unit,
 ) {
     val e = a.engine()
-    item(key = "calendar-heading") { CalendarHeading(a, v, agenda, select) }
+    item(key = "calendar-heading") { CalendarHeading(agenda, select) }
     if (agenda) {
         calendarAgenda(a, v, browse)
         return
     }
     if (!device.calendar) {
+        item {
+            Panel {
+                Info(
+                    Icons.Outlined.CalendarMonth,
+                    tr("Connect a calendar", "Conectar un calendario"),
+                    calendarDisclosure,
+                )
+                val access = SetupStep.CALENDAR.access(device)
+                Action(access.action) { access.request(a) }
+            }
+        }
         if (v.categories.isNotEmpty()) groupedCalendars(a, v.copy(choices = emptyList()), browse)
-        item { Requirements(a, device) }
     } else if (!v.calendarReady)
         item {
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -58,7 +68,20 @@ fun LazyListScope.calendars(
                 }
             }
         if (v.automaticSync == false) item { SyncPaused(a) }
+        if (v.sources.isEmpty() && v.choices.any { it.sync })
+            item {
+                Heading(
+                    tr("Connect a calendar", "Conectar un calendario"),
+                    tr(
+                        "Choose a calendar below. Preview your alarm times before saving.",
+                        "Elige un calendario para ver a qué hora sonarán las alarmas antes de guardar.",
+                    ),
+                )
+            }
+        if (v.sources.isNotEmpty())
+            item(key = "calendar-check") { CalendarCheck(a, v, device.exact) }
         groupedCalendars(a, v, browse)
+        item(key = "calendar-category") { AddCategory(a, v) }
         if (v.sources.isNotEmpty())
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -73,18 +96,6 @@ fun LazyListScope.calendars(
             TextButton({ remove = true }) {
                 Text(tr("Disconnect unavailable calendar", "Desconectar calendario no disponible"))
             }
-        }
-    }
-    item {
-        val example = voiceExample(v.choices, v.sources)
-        Panel {
-            Info(
-                Icons.Outlined.MicNone,
-                tr("Say it to Gemini", "Díselo a Gemini"),
-                example.example,
-                true,
-            )
-            Hint(example.note)
         }
     }
 }
@@ -114,19 +125,20 @@ fun ConfirmDisconnect(s: Source, e: Engine, close: () -> Unit) {
     )
 }
 
-fun LazyListScope.challenges(a: MainActivity, practice: (Task) -> Unit) {
+internal fun LazyListScope.challenges(a: MainActivity, practice: (Task) -> Unit) {
     val e = a.engine()
     item {
-        Heading(
-            tr("Challenges", "Retos"),
-            tr(
-                "Try each one. Solve it to silence a real alarm.",
-                "Prueba cada uno. Resuélvelo para silenciar una alarma real.",
-            ),
-        )
-    }
-    item {
-        SoundPanel(a)
+        Panel {
+            Info(
+                Icons.Outlined.Extension,
+                tr("Silent practice", "Práctica en silencio"),
+                tr(
+                    "Try the default challenge without scheduling an alarm.",
+                    "Prueba el reto predeterminado sin programar una alarma.",
+                ),
+            )
+            Action(tr("Practice silently", "Practicar en silencio")) { practice(e.defaultTask) }
+        }
     }
     item {
         val snapshot by e.data.collectAsStateWithLifecycle()
@@ -225,87 +237,44 @@ fun LazyListScope.challenges(a: MainActivity, practice: (Task) -> Unit) {
             )
         }
     }
-}
-
-fun LazyListScope.preferences(
-    a: MainActivity,
-    v: ViewData,
-    device: DeviceStatus,
-    calendars: () -> Unit,
-) {
-    item { Heading(tr("Settings", "Ajustes")) }
-    item { BubbleSettings(a) }
-    item { Requirements(a, device) }
-    item {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            WakeSettings(a, v, device, calendars)
-        }
-    }
-    item { Readiness(a, device) }
     item { StorePanel(a) }
-    item {
-        Panel {
-            Info(
-                Icons.Outlined.Security,
-                tr("Alarm readiness", "Estado de alarma"),
-                tr(
-                    "Keep notifications, exact alarms and full-screen access on. Check alarm volume and Do Not Disturb.",
-                    "Activa notificaciones, alarmas exactas y pantalla completa. Revisa volumen y No molestar.",
-                ),
-            )
-            OutlinedButton(
-                { a.settings(Settings.ACTION_SOUND_SETTINGS) },
-                Modifier.fillMaxWidth(),
-            ) {
-                Text(tr("Sound settings", "Ajustes de sonido"))
-            }
-            Hint(
-                tr(
-                    "A powered-off phone or force-stopped app cannot ring. Reopen after force-stop. On Galaxy, keep Bridge Alarm and Calendar out of deep sleep.",
-                    "No sonará si apagas el teléfono o fuerzas la detención. Vuelve a abrir la app. En Galaxy evita la suspensión profunda de ambas apps.",
-                ),
-            )
-        }
-    }
-    item {
-        Panel {
-            Info(
-                Icons.Outlined.Sync,
-                tr("On this phone", "En este teléfono"),
-                tr(
-                    "Calendar changes can take time. Repeating events are expanded 45 days ahead. Only “Scheduled” means Android accepted the alarm.",
-                    "Puede haber retrasos. Las repeticiones se calculan con 45 días de anticipación. Solo «Programada» indica que Android aceptó la alarma.",
-                ),
-            )
-            Hint(
-                tr(
-                    "Bridge reads calendars without editing them. Manage shared calendars separately in Groups. Clearing this phone does not delete your account.",
-                    "Bridge lee los calendarios sin modificarlos. Gestiona los calendarios compartidos en Grupos. Borrar los datos locales no elimina tu cuenta.",
-                ),
-            )
-            Hint("Bridge Alarm · " + BuildConfig.VERSION_NAME)
-        }
-    }
-    item { Privacy(a) }
-    if (!BuildConfig.PRO_PREVIEW) item { TestBanner(a) }
 }
 
 @Composable
-private fun Privacy(a: MainActivity) {
+internal fun Privacy(a: MainActivity, terms: Boolean = false) {
     var open by remember { mutableStateOf(false) }
-    val title = tr("Privacy policy", "Política de privacidad")
+    val title =
+        if (terms) tr("Group terms", "Condiciones de los grupos")
+        else tr("Privacy policy", "Política de privacidad")
     TextButton({ open = true }, Modifier.fillMaxWidth()) { Text(title) }
     if (open) {
-        val policy = remember {
-            a.assets.open(tr("privacy-en.txt", "privacy-es.txt")).bufferedReader().use {
-                it.readText()
+        val policy =
+            remember(terms) {
+                val doc = if (terms) "terms" else "privacy"
+                a.assets.open(doc + tr("-en.txt", "-es.txt")).bufferedReader().use {
+                    it.readText()
+                }
             }
-        }
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = {
-                Text(policy, Modifier.verticalScroll(rememberScrollState()))
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(policy)
+                    if (BuildConfig.SUPPORT_EMAIL.isNotBlank()) {
+                        Text(tr("Contact", "Contacto"), style = type.titleMedium)
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(BuildConfig.SUPPORT_EMAIL)
+                        }
+                    } else {
+                        Hint(
+                            tr(
+                                "Preview copy · Public contact pending",
+                                "Borrador · Contacto público pendiente",
+                            ),
+                        )
+                    }
+                }
             },
             confirmButton = { TextButton({ open = false }) { Text(tr("Close", "Cerrar")) } },
         )

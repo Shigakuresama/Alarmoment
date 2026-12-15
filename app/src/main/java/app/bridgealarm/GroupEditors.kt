@@ -84,10 +84,11 @@ internal fun FormSheet(
     enabled: Boolean,
     close: () -> Unit,
     accept: () -> Unit,
+    locked: Boolean = false,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     AlertDialog(
-        onDismissRequest = close,
+        onDismissRequest = { if (!locked) close() },
         modifier = Modifier.safeDrawingPadding().imePadding(),
         properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
         title = { Text(title, style = type.titleLarge) },
@@ -99,7 +100,7 @@ internal fun FormSheet(
             )
         },
         confirmButton = { Button(accept, enabled = enabled) { Text(ok) } },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { TextButton(close, enabled = !locked) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 
@@ -108,9 +109,32 @@ internal fun ConfirmChange(
     review: ReviewChange,
     saving: Boolean,
     close: () -> Unit,
+    message: String = "",
+    checkingResult: Boolean = false,
+    allowCancel: Boolean = true,
     confirm: () -> Unit,
 ) {
-    FormSheet(review.title, review.yes, !saving, close, confirm) {
+    val label =
+        when {
+            saving -> tr("Saving…", "Guardando…")
+            checkingResult -> tr("Check result", "Comprobar resultado")
+            else -> review.yes
+        }
+    FormSheet(review.title, label, !saving, close, confirm, locked = saving && !allowCancel) {
+        if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (checkingResult && !saving)
+            Hint(
+                tr(
+                    "The last reply didn’t arrive. Check whether the service saved this change.",
+                    "No llegó la última respuesta. Comprueba si el servicio guardó el cambio.",
+                ),
+            )
+        if (message.isNotEmpty())
+            Text(
+                message,
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = colors.error,
+            )
         Text(review.prompt, style = type.bodyLarge)
         if (
             review.body.optString("action") in
@@ -207,8 +231,8 @@ internal fun MemberEditor(
                 supportingText = {
                     Text(
                         tr(
-                            "Use their Bridge account on this server.",
-                            "Usa su cuenta de Bridge en este servidor.",
+                            "Enter their Alarmoment username, without the @.",
+                            "Escribe su usuario de Alarmoment sin la @.",
                         ),
                     )
                 },

@@ -186,7 +186,7 @@ class BubbleOverlayService : Service() {
         while (currentCoroutineContext().isActive && active()) {
             val now = System.currentTimeMillis()
             if (store.inBridge) {
-                // While Bridge is active its own non-overlay renderer owns the same clock.
+                // While Alarmoment is active its own non-overlay renderer owns the same clock.
                 delay(1000)
                 continue
             }

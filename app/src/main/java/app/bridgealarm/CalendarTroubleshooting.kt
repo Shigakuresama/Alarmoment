@@ -78,8 +78,8 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
                 )
             status.errors > 0 ->
                 tr(
-                    "Check exact alarm access in Android. You can also review it in Settings in Bridge Alarm.",
-                    "Comprueba el permiso de alarmas exactas de Android. También puedes revisarlo en Ajustes de Bridge Alarm.",
+                    "Check exact alarm access in Android. You can also review it in Settings in Alarmoment.",
+                    "Comprueba el permiso de alarmas exactas de Android. También puedes revisarlo en Ajustes de Alarmoment.",
                 )
             else ->
                 tr(
@@ -127,7 +127,7 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
                     {
                         a.getSystemService(ClipboardManager::class.java)
                             .setPrimaryClip(
-                                ClipData.newPlainText("Bridge Alarm", message),
+                                ClipData.newPlainText("Alarmoment", message),
                             )
                         copied = true
                     },

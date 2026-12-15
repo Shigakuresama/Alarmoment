@@ -1,0 +1,72 @@
+package app.bridgealarm
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class SetupPolicyTest {
+    private val ready =
+        DeviceStatus(
+            calendar = false,
+            notifications = true,
+            disabledChannel = false,
+            exact = true,
+            full = true,
+            muted = false,
+            automaticZone = true,
+            zone = "UTC",
+            background = BackgroundAccess(false, false, false),
+        )
+
+    @Test
+    fun onlyAFreshLocalScheduleCanOpenTheWelcomePage() {
+        val empty = ViewData(ready = true)
+        val alarm = Alarm("first", "Morning", 300000L, Task.MATH)
+        val source = Source("studio", Mode.TIMED, 0, Task.PHRASE)
+        assertEquals(OpeningPage.LOADING, ViewData().openingPage())
+        assertEquals(OpeningPage.READ_ERROR, ViewData(error = "Retry").openingPage())
+        assertEquals(OpeningPage.WELCOME, empty.openingPage())
+        assertEquals(OpeningPage.ALARMS, empty.copy(alarms = listOf(alarm)).openingPage())
+        assertEquals(OpeningPage.ALARMS, empty.copy(sources = listOf(source)).openingPage())
+    }
+
+    @Test
+    fun personalSetupVisitsOnlyUnmetAlarmPermissions() {
+        for (flags in 0..31) {
+            val status =
+                ready.copy(
+                    exact = flags and 1 != 0,
+                    notifications = flags and 2 != 0,
+                    full = flags and 4 != 0,
+                    backup = flags and 8 != 0,
+                    disabledChannel = flags and 16 != 0,
+                )
+            val expected = buildList {
+                if (!status.exact) add(SetupStep.TIMING)
+                if (!status.notifications || !status.backup || status.disabledChannel)
+                    add(SetupStep.ALERTS)
+                if (!status.full) add(SetupStep.LOCK_SCREEN)
+            }
+            assertEquals(expected, SetupStep.outstanding(status))
+            val pages =
+                generateSequence(SetupStep.WELCOME) { it.next(status) }
+                    .drop(1)
+                    .take(4)
+                    .takeWhile { it != SetupStep.SOUND }
+                    .toList()
+            assertEquals(expected, pages)
+            assertFalse(pages.contains(SetupStep.CALENDAR))
+            assertEquals(SetupStep.SOUND, (pages.lastOrNull() ?: SetupStep.WELCOME).next(status))
+        }
+    }
+
+    @Test
+    fun returningFromSettingsReadsTheNewStatusWithoutInventingOtherGrants() {
+        val denied = ready.copy(exact = false, full = false)
+        assertEquals(SetupStep.TIMING, SetupStep.WELCOME.next(denied))
+        val granted = denied.copy(exact = true)
+        assertEquals(SetupStep.LOCK_SCREEN, SetupStep.TIMING.next(granted))
+        assertEquals(SetupStep.SOUND, SetupStep.WELCOME.next(ready))
+        assertEquals(SetupStep.SOUND, SetupStep.WELCOME.next(ready.copy(calendar = true)))
+        assertFalse(SetupStep.CALENDAR.ready(ready))
+    }
+}
