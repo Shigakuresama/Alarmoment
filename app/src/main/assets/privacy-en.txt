@@ -1,7 +1,7 @@
 Bridge Alarm • December 14, 2026
 
 Calendar and alarms
-With your permission the app lists Google calendars on this device, including account labels. It reads event titles, times, recurrence, status and identifiers from selected calendars to schedule and update alarms, even when closed. It never edits your events, records your voice or sends calendar content to advertisers or a Bridge Alarm server. The app may ask Android to refresh your linked calendars through the existing Google account. Google and your assistant handle voice and calendar sync. Upcoming events can be reviewed on the phone. Prefix-filtered entries that have never been selected or scheduled are kept only in memory.
+With your permission the app lists Google calendars on this device, including account labels. It reads event titles, times, recurrence, status and identifiers from selected calendars to schedule and update alarms, even when closed. Bridge never edits your events or records your voice. Personal appointments stay on your phone. You can separately choose to share reminder times with a group. The app may ask Android to refresh your linked calendars through the existing Google account. Google and your assistant handle voice and calendar sync. Upcoming events can be reviewed on the phone. Prefix-filtered entries that have never been selected or scheduled are kept only in memory.
 
 Connection details
 Bridge Alarm checks the phone’s auto-sync switch to explain delayed events. It cannot change that switch. Connection details show counts and settings only. Copy status puts that summary on the system clipboard when you ask. No event titles, calendar names, accounts, dates or appointment times are included. The language code for the alarm screen is stored on this phone for restarts.
@@ -10,13 +10,24 @@ Storage
 Alarm labels, times, hashed source identifiers, local row numbers, rules and phrases stay in private device storage available before first unlock so alarms can work after reboot. Calendar phrases may include the calendar name. Choose Private to hide the topic and avoid sensitive phrases because the challenge appears on the lock screen. Completed and cancelled records are normally pruned on a scheduling pass after their alarm time is more than 24 hours old. Settings and active alarms remain until changed or deleted. Disconnect a calendar to remove its upcoming alarms. Clear app storage or uninstall to erase all local data. Revoking calendar access stops updates but keeps existing alarms.
 
 Smart text
-If you choose Smart text, an on-device model uses the event title to write a short phrase. The phrase can show names, specialties, places or other title words on the lock screen. Choose Private in the calendar rules to hide these details in future challenges. The model was trained on synthetic examples. Your events are not used for training. The stored phrase works offline. Your keyboard may process text according to its own settings.
+If you choose Smart text or Smart phrase, an on-device model uses your alarm label or event title to write a short phrase. The phrase can show names, specialties, places or other title words on the lock screen. Choose Private in the calendar rules to hide these details in future challenges. The model was trained on synthetic examples. Your events are not used for training. The stored phrase works offline. Your keyboard may process text according to its own settings.
 
 Imported sounds
 When you choose an audio file in the system picker, the app saves a private copy, its display name, length and a content fingerprint on this phone. It is available before the first unlock after restart. A cloud document provider may need to download the original when you choose it. Remove a copy in Sounds or clear app data. Removing a copy leaves the original file intact.
 
-Test ads and purchases
-In Settings, Google’s consent and test ad services can process consent choices, IP address (approximate location), device or account identifiers, ad interactions and diagnostics for ads, measurement and fraud prevention. Use Ad privacy options in Settings where available. Google Play handles purchase history and purchase tokens for restoration. This build cannot charge you. No Bridge Alarm account is created. Google controls the retention of information in its services under policies.google.com/privacy.
+Optional groups
+Personal alarms work without an account. For this local preview, use a test name, a unique test password and a server you trust. Its operator can read shared information. The server stores a password verifier, your account name, account ID and a fingerprint of your sign-in session. One phone can sign in per account. The app encrypts your session and local sharing settings with an Android Keystore key. A future server with Google sign-in enabled sends the Google sign-in token for verification and stores a fingerprint of the Google account ID. The local server has Google sign-in off. Signing in alone grants no calendar access.
+
+When you invite someone or join, the service and your partner can see the group name, account names, permissions, shared alarm labels and schedules. After joining you also share phone time zones, scheduling status and responses such as snooze and stop. For a connected calendar, Bridge sends matching times, lead time and identifiers specific to that group. Your calendar name, event titles, notes, guests, places, filter text and personal challenges stay off the service. The other phone may keep its last schedule while offline.
+
+Friend checks and bubbles
+A friend check shares its label, time, consent, preset requests, reply and outcome. The code expires after 30 minutes or use. An optional phone number is encrypted locally and passed to the system dialer only at your request. A bubble’s text and settings stay on your phone and appear inside Bridge.
+
+Leaving and deletion
+Disconnect a shared calendar or leave a group to end that sharing. Offline changes take effect on the other phone after reconnection and sync. Signing out removes the local session and group schedules. It keeps your account. To delete it, sign in again and choose Delete account. This also ends your groups. Uninstalling alone does not do this. Pending invitations expire in seven days. Service cleanup runs on requests and normally keeps the last 12 group changes for up to seven days, friend results and delivery records for up to seven days, and reports with both usernames and the reason for up to 30 days. Blocks persist until an account is removed. For this local test, reports stay with the server operator.
+
+Ads and purchases
+The local preview does not show ads or restore purchases. In builds with these features enabled, Google’s consent and ad services may process consent choices, IP address, identifiers, ad interactions and diagnostics. Google Play handles purchase history and tokens. Google’s privacy policy is at policies.google.com/privacy.
 
 Questions
 Contact the developer through the channel where you received this preview. For a Play installation use App support on the Bridge Alarm store listing.

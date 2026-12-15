@@ -51,7 +51,12 @@ data class ViewData(
     val reports: Map<String, CalendarReport> = emptyMap(),
     val automaticSync: Boolean? = null,
     val calendarReady: Boolean = false,
+    val categories: List<Category> = emptyList(),
+    val links: Map<String, String> = emptyMap(),
 ) {
+    fun category(source: String): Category? =
+        links[source]?.let { key -> categories.firstOrNull { it.id == key } }
+
     val ringing
         get() = alarms.filter { it.state == State.RINGING }
 }
@@ -148,6 +153,8 @@ class Engine internal constructor(private val app: Context) {
                 reports,
                 automaticSync,
                 calendarReady,
+                dao.categories(),
+                dao.links().associate { it.source to it.category },
             )
     }
 
@@ -279,6 +286,10 @@ class Engine internal constructor(private val app: Context) {
         if (error.isEmpty() && batch.checked > 0) prefs.edit { putLong("checked", batch.checked) }
         if (batch.changes.isNotEmpty()) publish()
         schedule()
+        if (app.unlocked() && batch.reports.isNotEmpty()) {
+            publish()
+            app.groups().refresh()
+        }
     }
 
     fun inspect() {
@@ -300,7 +311,28 @@ class Engine internal constructor(private val app: Context) {
     fun include(sourceId: String, item: Occurrence) =
         beforeScan(ScanRequest(selection = EventSelection(sourceId, item.eventKey())))
 
+    fun saveCategory(entry: Category, selected: Set<String>) = work {
+        if (
+            !validText(entry.name, 28) ||
+                dao.categories().any { it.id != entry.id && it.name.equals(entry.name, true) }
+        )
+            return@work
+        db.runInTransaction {
+            dao.put(entry)
+            dao.detachCategory(entry.id)
+            selected.forEach { dao.put(CategoryLink(it, entry.id)) }
+        }
+    }
+
+    fun removeCategory(id: String) = work {
+        db.runInTransaction {
+            dao.detachCategory(id)
+            dao.deleteCategory(id)
+        }
+    }
+
     fun connect(s: Source) = work {
+        if (!PrefixRule.valid(s.prefix)) return@work
         val current = dao.sources()
         val existing = current.firstOrNull { it.id == s.id }
         if (existing == null && !Policy.canAdd(access.value, current.size)) return@work
@@ -362,6 +394,8 @@ class Engine internal constructor(private val app: Context) {
         task: Task,
         id: String? = null,
         sound: String = "",
+        mode: ManualPhrase = ManualPhrase.FIXED,
+        answer: String? = null,
     ) = work {
         val existing = id?.let { dao.get(it) }
         if (
@@ -373,6 +407,12 @@ class Engine internal constructor(private val app: Context) {
             return@work
         }
         if (task !in availableTasks(access.value) && existing?.task != task) return@work
+        val text = (answer ?: existing?.phrase ?: phrase).trim()
+        if (
+            !validText(text, 60) &&
+                !(existing != null && text == existing.phrase && text.isNotBlank())
+        )
+            return@work
         val at = nextForDays(days, time, System.currentTimeMillis())
         save(
             Alarm(
@@ -384,7 +424,8 @@ class Engine internal constructor(private val app: Context) {
                 days = days,
                 clock = time,
                 sound = sound,
-                phrase = phrase,
+                phrase = text,
+                phraseMode = mode,
             ),
         )
         schedule()
@@ -414,6 +455,7 @@ class Engine internal constructor(private val app: Context) {
             dao.alarms().find {
                 it.id == id && (it.active || it.state == State.SKIP || it.state == State.PAUSED)
             } ?: return@work
+        if (a.shared) return@work
         if (a.manual) {
             dao.remove(a)
             cancel(a)
@@ -496,6 +538,7 @@ class Engine internal constructor(private val app: Context) {
         }
         advancePlayback()
         Notices.confirm(app, next.copy(state = State.ARMED), 1)
+        if (app.unlocked()) app.groups().refresh()
     }
 
     private fun schedule() {
@@ -503,7 +546,7 @@ class Engine internal constructor(private val app: Context) {
         dao.prune(now - 86400000L)
         var count = 0
         val confirmed = mutableListOf<Alarm>()
-        for (a in dao.alarms().filter { it.active }) {
+        for (a in dao.alarms().filter { it.active }.sortedBy { if (it.shared) 1 else 0 }) {
             when {
                 a.fire < now - 600000 -> {
                     if (a.daily) {
@@ -570,6 +613,7 @@ class Engine internal constructor(private val app: Context) {
         } else dao.put(a.copy(state = State.DONE))
         advancePlayback()
         schedule()
+        if (app.unlocked()) app.groups().refresh()
     }
 
     private fun advancePlayback() {
@@ -581,6 +625,40 @@ class Engine internal constructor(private val app: Context) {
             Handler(Looper.getMainLooper()).post {
                 data.value.ringing.firstOrNull()?.let { audio.advance(it.id) }
             }
+    }
+
+    // Run all schedule changes on the same serial queue as local edits and alarm broadcasts.
+    // Callers wait on their own network worker. Ringing never waits for the network.
+    internal fun useGroups(
+        view: SharedView?,
+    ): java.util.concurrent.CompletableFuture<org.json.JSONArray> {
+        val result = java.util.concurrent.CompletableFuture<org.json.JSONArray>()
+        work(
+            done = {
+                if (!result.isDone)
+                    result.completeExceptionally(IllegalStateException("Schedule not saved"))
+            },
+        ) {
+            val stored = dao.alarms()
+            val plan =
+                SharedPlan.forPhone(view, stored, System.currentTimeMillis(), defaultTask, phrase)
+            if (plan.withdraw.isNotEmpty() || plan.write.isNotEmpty()) {
+                db.runInTransaction {
+                    plan.withdraw.forEach { dao.remove(it) }
+                    plan.write.forEach { dao.put(it) }
+                }
+                plan.withdraw.forEach { cancel(it) }
+                plan.write.forEach { row ->
+                    val old = stored.firstOrNull { it.id == row.id }
+                    if (old != null && old.active && (old.fire != row.fire || !row.active))
+                        cancel(old)
+                }
+                schedule()
+                publish()
+            }
+            result.complete(plan.receipts(dao.alarms(), System.currentTimeMillis(), app.exact()))
+        }
+        return result
     }
 
     fun load() = work {}

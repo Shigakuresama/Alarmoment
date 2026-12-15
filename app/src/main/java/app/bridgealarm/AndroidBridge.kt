@@ -80,7 +80,11 @@ class ResetReceiver : BroadcastReceiver() {
         if (i.action == Intent.ACTION_BOOT_COMPLETED) BridgeLanguage.refresh(c)
         val zone =
             i.action == Intent.ACTION_TIMEZONE_CHANGED || i.action == Intent.ACTION_TIME_CHANGED
-        c.engine().refresh(reset = !zone, zone = zone) { pending.finish() }
+        GroupNotices.restore(c)
+        c.engine().refresh(reset = !zone, zone = zone) {
+            if (c.unlocked()) c.groups().refresh()
+            pending.finish()
+        }
     }
 }
 
@@ -127,6 +131,7 @@ object Notices {
         val msg = c.time(a.fire) + "  ·  " + a.challenge().label() + a.startSuffix() + extra
         val n =
             NotificationCompat.Builder(c, "schedule")
+                .setGroup("bridge.schedule")
                 .setSmallIcon(R.drawable.notice)
                 .setContentTitle(
                     if (a.snoozes > 0) tr("Alarm snoozed", "Alarma pospuesta")
@@ -154,6 +159,10 @@ object Notices {
 
     fun ringing(c: Context): Notification {
         channels(c)
+        // Remove obsolete receipts before Android groups the urgent alert into a silent summary.
+        val manager = c.getSystemService(NotificationManager::class.java)
+        manager.cancel(RECEIPT_ID)
+        manager.cancel(GroupNotices.GROUP)
         val open =
             PendingIntent.getActivity(
                 c,
@@ -163,6 +172,8 @@ object Notices {
                 PendingIntent.FLAG_IMMUTABLE,
             )
         return NotificationCompat.Builder(c, "wake")
+            .setGroup("bridge.waking")
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
             .setSmallIcon(R.drawable.notice)
             .setContentTitle("Bridge Alarm")
             .setContentText(tr("Solve the challenge to stop", "Resuelve el reto para detenerla"))

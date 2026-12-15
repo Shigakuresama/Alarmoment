@@ -56,10 +56,17 @@ fun LazyListScope.home(
     practice: () -> Unit,
     browse: (String) -> Unit,
     rehearse: (String) -> Unit,
+    showRepeats: Boolean,
+    toggleRepeats: () -> Unit,
 ) {
     val future = view.alarms.comingUp()
+    val summary = future.nextPerSeries()
+    val displayed = if (showRepeats) future else summary
     val next = future.firstOrNull()
-    val names = view.choices.associate { it.id to it.name }
+    val names =
+        view.choices.associate {
+            it.id to (view.category(it.id)?.name?.plus(" · ").orEmpty() + it.name)
+        }
     val nextSource = names[next?.source]
     val hidden =
         view.alarms.filter {
@@ -75,6 +82,30 @@ fun LazyListScope.home(
                 Icon(Icons.Outlined.Add, tr("Add alarm", "Añadir alarma"))
             }
         }
+    }
+    // Never tell a returning user their alarms disappeared while Room is opening.
+    if (!view.ready) {
+        item {
+            Column(Modifier.fillMaxWidth().clip(Shell).background(Ink)) {
+                Text(
+                    if (view.error.isEmpty())
+                        tr("Checking your alarms…", "Consultando tus alarmas…")
+                    else view.error,
+                    style = type.titleMedium,
+                    color = Mint,
+                    modifier = Modifier.padding(23.dp),
+                )
+                if (view.error.isNotEmpty())
+                    FilledTonalButton(
+                        { a.engine().refresh() },
+                        Modifier.padding(horizontal = 20.dp),
+                    ) {
+                        Text(tr("Try again", "Reintentar"))
+                    }
+                Landscape(Modifier.fillMaxWidth())
+            }
+        }
+        return
     }
     item {
         if (wide)
@@ -103,7 +134,16 @@ fun LazyListScope.home(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Section(tr("Coming up", "Próximas")) }
                 if (future.isNotEmpty())
-                    Text(future.size.toString(), style = type.titleMedium, color = colors.primary)
+                    Text(
+                        displayed.size.toString(),
+                        style = type.titleMedium,
+                        color = colors.primary,
+                        modifier =
+                            Modifier.clearAndSetSemantics {
+                                contentDescription =
+                                    tr("${displayed.size} upcoming", "${displayed.size} próximas")
+                            },
+                    )
             }
         }
         if (future.isEmpty())
@@ -120,7 +160,23 @@ fun LazyListScope.home(
                     }
                 }
             }
-        items(future, key = { it.id }) { AlarmRow(a, it, names[it.source], edit, rehearse) }
+        if (future.size > summary.size)
+            item(key = "series-overview") {
+                TextButton(onClick = toggleRepeats) {
+                    Text(
+                        if (showRepeats) tr("Show next date only", "Ver solo la próxima fecha")
+                        else tr("Show all repeat dates", "Ver todas las repeticiones"),
+                    )
+                    if (!showRepeats) Text("  +${future.size - summary.size}")
+                    Icon(
+                        if (showRepeats) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        null,
+                    )
+                }
+            }
+        items(displayed, key = { it.id }) {
+            AlarmRow(a, it, names[it.source], edit, rehearse)
+        }
     }
     if (hidden.isNotEmpty()) {
         item { Section(tr("Excluded events", "Eventos excluidos")) }
@@ -234,7 +290,7 @@ private fun Hero(
                     next.statusText() +
                         next.startSuffix() +
                         "  ·  " +
-                        next.challenge().label() +
+                        next.challengeLabel() +
                         source?.let { "  ·  " + it }.orEmpty(),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -279,8 +335,8 @@ private fun SyncCard(
             v.error.ifEmpty {
                 if (!connected)
                     tr(
-                        "Connect a calendar for AI-integration",
-                        "Conecta un calendario para integrar la IA",
+                        "Turn calendar events into alarms",
+                        "Crea alarmas para tus citas",
                     )
                 else if (v.automaticSync == false)
                     tr(
@@ -381,6 +437,9 @@ private fun RefreshButton(a: MainActivity) {
     }
 }
 
+private fun Alarm.challengeLabel() =
+    if (friend) tr("Friend code", "Código de amigo") else challenge().label()
+
 fun Alarm.leadSummary(a: android.content.Context): String {
     val event = tr("Event at ", "Evento a las ") + a.time(start)
     return when {
@@ -403,17 +462,24 @@ private fun AlarmRow(
     rehearse: ((String) -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val catalog by a.engine().data.collectAsStateWithLifecycle()
     Panel(Modifier.clickable { open = !open }) {
         Info(
-            if (alarm.manual) Icons.Outlined.Alarm else Icons.Outlined.DateRange,
+            when {
+                alarm.friend -> Icons.Outlined.Handshake
+                alarm.shared -> Icons.Outlined.Group
+                alarm.manual -> Icons.Outlined.Alarm
+                else -> Icons.Outlined.DateRange
+            },
             a.time(alarm.fire) + " · " + alarm.title,
             (if (alarm.state == State.PAUSED) alarm.pattern().label() else day(alarm.fire)) +
                 " · " +
-                alarm.challenge().label() +
+                alarm.challengeLabel() +
                 " · " +
                 alarm.statusText() +
                 source?.let { "  ·  " + it }.orEmpty(),
             alarm.manual,
+            category = catalog.category(alarm.source),
         ) {
             Icon(
                 if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
@@ -445,13 +511,66 @@ private fun Options(
         if (!alarm.manual && alarm.armed >= alarm.detected && alarm.state == State.ARMED) {
             Hint(tr("Detected on phone · ", "Detectada en el teléfono · ") + a.time(alarm.detected))
         }
+        if (alarm.friend) {
+            Hint(
+                tr(
+                    "Your friend will receive a code request at the alarm time. A backup phrase and safety stop are available when you wake.",
+                    "Tu amigo recibirá un aviso a la hora de la alarma. Tendrás una frase alternativa y una parada segura.",
+                ),
+            )
+            return@Column
+        }
+        if (alarm.active) {
+            var why by rememberSaveable { mutableStateOf(false) }
+            TextButton({ why = !why }) {
+                Icon(Icons.Outlined.Info, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Why this time?", "¿Por qué a esta hora?"))
+            }
+            AnimatedVisibility(why) {
+                val at = a.stamp(alarm.fire)
+                val event = a.stamp(alarm.start)
+                val whyText =
+                    when {
+                        alarm.snoozes > 0 ->
+                            tr(
+                                "Snoozed on this phone. The next ring is at $at.",
+                                "Pospuesta en este teléfono. Sonará a las $at.",
+                            )
+                        alarm.manual ->
+                            alarm.pattern().label() + " · $at · " + ZoneId.systemDefault().id
+                        alarm.shared && alarm.lead == 0 ->
+                            tr(
+                                "Your group chose $at in your time zone.",
+                                "Tu grupo eligió $at en tu zona horaria.",
+                            )
+                        alarm.atStartInsteadOfLead ->
+                            tr(
+                                "The ${alarm.lead}-minute reminder had already passed when this phone checked. Ringing at the event start, $event.",
+                                "El aviso de ${alarm.lead} minutos ya había pasado. Sonará al comenzar la cita, $event.",
+                            )
+                        alarm.lead > 0 ->
+                            tr(
+                                "Event at $event. Ring ${alarm.lead} min earlier, at $at.",
+                                "Cita a las $event. Sonará ${alarm.lead} minutos antes, a las $at.",
+                            )
+                        else ->
+                            tr(
+                                "This calendar rings at the event start, $event.",
+                                "Este calendario suena al comenzar la cita, $event.",
+                            )
+                    }
+                Hint(whyText)
+            }
+        }
         if (rehearse != null && alarm.active) {
             if (alarm.challenge() == Task.PHRASE) {
                 val view by e.data.collectAsStateWithLifecycle()
                 val smart =
-                    view.sources.any {
-                        it.id == alarm.source && it.phraseStyle == PhraseStyle.SMART
-                    }
+                    alarm.phraseMode == ManualPhrase.SMART ||
+                        view.sources.any {
+                            it.id == alarm.source && it.phraseStyle == PhraseStyle.SMART
+                        }
                 if (smart) {
                     Surface(color = colors.secondaryContainer, shape = Shell) {
                         Column(
@@ -483,6 +602,15 @@ private fun Options(
                 Spacer(Modifier.width(8.dp))
                 Text(tr("Practice saved challenge", "Practicar reto guardado"))
             }
+        }
+        if (alarm.shared) {
+            Hint(
+                tr(
+                    "This alarm comes from Groups. Snooze and stop affect this phone only.",
+                    "Esta alarma viene de Grupos. Posponer y detener solo afectan a este teléfono.",
+                ),
+            )
+            return@Column
         }
         if (alarm.manual) {
             Hint(
@@ -547,6 +675,23 @@ fun ManualDialog(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
     val days = if (repeat == Pattern.CUSTOM) custom else repeat.days
     var task by rememberSaveable { mutableStateOf(alarm?.task ?: a.engine().defaultTask) }
     var sound by rememberSaveable { mutableStateOf(alarm?.sound.orEmpty()) }
+    var mode by rememberSaveable { mutableStateOf(alarm?.phraseMode ?: ManualPhrase.SMART) }
+    var fixed by rememberSaveable { mutableStateOf(alarm?.phrase ?: a.engine().phrase) }
+    var trying by rememberSaveable { mutableStateOf<String?>(null) }
+    val usesPhrase = task == Task.PHRASE || task == Task.RANDOM
+    val spanish = BridgeLanguage.spanish
+    val answer by
+        key(title, mode, fixed, spanish, usesPhrase) {
+            produceState<String?>(null) {
+                value =
+                    if (!usesPhrase) alarm?.phrase ?: a.engine().phrase
+                    else
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            mode.resolve(title, fixed, alarm, a.engine().smart, spanish)
+                        }
+            }
+        }
+    trying?.let { text -> ChallengePreview(a, text) { trying = null } }
     AlertDialog(
         modifier = Modifier.safeDrawingPadding().imePadding(),
         properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
@@ -596,18 +741,39 @@ fun ManualDialog(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
                         }
                     }
                 }
-                SoundChoice(a, sound) { sound = it }
                 Text(tr("Challenge", "Reto"), fontWeight = FontWeight.Medium)
                 Choices(availableTasks(access), task, { it.label() }) { task = it }
+                AnimatedVisibility(usesPhrase) {
+                    ManualPhraseEditor(
+                        mode,
+                        fixed,
+                        answer,
+                        { mode = it },
+                        { fixed = it },
+                        { trying = it },
+                    )
+                }
+                SoundChoice(a, sound) { sound = it }
             }
         },
         confirmButton = {
             Button(
                 {
-                    a.engine().manual(title, clock, days, task, alarm?.id, sound)
+                    val resolved = answer ?: return@Button
+                    a.engine()
+                        .manual(
+                            title,
+                            clock,
+                            days,
+                            task,
+                            alarm?.id,
+                            sound,
+                            if (usesPhrase) mode else alarm?.phraseMode ?: ManualPhrase.FIXED,
+                            resolved,
+                        )
                     close()
                 },
-                enabled = repeat != Pattern.CUSTOM || days != 0,
+                enabled = (repeat != Pattern.CUSTOM || days != 0) && answer != null,
             ) {
                 Text(
                     if (alarm?.state == State.PAUSED) tr("Save & enable", "Guardar y activar")

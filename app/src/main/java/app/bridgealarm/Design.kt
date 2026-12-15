@@ -142,6 +142,7 @@ fun Info(
     title: String,
     description: String,
     warm: Boolean = false,
+    category: Category? = null,
     end: @Composable () -> Unit = {},
 ) {
     Row(
@@ -149,7 +150,7 @@ fun Info(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Badge(icon, warm)
+        if (category != null) CategoryBadge(category) else Badge(icon, warm)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold)
             Hint(description)

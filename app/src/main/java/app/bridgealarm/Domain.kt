@@ -125,6 +125,7 @@ data class Source(
     @ColumnInfo(defaultValue = "'CALENDAR'") val phraseStyle: PhraseStyle = PhraseStyle.CALENDAR,
     @ColumnInfo(defaultValue = "''") val customPhrase: String = "",
     @ColumnInfo(defaultValue = "''") val sound: String = "",
+    val prefix: String? = null,
 )
 
 data class CalendarChoice(
@@ -163,12 +164,19 @@ data class Alarm(
     @ColumnInfo(defaultValue = "''") val transfer: String = "",
     @ColumnInfo(defaultValue = "''") val sound: String = "",
     @ColumnInfo(defaultValue = "0") val skippedDay: Long = 0,
+    @ColumnInfo(defaultValue = "'FIXED'") val phraseMode: ManualPhrase = ManualPhrase.FIXED,
 ) {
     val active
         get() = state in setOf(State.DETECTED, State.QUEUED, State.ARMED, State.ERROR)
 
     val manual
         get() = source.isEmpty()
+
+    val shared
+        get() = source.startsWith("group:") || friend
+
+    val friend
+        get() = source.startsWith("check:")
 }
 
 fun digest(s: String): String {
@@ -206,11 +214,8 @@ data class Occurrence(
 )
 
 object Rules {
-    private val prefix =
-        Regex("""^\s*(bridge alarm|alarma reto)(?=$|[\s:.,\-–—])""", RegexOption.IGNORE_CASE)
-
-    fun accepts(mode: Mode, title: String) =
-        mode == Mode.TIMED || (mode == Mode.PREFIX && prefix.containsMatchIn(title))
+    fun accepts(mode: Mode, title: String, prefix: String? = null) =
+        mode == Mode.TIMED || (mode == Mode.PREFIX && PrefixRule.matches(title, prefix))
 
     fun merge(src: Source, item: Occurrence, old: Alarm?, now: Long, phrase: String): Alarm? {
         if (old?.state == State.RINGING) return old
@@ -223,8 +228,6 @@ object Rules {
             else old
         }
         if (item.excluded) return old?.copy(state = State.CANCELLED, missingSince = 0)
-        if (src.mode == Mode.PREFIX && !accepts(src.mode, item.title) && old?.custom != true)
-            return old?.copy(state = State.CANCELLED)
         if (old != null && old.snoozes > 0 && old.start == item.start && old.active)
             return old.copy(
                 title = item.title,
@@ -234,6 +237,10 @@ object Rules {
                 rowId = item.rowId,
                 transfer = item.transfer,
             )
+        if (src.mode == Mode.PREFIX && !src.acceptsTitle(item.title) && old?.custom != true) {
+            if (old?.state == State.DONE && old.start == item.start) return old
+            return old?.copy(state = State.CANCELLED)
+        }
         val useRule = old?.custom == true
         val lead = if (useRule) old.lead else src.lead
         val task = if (useRule) old.task else src.task

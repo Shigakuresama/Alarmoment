@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/env.sh
 . scripts/env.sh
 
-tasks=(:app:testDebugUnitTest :app:lintDebug :app:assembleDebug)
+tasks=(:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest)
 case "$*" in
   "") ;;
   --bundle) tasks+=(:app:bundleRelease) ;;

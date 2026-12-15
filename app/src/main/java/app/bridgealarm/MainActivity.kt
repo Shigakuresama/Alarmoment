@@ -28,7 +28,16 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
+    val bubbles by lazy { BubbleStore(applicationContext) }
     var tick by mutableIntStateOf(0)
+    var groupOpens by mutableIntStateOf(0)
+        private set
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == GroupNotices.OPEN) groupOpens++
+    }
+
     var powerRevision by mutableIntStateOf(0)
         private set
 
@@ -86,7 +95,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Notices.channels(this)
-        setContent { BridgeTheme { App(this) } }
+        if (intent.action == GroupNotices.OPEN && savedInstanceState == null) groupOpens++
+        setContent { BridgeTheme { Box(Modifier.fillMaxSize()) { App(this@MainActivity) } } }
     }
 
     private val deviceChanges =
@@ -143,7 +153,12 @@ class MainActivity : ComponentActivity() {
 fun App(a: MainActivity) {
     val e = a.engine()
     val view by e.data.collectAsStateWithLifecycle()
+    var showRepeats by rememberSaveable { mutableStateOf(false) }
+    var agenda by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableIntStateOf(0) }
+    val sharing by a.groups().state.collectAsStateWithLifecycle()
+    LaunchedEffect(a.groupOpens) { if (a.groupOpens > 0) page = 2 }
+    WhileVisible(a, page == 2)
     var practice by rememberSaveable { mutableStateOf<Task?>(null) }
     var rehearsal by rememberSaveable { mutableStateOf<String?>(null) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
@@ -155,13 +170,15 @@ fun App(a: MainActivity) {
         listOf(
             tr("Alarms", "Alarmas"),
             tr("Calendars", "Calendarios"),
-            tr("Challenges", "Retos"),
+            tr("Groups", "Grupos"),
+            tr("Practice", "Retos"),
             tr("Settings", "Ajustes"),
         )
     val icons =
         listOf(
             Icons.Outlined.Alarm,
             Icons.Outlined.DateRange,
+            Icons.Outlined.Group,
             Icons.Outlined.Extension,
             Icons.Outlined.Settings,
         )
@@ -256,7 +273,20 @@ fun App(a: MainActivity) {
                             NavigationBarItem(
                                 index == page,
                                 { page = index },
-                                icon = { Icon(icons[index], if (compact) label else null) },
+                                icon = {
+                                    val count = sharing.view?.pending() ?: 0
+                                    if (index == 2 && count > 0)
+                                        BadgedBox(
+                                            badge = {
+                                                androidx.compose.material3.Badge {
+                                                    Text(count.toString())
+                                                }
+                                            },
+                                        ) {
+                                            Icon(icons[index], if (compact) label else null)
+                                        }
+                                    else Icon(icons[index], if (compact) label else null)
+                                },
                                 label = if (compact) null else ({ Text(label, fontSize = 11.sp) }),
                                 colors =
                                     NavigationBarItemDefaults.colors(
@@ -285,36 +315,47 @@ fun App(a: MainActivity) {
                     page,
                     Modifier.weight(1f),
                     label = "Destination",
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = {
+                        (fadeIn(androidx.compose.animation.core.tween(160)) +
+                            slideInVertically(androidx.compose.animation.core.tween(205)) {
+                                it / 45
+                            }) togetherWith fadeOut(androidx.compose.animation.core.tween(110))
+                    },
                 ) { p ->
-                    val list = rememberLazyListState()
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        LazyColumn(
-                            Modifier.widthIn(max = if (large && p == 0) 1020.dp else 620.dp)
-                                .fillMaxSize(),
-                            state = list,
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            when (p) {
-                                0 ->
-                                    home(
-                                        a,
-                                        view,
-                                        large,
-                                        device,
-                                        {
-                                            showAdd = true
-                                            editId = it?.id
-                                        },
-                                        { page = 1 },
-                                        { page = 2 },
-                                        browse,
-                                        { rehearsal = it },
-                                    )
-                                1 -> calendars(a, view, device, browse)
-                                2 -> challenges(a) { practice = it }
-                                3 -> preferences(a, view, device) { page = 1 }
+                    if (p == 2) GroupPage(a, view, device)
+                    else {
+                        val list = rememberLazyListState()
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            LazyColumn(
+                                Modifier.widthIn(max = if (large && p == 0) 1020.dp else 620.dp)
+                                    .fillMaxSize(),
+                                state = list,
+                                contentPadding =
+                                    PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                when (p) {
+                                    0 ->
+                                        home(
+                                            a,
+                                            view,
+                                            large,
+                                            device,
+                                            {
+                                                showAdd = true
+                                                editId = it?.id
+                                            },
+                                            { page = 1 },
+                                            { page = 3 },
+                                            browse,
+                                            { rehearsal = it },
+                                            showRepeats,
+                                            { showRepeats = !showRepeats },
+                                        )
+                                    1 -> calendars(a, view, device, browse, agenda) { agenda = it }
+                                    3 -> challenges(a) { practice = it }
+                                    4 -> preferences(a, view, device) { page = 1 }
+                                }
                             }
                         }
                     }
@@ -322,6 +363,7 @@ fun App(a: MainActivity) {
             }
         }
     }
+    if (!showAdd && rehearsal == null && eventSource == null) BubbleHost(a)
 }
 
 @Composable

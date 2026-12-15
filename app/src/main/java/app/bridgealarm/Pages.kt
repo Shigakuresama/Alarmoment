@@ -22,19 +22,19 @@ fun LazyListScope.calendars(
     v: ViewData,
     device: DeviceStatus,
     browse: (String) -> Unit,
+    agenda: Boolean,
+    select: (Boolean) -> Unit,
 ) {
     val e = a.engine()
-    item {
-        Heading(
-            tr("Calendars", "Calendarios"),
-            tr(
-                "Only timed events. All-day events are ignored.",
-                "Solo eventos con hora. Se omiten los de día completo.",
-            ),
-        )
+    item(key = "calendar-heading") { CalendarHeading(a, v, agenda, select) }
+    if (agenda) {
+        calendarAgenda(a, v, browse)
+        return
     }
-    if (!device.calendar) item { Requirements(a, device) }
-    else if (!v.calendarReady)
+    if (!device.calendar) {
+        if (v.categories.isNotEmpty()) groupedCalendars(a, v.copy(choices = emptyList()), browse)
+        item { Requirements(a, device) }
+    } else if (!v.calendarReady)
         item {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Hint(tr("Checking calendars on this phone…", "Revisando los calendarios del teléfono…"))
@@ -58,6 +58,7 @@ fun LazyListScope.calendars(
                 }
             }
         if (v.automaticSync == false) item { SyncPaused(a) }
+        groupedCalendars(a, v, browse)
         if (v.sources.isNotEmpty())
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -65,7 +66,7 @@ fun LazyListScope.calendars(
                     BatteryLink(a, device.background)
                 }
             }
-        items(v.choices, key = { it.id }) { calendar -> CalendarSettings(a, v, calendar, browse) }
+
         items(v.sources.filter { s -> v.choices.none { it.id == s.id } }) { s ->
             var remove by remember { mutableStateOf(false) }
             if (remove) ConfirmDisconnect(s, e) { remove = false }
@@ -233,6 +234,7 @@ fun LazyListScope.preferences(
     calendars: () -> Unit,
 ) {
     item { Heading(tr("Settings", "Ajustes")) }
+    item { BubbleSettings(a) }
     item { Requirements(a, device) }
     item {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -277,15 +279,15 @@ fun LazyListScope.preferences(
             )
             Hint(
                 tr(
-                    "Read-only calendar access. Remove connections in Calendars. Clear app storage to erase local data and alarms.",
-                    "Acceso de solo lectura. Desconecta desde Calendarios. Borrar datos elimina todas las alarmas locales.",
+                    "Bridge reads calendars without editing them. Manage shared calendars separately in Groups. Clearing this phone does not delete your account.",
+                    "Bridge lee los calendarios sin modificarlos. Gestiona los calendarios compartidos en Grupos. Borrar los datos locales no elimina tu cuenta.",
                 ),
             )
             Hint("Bridge Alarm · " + BuildConfig.VERSION_NAME)
         }
     }
     item { Privacy(a) }
-    item { TestBanner(a) }
+    if (!BuildConfig.PRO_PREVIEW) item { TestBanner(a) }
 }
 
 @Composable

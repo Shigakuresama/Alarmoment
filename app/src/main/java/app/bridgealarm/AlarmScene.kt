@@ -244,7 +244,9 @@ fun AlarmScene(
             ) {
                 val height = maxHeight
                 val wide = maxWidth >= 690.dp
-                val compact = maxHeight < 515.dp || LocalDensity.current.fontScale > 1.4f
+                val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                val compact =
+                    keyboardOpen || maxHeight < 515.dp || LocalDensity.current.fontScale > 1.4f
                 val form: @Composable () -> Unit = {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -272,7 +274,7 @@ fun AlarmScene(
                     ) {
                         // Leave room for the question, error and submit button above the IME.
                         // A single line still identifies a second simultaneous alarm.
-                        if (height >= 515.dp) AlarmHero(face, time, count, compact)
+                        if (!keyboardOpen && height >= 515.dp) AlarmHero(face, time, count, compact)
                         else if (height >= 340.dp) {
                             val label =
                                 when {

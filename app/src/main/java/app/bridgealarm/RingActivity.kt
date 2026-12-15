@@ -41,47 +41,54 @@ class RingActivity : ComponentActivity() {
                         val options = engine.options.read()
                         val quiet by engine.audio.quiet.collectAsStateWithLifecycle()
                         var retry by remember { mutableStateOf(false) }
-                        Challenge(
-                            a.challenge(),
-                            a.phrase,
-                            time(a.fire),
-                            view.ringing.size,
-                            typing = {
-                                if (options.quiet) engine.audio.typing(a.id, options.quietSeconds)
-                            },
-                            wrongAnswer = { engine.audio.resume() },
-                            quiet = quiet,
-                            face = options.face,
-                            quietSeconds = options.quietSeconds,
-                            footer = {
-                                if (options.limit > a.snoozes && options.minutes > 0 && exact()) {
-                                    OutlinedButton(
-                                        { engine.snooze(a.id) { retry = true } },
-                                        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        if (a.friend) FriendRing(this@RingActivity, a, view.ringing.size)
+                        else
+                            Challenge(
+                                a.challenge(),
+                                a.phrase,
+                                time(a.fire),
+                                view.ringing.size,
+                                shared = a.shared,
+                                typing = {
+                                    if (options.quiet)
+                                        engine.audio.typing(a.id, options.quietSeconds)
+                                },
+                                wrongAnswer = { engine.audio.resume() },
+                                quiet = quiet,
+                                face = options.face,
+                                quietSeconds = options.quietSeconds,
+                                footer = {
+                                    if (
+                                        options.limit > a.snoozes && options.minutes > 0 && exact()
                                     ) {
-                                        Text(
-                                            tr("Snooze", "Posponer") +
-                                                " · " +
-                                                options.minutes +
-                                                " min  (" +
-                                                (options.limit - a.snoozes) +
-                                                ")",
-                                        )
+                                        OutlinedButton(
+                                            { engine.snooze(a.id) { retry = true } },
+                                            Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                        ) {
+                                            Text(
+                                                (if (a.shared) tr("Snooze mine", "Posponer la mía")
+                                                else tr("Snooze", "Posponer")) +
+                                                    " · " +
+                                                    options.minutes +
+                                                    " min  (" +
+                                                    (options.limit - a.snoozes) +
+                                                    ")",
+                                            )
+                                        }
                                     }
-                                }
-                                if (retry)
-                                    Text(
-                                        tr(
-                                            "Could not snooze. Solve to stop.",
-                                            "No se pudo posponer. Resuelve el reto.",
-                                        ),
-                                        color = colors.error,
-                                    )
-                            },
-                        ) {
-                            engine.audio.solved()
-                            engine.complete(a.id)
-                        }
+                                    if (retry)
+                                        Text(
+                                            tr(
+                                                "Could not snooze. Solve to stop.",
+                                                "No se pudo posponer. Resuelve el reto.",
+                                            ),
+                                            color = colors.error,
+                                        )
+                                },
+                            ) {
+                                engine.audio.solved()
+                                engine.complete(a.id)
+                            }
                     }
                 else if (view.ready) LaunchedEffect(Unit) { finishAndRemoveTask() }
             }
@@ -95,6 +102,7 @@ fun Challenge(
     phrase: String,
     time: String,
     count: Int = 0,
+    shared: Boolean = false,
     typing: () -> Unit = {},
     wrongAnswer: () -> Unit = {},
     quiet: Boolean = false,
@@ -114,6 +122,7 @@ fun Challenge(
             count,
             stage,
             stages.size,
+            shared,
             exit,
             typing,
             wrongAnswer,
@@ -135,6 +144,7 @@ private fun Solve(
     count: Int,
     stage: Int,
     total: Int,
+    shared: Boolean,
     exit: () -> Unit,
     typing: () -> Unit,
     wrongAnswer: () -> Unit,
@@ -177,6 +187,13 @@ private fun Solve(
     }
     AlarmScene(face, time, count) {
         Panel {
+            if (shared)
+                Hint(
+                    tr(
+                        "Group alarm · Only this phone will stop",
+                        "Alarma de grupo · Solo se detendrá este teléfono",
+                    ),
+                )
             if (total > 1)
                 Text(
                     tr("Step ", "Paso ") + (stage + 1) + " / " + total,
@@ -261,6 +278,7 @@ private fun Solve(
         Action(
             if (stage + 1 < total) tr("Continue", "Continuar")
             else if (count == 0) tr("Check answer", "Comprobar")
+            else if (shared) tr("Stop mine", "Detener la mía")
             else tr("Stop alarm", "Detener alarma"),
             Icons.Outlined.Done,
         ) {

@@ -1,0 +1,201 @@
+package app.bridgealarm
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
+
+class GroupJob : JobService() {
+    companion object {
+        private const val ID = 190
+
+        fun watch(context: Context, on: Boolean) {
+            val service = context.getSystemService(JobScheduler::class.java)
+            if (!on) service.cancel(ID)
+            else if (service.getPendingJob(ID) == null) {
+                val job =
+                    JobInfo.Builder(ID, ComponentName(context, GroupJob::class.java))
+                        .setPeriodic(15 * 60 * 1000L)
+                        .setPersisted(true)
+                        .build()
+                check(service.schedule(job) == JobScheduler.RESULT_SUCCESS)
+            }
+        }
+    }
+
+    override fun onStartJob(params: JobParameters): Boolean {
+        if (!unlocked()) return false
+        groups().refresh { jobFinished(params, false) }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters) = false
+}
+
+class HelperReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val key = intent.data?.lastPathSegment ?: return
+        GroupNotices.deliver(context, key)
+    }
+}
+
+object GroupNotices {
+    const val OPEN = "app.bridgealarm.SHOW_GROUPS"
+    const val GROUP = 64
+    const val HELPER = 65
+    private const val WAITS = "helperTimes"
+    private const val CHANNEL = "group_updates"
+
+    private fun operation(c: Context, key: String) =
+        PendingIntent.getBroadcast(
+            c,
+            0,
+            Intent(c, HelperReceiver::class.java).setData("bridge://helper/$key".toUri()),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun notify(c: Context, title: String, detail: String, id: Int) {
+        val manager = c.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL,
+                tr("Alarm groups", "Grupos de alarmas"),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ),
+        )
+        val open =
+            PendingIntent.getActivity(
+                c,
+                87,
+                Intent(c, MainActivity::class.java)
+                    .setAction(OPEN)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        manager.notify(
+            id,
+            NotificationCompat.Builder(c, CHANNEL)
+                .setGroup("bridge.updates.$id")
+                .setSmallIcon(R.drawable.notice)
+                .setContentTitle(title)
+                .setContentText(detail)
+                .setAutoCancel(true)
+                .setContentIntent(open)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setTimeoutAfter(12 * 60 * 60 * 1000L)
+                .build(),
+        )
+    }
+
+    fun update(c: Context, notice: Incoming) {
+        val title =
+            when (notice.kind) {
+                "invitation" -> tr("Alarm group invitation", "Invitación a un grupo de alarmas")
+                "check_invite" -> tr("Friend check-in request", "Solicitud de reto con amigo")
+                "code_requested" -> tr("Your friend needs a code", "Tu amigo necesita un código")
+                "code_shared" -> tr("Your friend replied", "Tu amigo respondió")
+                "join" -> tr("Your invitation was accepted", "Se aceptó tu invitación")
+                "confirmed" -> tr("Friend confirmed", "Confirmado por un amigo")
+                "backup" -> tr("Backup used", "Se usó la alternativa")
+                "skipped" -> tr("Check-in skipped", "Reto omitido")
+                else -> tr("Alarm group updated", "Se actualizó el grupo")
+            }
+        notify(
+            c,
+            title,
+            tr("Open Groups to see the details.", "Abre Grupos para ver los detalles."),
+            GROUP,
+        )
+    }
+
+    // Only an opaque id and time are needed before first unlock. No code is stored or shown here.
+    @Synchronized
+    fun sync(c: Context, view: SharedView?) {
+        val now = System.currentTimeMillis()
+        val wanted = mutableSetOf<String>()
+        val prefs = c.engine().prefs
+        if (view != null)
+            for (g in view.groups.filter { it.joined }) for (item in g.checks) {
+                if (item.by == view.me || item.state != "accepted" || item.sent) continue
+                val key = digest(item.id) + "-" + item.at
+                if (item.at + 1800000L > now && !prefs.getBoolean("notice.$key", false))
+                    wanted.add(key)
+            }
+        val previous = prefs.getStringSet(WAITS, emptySet()).orEmpty()
+        val manager = c.getSystemService(AlarmManager::class.java)
+        for (key in previous - wanted) manager.cancel(operation(c, key))
+        prefs.edit {
+            putStringSet(WAITS, wanted)
+            for (key in prefs.all.keys.filter { it.startsWith("notice.") }) {
+                if (
+                    view == null ||
+                        (key.substringAfterLast('-').toLongOrNull() ?: 0L) < now - 86400000L
+                )
+                    remove(key)
+            }
+        }
+        if (view == null) {
+            val alerts = c.getSystemService(NotificationManager::class.java)
+            alerts.cancel(GROUP)
+            alerts.cancel(HELPER)
+        }
+        arm(c, wanted - previous)
+    }
+
+    @Synchronized
+    fun restore(c: Context) = arm(c, c.engine().prefs.getStringSet(WAITS, emptySet()).orEmpty())
+
+    private fun arm(c: Context, keys: Set<String>) {
+        val manager = c.getSystemService(AlarmManager::class.java)
+        for (key in keys) {
+            val at = key.substringAfterLast('-').toLongOrNull() ?: continue
+            if (at <= System.currentTimeMillis()) deliver(c, key)
+            else
+                runCatching {
+                    if (c.exact())
+                        manager.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            at,
+                            operation(c, key),
+                        )
+                    else
+                        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation(c, key))
+                }
+        }
+    }
+
+    @Synchronized
+    fun deliver(c: Context, key: String) {
+        val prefs = c.engine().prefs
+        val pending = prefs.getStringSet(WAITS, emptySet()).orEmpty()
+        val at = key.substringAfterLast('-').toLongOrNull() ?: return
+        if (key !in pending || at > System.currentTimeMillis() + 1000) return
+        prefs.edit {
+            putStringSet(WAITS, pending - key)
+            putBoolean("notice.$key", true)
+        }
+        if (System.currentTimeMillis() < at + 1800000L)
+            notify(
+                c,
+                tr("Time to help your friend", "Es hora de ayudar a tu amigo"),
+                tr(
+                    "Open Groups to share the one-use code.",
+                    "Abre Grupos para enviar el código de un solo uso.",
+                ),
+                HELPER,
+            )
+        if (c.unlocked()) c.groups().refresh()
+    }
+}

@@ -102,6 +102,7 @@ fun voiceExample(choices: List<CalendarChoice>, sources: List<Source>): VoiceExa
         connected.firstOrNull { linked.getValue(it.id).mode != Mode.SELECT }
             ?: connected.firstOrNull()
     val mode = calendar?.let { linked.getValue(it.id).mode }
+    val prefix = calendar?.let { linked.getValue(it.id).prefix } ?: "Bridge Alarm"
     if (sources.isNotEmpty() && calendar == null)
         return VoiceExample(
             tr(
@@ -127,8 +128,8 @@ fun voiceExample(choices: List<CalendarChoice>, sources: List<Source>): VoiceExa
                     ),
                     if (mode == Mode.PREFIX)
                         tr(
-                            "Start the title with “Bridge Alarm”.",
-                            "Empieza el título por «Bridge Alarm».",
+                            "Start the title with “$prefix”.",
+                            "Empieza el título por «$prefix».",
                         )
                     else if (mode == Mode.SELECT)
                         tr("Pick the event in View events.", "Elige la cita en Ver eventos.")
@@ -139,7 +140,7 @@ fun voiceExample(choices: List<CalendarChoice>, sources: List<Source>): VoiceExa
                         ),
                 )
         }
-    val title = (if (mode == Mode.PREFIX) "Bridge Alarm " else "") + tr("Wake up", "Despertar")
+    val title = (if (mode == Mode.PREFIX) "$prefix " else "") + tr("Wake up", "Despertar")
     return VoiceExample(
         tr(
             "In Google Calendar, create an event called “$title” on $target tomorrow at 7 AM.",
@@ -153,8 +154,8 @@ fun voiceExample(choices: List<CalendarChoice>, sources: List<Source>): VoiceExa
                 )
             Mode.PREFIX ->
                 tr(
-                    "Keep “Bridge Alarm” at the start of the title. Wait for the phone’s confirmation.",
-                    "Mantén «Bridge Alarm» al principio del título. Espera la confirmación del teléfono.",
+                    "Keep “$prefix” at the start of the title. Wait for the phone’s confirmation.",
+                    "Mantén «$prefix» al principio del título. Espera la confirmación del teléfono.",
                 )
             else ->
                 tr(

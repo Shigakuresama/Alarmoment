@@ -15,6 +15,7 @@ class BridgeApp : Application(), Configuration.Provider {
     }
 
     val engine by lazy { Engine(this) }
+    val groups by lazy { GroupService(this) }
     // Reserve low IDs for our Calendar jobs. WorkManager is only an indirect SDK dependency.
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setJobSchedulerJobIdRange(10000, 20000).build()

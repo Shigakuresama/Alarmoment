@@ -29,6 +29,8 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
             mutableStateOf(!connected && c.name.equals("Alarmas Reto", true) && v.sources.isEmpty())
         }
     var mode by rememberSaveable(current) { mutableStateOf(current?.mode ?: c.suggestedMode()) }
+    var prefix by rememberSaveable(current) { mutableStateOf(current?.prefix) }
+    var review by rememberSaveable(current) { mutableStateOf(false) }
     var lead by rememberSaveable(current) { mutableIntStateOf(current?.lead ?: 0) }
     var task by rememberSaveable(current) { mutableStateOf(current?.task ?: e.defaultTask) }
     var style by
@@ -38,16 +40,61 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     var confirmPrimary by rememberSaveable(c.id) { mutableStateOf(false) }
     if (remove && current != null) ConfirmDisconnect(current, e) { remove = false }
     var sound by rememberSaveable(current) { mutableStateOf(current?.sound.orEmpty()) }
-    val updated = Source(c.id, mode, lead, task, style, custom.trim(), sound)
+    val updated =
+        Source(
+            c.id,
+            mode,
+            lead,
+            task,
+            style,
+            custom.trim(),
+            sound,
+            prefix
+                ?.takeIf { mode == Mode.PREFIX || PrefixRule.valid(it) }
+                ?.let(PrefixRule::normalize) ?: if (mode != Mode.PREFIX) current?.prefix else null,
+        )
+    // Only read a disconnected calendar after its owner opens this specific rule.
+    val initial by
+        produceState<CalendarReport?>(null, c, expanded, connected, mode, canAdd) {
+            value = null
+            if (expanded && !connected && canAdd && c.sync && mode == Mode.PREFIX) {
+                value =
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val now = System.currentTimeMillis()
+                        try {
+                            CalendarReport.from(
+                                CalendarFeed(a.contentResolver).read(c, now, emptyList()),
+                                now,
+                            )
+                        } catch (_: RuntimeException) {
+                            null
+                        }
+                    }
+            }
+        }
+    val report = v.reports[c.id] ?: initial
+    val impact =
+        remember(updated, report, v.alarms) {
+            report
+                ?.takeUnless { it.reduced || it.seriesUnavailable }
+                ?.let { ruleImpact(updated, it, v.alarms, System.currentTimeMillis()) }
+        }
     val smartAllowed = Policy.canUsePhrase(access, PhraseStyle.SMART, current)
     val invalid =
-        (style == PhraseStyle.CUSTOM && updated.customPhrase.isBlank()) ||
+        (mode == Mode.PREFIX && !PrefixRule.valid(prefix)) ||
+            (style == PhraseStyle.CUSTOM && updated.customPhrase.isBlank()) ||
             (style == PhraseStyle.SMART && !smartAllowed)
     fun save() {
+        review = false
         e.connect(updated)
         expanded = false
         confirmPrimary = false
     }
+    val filterChanged =
+        current?.mode != updated.mode ||
+            (updated.mode == Mode.PREFIX && current.prefix != updated.prefix)
+    if (review)
+        ReviewCalendarRule(a, c.name, updated, impact, filterChanged, { review = false }, ::save)
     if (confirmPrimary)
         AlertDialog(
             onDismissRequest = { confirmPrimary = false },
@@ -61,7 +108,12 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 )
             },
             confirmButton = {
-                TextButton({ save() }) { Text(tr("Use all timed events", "Usar todas las citas")) }
+                TextButton({
+                    confirmPrimary = false
+                    if (current?.mode == Mode.PREFIX) review = true else save()
+                }) {
+                    Text(tr("Use all timed events", "Usar todas las citas"))
+                }
             },
             dismissButton = {
                 TextButton({ confirmPrimary = false }) { Text(tr("Go back", "Volver")) }
@@ -88,10 +140,15 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                 "Sin sincronización o no disponible",
                             )
                         current != null ->
-                            tr("Connected", "Conectado") + " · " + current.mode.label()
+                            tr("Connected", "Conectado") +
+                                " · " +
+                                current.mode.label() +
+                                if (current.mode == Mode.PREFIX) " · " + current.prefixLabel()
+                                else ""
                         c.primary -> tr("Primary · Not connected", "Principal · Sin conectar")
                         else -> tr("Not connected", "Sin conectar")
                     },
+                category = v.category(c.id),
             ) {
                 Icon(
                     if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
@@ -169,25 +226,36 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         fontWeight = FontWeight.Medium,
                     )
                     Choices(Mode.entries, mode, { it.label() }) { mode = it }
-                    Hint(
-                        when (mode) {
-                            Mode.PREFIX ->
-                                tr(
-                                    "Only titles starting with “Bridge Alarm” or “Alarma Reto”.",
-                                    "Solo títulos que empiecen por «Bridge Alarm» o «Alarma Reto».",
-                                )
-                            Mode.TIMED ->
-                                tr(
-                                    "Every timed event, including appointments moved here.",
-                                    "Todas las citas con hora, incluidas las que muevas aquí.",
-                                )
-                            Mode.SELECT ->
-                                tr(
-                                    "Choose individual appointments in View events.",
-                                    "Activa las citas que quieras en Ver eventos.",
-                                )
-                        },
-                    )
+                    if (mode == Mode.PREFIX) {
+                        PrefixEditor(prefix) { prefix = it }
+                        impact?.let {
+                            Text(
+                                if (it.total == 1) tr("1 matching alarm", "1 alarma coincidente")
+                                else
+                                    tr(
+                                        "${it.total} matching alarms",
+                                        "${it.total} alarmas coincidentes",
+                                    ),
+                                color = colors.primary,
+                                style = type.labelLarge,
+                            )
+                        }
+                    } else
+                        Hint(
+                            when (mode) {
+                                Mode.PREFIX -> ""
+                                Mode.TIMED ->
+                                    tr(
+                                        "Every timed event, including appointments moved here.",
+                                        "Todas las citas con hora, incluidas las que muevas aquí.",
+                                    )
+                                Mode.SELECT ->
+                                    tr(
+                                        "Choose individual appointments in View events.",
+                                        "Activa las citas que quieras en Ver eventos.",
+                                    )
+                            },
+                        )
                     Text(tr("Minutes before", "Minutos antes"), fontWeight = FontWeight.Medium)
                     Choices(listOf(0, 5, 10, 15, 30, 60), lead, { it.toString() }) { lead = it }
                     if (lead > 0)
@@ -234,8 +302,9 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                     smartAllowed,
                                     v.reports[c.id]
                                         ?.upcoming
-                                        ?.firstOrNull { Rules.accepts(mode, it.title) }
-                                        ?.title,
+                                        ?.firstOrNull { updated.acceptsTitle(it.title) }
+                                        ?.title
+                                        ?.let(updated::promptTitle),
                                     CalendarPhrases.forAppointments(c.name),
                                 ) {
                                     practicing = it
@@ -275,6 +344,8 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         ) {
                             if (c.primary && mode == Mode.TIMED && current?.mode != Mode.TIMED)
                                 confirmPrimary = true
+                            else if (mode == Mode.PREFIX || current?.mode == Mode.PREFIX)
+                                review = true
                             else save()
                         }
                 }

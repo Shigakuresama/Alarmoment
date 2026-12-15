@@ -13,8 +13,9 @@ android {
         applicationId = "app.bridgealarm"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.4.4"
+        versionCode = 9
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionName = "0.5.0"
         buildConfigField("String", "PLAY_KEY", "\"\"")
         buildConfigField("boolean", "CHECKOUT", "false")
         buildConfigField("boolean", "PRO_PREVIEW", "false")
@@ -31,14 +32,16 @@ android {
         create("beta") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
-            versionNameSuffix = "-beta8"
+            versionNameSuffix = "-beta9"
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
         debug {
             applicationIdSuffix = ".dev"
+            versionNameSuffix = "-beta9"
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
     }
+    sourceSets["androidTest"].assets.srcDir("schemas")
     buildFeatures {
         compose = true
         buildConfig = true
@@ -71,5 +74,14 @@ dependencies {
     implementation("com.android.billingclient:billing:9.2.1")
     implementation("com.google.android.gms:play-services-ads:25.5.0")
     implementation("com.google.android.ump:user-messaging-platform:4.0.0")
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2025.12.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

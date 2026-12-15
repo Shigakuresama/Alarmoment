@@ -1,0 +1,92 @@
+package app.bridgealarm
+
+import android.content.Context
+import androidx.test.platform.app.InstrumentationRegistry
+import java.util.UUID
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Exercise the production migration chain without opening or replacing anyone's alarms. */
+class AllMigrationsTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = instrumentation.targetContext.createDeviceProtectedStorageContext()
+
+    @Test fun schema1() = upgrade(1)
+
+    @Test fun schema2() = upgrade(2)
+
+    @Test fun schema3() = upgrade(3)
+
+    @Test fun schema4() = upgrade(4)
+
+    @Test fun schema5() = upgrade(5)
+
+    @Test fun schema6() = upgrade(6)
+
+    private fun upgrade(version: Int) {
+        // The first exported schema is v2. Its only addition over v1 was the armed timestamp.
+        val file = "app.bridgealarm.Store/${maxOf(2,version)}.json"
+        val schema =
+            instrumentation.context.assets.open(file).bufferedReader().use {
+                JSONObject(it.readText()).getJSONObject("database").getJSONArray("entities")
+            }
+        val name = "bridge-migration-${UUID.randomUUID()}.db"
+        val preserved = "My saved answer " + "x".repeat(70)
+        val whenDue = 1797600000000L
+        try {
+            device.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { db ->
+                for (i in 0 until schema.length()) {
+                    val table = schema.getJSONObject(i)
+                    val id = table.getString("tableName")
+                    fun sql(raw: String) = raw.replace("\${TABLE_NAME}", id)
+                    var create = sql(table.getString("createSql"))
+                    if (version == 1)
+                        create = create.replace("`armed` INTEGER NOT NULL DEFAULT 0, ", "")
+                    db.execSQL(create)
+                    val indices = table.optJSONArray("indices") ?: continue
+                    for (j in 0 until indices.length()) db.execSQL(
+                        sql(indices.getJSONObject(j).getString("createSql")),
+                    )
+                }
+                db.execSQL(
+                    "INSERT INTO Source (id,mode,lead,task) VALUES('work','PREFIX',10,'CODE')",
+                )
+                db.execSQL(
+                    "INSERT INTO Alarm (id,title,start,task,source,event,slot,lead,fire,state,custom,daily,clock,detected,phrase) " +
+                        "VALUES('early','Walk',?,'PHRASE','','',0,0,?,'ARMED',0,1,'08:10',1,?)",
+                    arrayOf<Any>(whenDue, whenDue, preserved),
+                )
+                if (version >= 4) db.execSQL("UPDATE Alarm SET days=127,snoozes=1")
+                if (version >= 6) db.execSQL("UPDATE Alarm SET sound='bell',skippedDay=221")
+                db.version = version
+            }
+            val current = Store.open(device, name)
+            try {
+                val records = current.records()
+                val row = checkNotNull(records.get("early"))
+                assertEquals(State.ARMED, row.state)
+                assertEquals(whenDue, row.fire)
+                assertEquals(127, row.days)
+                assertEquals("08:10", row.clock)
+                assertEquals(ManualPhrase.FIXED, row.phraseMode)
+                assertEquals(preserved, row.phrase)
+                assertEquals(if (version >= 4) 1 else 0, row.snoozes)
+                if (version >= 6) {
+                    assertEquals("bell", row.sound)
+                    assertEquals(221L, row.skippedDay)
+                }
+                val feed = records.sources().single()
+                assertEquals(Mode.PREFIX, feed.mode)
+                assertNull(feed.prefix)
+                assertTrue(feed.acceptsTitle("Bridge Alarm: Call"))
+                assertTrue(feed.acceptsTitle("Alarma Reto: Trabajo"))
+                assertTrue(records.categories().isEmpty() && records.links().isEmpty())
+            } finally {
+                current.close()
+            }
+        } finally {
+            device.deleteDatabase(name)
+        }
+    }
+}

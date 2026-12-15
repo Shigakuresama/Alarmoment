@@ -170,7 +170,7 @@ data class ReadCalendar(val source: Source, val calendar: CalendarChoice, val sc
                 old?.state == State.RINGING ||
                 (!selected &&
                     (old?.state == State.SKIP && old.custom ||
-                        !Rules.accepts(source.mode, item.title) && old?.custom != true))
+                        !source.acceptsTitle(item.title) && old?.custom != true))
         )
             return phrase
         val task =
@@ -180,14 +180,18 @@ data class ReadCalendar(val source: Source, val calendar: CalendarChoice, val sc
         if (!selected && old?.state == State.DONE && old.start == item.start) return old.phrase
         return runCatching {
             model?.generate(
-                item.title,
+                source.promptTitle(item.title),
                 BridgeLanguage.spanish,
                 appointmentCalendar,
             )
         }
             .getOrNull()
             ?.takeIf { it.isNotBlank() && it.length <= 60 }
-            ?: if (Appointments.isMedical(TitleWords.clean(item.title).map(TitleWords::fold))) {
+            ?: if (
+                Appointments.isMedical(
+                    TitleWords.clean(source.promptTitle(item.title)).map(TitleWords::fold),
+                )
+            ) {
                 Appointments.text(BridgeLanguage.spanish)
             } else
                 old?.takeIf { it.title == item.title && it.source == source.id && it.active }

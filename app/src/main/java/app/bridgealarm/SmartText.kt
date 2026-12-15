@@ -156,7 +156,7 @@ internal object StoredPrompt {
     ): Alarm {
         if (!eligible(alarm, source, now) || source?.phraseStyle != PhraseStyle.SMART) return alarm
         val updated =
-            runCatching { generator.generate(alarm.title, spanish, false) }
+            runCatching { generator.generate(source.promptTitle(alarm.title), spanish, false) }
                 .getOrNull()
                 ?.takeIf { it.isNotBlank() && it.length <= 56 } ?: return alarm
         return if (updated == alarm.phrase) alarm else alarm.copy(phrase = updated)

@@ -21,7 +21,7 @@ import com.google.android.ump.*
 @Composable
 fun StorePanel(a: MainActivity) {
     val e = a.engine()
-    val store = a.store
+    val store = if (BuildConfig.CHECKOUT) a.store else null
     val access by e.access.collectAsStateWithLifecycle()
     val message = store?.message?.collectAsStateWithLifecycle()?.value.orEmpty()
     val offer = store?.product?.collectAsStateWithLifecycle()?.value?.oneTimePurchaseOfferDetails

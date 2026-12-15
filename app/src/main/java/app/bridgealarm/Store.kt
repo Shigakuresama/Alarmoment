@@ -7,6 +7,21 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Dao
 interface Records {
+    @Query("SELECT * FROM Category ORDER BY name COLLATE NOCASE, id")
+    fun categories(): List<Category>
+
+    @Query("SELECT * FROM CategoryLink") fun links(): List<CategoryLink>
+
+    @Upsert fun put(c: Category)
+
+    @Upsert fun put(l: CategoryLink)
+
+    @Query("DELETE FROM Category WHERE id=:id") fun deleteCategory(id: String)
+
+    @Query("DELETE FROM CategoryLink WHERE category=:id") fun detachCategory(id: String)
+
+    @Query("DELETE FROM CategoryLink WHERE source=:source") fun unassign(source: String)
+
     @Query("SELECT * FROM Alarm ORDER BY fire, id") fun alarms(): List<Alarm>
 
     @Query("SELECT * FROM Alarm WHERE id=:id") fun get(id: String): Alarm?
@@ -27,7 +42,10 @@ interface Records {
     fun prune(before: Long)
 }
 
-@Database(entities = [Alarm::class, Source::class], version = 6)
+@Database(
+    entities = [Alarm::class, Source::class, Category::class, CategoryLink::class],
+    version = 7,
+)
 abstract class Store : RoomDatabase() {
     abstract fun records(): Records
 
@@ -80,9 +98,32 @@ abstract class Store : RoomDatabase() {
                 }
             }
 
-        fun open(context: Context) =
-            Room.databaseBuilder(context, Store::class.java, "bridge.db")
-                .addMigrations(migration, calendarIdentity, repeats, calendarPhrases, playback)
+        val personal =
+            object : Migration(6, 7) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE Source ADD COLUMN prefix TEXT")
+                    db.execSQL(
+                        "ALTER TABLE Alarm ADD COLUMN phraseMode TEXT NOT NULL DEFAULT 'FIXED'",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS Category (id TEXT NOT NULL, name TEXT NOT NULL, tone INTEGER NOT NULL, glyph TEXT NOT NULL, PRIMARY KEY(id))",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS CategoryLink (source TEXT NOT NULL, category TEXT NOT NULL, PRIMARY KEY(source))",
+                    )
+                }
+            }
+
+        fun open(context: Context, name: String = "bridge.db") =
+            Room.databaseBuilder(context, Store::class.java, name)
+                .addMigrations(
+                    migration,
+                    calendarIdentity,
+                    repeats,
+                    calendarPhrases,
+                    playback,
+                    personal,
+                )
                 .build()
     }
 }

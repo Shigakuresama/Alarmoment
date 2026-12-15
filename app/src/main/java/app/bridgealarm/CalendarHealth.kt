@@ -300,8 +300,11 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
             alarm?.state == State.SKIP && alarm.custom -> tr("Excluded by you", "Excluido por ti")
             alarm?.state == State.MISSED && item.start > System.currentTimeMillis() ->
                 tr("The advance alert time has passed.", "Ya pasó el aviso anticipado.")
-            source.mode == Mode.PREFIX && !Rules.accepts(source.mode, item.title) && unscheduled ->
-                tr("The title has no alarm prefix.", "El título no tiene el prefijo de alarma.")
+            source.mode == Mode.PREFIX && !source.acceptsTitle(item.title) && unscheduled ->
+                tr(
+                    "Title needs ${source.prefixLabel()} at the start.",
+                    "El título debe empezar por ${source.prefixLabel()}.",
+                )
             source.mode == Mode.SELECT && unscheduled ->
                 tr("Waiting for your selection", "Pendiente de tu selección")
             alarm == null || alarm.state == State.CANCELLED -> tr("No alarm set", "Sin alarma")
