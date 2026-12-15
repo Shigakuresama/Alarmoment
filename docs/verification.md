@@ -21,7 +21,7 @@ The checks do not sign a release, open a personal simulator or contact Google. A
 
 Start a fresh local server and dedicated Android preview A and B with the [Mac guide](mac-kit.html). Use a clean local account database. Set both phones to English (US), 12-hour time and the same time zone. Allow notifications, exact alarms, full-screen alarms and read access to calendars in Bridge. Check the system clock and power settings. Keep both phones awake for this scenario.
 
-The menu uses ports 5580 and 5582. Verify `adb devices` and `adb -s SERIAL emu avd name` before setting the two variables. Use the application and test APKs from the same build. The calendar helper refuses a physical device or an unfamiliar AVD name. It uses a fake domain on a blank emulator. Do not add a real Google account.
+The menu uses ports 5580 and 5582. Verify `adb devices` and `adb -s SERIAL emu avd name` before setting the two variables. Use the application and test APKs from the same build. The calendar helper checks the dedicated emulator name, path and absence of Android accounts. On Android A, the menu’s **C** option and its confirmation call the same helper as the command below. Cancel first to check that no calendar appears. Running it a second time must leave six entries. The sample uses a reserved device-only calendar and fixed event IDs. Restart and confirm the same two matching events still have one alarm each. The helper can renew all six after they have passed. It uses a fake domain on a blank emulator. Do not add a real Google account.
 
 ```sh
 A=emulator-5580

@@ -12,7 +12,7 @@ If you have the Mac kit, unzip it, open **Start here.html** in the **Bridge Alar
 
 | Try | What to look for |
 | --- | --- |
-| Calendars | Give a category a name, icon and color. Select a calendar and type a literal Prefix such as `Focus`. Review which alarms change and confirm. Use Agenda to see the results in order. |
+| Calendars | Choose **C** in the Mac starter to try six sample events on an empty Android A. Give a category a name, icon and color. Select a calendar and type a literal Prefix such as `Focus`. Review which alarms change and confirm. Use Agenda to see the results in order. |
 | Personal alarm | Use Smart with “Call Mom”, or set an exact answer with Fixed. Preview and practice it. Private avoids putting the topic in the answer. |
 | Groups | Create a different test username on each phone. Invite by username and accept on the other phone. Joining once covers all group alarms. Use the one-minute test, then try snoozing only one phone. |
 | Permissions | The creator can grant Add, Connect, Edit and Delete separately. With Delete off, the guest cannot remove their own shared alarms. A person reviews a change before it affects both schedules. |

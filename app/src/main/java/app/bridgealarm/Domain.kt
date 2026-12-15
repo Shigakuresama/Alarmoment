@@ -136,6 +136,7 @@ data class CalendarChoice(
     val sync: Boolean,
     val primary: Boolean,
     val visible: Boolean = true,
+    val deviceOnly: Boolean = false,
 )
 
 @Entity(indices = [Index("fire")])

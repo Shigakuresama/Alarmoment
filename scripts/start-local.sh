@@ -101,6 +101,7 @@ while kill -0 "$service" 2>/dev/null; do
   echo "  2    Android A + Android B"
   echo "  3    Android A only"
   echo "  4    iPhone only"
+  echo "  C    Add an optional sample calendar to Android A"
   echo "  U    Choose an Android device already attached by USB"
   echo "  Q    Stop the server"
   echo
@@ -115,6 +116,22 @@ while kill -0 "$service" 2>/dev/null; do
         "$android" --phone B || echo "Could not open Android B. Check the message above."
       elif [[ "$answer" == 1 || "$answer" == 4 ]];then
         "$iphone" || echo "Could not open iPhone. Check the message above."
+      fi
+      ;;
+    c|C)
+      target=emulator-5580
+      if [[ -n "${BRIDGE_TEMP_AVDS:-}" ]];then target=emulator-5584;fi
+      if ! command -v adb >/dev/null || ! adb devices | awk -v id="$target" '$1==id && $2=="device" {found=1} END{exit !found}';then
+        echo "Open Android A with option 1, 2 or 3 first."
+        continue
+      fi
+      echo "Use six invented events on an empty Android A. No Google sign-in."
+      echo "Connecting Studio can set alarms. If all six sample events have passed, this moves them to new times."
+      read -rp "Add or renew Studio on this virtual phone? [y/N] " consent
+      if [[ "$consent" == y || "$consent" == Y ]];then
+        BRIDGE_SAMPLE_TARGET=BridgePreviewA ./scripts/seed-emulator.sh "$target" </dev/null || echo "Check the sample calendar instructions in Start here.html."
+      else
+        echo "No calendar added."
       fi
       ;;
     u|U)

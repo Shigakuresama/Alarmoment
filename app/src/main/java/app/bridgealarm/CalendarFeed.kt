@@ -7,6 +7,23 @@ import android.provider.CalendarContract.Calendars as Calendars
 import android.provider.CalendarContract.Events as E
 import android.provider.CalendarContract.Instances as I
 
+// The Mac kit inserts only this local calendar, on its own empty emulator. Keep the
+// normal Google identifier unchanged for every existing account and upgrade.
+internal fun calendarIdentity(
+    type: String,
+    account: String,
+    name: String,
+    preview: Boolean,
+): String? =
+    when {
+        type == "com.google" -> digest("google\u0000$account\u0000$name")
+        preview &&
+            type == C.ACCOUNT_TYPE_LOCAL &&
+            account == "studio@example.invalid" &&
+            name == account -> digest("bridge\u0000studio-sample")
+        else -> null
+    }
+
 interface Feed {
     fun choices(): List<CalendarChoice>
 
@@ -46,20 +63,23 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
         val raw = buildList {
             cursor.use { c ->
                 while (c.moveToNext()) with(c) {
-                    if (str(Calendars.ACCOUNT_TYPE) != "com.google") continue
+                    val type = str(Calendars.ACCOUNT_TYPE)
                     val account = str(Calendars.ACCOUNT_NAME)
                     val local = num(Calendars._ID)
                     val name = str(Calendars.NAME).ifBlank { str(Calendars.OWNER_ACCOUNT) }
                     if (account.isBlank() || name.isBlank()) continue
+                    val identity =
+                        calendarIdentity(type, account, name, BuildConfig.DEBUG) ?: continue
                     add(
                         CalendarChoice(
-                            digest("google\u0000$account\u0000$name"),
+                            identity,
                             local,
                             str(Calendars.CALENDAR_DISPLAY_NAME).ifBlank { name },
                             account,
                             num(Calendars.SYNC_EVENTS) == 1L,
                             num(Calendars.IS_PRIMARY) == 1L || account.equals(name, true),
                             num(Calendars.VISIBLE) == 1L,
+                            deviceOnly = type == C.ACCOUNT_TYPE_LOCAL,
                         ),
                     )
                 }

@@ -6,6 +6,11 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
 
+internal fun calendarAccountsToRefresh(
+    choices: List<CalendarChoice>,
+    linked: Set<String>,
+) = choices.filter { !it.deviceOnly && it.id in linked && it.sync }.map { it.account }.distinct()
+
 // Only this worker contacts the provider and runs the optional text model. It
 // creates a proposal, never edits Room, schedules an alarm or controls playback.
 internal class CalendarReader(
@@ -47,8 +52,7 @@ internal class CalendarReader(
                 val last = prefs.getLong("syncRequest", 0L)
                 val shouldRequest = manualRequest || now < last || now - last >= 120000L
                 if (shouldRequest) {
-                    val accounts =
-                        choices.filter { it.id in linked && it.sync }.map { it.account }.distinct()
+                    val accounts = calendarAccountsToRefresh(choices, linked)
                     if (accounts.isNotEmpty()) {
                         val results = accounts.map { CalendarSync.request(it, manualRequest) }
                         if (results.any { it }) {
