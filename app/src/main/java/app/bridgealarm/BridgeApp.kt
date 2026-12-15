@@ -14,6 +14,7 @@ class BridgeApp : Application(), Configuration.Provider {
         BridgeLanguage.refresh(this)
     }
 
+    val bubbles by lazy { BubbleStore(this) }
     val engine by lazy { Engine(this) }
     val groups by lazy { GroupService(this) }
     // Reserve low IDs for our Calendar jobs. WorkManager is only an indirect SDK dependency.

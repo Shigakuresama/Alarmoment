@@ -1,4 +1,4 @@
-Bridge Alarm • December 14, 2026
+Bridge Alarm • December 15, 2026
 
 Calendar and alarms
 With your permission the app lists Google calendars on this device, including account labels. It reads event titles, times, recurrence, status and identifiers from selected calendars to schedule and update alarms, even when closed. Bridge never edits your events or records your voice. Personal appointments stay on your phone. You can separately choose to share reminder times with a group. The app may ask Android to refresh your linked calendars through the existing Google account. Google and your assistant handle voice and calendar sync. Upcoming events can be reviewed on the phone. Prefix-filtered entries that have never been selected or scheduled are kept only in memory.
@@ -20,8 +20,15 @@ Personal alarms work without an account. For this local preview, use a test name
 
 When you invite someone or join, the service and your partner can see the group name, account names, permissions, shared alarm labels and schedules. After joining you also share phone time zones, scheduling status and responses such as snooze and stop. For a connected calendar, Bridge sends matching times, lead time and identifiers specific to that group. Your calendar name, event titles, notes, guests, places, filter text and personal challenges stay off the service. The other phone may keep its last schedule while offline.
 
-Friend checks and bubbles
-A friend check shares its label, time, consent, preset requests, reply and outcome. The code expires after 30 minutes or use. An optional phone number is encrypted locally and passed to the system dialer only at your request. A bubble’s text and settings stay on your phone and appear inside Bridge.
+Friend checks
+A friend check shares its label, time, consent, preset requests, reply and outcome. The code expires after 30 minutes or use. An optional phone number is encrypted locally and passed to the system dialer only at your request.
+
+Bubble reminders
+Your phrase and schedule stay on this phone. By default, reminders appear only inside Bridge. On Android 11 or later you can allow reminders over other apps while the phone is unlocked. Anyone looking at your screen or a screen recording could see the phrase.
+
+Display over other apps lets Bridge draw a bubble that lets taps through. Usage access lets Bridge check recent app switches on the device to identify the current app and skip games. Bridge never saves or sends app names or reads screen contents. It skips full-screen views and apps it cannot identify. No Accessibility service is required.
+
+Pause from the silent notification or choose Use inside Bridge only in Settings. You can also revoke either permission under Special app access in Android Settings.
 
 Leaving and deletion
 Disconnect a shared calendar or leave a group to end that sharing. Offline changes take effect on the other phone after reconnection and sync. Signing out removes the local session and group schedules. It keeps your account. To delete it, sign in again and choose Delete account. This also ends your groups. Uninstalling alone does not do this. Pending invitations expire in seven days. Service cleanup runs on requests and normally keeps the last 12 group changes for up to seven days, friend results and delivery records for up to seven days, and reports with both usernames and the reason for up to 30 days. Blocks persist until an account is removed. For this local test, reports stay with the server operator.

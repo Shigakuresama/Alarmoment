@@ -14,7 +14,7 @@ enum class BubbleDirection {
 
     fun label() =
         when (this) {
-            MIX -> tr("Random", "Aleatorio")
+            MIX -> tr("Any direction", "Cualquiera")
             DOWN -> tr("Down", "Abajo")
             UP -> tr("Up", "Arriba")
             RIGHT -> tr("Right", "Derecha")
@@ -43,6 +43,13 @@ enum class BubbleFont {
         }
 }
 
+enum class BubbleFrequency {
+    FIXED,
+    RANDOM;
+
+    fun label() = if (this == FIXED) tr("Fixed", "Fija") else tr("Random", "Aleatoria")
+}
+
 data class BubbleRule(
     val text: String = "",
     val from: Int = 9 * 60,
@@ -50,16 +57,33 @@ data class BubbleRule(
     val font: BubbleFont = BubbleFont.SYSTEM,
     val opacity: Int = 85,
     val direction: BubbleDirection = BubbleDirection.MIX,
-    val limit: Int = 3,
+    val frequency: BubbleFrequency = BubbleFrequency.RANDOM,
+    val every: Int = 30,
+    val minimum: Int = 30,
+    val maximum: Int = 60,
     val enabled: Boolean = false,
 ) {
+    val validTiming
+        get() =
+            when (frequency) {
+                BubbleFrequency.FIXED -> every in 1..1440
+                BubbleFrequency.RANDOM -> minimum in 1..1439 && maximum in (minimum + 1)..1440
+            }
+
     val valid
         get() =
             validText(text.trim(), 80) &&
                 from in 0..1439 &&
                 until in 0..1439 &&
                 opacity in 25..100 &&
-                limit in 1..3
+                validTiming
+
+    fun cadence() =
+        when (frequency) {
+            BubbleFrequency.FIXED -> tr("Every $every min", "Cada $every min")
+            BubbleFrequency.RANDOM ->
+                tr("Random · $minimum–$maximum min", "Al azar · $minimum–$maximum min")
+        }
 
     fun inWindow(minute: Int) =
         when {
@@ -69,18 +93,14 @@ data class BubbleRule(
         }
 }
 
-data class BubbleHistory(
-    val day: Long = 0,
-    val count: Int = 0,
-    val next: Long = 0,
-    val shown: Long = 0,
-)
+data class BubbleHistory(val next: Long = 0, val shown: Long = 0)
 
 data class BubbleTick(val history: BubbleHistory, val show: Boolean = false)
 
-/** No timer can wake a device. Elapsed opportunities are discarded on the next foreground check. */
+/** Test previews never enter this clock. No missed appearance is replayed on unlock. */
 object BubblePolicy {
     const val MINUTE = 60000L
+    const val GRACE = 5000L
 
     fun evaluate(
         rule: BubbleRule,
@@ -90,31 +110,63 @@ object BubblePolicy {
         zone: ZoneId = ZoneId.systemDefault(),
         random: Random = Random.Default,
     ): BubbleTick {
-        val local = Instant.ofEpochMilli(now).atZone(zone)
-        val day = local.toLocalDate().toEpochDay()
-        val h = if (old.day == day) old else old.copy(day = day, count = 0, next = 0)
-        val minute = local.hour * 60 + local.minute
-        if (!rule.enabled || !rule.valid || !rule.inWindow(minute) || h.count >= rule.limit)
-            return BubbleTick(h.copy(next = 0))
-        val floor = if (h.shown <= now) h.shown + 30 * MINUTE else now
-        fun next(first: Boolean): Long {
-            // Also support a short, deliberately chosen window such as 08:00–08:05.
-            val room =
-                if (rule.from == rule.until) 60
-                else ((rule.until - minute + 1440) % 1440).coerceAtLeast(1)
-            val seconds =
-                if (first && room <= 60) random.nextInt(1, maxOf(2, room * 60 - local.second))
-                else random.nextInt(30 * 60, 60 * 60 + 1)
-            return maxOf(now + seconds * 1000L, floor)
+        if (!rule.enabled || !rule.valid) return BubbleTick(old.copy(next = 0))
+        fun inside(at: Long): Boolean {
+            val local = Instant.ofEpochMilli(at).atZone(zone)
+            return rule.inWindow(local.hour * 60 + local.minute)
         }
-        if (h.next == 0L || h.next - now > 60 * MINUTE || now - h.next > 5000L)
-            return BubbleTick(h.copy(next = next(h.count == 0)))
-        if (now < h.next) return BubbleTick(h)
-        if (!eligible || now < floor) return BubbleTick(h.copy(next = next(false)))
-        val count = h.count + 1
-        return BubbleTick(
-            BubbleHistory(day, count, if (count < rule.limit) next(false) else 0L, now),
-            true,
-        )
+        fun plan(base: Long): Long {
+            val gap =
+                when (rule.frequency) {
+                    BubbleFrequency.FIXED -> rule.every * MINUTE
+                    BubbleFrequency.RANDOM ->
+                        random.nextInt(rule.minimum * 60, rule.maximum * 60 + 1) * 1000L
+                }
+            val target = base + gap
+            if (inside(target)) return target
+            // If a gap runs into quiet hours, use the next opening. Never shorten a gap
+            // to force a bubble into the last few seconds of a window.
+            val local = Instant.ofEpochMilli(target).atZone(zone)
+            var date = local.toLocalDate()
+            repeat(3) {
+                val opening =
+                    date
+                        .atTime(rule.from / 60, rule.from % 60)
+                        .atZone(zone)
+                        .toInstant()
+                        .toEpochMilli()
+                if (opening >= target && inside(opening)) return opening
+                date = date.plusDays(1)
+            }
+            return target
+        }
+        val due = old.next
+        if (due <= 0 || due > now + 72 * 60 * MINUTE || old.shown > now || !inside(due))
+            return BubbleTick(BubbleHistory(plan(now), old.shown.coerceAtMost(now)))
+        if (now < due) return BubbleTick(old)
+        val fresh = now - due <= GRACE
+        val show = fresh && eligible && inside(now)
+        // Preserve a fixed cadence through normal timer jitter, but skip stale opportunities.
+        val base = if (fresh && rule.frequency == BubbleFrequency.FIXED) due else now
+        return BubbleTick(BubbleHistory(plan(base), if (show) now else old.shown), show)
     }
 }
+
+/** A foreground app must be confidently identified. No app identifier is saved. */
+internal data class BubbleScreen(
+    val interactive: Boolean,
+    val unlocked: Boolean,
+    val inCall: Boolean,
+    val ringing: Boolean,
+    val barsVisible: Boolean,
+    val typing: Boolean,
+) {
+    val safe
+        get() = interactive && unlocked && !inCall && !ringing && barsVisible && !typing
+}
+
+internal fun allowBubbleOverApp(
+    game: Boolean,
+    identifiedNonGame: Boolean,
+    restricted: Boolean,
+) = !game && identifiedNonGame && !restricted

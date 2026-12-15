@@ -28,7 +28,9 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
-    val bubbles by lazy { BubbleStore(applicationContext) }
+    val bubbles get() = (application as BridgeApp).bubbles
+    var bubbleOpens by mutableIntStateOf(0)
+        private set
     var tick by mutableIntStateOf(0)
     var groupOpens by mutableIntStateOf(0)
         private set
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == GroupNotices.OPEN) groupOpens++
+        if (intent.action == BubbleAccess.OPEN) bubbleOpens++
     }
 
     var powerRevision by mutableIntStateOf(0)
@@ -96,6 +99,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Notices.channels(this)
         if (intent.action == GroupNotices.OPEN && savedInstanceState == null) groupOpens++
+        if (intent.action == BubbleAccess.OPEN && savedInstanceState == null) bubbleOpens++
         setContent { BridgeTheme { Box(Modifier.fillMaxSize()) { App(this@MainActivity) } } }
     }
 
@@ -139,8 +143,17 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onPause() {
+        bubbles.inBridge = false
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        bubbles.inBridge = true
+        // Never replay a cue that fell due while Bridge was in the background.
+        bubbles.tick(eligible = false)
+        bubbles.syncService()
         BridgeLanguage.refresh(this)
         wallTime = System.currentTimeMillis()
         tick++
@@ -157,6 +170,7 @@ fun App(a: MainActivity) {
     var agenda by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableIntStateOf(0) }
     val sharing by a.groups().state.collectAsStateWithLifecycle()
+    LaunchedEffect(a.bubbleOpens) { if (a.bubbleOpens > 0) page = 4 }
     LaunchedEffect(a.groupOpens) { if (a.groupOpens > 0) page = 2 }
     WhileVisible(a, page == 2)
     var practice by rememberSaveable { mutableStateOf<Task?>(null) }

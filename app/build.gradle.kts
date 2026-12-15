@@ -13,7 +13,7 @@ android {
         applicationId = "app.bridgealarm"
         minSdk = 28
         targetSdk = 36
-        versionCode = 9
+        versionCode = 10
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionName = "0.5.0"
         buildConfigField("String", "PLAY_KEY", "\"\"")
@@ -32,12 +32,12 @@ android {
         create("beta") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
-            versionNameSuffix = "-beta9"
+            versionNameSuffix = "-beta10"
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
         debug {
             applicationIdSuffix = ".dev"
-            versionNameSuffix = "-beta9"
+            versionNameSuffix = "-beta10"
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
     }
