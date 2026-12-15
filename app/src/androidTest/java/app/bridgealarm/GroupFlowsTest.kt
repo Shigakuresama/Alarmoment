@@ -508,12 +508,17 @@ class GroupFlowsTest : PhoneFlow() {
         }
         val row =
             bridge.data.value.alarms.first { it.title.contains("One-minute test") && it.active }
-        val g = group!!
-        val event = g.events.first { it.id == row.event }
+        // Room can publish the newly armed alarm before the membership view is updated.
+        // Observe the same occurrence in both streams before reading its two receipts.
+        val pair = checkNotNull(group).id
         ui.waitUntil(40000) {
-            s.state.value.view?.group(g.id)?.both(event, System.currentTimeMillis()) == true
+            val current = s.state.value.view?.group(pair) ?: return@waitUntil false
+            val slot = current.events.find { it.id == row.event } ?: return@waitUntil false
+            current.both(slot, System.currentTimeMillis()) &&
+                bridge.data.value.alarms.any { it.id == row.id && it.state == State.ARMED }
         }
-        check(row.state == State.ARMED)
+        val g = checkNotNull(s.state.value.view?.group(pair))
+        val event = g.events.single { it.id == row.event }
         waitFor(90000) { bridge.data.value.ringing.any { it.id == row.id } }
         val difference = System.currentTimeMillis() - row.fire
         assertTrue("Ring delay $difference ms", difference in -700..8000)

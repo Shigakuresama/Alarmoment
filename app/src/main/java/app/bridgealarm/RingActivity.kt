@@ -25,7 +25,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 class RingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Keep the startup window legible until AlarmBars applies the user's selected face.
+        val startup = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = startup, navigationBarStyle = startup)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         if (engine().options.read().keepScreenOn)

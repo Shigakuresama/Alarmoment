@@ -28,7 +28,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".RingActivity" android:exported="false" android:directBootAware="true"
+        <activity android:name=".RingActivity" android:theme="@style/BridgeRingTheme" android:exported="false" android:directBootAware="true"
             android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.ring" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"/>
         <service android:name=".SoundService" android:foregroundServiceType="mediaPlayback" android:directBootAware="true" android:exported="false"/>

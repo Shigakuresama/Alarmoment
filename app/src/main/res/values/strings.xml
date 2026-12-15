@@ -3,7 +3,14 @@
     <string name="notices">Confirmations</string>
     <style name="BridgeTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">#F6F6F0</item>
+        <item name="android:windowBackground">@color/bridge_start</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <!-- The system draws this window before the first Compose frame, even over a locked phone. -->
+    <style name="BridgeRingTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B363B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:fontFamily">sans</item>
     </style>
 </resources>
