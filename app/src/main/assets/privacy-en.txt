@@ -1,0 +1,22 @@
+Bridge Alarm • December 14, 2026
+
+Calendar and alarms
+With your permission the app lists Google calendars on this device, including account labels. It reads event titles, times, recurrence, status and identifiers from selected calendars to schedule and update alarms, even when closed. It never edits your events, records your voice or sends calendar content to advertisers or a Bridge Alarm server. The app may ask Android to refresh your linked calendars through the existing Google account. Google and your assistant handle voice and calendar sync. Upcoming events can be reviewed on the phone. Prefix-filtered entries that have never been selected or scheduled are kept only in memory.
+
+Connection details
+Bridge Alarm checks the phone’s auto-sync switch to explain delayed events. It cannot change that switch. Connection details show counts and settings only. Copy status puts that summary on the system clipboard when you ask. No event titles, calendar names, accounts, dates or appointment times are included. The language code for the alarm screen is stored on this phone for restarts.
+
+Storage
+Alarm labels, times, hashed source identifiers, local row numbers, rules and phrases stay in private device storage available before first unlock so alarms can work after reboot. Calendar phrases may include the calendar name. Choose Private to hide the topic and avoid sensitive phrases because the challenge appears on the lock screen. Completed and cancelled records are normally pruned on a scheduling pass after their alarm time is more than 24 hours old. Settings and active alarms remain until changed or deleted. Disconnect a calendar to remove its upcoming alarms. Clear app storage or uninstall to erase all local data. Revoking calendar access stops updates but keeps existing alarms.
+
+Smart text
+If you choose Smart text, an on-device model uses the event title to write a short phrase. The phrase can show names, specialties, places or other title words on the lock screen. Choose Private in the calendar rules to hide these details in future challenges. The model was trained on synthetic examples. Your events are not used for training. The stored phrase works offline. Your keyboard may process text according to its own settings.
+
+Imported sounds
+When you choose an audio file in the system picker, the app saves a private copy, its display name, length and a content fingerprint on this phone. It is available before the first unlock after restart. A cloud document provider may need to download the original when you choose it. Remove a copy in Sounds or clear app data. Removing a copy leaves the original file intact.
+
+Test ads and purchases
+In Settings, Google’s consent and test ad services can process consent choices, IP address (approximate location), device or account identifiers, ad interactions and diagnostics for ads, measurement and fraud prevention. Use Ad privacy options in Settings where available. Google Play handles purchase history and purchase tokens for restoration. This build cannot charge you. No Bridge Alarm account is created. Google controls the retention of information in its services under policies.google.com/privacy.
+
+Questions
+Contact the developer through the channel where you received this preview. For a Play installation use App support on the Bridge Alarm store listing.

@@ -1,0 +1,272 @@
+package app.bridgealarm
+
+import androidx.room.*
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.time.*
+
+enum class Feature {
+    ADDITIONAL_CALENDAR,
+    EVENT_RULE,
+    AD_FREE,
+    PROFILE,
+    SMART_PHRASES,
+    COMBINATION,
+    QR,
+}
+
+enum class Access {
+    FREE,
+    PENDING,
+    VERIFIED,
+    TEST,
+}
+
+object Policy {
+    fun allows(access: Access, feature: Feature): Boolean =
+        when (feature) {
+            Feature.QR -> false // reserved, not offered
+            else -> access == Access.VERIFIED || (BuildConfig.PRO_PREVIEW && access == Access.TEST)
+        }
+
+    fun canUsePhrase(access: Access, style: PhraseStyle, existing: Source?): Boolean =
+        when (style) {
+            PhraseStyle.CALENDAR,
+            PhraseStyle.PRIVATE -> true
+            PhraseStyle.SMART ->
+                existing?.phraseStyle == style || allows(access, Feature.SMART_PHRASES)
+            PhraseStyle.CUSTOM -> existing?.phraseStyle == style || allows(access, Feature.PROFILE)
+        }
+
+    fun canAdd(access: Access, count: Int) =
+        count == 0 || allows(access, Feature.ADDITIONAL_CALENDAR)
+}
+
+enum class Task {
+    PHRASE,
+    CODE,
+    MATH,
+    RANDOM,
+    COMBO;
+
+    companion object {
+        val basics = listOf(PHRASE, CODE, MATH)
+    }
+
+    fun stages() =
+        when (this) {
+            COMBO -> listOf(CODE, MATH)
+            RANDOM -> listOf(basics.random())
+            else -> listOf(this)
+        }
+}
+
+fun availableTasks(access: Access) =
+    Task.entries.filter {
+        it != Task.COMBO || Policy.allows(access, Feature.COMBINATION)
+    }
+
+data class Puzzle(val question: String, val answer: String) {
+    fun matches(input: String) = input.trim() == answer && answer.isNotBlank()
+}
+
+fun interface Generator {
+    fun create(): Puzzle
+}
+
+object Challenges {
+    private val rng = SecureRandom()
+
+    fun create(kind: Task, phrase: String): Puzzle =
+        when (kind) {
+            Task.COMBO,
+            Task.RANDOM -> error("Expand challenge stages first")
+            Task.PHRASE -> Generator { Puzzle(phrase, phrase) }
+            Task.CODE ->
+                Generator {
+                    val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+                    val code = (1..6).map { chars[rng.nextInt(chars.length)] }.joinToString("")
+                    Puzzle(code, code)
+                }
+            Task.MATH ->
+                Generator {
+                    val a = 12 + rng.nextInt(58)
+                    val b = 5 + rng.nextInt(25)
+                    Puzzle("$a + $b", (a + b).toString())
+                }
+        }.create()
+}
+
+enum class Mode {
+    TIMED,
+    PREFIX,
+    SELECT,
+}
+
+enum class State {
+    DETECTED,
+    QUEUED,
+    ARMED,
+    ERROR,
+    RINGING,
+    DONE,
+    SKIP,
+    MISSED,
+    CANCELLED,
+    PAUSED,
+}
+
+@Entity
+data class Source(
+    @PrimaryKey val id: String,
+    val mode: Mode,
+    val lead: Int,
+    val task: Task,
+    @ColumnInfo(defaultValue = "'CALENDAR'") val phraseStyle: PhraseStyle = PhraseStyle.CALENDAR,
+    @ColumnInfo(defaultValue = "''") val customPhrase: String = "",
+    @ColumnInfo(defaultValue = "''") val sound: String = "",
+)
+
+data class CalendarChoice(
+    val id: String,
+    val local: Long,
+    val name: String,
+    val account: String,
+    val sync: Boolean,
+    val primary: Boolean,
+    val visible: Boolean = true,
+)
+
+@Entity(indices = [Index("fire")])
+data class Alarm(
+    @PrimaryKey val id: String,
+    val title: String,
+    val start: Long,
+    val task: Task,
+    val source: String = "",
+    val event: String = "",
+    val slot: Long = 0,
+    val lead: Int = 0,
+    val fire: Long = start - lead * 60000L,
+    val state: State = State.DETECTED,
+    val custom: Boolean = false,
+    val daily: Boolean = false,
+    val clock: String = "",
+    val detected: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0") val armed: Long = 0,
+    val phrase: String = "I am awake",
+    @ColumnInfo(defaultValue = "''") val series: String = "",
+    @ColumnInfo(defaultValue = "0") val missingSince: Long = 0,
+    @ColumnInfo(defaultValue = "0") val rowId: Long = 0,
+    @ColumnInfo(defaultValue = "0") val snoozes: Int = 0,
+    @ColumnInfo(defaultValue = "0") val days: Int = 0,
+    @ColumnInfo(defaultValue = "''") val transfer: String = "",
+    @ColumnInfo(defaultValue = "''") val sound: String = "",
+    @ColumnInfo(defaultValue = "0") val skippedDay: Long = 0,
+) {
+    val active
+        get() = state in setOf(State.DETECTED, State.QUEUED, State.ARMED, State.ERROR)
+
+    val manual
+        get() = source.isEmpty()
+}
+
+fun digest(s: String): String {
+    val hex = "0123456789abcdef"
+    val bytes = MessageDigest.getInstance("SHA-256").digest(s.toByteArray())
+    return buildString(64) {
+        for (b in bytes) {
+            append(hex[(b.toInt() and 255) shr 4])
+            append(hex[b.toInt() and 15])
+        }
+    }
+}
+
+fun nextDayTime(clock: String, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val t = LocalTime.parse(clock)
+    val candidate = today.atTime(t).atZone(zone).toInstant().toEpochMilli()
+    return if (candidate > now) candidate
+    else today.plusDays(1).atTime(t).atZone(zone).toInstant().toEpochMilli()
+}
+
+data class Occurrence(
+    val event: String,
+    val slot: Long,
+    val title: String,
+    val start: Long,
+    val excluded: Boolean = false,
+    val series: String = "",
+    val rowId: Long = 0,
+    val missing: Boolean = false,
+    val transfer: String = "",
+    val allDay: Boolean = false,
+    val declined: Boolean = false,
+    val cancelled: Boolean = false,
+)
+
+object Rules {
+    private val prefix =
+        Regex("""^\s*(bridge alarm|alarma reto)(?=$|[\s:.,\-–—])""", RegexOption.IGNORE_CASE)
+
+    fun accepts(mode: Mode, title: String) =
+        mode == Mode.TIMED || (mode == Mode.PREFIX && prefix.containsMatchIn(title))
+
+    fun merge(src: Source, item: Occurrence, old: Alarm?, now: Long, phrase: String): Alarm? {
+        if (old?.state == State.RINGING) return old
+        if (item.missing) {
+            if (old == null) return null
+            return if (old.missingSince == 0L || now < old.missingSince)
+                old.copy(missingSince = now)
+            else if (now - old.missingSince >= 5000)
+                old.copy(state = State.CANCELLED, missingSince = 0)
+            else old
+        }
+        if (item.excluded) return old?.copy(state = State.CANCELLED, missingSince = 0)
+        if (src.mode == Mode.PREFIX && !accepts(src.mode, item.title) && old?.custom != true)
+            return old?.copy(state = State.CANCELLED)
+        if (old != null && old.snoozes > 0 && old.start == item.start && old.active)
+            return old.copy(
+                title = item.title,
+                missingSince = 0,
+                series = item.series,
+                event = item.event,
+                rowId = item.rowId,
+                transfer = item.transfer,
+            )
+        val useRule = old?.custom == true
+        val lead = if (useRule) old.lead else src.lead
+        val task = if (useRule) old.task else src.task
+        val at = CalendarTiming.alertAt(item.start, lead, now, old)
+        val same = old?.fire == at && old.start == item.start
+        val state =
+            when {
+                old?.state == State.SKIP && old.custom -> State.SKIP
+                old?.state == State.DONE && old.start == item.start -> State.DONE
+                src.mode == Mode.SELECT && !useRule -> State.SKIP
+                same && old.state != State.CANCELLED && old.state != State.SKIP -> old.state
+                at <= now -> State.MISSED
+                else -> State.DETECTED
+            }
+        return Alarm(
+            old?.id ?: digest(src.id + ":" + item.event + ":" + item.slot),
+            item.title,
+            item.start,
+            task,
+            src.id,
+            item.event,
+            item.slot,
+            lead,
+            at,
+            state,
+            useRule,
+            detected = if (same && (old.active || state != State.DETECTED)) old.detected else now,
+            armed = if (same && old.active) old.armed else 0,
+            phrase = phrase,
+            sound = src.sound,
+            series = item.series,
+            rowId = item.rowId,
+            transfer = item.transfer,
+        )
+    }
+}

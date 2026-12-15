@@ -1,0 +1,22 @@
+Bridge Alarm • 14 de diciembre de 2026
+
+Calendario y alarmas
+Con tu permiso la app muestra los calendarios Google del dispositivo y sus cuentas. Lee títulos, horas, repeticiones, estados e identificadores de los calendarios seleccionados para actualizar alarmas incluso cuando está cerrada. No modifica eventos, graba tu voz ni envía contenido del calendario a anunciantes ni a un servidor de Bridge Alarm. La app puede pedir a Android que actualice los calendarios conectados a través de la cuenta de Google existente. Google y tu asistente gestionan la voz y la sincronización. Puedes revisar las citas próximas en el teléfono. Las citas filtradas por prefijo que nunca se seleccionaron ni se programaron se conservan solo en memoria.
+
+Detalles de conexión
+Bridge Alarm consulta el ajuste de sincronización automática del teléfono para explicar posibles retrasos. No puede cambiarlo. Los detalles de conexión muestran solo cifras y ajustes. Copiar estado coloca el resumen en el portapapeles del sistema si lo pides. No incluye títulos, nombres de calendarios, cuentas, fechas ni horarios de citas. El teléfono conserva el código de idioma de la alarma para los reinicios.
+
+Almacenamiento
+Nombres, horas, identificadores de origen resumidos, números de fila, reglas y frases se guardan en almacenamiento privado disponible antes del primer desbloqueo para poder sonar tras reiniciar. Las frases automáticas se eligen en el teléfono según el nombre del calendario y pueden incluir ese nombre. Elige Privada para ocultar el tema y evita frases sensibles porque el reto aparece con la pantalla bloqueada. Los registros completados y cancelados se depuran normalmente al programar tras pasar 24 horas desde su hora de alarma. Los ajustes y las alarmas activas se conservan hasta cambiarlos o eliminarlos. Desconectar un calendario elimina sus próximas alarmas. Borra los datos de la app o desinstálala para quitar todos los datos locales. Retirar el permiso detiene las actualizaciones y conserva las alarmas existentes.
+
+Texto inteligente
+Si eliges Texto inteligente, un modelo en el teléfono usa el título de cada evento para generar una frase breve. La frase puede mostrar nombres, especialidades, lugares u otras palabras del título en la pantalla bloqueada. Elige Privada en las reglas del calendario para ocultar esos datos en futuros retos. El modelo se entrenó con ejemplos ficticios. Tus eventos no se usan para entrenarlo. La frase guardada funciona sin conexión. Tu teclado puede procesar lo que escribes según su propia configuración.
+
+Sonidos importados
+Cuando eliges un audio con el selector del sistema, la aplicación guarda en el teléfono una copia privada, el nombre del archivo, su duración y una huella de su contenido. Están disponibles antes del primer desbloqueo tras un reinicio. Si el documento está en la nube, su proveedor podría descargarlo al seleccionarlo. Puedes quitar la copia en Sonidos o borrar los datos de la aplicación. Se conserva el archivo original.
+
+Anuncios de prueba y compras
+En Ajustes, los servicios de consentimiento y anuncios de prueba de Google pueden tratar opciones de privacidad, IP (ubicación aproximada), identificadores de dispositivo o cuenta, interacciones y diagnósticos para publicidad, medición y prevención de fraude. Usa Privacidad de anuncios donde esté disponible. Google Play procesa el historial e identificadores de compra para restauraciones. Esta versión no cobra. No se crea cuenta de Bridge Alarm. Google gestiona la conservación de los datos de sus servicios según policies.google.com/privacy.
+
+Consultas
+Contacta al desarrollador por el canal en el que recibiste la versión de prueba. En Play usa la sección de asistencia de la ficha de Bridge Alarm.

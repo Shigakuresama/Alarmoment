@@ -1,0 +1,27 @@
+.gradle/
+.kotlin/
+.idea/
+build/
+local.properties
+*.p12
+*.jks
+*.keystore
+*.env
+.DS_Store
+dist/
+*.log
+__pycache__/
+node_modules/
+*.apks
+*.apk
+*.aab
+*.pem
+*.key
+*.pfx
+*.secret
+.env.*
+keystore.properties
+credentials*.json
+
+# Local support screenshots can contain calendar titles and other private data.
+.codex-attachments/

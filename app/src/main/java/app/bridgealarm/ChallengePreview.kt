@@ -1,0 +1,26 @@
+package app.bridgealarm
+
+import androidx.compose.runtime.Composable
+
+// Practice is silent. It has no reference to alarm persistence or dismissal.
+@Composable
+fun ChallengePreview(a: MainActivity, phrase: String, task: Task = Task.PHRASE, close: () -> Unit) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = close,
+        properties =
+            androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+    ) {
+        Challenge(task, phrase, a.time(System.currentTimeMillis()), exit = close) {
+            android.widget.Toast.makeText(
+                    a,
+                    tr("Challenge solved", "Reto superado"),
+                    android.widget.Toast.LENGTH_SHORT,
+                )
+                .show()
+            close()
+        }
+    }
+}

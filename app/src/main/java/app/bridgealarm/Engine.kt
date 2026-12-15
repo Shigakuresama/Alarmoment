@@ -1,0 +1,593 @@
+package app.bridgealarm
+
+import android.Manifest
+import android.app.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.*
+import android.util.Log
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import java.util.*
+import java.util.concurrent.Executors
+import kotlinx.coroutines.flow.MutableStateFlow
+
+fun tr(en: String, es: String) = if (BridgeLanguage.spanish) es else en
+
+fun Task.label() =
+    when (this) {
+        Task.PHRASE -> tr("Phrase", "Frase")
+        Task.CODE -> tr("Code", "Código")
+        Task.MATH -> tr("Math", "Cálculo")
+        Task.RANDOM -> tr("Random", "Aleatorio")
+        Task.COMBO -> tr("Code + math", "Código + cálculo")
+    }
+
+fun Context.has(permission: String) =
+    checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+fun Context.exact() =
+    Build.VERSION.SDK_INT < 31 ||
+        getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+fun Context.full() =
+    Build.VERSION.SDK_INT < 34 ||
+        getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+
+fun Context.time(at: Long) = android.text.format.DateFormat.getTimeFormat(this).format(Date(at))
+
+fun Context.unlocked() = getSystemService(UserManager::class.java).isUserUnlocked
+
+fun Context.engine() = (applicationContext as BridgeApp).engine
+
+data class ViewData(
+    val alarms: List<Alarm> = emptyList(),
+    val sources: List<Source> = emptyList(),
+    val choices: List<CalendarChoice> = emptyList(),
+    val checked: Long = 0,
+    val error: String = "",
+    val ready: Boolean = false,
+    val reports: Map<String, CalendarReport> = emptyMap(),
+    val automaticSync: Boolean? = null,
+    val calendarReady: Boolean = false,
+) {
+    val ringing
+        get() = alarms.filter { it.state == State.RINGING }
+}
+
+class Engine internal constructor(private val app: Context) {
+    private var reconciled = false
+    private val device = app.createDeviceProtectedStorageContext()
+    val prefs = device.getSharedPreferences("wake", Context.MODE_PRIVATE)
+    val options = OptionStore(prefs)
+    val sounds = SoundLibrary(device)
+    val importing = MutableStateFlow(false)
+    val imported = MutableStateFlow<ImportResult?>(null)
+    private val soundIO by lazy { Executors.newSingleThreadExecutor() }
+
+    fun importSound(uri: Uri) {
+        if (!importing.compareAndSet(false, true)) return
+        imported.value = null
+        soundIO.execute {
+            try {
+                imported.value = sounds.importAudio(uri)
+            } finally {
+                importing.value = false
+            }
+        }
+    }
+
+    val smart = SmartText { app.assets.open(it) }
+    val audio = AudioSession()
+    private val db by lazy { Store.open(device) }
+    private val dao by lazy { db.records() }
+    private val reader = CalendarReader(app, CalendarFeed(app.contentResolver), prefs, smart)
+    private val calendarIO = Executors.newSingleThreadExecutor()
+    private val inbox = CalendarInbox()
+    private val executor = Executors.newSingleThreadScheduledExecutor()
+    private val clock = app.getSystemService(AlarmManager::class.java)
+    val data = MutableStateFlow(ViewData())
+    val access =
+        MutableStateFlow(
+            if (BuildConfig.PRO_PREVIEW && prefs.getBoolean("betaPro", false)) Access.TEST
+            else Access.FREE,
+        )
+
+    fun preview(on: Boolean) {
+        if (!BuildConfig.PRO_PREVIEW) return
+        prefs.edit { putBoolean("betaPro", on) }
+        access.value = if (on) Access.TEST else Access.FREE
+    }
+
+    val phrase
+        get() = prefs.getString("phrase", null) ?: tr("I am awake", "Estoy despierto")
+
+    val defaultTask
+        get() =
+            Task.valueOf(prefs.getString("task", null) ?: Task.PHRASE.name).takeIf {
+                it in availableTasks(access.value)
+            } ?: Task.PHRASE
+
+    private var error = ""
+    private var choices = emptyList<CalendarChoice>()
+    private var automaticSync: Boolean? = null
+    private var calendarReady = false
+    private var reports = emptyMap<String, CalendarReport>()
+    val checking = MutableStateFlow(false)
+    val inspections = MutableStateFlow(0)
+
+    private fun work(done: () -> Unit = {}, action: () -> Unit) {
+        executor.execute {
+            try {
+                action()
+                publish()
+            } catch (e: Exception) {
+                Log.e("Bridge", "Operation failed: " + e.javaClass.simpleName)
+                if (BuildConfig.DEBUG) e.printStackTrace()
+                data.value =
+                    data.value.copy(
+                        error =
+                            tr("Could not save changes. Retry.", "No se pudo guardar. Reintenta."),
+                    )
+            } finally {
+                done()
+            }
+        }
+    }
+
+    private fun publish() {
+        data.value =
+            ViewData(
+                dao.alarms(),
+                dao.sources(),
+                choices,
+                prefs.getLong("checked", 0),
+                error,
+                true,
+                reports,
+                automaticSync,
+                calendarReady,
+            )
+    }
+
+    fun refresh(
+        reset: Boolean = false,
+        zone: Boolean = false,
+        askAdapter: Boolean = false,
+        done: () -> Unit = {},
+    ) =
+        beforeScan(ScanRequest(askAdapter = askAdapter || reset, completions = listOf(done))) {
+            val now = System.currentTimeMillis()
+            if (reset || zone || !reconciled) {
+                reconciled = true
+                for (a in dao.alarms()) {
+                    if (zone && a.manual && a.snoozes == 0 && a.active && a.clock.isNotEmpty()) {
+                        val at = a.nextLocal(now)
+                        save(a.copy(start = at, fire = at, state = State.DETECTED))
+                    } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
+                    else if (reset && a.state == State.RINGING) {
+                        // Re-enter via an exact alarm, never start media playback directly at boot.
+                        dao.put(a.copy(fire = now + 4000, state = State.DETECTED))
+                    }
+                }
+            }
+            schedule()
+            // Existing alarms are armed before any optional text work. Android's
+            // alarm receiver only loads the finished answer and never runs inference.
+            upgradePrompts(now)
+        }
+
+    private fun upgradePrompts(now: Long) {
+        val spanish = BridgeLanguage.spanish
+        val revision = if (spanish) "3-es" else "3-en"
+        if (prefs.getString("smartPrompts", null) == revision) return
+        val sources = dao.sources().associateBy { it.id }
+        val changes =
+            dao.alarms().mapNotNull { alarm ->
+                StoredPrompt.repair(alarm, sources[alarm.source], now, spanish, smart).takeUnless {
+                    it === alarm
+                }
+            }
+        if (changes.isNotEmpty()) db.runInTransaction { changes.forEach { dao.put(it) } }
+        prefs.edit { putString("smartPrompts", revision) }
+    }
+
+    private fun beforeScan(request: ScanRequest, initial: () -> Unit = {}) {
+        var queued = false
+        work(done = { if (!queued) request.finish() }) {
+            initial()
+            if (app.unlocked()) {
+                enqueue(request)
+                queued = true
+            }
+        }
+    }
+
+    private fun enqueue(request: ScanRequest) {
+        inbox.add(request)
+        startScan()
+    }
+
+    private fun startScan() {
+        val request = inbox.next() ?: return
+        val sources = dao.sources()
+        val snapshot = dao.alarms()
+        calendarIO.execute {
+            var retry = false
+            val batch = runCatching {
+                reader.fetch(request, sources, snapshot)
+            }
+                .getOrElse {
+                    Log.w("Bridge", "Calendar worker failed: " + it.javaClass.simpleName)
+                    CalendarBatch(
+                        0,
+                        error =
+                            tr(
+                                "Calendar unavailable. Alarms kept.",
+                                "Calendario no disponible. Se conservan las alarmas.",
+                            ),
+                    )
+                }
+            work(
+                done = {
+                    inbox.finished()
+                    if (!retry) request.finish()
+                    startScan()
+                },
+            ) {
+                if (dao.sources() != sources || !batch.matches(dao.alarms())) {
+                    // Another command won. Re-read against its committed state.
+                    if (
+                        request.selection == null ||
+                            dao.sources().any { it.id == request.selection.source }
+                    ) {
+                        inbox.retry(request.copy(askAdapter = false, manual = false))
+                        retry = true
+                    }
+                    return@work
+                }
+                applyBatch(
+                    if (app.has(Manifest.permission.READ_CALENDAR)) batch
+                    else reader.noPermission(sources),
+                )
+            }
+        }
+    }
+
+    private fun applyBatch(batch: CalendarBatch) {
+        calendarReady = true
+        choices = batch.choices
+        error = batch.error
+        reports = batch.reports
+        automaticSync = batch.automatic
+        if (batch.changes.isNotEmpty()) {
+            db.runInTransaction { batch.changes.forEach { dao.put(it.next) } }
+            for ((old, next) in batch.changes) {
+                if (old != null && old.active && (old.fire != next.fire || !next.active))
+                    cancel(old)
+            }
+        }
+        if (
+            dao.alarms().any {
+                it.missingSince > 0 &&
+                    batch.checked - it.missingSince in 0..4999 &&
+                    (it.active || it.state == State.SKIP)
+            }
+        )
+            runCatching { FeedJob.verify(app) }
+        if (error.isEmpty() && batch.checked > 0) prefs.edit { putLong("checked", batch.checked) }
+        if (batch.changes.isNotEmpty()) publish()
+        schedule()
+    }
+
+    fun inspect() {
+        if (!checking.compareAndSet(false, true)) return
+        beforeScan(
+            ScanRequest(
+                askAdapter = true,
+                manual = true,
+                completions =
+                    listOf({
+                        checking.value = false
+                        inspections.value++
+                    }),
+            ),
+        )
+    }
+
+    // Re-query before accepting. An item can be cancelled while the list is open.
+    fun include(sourceId: String, item: Occurrence) =
+        beforeScan(ScanRequest(selection = EventSelection(sourceId, item.eventKey())))
+
+    fun connect(s: Source) = work {
+        val current = dao.sources()
+        val existing = current.firstOrNull { it.id == s.id }
+        if (existing == null && !Policy.canAdd(access.value, current.size)) return@work
+        if (s.task !in availableTasks(access.value) && existing?.task != s.task) return@work
+        if (!Policy.canUsePhrase(access.value, s.phraseStyle, existing)) return@work
+        if (s.phraseStyle == PhraseStyle.CUSTOM) {
+            val unchanged =
+                existing?.phraseStyle == s.phraseStyle && existing.customPhrase == s.customPhrase
+            if (
+                s.customPhrase.isBlank() ||
+                    (!Policy.allows(access.value, Feature.PROFILE) && !unchanged)
+            )
+                return@work
+        }
+        // Switching to Private also updates saved alarms if Google Calendar
+        // is temporarily unavailable. The active puzzle is never changed.
+        db.runInTransaction {
+            dao.put(s)
+            if (s.phraseStyle == PhraseStyle.PRIVATE) {
+                val now = System.currentTimeMillis()
+                dao.alarms().forEach { old ->
+                    val safe = StoredPrompt.makePrivate(old, s, now, BridgeLanguage.spanish)
+                    if (safe !== old) dao.put(safe)
+                }
+            }
+        }
+        if (s.phraseStyle != PhraseStyle.SMART) smart.clear()
+        enqueue(ScanRequest(askAdapter = true))
+    }
+
+    fun disconnect(s: Source) = work {
+        val removed = dao.alarms().filter { it.source == s.id && it.state != State.RINGING }
+        db.runInTransaction {
+            dao.remove(s)
+            removed.forEach { dao.remove(it) }
+        }
+        removed.filter { it.active }.forEach(::cancel)
+        smart.clear()
+        enqueue(ScanRequest())
+    }
+
+    fun forgetSound(id: String) = work {
+        if (!SoundFiles.valid(id)) return@work
+        db.runInTransaction {
+            dao.sources()
+                .filter { it.sound == id }
+                .forEach { dao.put(it.copy(sound = DEFAULT_SOUND)) }
+            dao.alarms()
+                .filter { it.sound == id }
+                .forEach { dao.put(it.copy(sound = DEFAULT_SOUND)) }
+        }
+        sounds.remove(id)
+    }
+
+    fun manual(
+        title: String,
+        time: String,
+        days: Int,
+        task: Task,
+        id: String? = null,
+        sound: String = "",
+    ) = work {
+        val existing = id?.let { dao.get(it) }
+        if (
+            id != null &&
+                (existing == null ||
+                    !existing.manual ||
+                    (!existing.active && existing.state != State.PAUSED))
+        ) {
+            return@work
+        }
+        if (task !in availableTasks(access.value) && existing?.task != task) return@work
+        val at = nextForDays(days, time, System.currentTimeMillis())
+        save(
+            Alarm(
+                id ?: UUID.randomUUID().toString(),
+                title.trim().ifEmpty { "Bridge Alarm" },
+                at,
+                task,
+                daily = days > 0,
+                days = days,
+                clock = time,
+                sound = sound,
+                phrase = phrase,
+            ),
+        )
+        schedule()
+    }
+
+    fun enabled(id: String, enabled: Boolean) = work {
+        val alarm = dao.get(id) ?: return@work
+        if (!alarm.manual) return@work
+        when {
+            enabled && alarm.state == State.PAUSED ->
+                save(alarm.resumed(System.currentTimeMillis()))
+            !enabled && alarm.active -> save(alarm.copy(state = State.PAUSED, armed = 0))
+            else -> return@work
+        }
+        schedule()
+    }
+
+    fun skipNext(id: String) = work {
+        val current = dao.get(id) ?: return@work
+        val updated = current.skipOnce(System.currentTimeMillis()) ?: return@work
+        save(updated)
+        schedule()
+    }
+
+    fun modify(id: String, skip: Boolean, lead: Int = 0, task: Task? = null) = work {
+        val a =
+            dao.alarms().find {
+                it.id == id && (it.active || it.state == State.SKIP || it.state == State.PAUSED)
+            } ?: return@work
+        if (a.manual) {
+            dao.remove(a)
+            cancel(a)
+        } else {
+            if (!skip && task != null && !Policy.allows(access.value, Feature.EVENT_RULE))
+                return@work
+            val minutes = if (task == null) a.lead else lead
+            val fire = CalendarTiming.alertAt(a.start, minutes, System.currentTimeMillis())
+            save(
+                a.copy(
+                    custom = true,
+                    snoozes = 0,
+                    lead = minutes,
+                    task = task ?: a.task,
+                    fire = fire,
+                    armed = 0,
+                    detected = System.currentTimeMillis(),
+                    state =
+                        if (skip) State.SKIP
+                        else if (fire <= System.currentTimeMillis()) State.MISSED
+                        else State.DETECTED,
+                ),
+            )
+        }
+        schedule()
+    }
+
+    private fun operation(a: Alarm): PendingIntent =
+        PendingIntent.getBroadcast(
+            app,
+            0,
+            Intent(app, FireReceiver::class.java)
+                .setData("bridge://alarm/${a.id}/${a.fire}".toUri()),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun cancel(a: Alarm) {
+        clock.cancel(operation(a))
+        Notices.clearConfirmation(app, a.id)
+    }
+
+    private fun save(a: Alarm) {
+        val old = dao.get(a.id)
+        dao.put(a)
+        if (old != null && old.active && (old.fire != a.fire || old.task != a.task || !a.active))
+            cancel(old)
+    }
+
+    private fun arm(a: Alarm, now: Long): Alarm {
+        val show =
+            PendingIntent.getActivity(
+                app,
+                0,
+                Intent(app, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        clock.setAlarmClock(
+            AlarmManager.AlarmClockInfo(maxOf(a.fire, now + 200), show),
+            operation(a),
+        )
+        val result = a.copy(state = State.ARMED, armed = System.currentTimeMillis())
+        dao.put(result)
+        return result
+    }
+
+    fun snooze(id: String, failed: () -> Unit) = work {
+        val a = dao.get(id) ?: return@work
+        val now = System.currentTimeMillis()
+        val next = options.read().defer(a, now) ?: return@work
+        try {
+            check(app.exact())
+            db.runInTransaction {
+                dao.put(next)
+                arm(next, now)
+                Unit
+            }
+        } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post(failed)
+            return@work
+        }
+        advancePlayback()
+        Notices.confirm(app, next.copy(state = State.ARMED), 1)
+    }
+
+    private fun schedule() {
+        val now = System.currentTimeMillis()
+        dao.prune(now - 86400000L)
+        var count = 0
+        val confirmed = mutableListOf<Alarm>()
+        for (a in dao.alarms().filter { it.active }) {
+            when {
+                a.fire < now - 600000 -> {
+                    if (a.daily) {
+                        val t = a.nextLocal(now)
+                        save(a.copy(start = t, fire = t, snoozes = 0, state = State.DETECTED))
+                        executor.execute { refresh() }
+                    } else save(a.copy(state = State.MISSED))
+                }
+                !app.exact() -> if (a.state != State.ERROR) dao.put(a.copy(state = State.ERROR))
+                ++count > 128 ->
+                    if (a.state != State.QUEUED) {
+                        cancel(a)
+                        dao.put(a.copy(state = State.QUEUED))
+                    }
+                a.state != State.ARMED -> {
+                    try {
+                        val armed = arm(a, now)
+                        if (a.armed == 0L || a.detected > a.armed) {
+                            confirmed.add(armed)
+                            Log.i("Bridge", "armed local_ms=" + (armed.armed - a.detected))
+                        }
+                    } catch (e: RuntimeException) {
+                        dao.put(a.copy(state = State.ERROR))
+                    }
+                }
+            }
+        }
+        confirmed.firstOrNull()?.let { Notices.confirm(app, it, confirmed.size) }
+    }
+
+    fun fire(id: String?, revision: Long?, done: () -> Unit) =
+        work(done) {
+            val rows = dao.alarms()
+            val now = System.currentTimeMillis()
+            if (
+                rows.none {
+                    it.id == id && it.fire == revision && it.active && it.fire <= now + 1000
+                }
+            )
+                return@work
+            rows
+                .filter { it.active && it.fire <= now + 500 && it.fire >= now - 600000 }
+                .forEach {
+                    dao.put(it.copy(state = State.RINGING))
+                    cancel(it)
+                }
+            publish()
+            if (data.value.ringing.isNotEmpty()) {
+                try {
+                    app.startForegroundService(Intent(app, SoundService::class.java))
+                } catch (e: RuntimeException) {
+                    app.getSystemService(NotificationManager::class.java)
+                        .notify(78, Notices.ringing(app))
+                }
+            }
+            schedule()
+        }
+
+    fun complete(id: String) = work {
+        val a = dao.alarms().find { it.id == id && it.state == State.RINGING } ?: return@work
+        if (a.daily) {
+            val t = a.nextLocal(maxOf(System.currentTimeMillis(), a.fire))
+            dao.put(a.copy(start = t, fire = t, snoozes = 0, state = State.DETECTED, armed = 0))
+        } else dao.put(a.copy(state = State.DONE))
+        advancePlayback()
+        schedule()
+    }
+
+    private fun advancePlayback() {
+        // The next player's sound is selected from the newly committed queue.
+        // Publish before handing the next occurrence to the main thread.
+        publish()
+        if (data.value.ringing.isEmpty()) app.stopService(Intent(app, SoundService::class.java))
+        else
+            Handler(Looper.getMainLooper()).post {
+                data.value.ringing.firstOrNull()?.let { audio.advance(it.id) }
+            }
+    }
+
+    fun load() = work {}
+
+    fun recoverPlayback(done: () -> Unit) =
+        work(done) {
+            if (dao.alarms().none { it.state == State.RINGING })
+                app.stopService(Intent(app, SoundService::class.java))
+        }
+}

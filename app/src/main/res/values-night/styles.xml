@@ -1,0 +1,7 @@
+<resources>
+    <style name="BridgeTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#0E1B1B</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

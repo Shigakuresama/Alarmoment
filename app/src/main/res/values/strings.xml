@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name" translatable="false">Bridge Alarm</string>
+    <string name="notices">Confirmations</string>
+    <style name="BridgeTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#F6F6F0</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

@@ -1,0 +1,144 @@
+package app.bridgealarm
+
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import java.time.*
+
+enum class Pattern(val days: Int) {
+    ONCE(0),
+    EVERY_DAY(127),
+    WEEKDAYS(31),
+    WEEKEND(96),
+    CUSTOM(-1);
+
+    fun label() =
+        when (this) {
+            ONCE -> tr("Once", "Una vez")
+            EVERY_DAY -> tr("Daily", "Diaria")
+            WEEKDAYS -> tr("Mon–Fri", "Lun–vie")
+            WEEKEND -> tr("Sat–Sun", "Sáb–dom")
+            CUSTOM -> tr("Custom", "Personalizada")
+        }
+
+    fun next(clock: String, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+        nextForDays(days, clock, now, zone)
+}
+
+fun DayOfWeek.bit() = 1 shl (value - 1)
+
+fun DayOfWeek.shortName() =
+    getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+
+// Zero = once. Otherwise bits 0..6 are Monday..Sunday in the device's local zone.
+fun nextForDays(days: Int, clock: String, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+    require(days in 0..127)
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val time = LocalTime.parse(clock)
+    for (offset in 0L..7L) {
+        val date = today.plusDays(offset)
+        if (days != 0 && days and date.dayOfWeek.bit() == 0) continue
+        val at = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
+        if (at > now) return at
+    }
+    error("No repeat day")
+}
+
+fun Long.localDay(zone: ZoneId = ZoneId.systemDefault()) =
+    Instant.ofEpochMilli(this).atZone(zone).toLocalDate().toEpochDay()
+
+fun Alarm.nextLocal(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+    val mask = if (!daily) 0 else days.takeIf { it in 1..127 } ?: 127
+    val candidate = nextForDays(mask, clock, now, zone)
+    return if (daily && skippedDay != 0L && candidate.localDay(zone) == skippedDay)
+        nextForDays(mask, clock, candidate, zone)
+    else candidate
+}
+
+fun Alarm.canUndoSkip(now: Long, zone: ZoneId = ZoneId.systemDefault()) =
+    daily &&
+        active &&
+        skippedDay != 0L &&
+        nextForDays(days, clock, now, zone).localDay(zone) == skippedDay
+
+fun Alarm.skipOnce(now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm? {
+    if (!manual || !active || !daily || snoozes != 0 || fire <= now) return null
+    val skip = if (canUndoSkip(now, zone)) 0L else fire.localDay(zone)
+    val edited = copy(skippedDay = skip)
+    val at = edited.nextLocal(now, zone)
+    return edited.copy(start = at, fire = at, state = State.DETECTED, armed = 0, detected = now)
+}
+
+fun Alarm.resumed(now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm {
+    check(manual && state == State.PAUSED)
+    val next = nextLocal(now, zone)
+    return copy(
+        start = next,
+        fire = next,
+        state = State.DETECTED,
+        armed = 0,
+        detected = now,
+        snoozes = 0,
+    )
+}
+
+fun Alarm.pattern() =
+    if (!daily) Pattern.ONCE
+    else Pattern.entries.find { it.days == days && days > 0 } ?: Pattern.CUSTOM
+
+data class WakeOptions(
+    val minutes: Int = 5,
+    val limit: Int = 3,
+    val vibrate: Boolean = true,
+    val quiet: Boolean = true,
+    val fadeSeconds: Int = 0,
+    val quietSeconds: Int = 30,
+    val face: AlarmFace = AlarmFace.HORIZON,
+    val keepScreenOn: Boolean = false,
+) {
+    fun defer(alarm: Alarm, now: Long): Alarm? {
+        if (alarm.state != State.RINGING || alarm.snoozes >= limit || minutes <= 0) return null
+        return alarm.copy(
+            fire = now + minutes * 60000L,
+            state = State.DETECTED,
+            snoozes = alarm.snoozes + 1,
+            detected = now,
+            armed = 0,
+        )
+    }
+}
+
+class OptionStore(private val prefs: SharedPreferences) {
+    fun read() =
+        WakeOptions(
+            prefs.getInt("minutes", 5),
+            prefs.getInt("limit", 3),
+            prefs.getBoolean("vibrate", true),
+            prefs.getBoolean("quiet", true),
+            prefs.getInt("fadeSeconds", if (prefs.getBoolean("fade", false)) 15 else 0),
+            prefs.getInt("quietSeconds", 30).coerceIn(15, 60),
+            AlarmFace.entries.find { it.name == prefs.getString("face", "") } ?: AlarmFace.HORIZON,
+            prefs.getBoolean("keepScreenOn", false),
+        )
+
+    fun save(o: WakeOptions) {
+        prefs.edit {
+            putInt("minutes", o.minutes)
+            putInt("limit", o.limit)
+            putBoolean("vibrate", o.vibrate)
+            putBoolean("quiet", o.quiet)
+            putInt("fadeSeconds", o.fadeSeconds)
+            putInt("quietSeconds", o.quietSeconds)
+            putString("face", o.face.name)
+            putBoolean("keepScreenOn", o.keepScreenOn)
+        }
+    }
+}
+
+// A stable, uniformly distributed choice per occurrence. Snoozing, reloading and rebooting
+// cannot be used to pick an easier task. Daily repetitions use the next occurrence instant.
+fun Alarm.challenge(): Task =
+    if (task != Task.RANDOM) task
+    else Task.basics[digest("$id:$start").take(8).toLong(16).rem(3).toInt()]
+
+fun Alarm.statusText() =
+    if (state == State.ARMED && snoozes > 0) tr("Snoozed", "Pospuesta") else state.label()

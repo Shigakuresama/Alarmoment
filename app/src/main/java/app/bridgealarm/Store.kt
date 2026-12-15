@@ -1,0 +1,88 @@
+package app.bridgealarm
+
+import android.content.Context
+import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Dao
+interface Records {
+    @Query("SELECT * FROM Alarm ORDER BY fire, id") fun alarms(): List<Alarm>
+
+    @Query("SELECT * FROM Alarm WHERE id=:id") fun get(id: String): Alarm?
+
+    @Query("SELECT * FROM Source") fun sources(): List<Source>
+
+    @Upsert fun put(a: Alarm)
+
+    @Upsert fun put(s: Source)
+
+    @Delete fun remove(a: Alarm)
+
+    @Delete fun remove(s: Source)
+
+    @Query(
+        "DELETE FROM Alarm WHERE fire < :before AND state IN ('DONE','SKIP','CANCELLED','MISSED')",
+    )
+    fun prune(before: Long)
+}
+
+@Database(entities = [Alarm::class, Source::class], version = 6)
+abstract class Store : RoomDatabase() {
+    abstract fun records(): Records
+
+    companion object {
+        val migration =
+            object : Migration(1, 2) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN armed INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+        val calendarIdentity =
+            object : Migration(2, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN series TEXT NOT NULL DEFAULT ''")
+                    db.execSQL(
+                        "ALTER TABLE Alarm ADD COLUMN missingSince INTEGER NOT NULL DEFAULT 0",
+                    )
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN rowId INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+
+        val repeats =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN snoozes INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN days INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("UPDATE Alarm SET days=127 WHERE daily=1")
+                }
+            }
+
+        val calendarPhrases =
+            object : Migration(4, 5) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE Source ADD COLUMN phraseStyle TEXT NOT NULL DEFAULT 'CALENDAR'",
+                    )
+                    db.execSQL(
+                        "ALTER TABLE Source ADD COLUMN customPhrase TEXT NOT NULL DEFAULT ''",
+                    )
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN transfer TEXT NOT NULL DEFAULT ''")
+                }
+            }
+
+        val playback =
+            object : Migration(5, 6) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE Source ADD COLUMN sound TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN sound TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN skippedDay INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+
+        fun open(context: Context) =
+            Room.databaseBuilder(context, Store::class.java, "bridge.db")
+                .addMigrations(migration, calendarIdentity, repeats, calendarPhrases, playback)
+                .build()
+    }
+}

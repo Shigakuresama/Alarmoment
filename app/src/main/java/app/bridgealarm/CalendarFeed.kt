@@ -1,0 +1,306 @@
+package app.bridgealarm
+
+import android.content.*
+import android.database.Cursor
+import android.provider.CalendarContract as C
+import android.provider.CalendarContract.Calendars as Calendars
+import android.provider.CalendarContract.Events as E
+import android.provider.CalendarContract.Instances as I
+
+interface Feed {
+    fun choices(): List<CalendarChoice>
+
+    fun read(calendar: CalendarChoice, now: Long, previous: List<Alarm>): CalendarScan
+}
+
+// The Android provider is the only event source. All projections are read-only.
+class CalendarFeed(private val resolver: ContentResolver) : Feed {
+    private fun Cursor.str(key: String) =
+        getColumnIndex(key).let { if (it < 0) "" else getString(it).orEmpty() }
+
+    private fun Cursor.num(key: String) =
+        getColumnIndex(key).let { if (it < 0 || isNull(it)) 0L else getLong(it) }
+
+    override fun choices(): List<CalendarChoice> {
+        val columns =
+            arrayOf(
+                Calendars._ID,
+                Calendars.ACCOUNT_NAME,
+                Calendars.ACCOUNT_TYPE,
+                Calendars.NAME,
+                Calendars.OWNER_ACCOUNT,
+                Calendars.CALENDAR_DISPLAY_NAME,
+                Calendars.SYNC_EVENTS,
+                Calendars.VISIBLE,
+            )
+        fun query(fields: Array<String>) =
+            checkNotNull(resolver.query(Calendars.CONTENT_URI, fields, null, null, null))
+        val cursor =
+            try {
+                query(columns + Calendars.IS_PRIMARY)
+            } catch (e: RuntimeException) {
+                if (e !is IllegalArgumentException && e !is android.database.sqlite.SQLiteException)
+                    throw e
+                query(columns)
+            }
+        val raw = buildList {
+            cursor.use { c ->
+                while (c.moveToNext()) with(c) {
+                    if (str(Calendars.ACCOUNT_TYPE) != "com.google") continue
+                    val account = str(Calendars.ACCOUNT_NAME)
+                    val local = num(Calendars._ID)
+                    val name = str(Calendars.NAME).ifBlank { str(Calendars.OWNER_ACCOUNT) }
+                    if (account.isBlank() || name.isBlank()) continue
+                    add(
+                        CalendarChoice(
+                            digest("google\u0000$account\u0000$name"),
+                            local,
+                            str(Calendars.CALENDAR_DISPLAY_NAME).ifBlank { name },
+                            account,
+                            num(Calendars.SYNC_EVENTS) == 1L,
+                            num(Calendars.IS_PRIMARY) == 1L || account.equals(name, true),
+                            num(Calendars.VISIBLE) == 1L,
+                        ),
+                    )
+                }
+            }
+        }
+        // During sync an obsolete local copy can coexist briefly with the active copy.
+        // Do not rebind a connection to a different account or to a display name.
+        return raw.groupBy { it.id }
+            .values
+            .map { copies ->
+                val synced = copies.filter { it.sync }
+                val visible = synced.filter { it.visible }
+                when {
+                    synced.size == 1 -> synced.single()
+                    visible.size == 1 -> visible.single()
+                    else -> copies.first().copy(sync = false)
+                }
+            }
+            .sortedWith(
+                compareBy<CalendarChoice> { !it.name.equals("Alarmas Reto", true) }
+                    .thenBy { it.name.lowercase() },
+            )
+    }
+
+    private data class Event(
+        val local: Long,
+        val uid: String,
+        val parent: Long,
+        val parentUid: String,
+        val original: Long,
+        val recurring: Boolean,
+        val title: String,
+        val start: Long,
+        val allDay: Boolean,
+        val cancelled: Boolean,
+        val declined: Boolean,
+        val series: String,
+        val transfer: String,
+    ) {
+        val excluded
+            get() = allDay || cancelled || declined
+    }
+
+    override fun read(calendar: CalendarChoice, now: Long, previous: List<Alarm>): CalendarScan {
+        val base =
+            arrayOf(
+                E._ID,
+                E._SYNC_ID,
+                E.ORIGINAL_ID,
+                E.ORIGINAL_INSTANCE_TIME,
+                E.RRULE,
+                E.RDATE,
+                E.EXDATE,
+                E.EVENT_TIMEZONE,
+                E.TITLE,
+                E.DTSTART,
+                E.ALL_DAY,
+                E.STATUS,
+                E.DELETED,
+                E.SELF_ATTENDEE_STATUS,
+            )
+        val filter = E.CALENDAR_ID + "=?"
+        val args = arrayOf(calendar.local.toString())
+        var reduced = false
+        fun query(cols: Array<String>) =
+            checkNotNull(resolver.query(E.CONTENT_URI, cols, filter, args, null))
+        val cursor =
+            try {
+                query(base + arrayOf(E.ORIGINAL_SYNC_ID, E.EXRULE, E.UID_2445))
+            } catch (e: RuntimeException) {
+                if (e !is IllegalArgumentException && e !is android.database.sqlite.SQLiteException)
+                    throw e
+                reduced = true
+                query(base)
+            }
+        val rows = linkedMapOf<Long, Event>()
+        cursor.use { c ->
+            val expected = c.count
+            while (c.moveToNext()) with(c) {
+                val id = num(E._ID)
+                val recurring = str(E.RRULE).isNotEmpty() || str(E.RDATE).isNotEmpty()
+                val signature =
+                    if (recurring)
+                        digest(
+                            listOf(
+                                    E.DTSTART,
+                                    E.RRULE,
+                                    E.RDATE,
+                                    E.EXDATE,
+                                    E.EXRULE,
+                                    E.EVENT_TIMEZONE,
+                                )
+                                .joinToString("|") { str(it) },
+                        )
+                    else ""
+                val remote = str(E._SYNC_ID)
+                val iCal = str(E.UID_2445)
+                rows[id] =
+                    Event(
+                        id,
+                        remote.ifBlank { "local:$id" },
+                        num(E.ORIGINAL_ID),
+                        str(E.ORIGINAL_SYNC_ID),
+                        num(E.ORIGINAL_INSTANCE_TIME),
+                        recurring,
+                        str(E.TITLE).take(160).ifBlank {
+                            tr("Untitled event", "Evento sin título")
+                        },
+                        num(E.DTSTART),
+                        num(E.ALL_DAY) != 0L,
+                        num(E.DELETED) != 0L || num(E.STATUS).toInt() == E.STATUS_CANCELED,
+                        num(E.SELF_ATTENDEE_STATUS).toInt() == C.Attendees.ATTENDEE_STATUS_DECLINED,
+                        signature,
+                        if (iCal.isBlank()) "" else digest(iCal),
+                    )
+            }
+            check(rows.size == expected)
+        }
+        val out = linkedMapOf<EventKey, Occurrence>()
+        val byUid =
+            rows.values
+                .groupBy { it.uid }
+                .mapValues { (_, copies) ->
+                    copies.maxWith(compareBy<Event> { !it.cancelled }.thenBy { it.local })
+                }
+        val known = previous.groupBy { it.event }
+        val keys = rows.mapValues { digest(it.value.uid) }
+        fun emit(e: Event, start: Long) {
+            // A move may leave a cancelled shadow row next to a live row with the same
+            // Google ID. Prefer the live copy, regardless of cursor order. Exceptions
+            // get the last word over the original slot, including a cancelled exception.
+            if (byUid[e.uid]?.local != e.local) return
+            val origin = rows[e.parent]?.let { byUid[it.uid] }
+            val parent = if (e.original != 0L) byUid[e.parentUid] ?: origin ?: e else e
+            val slot =
+                when {
+                    e.original != 0L -> e.original
+                    e.recurring -> start
+                    else -> 0L
+                }
+            val occurrence =
+                Occurrence(
+                    keys.getValue(parent.local),
+                    slot,
+                    e.title,
+                    start,
+                    e.excluded || parent.excluded,
+                    parent.series,
+                    parent.local,
+                    transfer = parent.transfer,
+                    allDay = e.allDay || parent.allDay,
+                    declined = e.declined || parent.declined,
+                    cancelled = e.cancelled || parent.cancelled,
+                )
+            out[occurrence.eventKey()] = occurrence
+        }
+        val end = now + 45L * 86400000
+        val uri =
+            I.CONTENT_URI.buildUpon()
+                .apply {
+                    ContentUris.appendId(this, now - 86400000)
+                    ContentUris.appendId(this, end)
+                }
+                .build()
+        var incomplete = false
+        // Read ordinary appointments directly from Events. A failure to expand a series
+        // must never hide a moved, non-recurring appointment on the same calendar.
+        if (rows.values.any { it.recurring })
+            try {
+                checkNotNull(
+                        resolver.query(
+                            uri,
+                            arrayOf(I.EVENT_ID, I.BEGIN),
+                            filter,
+                            args,
+                            "begin ASC",
+                        ),
+                    )
+                    .use { c ->
+                        while (c.moveToNext()) rows[c.num(I.EVENT_ID)]?.let {
+                            emit(it, c.num(I.BEGIN))
+                        }
+                    }
+            } catch (e: RuntimeException) {
+                if (e is SecurityException) throw e
+                incomplete = true
+            }
+        for (e in byUid.values) {
+            val key = keys.getValue(e.local)
+            if (e.recurring && e.excluded)
+                known[key]?.forEach { a ->
+                    out[a.eventKey()] =
+                        Occurrence(
+                            key,
+                            a.slot,
+                            e.title,
+                            a.start,
+                            true,
+                            cancelled = e.cancelled,
+                            declined = e.declined,
+                            allDay = e.allDay,
+                        )
+                }
+            if (!e.recurring && (e.original != 0L || key in known || e.start >= now))
+                emit(e, e.start)
+        }
+        val parents = byUid.values.associateBy { keys.getValue(it.local) }
+        for (a in previous) {
+            val key = a.eventKey()
+            if (key in out || (!a.active && a.state != State.SKIP)) continue
+            val master = parents[a.event]
+            if (master != null) {
+                if (
+                    !incomplete &&
+                        !reduced &&
+                        master.series != a.series &&
+                        a.series.isNotEmpty() &&
+                        a.slot in now..end
+                )
+                    out[key] =
+                        Occurrence(
+                            a.event,
+                            a.slot,
+                            a.title,
+                            a.start,
+                            excluded = true,
+                            cancelled = true,
+                        )
+                continue
+            }
+            if (a.rowId != 0L && a.event == digest("local:" + a.rowId) && a.rowId in rows) continue
+            if (incomplete) continue
+            out[key] =
+                Occurrence(a.event, a.slot, a.title, a.start, missing = true, transfer = a.transfer)
+        }
+        if (out.values.any { it.missing })
+            check(choices().any { it.id == calendar.id && it.sync && it.local == calendar.local })
+        return CalendarScan(
+            out.values.filter { it.start >= now || it.event in known },
+            incomplete,
+            reduced,
+        )
+    }
+}

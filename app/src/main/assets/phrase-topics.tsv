@@ -1,0 +1,229 @@
+# Reviewed English/Spanish cues, English phrases, Spanish phrases, optional detail type.
+# In a detailed phrase @ is filled with actual title words on the device after decoding.
+# Static examples only. Do not put personal data in this file.
+# Keep an explicit task at the start of a longer title. Preserve the original
+# wording if its language differs from the interface.
+acompanar|agendar|solicitar|pedir|programar|reservar|cambiar|posponer|mover|ir|ver|consultar|concertar|coordinar|reagendar|llevar|conseguir|acudir|asistir|tramitar	My reminder says @|On my calendar is @	Tengo que @|Voy a @	action
+take|see|book|drive|accompany|schedule|arrange|make|go|reschedule|help|remind|contact|bring|transport|request	I need to @|It is time to @	Mi agenda dice @|En mi agenda figura @	action
+buy|comprar	I have shopping to do|I need to buy @	Me toca hacer la compra|Tengo que comprar @	direct
+pay|pagar	I have a payment to make|I need to pay @	Tengo un pago pendiente|Tengo que pagar @	direct
+review|revisar	Time for my review|I need to review @	Me toca hacer una revisión|Tengo que revisar @	direct
+study|estudiar	It is time to study|I am going to study @	Me toca estudiar|Voy a estudiar @	direct
+submit|entregar	Time for my submission|I need to submit @	Tengo una entrega pendiente|Me toca entregar @	direct
+finish|terminar	Time to finish my work|I need to finish @	Me toca terminar mi trabajo|Tengo que terminar @	direct
+prepare|preparar	Time to get ready|I need to prepare @	Me toca prepararme|Tengo que preparar @	direct
+send|enviar|mandar	Time to send my message|I need to send @	Me toca enviar el mensaje|Tengo que enviar @	direct
+renew|renovar	Time for my renewal|I need to renew @	Me toca renovar|Tengo que renovar @	direct
+return|devolver	I have a return to make|I need to return @	Tengo una devolución pendiente|Tengo que devolver @	direct
+dance class|clase de baile	I have dance class|I have dance class with @	Tengo clase de baile|Tengo clase de baile con @	with
+wake up early|madrugar	Time to wake up early	Hoy me toca madrugar	specific
+birthday dinner|cena de cumpleanos	I have a birthday dinner	Tengo una cena de cumpleaños	specific
+lunch with client|comida con cliente	I have lunch with a client	Voy a comer con un cliente	specific
+work lunch	I have a work lunch	Tengo un almuerzo de trabajo	specific
+coffee break|pausa para cafe	Time for my coffee break	Me toca una pausa para el café	specific
+project meeting|reunion de proyecto	I have a project meeting|My project meeting is with @	Tengo reunión de proyecto|Tengo reunión de proyecto con @	with
+sales meeting|reunion de ventas	I have a sales meeting|My sales meeting is with @	Tengo reunión de ventas|Tengo reunión de ventas con @	with
+flight check in|check in flight	I need to check in for my flight	Me toca facturar para el vuelo	specific
+airport|aeropuerto	I am ready for the airport	Me preparo para el aeropuerto	specific
+car repair|auto repair|reparacion de auto	Time for my car repair	Me toca reparar el auto	specific
+hotel check in	Time to check in at the hotel	Voy a registrarme en el hotel	specific
+dentist cleaning|dental cleaning|teeth cleaning|limpieza dental|limpieza de dientes	I have a dental cleaning|My dental cleaning is with @	Tengo una limpieza dental|Mi limpieza dental es con @	visit
+school|escuela|colegio	Time to get ready for school	Me preparo para ir a clase	specific
+vacation|vacaciones	I am ready for my vacation	Me preparo para mis vacaciones	specific
+doctor office|consultorio	I have an appointment at the doctor office	Tengo cita en el consultorio	specific
+family dinner|cena familiar	I have dinner with my family	Voy a cenar con mi familia	specific
+family party|fiesta familiar	I have a family party	Tengo una fiesta familiar	specific
+lunchtime|hora de comer	Time for lunch	Es hora de almorzar	specific
+psicologa|psicologas|sicologa	I have an appointment with my psychologist|I am seeing my psychologist @	Tengo cita con mi psicóloga|Tengo cita con mi psicóloga @	role
+dermatologa	I have an appointment with my dermatologist|I am seeing my dermatologist @	Tengo cita con mi dermatóloga|Tengo cita con mi dermatóloga @	role
+cardiologa	I have an appointment with my cardiologist|I am seeing my cardiologist @	Tengo cita con mi cardióloga|Tengo cita con mi cardióloga @	role
+neurologa	I have an appointment with my neurologist|I am seeing my neurologist @	Tengo cita con mi neuróloga|Tengo cita con mi neuróloga @	role
+oncologa	I have an appointment with my oncologist|I am seeing my oncologist @	Tengo cita con mi oncóloga|Tengo cita con mi oncóloga @	role
+urologa	I have an appointment with my urologist|I am seeing my urologist @	Tengo cita con mi uróloga|Tengo cita con mi uróloga @	role
+oftalmologa	I have an appointment with my ophthalmologist|I am seeing my ophthalmologist @	Tengo cita con mi oftalmóloga|Tengo cita con mi oftalmóloga @	role
+endocrinologa	I have an appointment with my endocrinologist|I am seeing my endocrinologist @	Tengo cita con mi endocrinóloga|Tengo cita con mi endocrinóloga @	role
+ginecologa	I have an appointment with my gynecologist|I am seeing my gynecologist @	Tengo cita con mi ginecóloga|Tengo cita con mi ginecóloga @	role
+cirujana	I have an appointment with my surgeon|I am seeing my surgeon @	Tengo cita con mi cirujana|Tengo cita con mi cirujana @	role
+neurosurgeon|neurocirujano	I have an appointment with my neurosurgeon|I am seeing my neurosurgeon @	Tengo cita con mi neurocirujano|Tengo cita con mi neurocirujano @	role
+neurocirujana	I have an appointment with my neurosurgeon|I am seeing my neurosurgeon @	Tengo cita con mi neurocirujana|Tengo cita con mi neurocirujana @	role
+lawyer|attorney|abogado	I have an appointment with my lawyer|I am seeing my lawyer @	Tengo cita con mi abogado|Tengo cita con mi abogado @	role
+abogada	I have an appointment with my lawyer|I am seeing my lawyer @	Tengo cita con mi abogada|Tengo cita con mi abogada @	role
+appointment|cita|consulta	I have an appointment|My appointment is with @	Tengo una cita|Tengo cita con @	visit
+dental checkup|dentist checkup|dentist visit|annual dentist appointment|revision dental|dental exam|examen dental|exam dentist	I have a dental checkup|My dental checkup is with @	Tengo una revisión dental|Mi revisión dental es con @	visit
+general medicine|medicina general|consulta medicina general	I have a general medicine appointment|My medical appointment is with @	Tengo cita de medicina general|Mi cita de medicina general es con @	visit
+eye exam|eye appointment|eye clinic|eye checkup|vision test|vision exam|optical exam|vision appointment|eyesight|examen de la vista|examen de vista|examen visual|revision optica|revision de ojos|examen de ojos|examen ocular|prueba de la vista|revision de la vista|eye doctor	I have an eye exam|My eye exam is with @	Tengo un examen de la vista|Mi examen de la vista es con @	visit
+airport pickup|pickup at airport|recogida en aeropuerto	I have a pickup at the airport	Me toca la recogida en el aeropuerto	specific
+medication reminder|medicine reminder|medicamentos|medicine|medicine check|meds|medication|daily meds	Time to check my medication reminder	Voy a revisar el aviso de medicamentos	specific
+bills|bill|pay bills|pagar facturas|pago de facturas	Time to review my bills	Voy a revisar mis facturas	specific
+workout|fitness|training|entrenamiento|exercise|ejercicio|ejercicios|morning workout	I am ready for my workout	Me preparo para mi entrenamiento	specific
+pilates workout	I am ready for Pilates	Me preparo para pilates	specific
+birthday|birthdays|cumpleanos|cumple|bday	Time for a birthday celebration	Me preparo para el cumpleaños	specific
+invoice due|factura pendiente	I have an invoice due	Tengo una factura pendiente	specific
+credit card payment|pago tarjeta	I have a credit card payment	Tengo un pago de tarjeta	specific
+rent|renta|alquiler	Time to review my rent	Voy a revisar la renta	specific
+exam prep|preparar examen	Time to study for my exam	Voy a estudiar para el examen	specific
+church|iglesia	Time to go to church	Voy a la iglesia	specific
+meditation|meditate|meditar|meditacion	Time for meditation	Me toca meditar	specific
+prayer|pray|orar|rezar|oracion	Time for prayer	Me toca rezar	specific
+almuerzo con amigos|lunch with friends	I have lunch with friends	Voy a almorzar con amigos	specific
+dog vet|dog vet appointment	My dog has a vet appointment	Mi perro tiene cita con el veterinario	specific
+cat vet|cat vet appointment	My cat has a vet appointment	Mi gato tiene cita con el veterinario	specific
+workday|work|trabajo|trabajar	Time to start work	Me preparo para trabajar	specific
+boarding pass|pase de abordar	I need my boarding pass	Necesito mi pase de abordar	specific
+trash|basura	Time to take out the trash	Me toca sacar la basura	specific
+laundry|lavar ropa	Time for laundry	Me toca lavar la ropa	specific
+movie|film|movies|cine|cinema	Time for the movies	Voy al cine	specific
+english class|english lesson|clase de ingles|clases de ingles	I have English class|My English class is with @	Tengo clase de inglés|Tengo clase de inglés con @	with
+spanish class|spanish lesson|clase de espanol|clases de espanol	I have Spanish class|My Spanish class is with @	Tengo clase de español|Tengo clase de español con @	with
+psychiatrist|psychiatrists|psychiatra|psiquiatra|psiquiatras|siquiatra|psiquiatrista	I have an appointment with my psychiatrist|I am seeing my psychiatrist @	Tengo cita con mi psiquiatra|Tengo cita con mi psiquiatra @	role
+psychologist|psychologists|psicologo|psicologos|sicologo	I have an appointment with my psychologist|I am seeing my psychologist @	Tengo cita con mi psicólogo|Tengo cita con mi psicólogo @	role
+psychotherapist|psychotherapists|psicoterapeuta	I have an appointment with my psychotherapist|I am seeing my psychotherapist @	Tengo cita con mi psicoterapeuta|Tengo cita con mi psicoterapeuta @	role
+therapist|therapists|terapeuta|terapista	I have an appointment with my therapist|I am seeing my therapist @	Tengo cita con mi terapeuta|Tengo cita con mi terapeuta @	role
+counselor|counsellor|orientador	I have an appointment with my counselor|I am seeing my counselor @	Tengo cita con mi orientador|Tengo cita con mi orientador @	role
+cardiologist|cardiologo	I have an appointment with my cardiologist|I am seeing my cardiologist @	Tengo cita con mi cardiólogo|Tengo cita con mi cardiólogo @	role
+dermatologist|dermatologo	I have an appointment with my dermatologist|I am seeing my dermatologist @	Tengo cita con mi dermatólogo|Tengo cita con mi dermatólogo @	role
+oncologist|oncologo	I have an appointment with my oncologist|I am seeing my oncologist @	Tengo cita con mi oncólogo|Tengo cita con mi oncólogo @	role
+neurologist|neurologo	I have an appointment with my neurologist|I am seeing my neurologist @	Tengo cita con mi neurólogo|Tengo cita con mi neurólogo @	role
+pediatrician|pediatra	I have an appointment with my pediatrician|I am seeing my pediatrician @	Tengo cita con mi pediatra|Tengo cita con mi pediatra @	role
+dentist|dentista|odontologo|odontologa|dentist appointment|cita dentista|dental appointment|cita dental|cita con el dentista|cita con odontologo	I have an appointment with my dentist|I am seeing my dentist @	Tengo cita con mi dentista|Tengo cita con mi dentista @	role
+orthodontist|ortodoncista	I have an appointment with my orthodontist|I am seeing my orthodontist @	Tengo cita con mi ortodoncista|Tengo cita con mi ortodoncista @	role
+physiotherapist|fisioterapeuta|physical therapist	I have an appointment with my physiotherapist|I am seeing my physiotherapist @	Tengo cita con mi fisioterapeuta|Tengo cita con mi fisioterapeuta @	role
+ophthalmologist|oftalmologo	I have an appointment with my ophthalmologist|I am seeing my ophthalmologist @	Tengo cita con mi oftalmólogo|Tengo cita con mi oftalmólogo @	role
+optometrist|optometrista	I have an appointment with my optometrist|I am seeing my optometrist @	Tengo cita con mi optometrista|Tengo cita con mi optometrista @	role
+gynecologist|gynaecologist|ginecologo|obgyn	I have an appointment with my gynecologist|I am seeing my gynecologist @	Tengo cita con mi ginecólogo|Tengo cita con mi ginecólogo @	role
+urologist|urologo	I have an appointment with my urologist|I am seeing my urologist @	Tengo cita con mi urólogo|Tengo cita con mi urólogo @	role
+gastroenterologist|gastroenterologo|gastroenterologa	I have an appointment with my gastroenterologist|I am seeing my gastroenterologist @	Tengo cita con mi gastroenterólogo|Tengo cita con mi gastroenterólogo @	role
+endocrinologist|endocrinologo	I have an appointment with my endocrinologist|I am seeing my endocrinologist @	Tengo cita con mi endocrinólogo|Tengo cita con mi endocrinólogo @	role
+podiatrist|podologo|podologa	I have an appointment with my podiatrist|I am seeing my podiatrist @	Tengo cita con mi podólogo|Tengo cita con mi podólogo @	role
+surgeon|cirujano	I have an appointment with my surgeon|I am seeing my surgeon @	Tengo cita con mi cirujano|Tengo cita con mi cirujano @	role
+radiologist|radiologo|radiologa	I have an appointment with my radiologist|I am seeing my radiologist @	Tengo cita con mi radiólogo|Tengo cita con mi radiólogo @	role
+chiropractor|quiropractico|quiropractica	I have an appointment with my chiropractor|I am seeing my chiropractor @	Tengo cita con mi quiropráctico|Tengo cita con mi quiropráctico @	role
+allergist|alergista|alergologo	I have an appointment with my allergist|I am seeing my allergist @	Tengo cita con mi alergista|Tengo cita con mi alergista @	role
+nutritionist|dietitian|nutriologo|nutricionista	I have an appointment with my nutritionist|I am seeing my nutritionist @	Tengo cita con mi nutricionista|Tengo cita con mi nutricionista @	role
+nephrologist|nefrologo	I have an appointment with my nephrologist|I am seeing my nephrologist @	Tengo cita con mi nefrólogo|Tengo cita con mi nefrólogo @	role
+hematologist|hematologo	I have an appointment with my hematologist|I am seeing my hematologist @	Tengo cita con mi hematólogo|Tengo cita con mi hematólogo @	role
+audiologist|audiologo	I have an appointment with my audiologist|I am seeing my audiologist @	Tengo cita con mi audiólogo|Tengo cita con mi audiólogo @	role
+rheumatologist|reumatologo	I have an appointment with my rheumatologist|I am seeing my rheumatologist @	Tengo cita con mi reumatólogo|Tengo cita con mi reumatólogo @	role
+pulmonologist|neumologo	I have an appointment with my pulmonologist|I am seeing my pulmonologist @	Tengo cita con mi neumólogo|Tengo cita con mi neumólogo @	role
+vet|vet appointment|veterinarian|veterinario|veterinaria|cita veterinario|cita veterinaria	I have an appointment with my vet|I am seeing my vet @	Tengo cita con mi veterinario|Tengo cita con mi veterinario @	role
+obstetrician|obstetra	I have an appointment with my obstetrician|I am seeing my obstetrician @	Tengo cita con mi obstetra|Tengo cita con mi obstetra @	role
+psychiatry|psychiatric|psych|psiquiatria|psiquiatrica|psiquiatrico|siquiatria|psiquiatricas|psiquiatricos	I have a psychiatry appointment|My psychiatry visit is with @	Tengo cita de psiquiatría|Mi cita de psiquiatría es con @	field
+psychology|psychological|psicologia|sicologia|psicologica|psicologico	I have a psychology appointment|My psychology visit is with @	Tengo cita de psicología|Mi cita de psicología es con @	field
+psychotherapy|psicoterapia|psychotherapy session	I have a psychotherapy appointment|My psychotherapy visit is with @	Tengo cita de psicoterapia|Mi cita de psicoterapia es con @	field
+therapy|terapia|therapy session|sesion de terapia	I have a therapy appointment|My therapy visit is with @	Tengo cita de terapia|Mi cita de terapia es con @	field
+counseling|counselling	I have a counseling appointment|My counseling visit is with @	Tengo cita de orientación|Mi cita de orientación es con @	field
+family therapy|terapia familiar	I have a family therapy appointment|My family therapy visit is with @	Tengo cita de terapia familiar|Mi cita de terapia familiar es con @	field
+mental health|behavioral health|behavioural health|salud mental	I have a mental health appointment|My mental health visit is with @	Tengo cita de salud mental|Mi cita de salud mental es con @	field
+cardiology|cardiologia	I have a cardiology appointment|My cardiology visit is with @	Tengo cita de cardiología|Mi cita de cardiología es con @	field
+oncology|oncologia	I have an oncology appointment|My oncology visit is with @	Tengo cita de oncología|Mi cita de oncología es con @	field
+neurology|neurologia	I have a neurology appointment|My neurology visit is with @	Tengo cita de neurología|Mi cita de neurología es con @	field
+dermatology|dermatologia	I have a dermatology appointment|My dermatology visit is with @	Tengo cita de dermatología|Mi cita de dermatología es con @	field
+gastroenterology|gastroenterologia	I have a gastroenterology appointment|My gastroenterology visit is with @	Tengo cita de gastroenterología|Mi cita de gastroenterología es con @	field
+endocrinology|endocrinologia	I have an endocrinology appointment|My endocrinology visit is with @	Tengo cita de endocrinología|Mi cita de endocrinología es con @	field
+gynecology|gynaecology|ginecologia	I have a gynecology appointment|My gynecology visit is with @	Tengo cita de ginecología|Mi cita de ginecología es con @	field
+urology|urologia	I have a urology appointment|My urology visit is with @	Tengo cita de urología|Mi cita de urología es con @	field
+orthopedics|traumatologia|orthopaedics	I have an orthopedics appointment|My orthopedics visit is with @	Tengo cita de traumatología|Mi cita de traumatología es con @	field
+physical therapy|physiotherapy|fisioterapia	I have a physical therapy appointment|My physical therapy visit is with @	Tengo cita de fisioterapia|Mi cita de fisioterapia es con @	field
+pediatrics|pediatria|pediatric appointment	I have a pediatrics appointment|My pediatrics visit is with @	Tengo cita de pediatría|Mi cita de pediatría es con @	field
+obstetrics|obstetricia	I have an obstetrics appointment|My obstetrics visit is with @	Tengo cita de obstetricia|Mi cita de obstetricia es con @	field
+optometry|optometria	I have an optometry appointment|My optometry visit is with @	Tengo cita de optometría|Mi cita de optometría es con @	field
+ophthalmology|oftalmologia	I have an ophthalmology appointment|My ophthalmology visit is with @	Tengo cita de oftalmología|Mi cita de oftalmología es con @	field
+radiology|radiologia	I have a radiology appointment|My radiology visit is with @	Tengo cita de radiología|Mi cita de radiología es con @	field
+telemedicine|telehealth|telemedicina	I have a telehealth appointment|My telehealth visit is with @	Tengo cita de telemedicina|Mi cita de telemedicina es con @	field
+rehab|rehabilitacion	I have a rehab appointment|My rehab visit is with @	Tengo cita de rehabilitación|Mi cita de rehabilitación es con @	field
+doctor|doctor appointment|cita doctor|medical appointment|doctor visit|appointment with doctor|dr visit|dr appointment|dr|dra|doctora|physician|medico|medica|consulta medica|cita medica|cita con el medico|doctor checkup|medical checkup	I have a doctor appointment|I have an appointment with @	Tengo una cita médica|Tengo cita con @	visit
+medical|hospital|hospital visit|clinic|clinica|consultation|healthcare|salud|specialist|specialist appointment|especialista	I have a medical appointment|My appointment is with @	Tengo una cita médica|Mi cita es con @	visit
+blood test|blood work|blood draw|analisis de sangre|examen de sangre|prueba de sangre	I have a blood test appointment|Time for my blood test	Tengo cita para un análisis de sangre|Me toca el análisis de sangre	specific
+ultrasound|ecografia|ultrasonido	I have an ultrasound appointment	Tengo cita para una ecografía	specific
+mri|resonancia|resonancia magnetica	I have an MRI appointment	Tengo cita para una resonancia	specific
+mammogram|mamografia	I have a mammogram appointment	Tengo cita para una mamografía	specific
+vaccination|vacunacion|vacuna|vaccine	I have a vaccination appointment	Tengo cita para vacunarme	specific
+dental surgery|cirugia dental	I have a dental surgery appointment	Tengo cita de cirugía dental	specific
+surgery|cirugia	I have a surgery appointment	Tengo cita de cirugía	specific
+laboratory|laboratorio|lab appointment|lab tests|lab test|lab work|examen de laboratorio	I have a lab appointment	Tengo cita en el laboratorio	specific
+annual physical|routine checkup|annual checkup|chequeo|examen fisico	I have a checkup appointment	Tengo cita para mi chequeo	specific
+follow up appointment|doctor follow up|medical follow up|cita de seguimiento	I have a follow up appointment	Tengo mi cita de seguimiento	specific
+letter|mail collection	Time to check my mail	Es hora de revisar mi correo	specific
+guitar lesson|guitar class|clase de guitarra	I have a guitar lesson|My guitar lesson is with @	Tengo clase de guitarra|Tengo clase de guitarra con @	with
+guitar|guitarra|guitar practice|practice guitar|ensayo de guitarra|practica de guitarra	Time to practice guitar|Time to practice guitar with @	Me toca practicar guitarra|Voy a practicar guitarra con @	with
+piano lesson|piano class|clase de piano	I have a piano lesson|My piano lesson is with @	Tengo clase de piano|Tengo clase de piano con @	with
+piano|piano practice|practice piano|ensayo de piano|practica de piano	Time to practice piano|Time to practice piano with @	Me toca practicar piano|Voy a practicar piano con @	with
+violin lesson|violin class|clase de violin	I have a violin lesson|My violin lesson is with @	Tengo clase de violín|Tengo clase de violín con @	with
+violin|violin practice|practice violin|ensayo de violin|practica de violin	Time to practice violin|Time to practice violin with @	Me toca practicar violín|Voy a practicar violín con @	with
+singing lesson|singing class|clase de canto|canto clase	I have a singing lesson|My singing lesson is with @	Tengo clase de canto|Tengo clase de canto con @	with
+singing|canto|singing practice|practice singing|ensayo de canto|practica de canto	Time to practice singing|Time to practice singing with @	Me toca practicar canto|Voy a practicar canto con @	with
+drums lesson|drums class|clase de bateria	I have a drums lesson|My drums lesson is with @	Tengo clase de batería|Tengo clase de batería con @	with
+drums|bateria|drums practice|practice drums|ensayo de bateria|practica de bateria	Time to practice drums|Time to practice drums with @	Me toca practicar batería|Voy a practicar batería con @	with
+music lesson|music class|clase de musica	I have a music lesson|My music lesson is with @	Tengo clase de música|Tengo clase de música con @	with
+music|musica|music practice|practice music|ensayo de musica|practica de musica	Time to practice music|Time to practice music with @	Me toca practicar música|Voy a practicar música con @	with
+flight|flights|morning flight|vuelo|vuelos|vuelo de manana|fly|volar	Time to get ready for my flight|I am ready for my flight to @|My next flight is to @	Voy a preparar mi vuelo|Preparo mi vuelo a @|Mi próximo vuelo es a @	destination
+train|tren	I have a train to catch|I am taking the train to @	Voy a tomar el tren|Voy a tomar el tren a @	destination
+trip|viaje|travel|roadtrip|road trip	Time to get ready for my trip|I am taking a trip to @	Voy a preparar mi viaje|Voy de viaje a @	destination
+meeting|reunion|junta|meetings|reuniones|meet|reunion de trabajo|work meeting	I have a meeting|Time for my meeting|I have a meeting with @|I am meeting with @	Tengo una reunión|Es hora de mi reunión|Tengo una reunión con @|Me reúno con @	with
+client meeting|reunion con cliente	I have a client meeting|My client meeting is with @	Tengo reunión con un cliente|Tengo reunión con @	with
+team standup|standup|stand up|stand up meeting|scrum	Time for our team standup|I have a standup with @	Tengo mi reunión diaria de equipo|Tengo reunión de equipo con @	with
+team meeting|reunion de equipo|team sync|huddle	I have a team meeting|I have a team meeting with @	Tengo reunión de equipo|Tengo una reunión de equipo con @	with
+interview|entrevista	I have an interview|My interview is with @	Tengo una entrevista|Tengo una entrevista con @	with
+call|calls|llamada|llamar|callback|telefonear|phone call|llamada de trabajo	Time for my phone call|I have a call with @|Time to call @	Tengo una llamada|Tengo una llamada con @|Es hora de llamar a @	direct
+video call|videollamada|zoom|zoom meeting|zoom call|facetime|videocall	I have a video call|I have a video call with @	Tengo una videollamada|Tengo videollamada con @	with
+dinner|cena|cenar	Time for dinner|I have dinner with @	Es hora de cenar|Voy a cenar con @	with
+lunch|almuerzo|comida|lunch break	Time for lunch|I have lunch with @	Es hora de almorzar|Voy a almorzar con @	with
+breakfast|desayuno	Time for breakfast|I have breakfast with @	Es hora de desayunar|Voy a desayunar con @	with
+coffee|cafe|cafecito	Time for coffee|I am having coffee with @	Es hora del café|Voy a tomar café con @	with
+yoga|practice yoga|yoga class|morning yoga|clase de yoga	Time for my yoga practice|I have yoga with @	Me toca practicar yoga|Voy a practicar yoga con @	with
+pilates|pilates class|pilates training|clase de pilates	Time for my Pilates class|I have Pilates with @	Tengo clase de pilates|Tengo pilates con @	with
+gym|gym workout|gym class|gym session|morning gym|gimnasio	Time to go to the gym|I am going to the gym with @	Voy al gimnasio|Voy al gimnasio con @	with
+swim|swimming|swim class|pool|natacion|nadar|swimming lesson|clase de natacion	Time to go swimming|I am swimming with @	Voy a nadar|Voy a nadar con @	with
+tennis|tenis	Time to play tennis|I am playing tennis with @	Voy a jugar al tenis|Voy a jugar al tenis con @	with
+soccer|futbol	Time to play soccer|I am playing soccer with @	Voy a jugar al fútbol|Voy a jugar al fútbol con @	with
+run|correr|running|salir a correr|morning run|evening run	Time to go for a run|I am running with @	Voy a salir a correr|Voy a correr con @	with
+walk the dog|morning dog walk|pasear al perro|paseo del perro|walk my dog|dog walk	Time to walk the dog	Voy a pasear al perro	specific
+call with mom|call mom|llamar a mama|call mum	Time to call my mom	Voy a llamar a mamá	specific
+call dad|call with dad|llamar a papa	Time to call my dad	Voy a llamar a papá	specific
+exam|examen|school exam|college exam|final exam|examen final|midterm|examen parcial	Time to prepare for my exam	Voy a prepararme para el examen	specific
+math exam|math test|math midterm|examen de matematicas|examen de mates	I have a math exam|Time to prepare for my math exam	Tengo un examen de matemáticas|Voy a repasar para el examen de matemáticas	specific
+history exam|examen de historia|history test	I have a history exam	Tengo examen de historia	specific
+english test|english exam|examen de ingles|examen final de ingles	I have an English exam	Tengo examen de inglés	specific
+oil change|oil change appointment|cambio de aceite	Time for my oil change	Me toca el cambio de aceite	specific
+haircut|haircut appointment|corte de pelo	Time for my haircut	Me toca el corte de pelo	specific
+pay rent|pagar renta|pagar alquiler	Time to pay the rent	Me toca pagar la renta	specific
+night shift|turno de noche	Time for my night shift	Me toca el turno de noche	specific
+school pickup|pickup school|recoger del colegio|school collection|recogida del colegio	Time for school pickup	Me toca la recogida del colegio	specific
+pick up|recoger|pickup	Time for pickup|Time to pick up @	Es hora de la recogida|Voy a recoger @	direct
+grocery shopping|groceries|supermarket|supermercado	Time to buy groceries	Voy a comprar al supermercado	specific
+wedding|boda	Time to get ready for the wedding	Me preparo para la boda	specific
+concert|concierto	Time to get ready for the concert	Me preparo para el concierto	specific
+wake up|wake|despertar|despierta|levantarse|levantarme	I am awake and ready|It is time to wake up	Es hora de levantarme|Me despierto y empiezo el día	specific
+doctors|doctores|checkup|checkup visit|appointments|citas|nurse|revision medica|urgent care|imaging|medical exam|doctor exam|physical exam|yearly checkup|examen medico|analisis clinico|pruebas medicas|radiografia|tomografia|enfermera|revision de salud|medicina|clinico	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+dental|teeth|braces|dientes|ortodoncia|odontologia|muelas|tooth|higienista|hygienist	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+business meeting|office meeting|project kickoff|conference call|townhall|staff meeting|weekly sync|planning|sprint|kickoff|brainstorm|one on one|presentation|conference|juntas|equipo|conferencia|presentacion|negociacion|asamblea|proyecto|briefing|session|boardroom|demo|agenda|webinar|catch up meeting|reunion semanal|seguimiento de proyecto	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+call with client|work call|phone meeting|skype|phone|videochat|teams|llamadas|telefono|marcar|teleconference|videoconferencia|client phone call|llamada familiar	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+office|client|project|shift|day shift|morning shift|work shift|business|job|commute|workspace|coworking|office hours|turno|oficina|cliente|negocio|empleo|trabajos|worksite|obra|visita tecnica|instalacion|installation	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+interviews|recruiter|entrevistas|reclutador|interviewer	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+sport|trainer|sports|workout class|fitness class|weights|spin class|crossfit|entrenar|deporte|pesas|cardio|bike|cycling|stretch|climbing|escalada|bici|bicicleta|zumba|boxing|ballet|karate|jiu jitsu|baile|dance|spinning	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+jog|jogging|morning walk|morning jog|run club|walk|hike|marathon|race|trail|caminata|caminar|paseo|senderismo|carrera|trotar|maraton|walking|hiking	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+college|classes|class|exams|finals|campus|lesson|university|homework|course|tutor|library|reading|quiz|lecture|workshop|seminar|clase|clases|curso|estudio|universidad|tarea|leccion|biblioteca|lectura|taller|seminario|studying|recitales|prueba de clase|repaso|lecture notes|estudios|examen de ingreso	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+airplane|boarding|airport check in|departure|plane|airline|avion|embarque|aerolinea|despegue|lax|sfo	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+journey|bus|taxi|hotel|subway|station|cruise|ferry|estacion|viajar|autobus|metro|crucero|maletas|uber|salida|salir|terminal	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+fiesta de cumpleanos|birthday lunch|party|anniversary|celebration|festival|graduation|aniversario|fiesta|graduacion|celebrar|celebracion|quinceanera|baby shower	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+comida familiar|restaurant|brunch|meal|supper|comer|restaurante|cocinar|cooking|cook|pizza|sushi|tacos|barbecue|bbq|reservation|reservacion	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+espresso|latte|tea|cafeteria|matcha|starbucks	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+morning|alarm|rise|wakeup|sunrise|get up|levantar|amanecer|alarma|manana|despertador|despiertame|despertarme	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+sleep|bedtime|nap|rest|relax|wind down|sleeping|siesta|dormir|descanso|descansar|relajar|cama|acostarme|acostarse|snooze	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+band practice|rehearsal|band|vocal|choir|orchestra|ensayo|cantar|coro|orquesta|opera|saxophone|trumpet|karaoke|band rehearsal|ensayo de coro	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+payment|payment due|financial review|audit|budget review|payments|invoice|budget|payday|bank|taxes|mortgage|accounting|insurance|pago|pagos|banco|factura|impuestos|presupuesto|cobro|finanzas|nomina	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+shopping|shop|store|market|pharmacy|costco|walmart|target|compras|mercado|tienda|farmacia|mandado|super|mall	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+school drop off|pick up kids|pick up children|recoger a los ninos|recoger escuela|drop off|deliver|buscar|entrega|dejar|recogida|daycare pickup|pick up at school|recoger a mi hijo|recoger a mi hija	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+family|kids|parents|grandma|grandpa|mom|dad|baby|familia|ninos|hijos|abuelos|mama|papa|padres|bebe|hermana|hermano|friends|amigos|amigas|familiares|picnic	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+football|match|game|basketball|baseball|volleyball|hockey|golf|partido|juego|baloncesto|beisbol|voleibol|cancha|estadio|liga|stadium	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+car|car appointment|mechanic appointment|vehicle|mechanic|maintenance|garage|dealership|auto|coche|mecanico|aceite|taller mecanico|carro|vehiculo|llantas|tires|tire|lavado|smog|dmv	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+hair appointment|salon appointment|spa appointment|hair salon|cita salon|hairdresser|salon|barber|hair|stylist|spa|manicure|massage|corte|peluqueria|barbero|barberia|pelo|cabello|unas|masaje|estilista	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+cat|dog|pet clinic|animal hospital|puppy|kitten|pets|pet|gato|perro|mascota|mascotas|cachorro	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+garden|garden care|clean|cleaning|housework|chores|wash|repair|recycle|gardening|plants|jardin|limpiar|limpieza|riego|regar|ropa|lavar|quehaceres|hogar|ordenar|plantas	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+show|tickets|theater|theatre|pelicula|boletos|teatro|funcion|museum|museo|play|exhibition|exposicion	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+mindfulness|reflection|temple|misa|templo|reflexion	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+eyes|optician|optica|cita para la vista|ojos|consulta visual|cita de los ojos|examen oftalmologico|optometrist visit|eye care|check vision	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+deadline|submission|project deadline|due date|application deadline|submit report|deliver report|quarterly report|homework due|entregar tarea|entrega de proyecto|fecha limite|entrega final|presentar informe|informe final|entregar informe|enviar reporte	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+package delivery|package|delivery|mail|parcel|shipping|post office|mailbox|paquete|correo|mensajeria|envio|paqueteria|recoger paquete|recibir paquete|entrega de paquete|amazon delivery|fedex|encomienda	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+daily routine|medicinas|medicamento|vitamins|pastillas|rutina|vitaminas|recordatorio|suplemento|pills|recordatorio de pastillas	Next up is @|My reminder says @	Mi agenda dice @|En mi calendario figura @	literal
+@	My calendar says @|Next up is @	Mi agenda dice @|En mi agenda figura @

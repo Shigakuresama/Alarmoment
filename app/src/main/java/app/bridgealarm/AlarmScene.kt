@@ -1,0 +1,298 @@
+package app.bridgealarm
+
+import android.app.Activity
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+
+enum class AlarmFace {
+    HORIZON,
+    MIDNIGHT,
+    FOCUS,
+    CLASSIC;
+
+    fun label() =
+        when (this) {
+            HORIZON -> tr("Horizon", "Horizonte")
+            MIDNIGHT -> tr("Midnight", "Medianoche")
+            FOCUS -> tr("Focus", "Enfoque")
+            CLASSIC -> tr("Classic", "Clásica")
+        }
+
+    fun description() =
+        when (this) {
+            HORIZON -> tr("A sunrise over the bridge", "Un amanecer sobre el puente")
+            MIDNIGHT -> tr("Warm lettering on deep black", "Letras cálidas sobre negro")
+            FOCUS -> tr("Bold type and high contrast", "Letra gruesa y alto contraste")
+            CLASSIC -> tr("Follows the phone theme", "Sigue el tema del teléfono")
+        }
+}
+
+@Composable
+private fun scenePalette(face: AlarmFace): ColorScheme =
+    when (face) {
+        AlarmFace.CLASSIC -> colors
+        AlarmFace.HORIZON ->
+            darkColorScheme(
+                primary = Mint,
+                onPrimary = Ink,
+                background = Ink,
+                onBackground = Color.White,
+                surface = Color(0xff14474b),
+                onSurface = Color.White,
+                onSurfaceVariant = Color(0xffd4eaea),
+                outline = Color(0xff96c2bf),
+                secondaryContainer = Mint,
+                onSecondaryContainer = Ink,
+                error = Color(0xffffc4b3),
+            )
+        AlarmFace.MIDNIGHT ->
+            darkColorScheme(
+                primary = Color(0xffffc18b),
+                onPrimary = Color(0xff351a06),
+                background = Color.Black,
+                onBackground = Color(0xffffd6ad),
+                surface = Color(0xff151414),
+                onSurface = Color(0xfffff0de),
+                onSurfaceVariant = Color(0xffd3c6bc),
+                outline = Color(0xffa69583),
+                error = Color(0xffffb5ac),
+            )
+        AlarmFace.FOCUS ->
+            lightColorScheme(
+                background = Color(0xffffd658),
+                onBackground = Color(0xff141810),
+                primary = Color(0xff161c16),
+                onPrimary = Color.White,
+                surface = Color(0xfffffdf6),
+                onSurface = Color.Black,
+                onSurfaceVariant = Color(0xff262822),
+                outline = Color(0xff3c4034),
+                error = Color(0xff8b160e),
+            )
+    }
+
+@Composable
+private fun AlarmBars() {
+    val view = LocalView.current
+    val darkIcons = colors.background.luminance() > .5f
+    DisposableEffect(view, darkIcons) {
+        val window =
+            (view.parent as? DialogWindowProvider)?.window ?: (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val oldStatus = controller?.isAppearanceLightStatusBars
+        val oldBar = controller?.isAppearanceLightNavigationBars
+        controller?.isAppearanceLightStatusBars = darkIcons
+        controller?.isAppearanceLightNavigationBars = darkIcons
+        onDispose {
+            if (oldStatus != null) controller.isAppearanceLightStatusBars = oldStatus
+            if (oldBar != null) controller.isAppearanceLightNavigationBars = oldBar
+        }
+    }
+}
+
+// No running animation. The sky and dial are static drawing commands.
+@Composable
+private fun Constellation() {
+    Canvas(Modifier.fillMaxWidth().height(75.dp)) {
+        val r = size.height * .28f
+        val amber = Color(0xffffc18b)
+        drawCircle(amber, r)
+        drawCircle(Color.Black, r * .94f, center + Offset(r * .46f, -r * .32f))
+        listOf(
+                -.38f to -.12f,
+                -.27f to .14f,
+                -.16f to -.22f,
+                .17f to -.20f,
+                .28f to .13f,
+                .4f to -.06f,
+            )
+            .forEachIndexed { i, (x, y) ->
+                val pos = center + Offset(size.width * x, size.height * y)
+                val d = if (i % 3 == 1) 4.dp.toPx() else 2.dp.toPx()
+                drawLine(amber, pos - Offset(0f, d), pos + Offset(0f, d), 1.25.dp.toPx())
+                drawLine(amber, pos - Offset(d, 0f), pos + Offset(d, 0f), 1.25.dp.toPx())
+            }
+    }
+}
+
+@Composable
+fun AlarmTime(
+    time: String,
+    max: Int,
+    modifier: Modifier = Modifier,
+    weight: FontWeight = FontWeight.Medium,
+    align: TextAlign = TextAlign.Center,
+    color: Color = colors.onBackground,
+) {
+    BasicText(
+        time,
+        modifier.fillMaxWidth(),
+        maxLines = 1,
+        softWrap = false,
+        autoSize =
+            TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = max.sp, stepSize = 1.sp),
+        style =
+            TextStyle(
+                color = color,
+                fontWeight = weight,
+                letterSpacing = (-.04).em,
+                textAlign = align,
+                fontFeatureSettings = "tnum",
+            ),
+    )
+}
+
+@Composable
+private fun AlarmHero(face: AlarmFace, time: String, count: Int, compact: Boolean) {
+    val ink = colors.onBackground
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!compact && face == AlarmFace.MIDNIGHT) Constellation()
+        Row(
+            Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.Alarm, null, Modifier.size(21.dp), tint = colors.primary)
+            Text(
+                (if (count == 0) tr("Practice", "Práctica") else "Bridge Alarm") +
+                    if (count > 1) "  × $count" else "",
+                color = ink,
+                style = type.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
+        AlarmTime(
+            time,
+            if (compact) 33 else if (face == AlarmFace.CLASSIC) 54 else 89,
+            Modifier.padding(horizontal = 24.dp),
+            when (face) {
+                AlarmFace.MIDNIGHT -> FontWeight.Light
+                AlarmFace.FOCUS -> FontWeight.Black
+                else -> FontWeight.SemiBold
+            },
+        )
+        if (!compact)
+            when (face) {
+                AlarmFace.HORIZON ->
+                    Landscape(
+                        Modifier.fillMaxWidth().drawWithContent {
+                            drawContent()
+                            drawRect(Brush.verticalGradient(.82f to Color.Transparent, 1f to Ink))
+                        },
+                    )
+                AlarmFace.FOCUS ->
+                    Canvas(
+                        Modifier.padding(horizontal = 28.dp, vertical = 13.dp)
+                            .fillMaxWidth()
+                            .height(19.dp),
+                    ) {
+                        for (i in 0..40) {
+                            val x = i * size.width / 40f
+                            val h =
+                                when {
+                                    i == 20 -> 1f
+                                    i % 5 == 0 -> .68f
+                                    else -> .35f
+                                }
+                            drawLine(
+                                ink,
+                                Offset(x, size.height),
+                                Offset(x, size.height * (1 - h)),
+                                if (i % 5 == 0) 3.dp.toPx() else 1.dp.toPx(),
+                            )
+                        }
+                    }
+                AlarmFace.MIDNIGHT -> Spacer(Modifier.height(18.dp))
+                AlarmFace.CLASSIC -> Spacer(Modifier.height(9.dp))
+            }
+    }
+}
+
+@Composable
+fun AlarmScene(
+    face: AlarmFace,
+    time: String,
+    count: Int,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    MaterialTheme(colorScheme = scenePalette(face)) {
+        AlarmBars()
+        Surface(Modifier.fillMaxSize(), color = colors.background) {
+            BoxWithConstraints(
+                Modifier.safeDrawingPadding().imePadding(),
+                contentAlignment = Alignment.Center,
+            ) {
+                val height = maxHeight
+                val wide = maxWidth >= 690.dp
+                val compact = maxHeight < 515.dp || LocalDensity.current.fontScale > 1.4f
+                val form: @Composable () -> Unit = {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 13.dp),
+                        content = content,
+                    )
+                }
+                if (wide) {
+                    Row(
+                        Modifier.widthIn(max = 1120.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(36.dp),
+                    ) {
+                        Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            AlarmHero(face, time, count, height < 280.dp)
+                        }
+                        Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { form() }
+                    }
+                } else {
+                    Column(
+                        Modifier.widthIn(max = 510.dp)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 10.dp),
+                    ) {
+                        // Leave room for the question, error and submit button above the IME.
+                        // A single line still identifies a second simultaneous alarm.
+                        if (height >= 515.dp) AlarmHero(face, time, count, compact)
+                        else if (height >= 340.dp) {
+                            val label =
+                                when {
+                                    count == 0 -> tr("Practice", "Práctica")
+                                    count > 1 -> "Bridge Alarm × $count"
+                                    else -> "Bridge Alarm"
+                                }
+                            Text(
+                                "$time  ·  $label",
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                textAlign = TextAlign.Center,
+                                style = type.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.onBackground,
+                            )
+                        }
+                        form()
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,115 @@
+package app.bridgealarm
+
+import android.Manifest
+import android.content.Context
+import android.content.SharedPreferences
+import android.util.Log
+import androidx.core.content.edit
+
+// Only this worker contacts the provider and runs the optional text model. It
+// creates a proposal, never edits Room, schedules an alarm or controls playback.
+internal class CalendarReader(
+    private val app: Context,
+    private val feed: Feed,
+    private val prefs: SharedPreferences,
+    private val smart: TitleGenerator,
+) {
+    fun fetch(request: ScanRequest, sources: List<Source>, saved: List<Alarm>): CalendarBatch {
+        val now = System.currentTimeMillis()
+        var error = ""
+        val askAdapter = request.askAdapter
+        val manualRequest = request.manual
+        if (!app.has(Manifest.permission.READ_CALENDAR)) return noPermission(sources)
+        val automaticSync = if (sources.isEmpty()) null else CalendarSync.automatic()
+        fun readError() {
+            error =
+                tr(
+                    "Could not read this calendar. Existing alarms kept.",
+                    "No se pudo leer el calendario. Se conservan las alarmas.",
+                )
+        }
+        // A background job registration failure must not prevent an immediate local read.
+        runCatching { FeedJob.watch(app, sources.isNotEmpty()) }
+            .onFailure {
+                error =
+                    tr(
+                        "Background updates unavailable. Check battery settings.",
+                        "Sin actualizaciones en segundo plano. Revisa la batería.",
+                    )
+            }
+        try {
+            val linked = sources.mapTo(hashSetOf()) { it.id }
+            val choices = feed.choices().sortedBy { it.id !in linked }
+            val calendars = choices.associateBy { it.id }
+            val bySource = saved.groupBy { it.source }
+            val reads = mutableListOf<ReadCalendar>()
+            if (askAdapter && linked.isNotEmpty()) {
+                val last = prefs.getLong("syncRequest", 0L)
+                val shouldRequest = manualRequest || now < last || now - last >= 120000L
+                if (shouldRequest) {
+                    val accounts =
+                        choices.filter { it.id in linked && it.sync }.map { it.account }.distinct()
+                    if (accounts.isNotEmpty()) {
+                        val results = accounts.map { CalendarSync.request(it, manualRequest) }
+                        if (results.any { it }) {
+                            prefs.edit { putLong("syncRequest", now) }
+                            runCatching { FeedJob.verify(app) }
+                        } else
+                            error =
+                                tr(
+                                    "Phone sync unavailable. Check Google Calendar.",
+                                    "Sincronización no disponible. Revisa Google Calendar.",
+                                )
+                    }
+                }
+            }
+            for (source in sources) {
+                val calendar = calendars[source.id]
+                if (calendar == null || !calendar.sync) {
+                    error =
+                        tr(
+                            "Check Google Calendar sync. Existing alarms kept.",
+                            "Revisa la sincronización. Se conservan las alarmas.",
+                        )
+                    continue
+                }
+                try {
+                    val result = feed.read(calendar, now, bySource[source.id].orEmpty())
+                    reads.add(ReadCalendar(source, calendar, result))
+                } catch (e: Exception) {
+                    if (e is SecurityException) throw e
+                    readError()
+                    Log.w("Bridge", "Calendar read unavailable: " + e.javaClass.simpleName)
+                }
+            }
+            if (!app.has(Manifest.permission.READ_CALENDAR)) throw SecurityException()
+
+            val checked = System.currentTimeMillis()
+            val changes = CalendarPlanner.changes(reads, saved, checked, request.selection, smart)
+            val reports = reads.associate { it.source.id to CalendarReport.from(it.scan, checked) }
+            if (reads.any { it.scan.seriesUnavailable })
+                error =
+                    tr(
+                        "Repeating events unavailable. Other events were checked.",
+                        "No se pudieron leer las series. Se revisaron las demás citas.",
+                    )
+            return CalendarBatch(checked, choices, reports, automaticSync, changes, error)
+        } catch (e: Exception) {
+            Log.w("Bridge", "Calendar unavailable: " + e.javaClass.simpleName)
+            readError()
+            return CalendarBatch(now, error = error)
+        }
+    }
+
+    fun noPermission(sources: List<Source>) =
+        CalendarBatch(
+            0,
+            error =
+                if (sources.isEmpty()) ""
+                else
+                    tr(
+                        "Allow calendar access to receive changes.",
+                        "Permite el acceso para recibir cambios.",
+                    ),
+        )
+}

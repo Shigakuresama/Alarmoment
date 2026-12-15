@@ -1,0 +1,275 @@
+package app.bridgealarm
+
+import android.os.Bundle
+import androidx.activity.*
+import androidx.activity.compose.setContent
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+class RingActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        if (engine().options.read().keepScreenOn)
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        engine().load()
+        setContent {
+            BridgeTheme {
+                val view by engine().data.collectAsStateWithLifecycle()
+                val a = view.ringing.firstOrNull()
+                if (a != null)
+                    key(a.id) {
+                        val engine = engine()
+                        val options = engine.options.read()
+                        val quiet by engine.audio.quiet.collectAsStateWithLifecycle()
+                        var retry by remember { mutableStateOf(false) }
+                        Challenge(
+                            a.challenge(),
+                            a.phrase,
+                            time(a.fire),
+                            view.ringing.size,
+                            typing = {
+                                if (options.quiet) engine.audio.typing(a.id, options.quietSeconds)
+                            },
+                            wrongAnswer = { engine.audio.resume() },
+                            quiet = quiet,
+                            face = options.face,
+                            quietSeconds = options.quietSeconds,
+                            footer = {
+                                if (options.limit > a.snoozes && options.minutes > 0 && exact()) {
+                                    OutlinedButton(
+                                        { engine.snooze(a.id) { retry = true } },
+                                        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                    ) {
+                                        Text(
+                                            tr("Snooze", "Posponer") +
+                                                " · " +
+                                                options.minutes +
+                                                " min  (" +
+                                                (options.limit - a.snoozes) +
+                                                ")",
+                                        )
+                                    }
+                                }
+                                if (retry)
+                                    Text(
+                                        tr(
+                                            "Could not snooze. Solve to stop.",
+                                            "No se pudo posponer. Resuelve el reto.",
+                                        ),
+                                        color = colors.error,
+                                    )
+                            },
+                        ) {
+                            engine.audio.solved()
+                            engine.complete(a.id)
+                        }
+                    }
+                else if (view.ready) LaunchedEffect(Unit) { finishAndRemoveTask() }
+            }
+        }
+    }
+}
+
+@Composable
+fun Challenge(
+    task: Task,
+    phrase: String,
+    time: String,
+    count: Int = 0,
+    typing: () -> Unit = {},
+    wrongAnswer: () -> Unit = {},
+    quiet: Boolean = false,
+    face: AlarmFace = LocalContext.current.engine().options.read().face,
+    quietSeconds: Int = 30,
+    footer: @Composable () -> Unit = {},
+    exit: () -> Unit = {},
+    onSolved: () -> Unit,
+) {
+    val stages = rememberSaveable(task) { ArrayList(task.stages()) }
+    var stage by rememberSaveable(task) { mutableIntStateOf(0) }
+    key(stage) {
+        Solve(
+            stages[stage],
+            phrase,
+            time,
+            count,
+            stage,
+            stages.size,
+            exit,
+            typing,
+            wrongAnswer,
+            quiet,
+            face,
+            quietSeconds,
+            footer,
+        ) {
+            if (stage + 1 < stages.size) stage++ else onSolved()
+        }
+    }
+}
+
+@Composable
+private fun Solve(
+    task: Task,
+    phrase: String,
+    time: String,
+    count: Int,
+    stage: Int,
+    total: Int,
+    exit: () -> Unit,
+    typing: () -> Unit,
+    wrongAnswer: () -> Unit,
+    quiet: Boolean,
+    face: AlarmFace,
+    quietSeconds: Int,
+    footer: @Composable () -> Unit,
+    onSolved: () -> Unit,
+) {
+    val puzzle =
+        rememberSaveable(
+            task,
+            phrase,
+            saver =
+                androidx.compose.runtime.saveable.listSaver<Puzzle, String>(
+                    save = { listOf(it.question, it.answer) },
+                    restore = { Puzzle(it[0], it[1]) },
+                ),
+        ) {
+            Challenges.create(task, phrase)
+        }
+    var answer by
+        rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    val input = answer.text
+    var wrong by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    var answered by remember { mutableStateOf(false) }
+    fun check(value: String = input) {
+        if (answered) return
+        if (puzzle.matches(value)) {
+            answered = true
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            onSolved()
+        } else {
+            wrongAnswer()
+            haptic.performHapticFeedback(HapticFeedbackType.Reject)
+            answer = TextFieldValue()
+            wrong = true
+        }
+    }
+    AlarmScene(face, time, count) {
+        Panel {
+            if (total > 1)
+                Text(
+                    tr("Step ", "Paso ") + (stage + 1) + " / " + total,
+                    color = colors.primary,
+                )
+            Hint(
+                when (task) {
+                    Task.COMBO,
+                    Task.RANDOM -> error("Unexpected nested challenge")
+                    Task.PHRASE -> tr("Type this phrase exactly", "Escribe esta frase tal cual")
+                    Task.CODE -> tr("Copy this code", "Copia este código")
+                    Task.MATH -> tr("Solve the sum", "Resuelve la suma")
+                },
+            )
+            Text(
+                puzzle.question,
+                style = type.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = if (task == Task.CODE) FontFamily.Monospace else FontFamily.SansSerif,
+            )
+            val requester = remember { FocusRequester() }
+            val keyboard = LocalSoftwareKeyboardController.current
+            LaunchedEffect(Unit) {
+                if (input.isNotEmpty() && !answered) {
+                    requester.requestFocus()
+                    keyboard?.show()
+                }
+            }
+            OutlinedTextField(
+                answer,
+                { next ->
+                    if (next.text.length <= 100) {
+                        if (next.text.isNotEmpty() && input.isEmpty()) typing()
+                        if (next.text != input) wrong = false
+                        answer = next
+                        if (puzzle.matches(next.text)) check(next.text)
+                    }
+                },
+                Modifier.fillMaxWidth().focusRequester(requester),
+                singleLine = true,
+                label = { Text(tr("Your answer", "Respuesta")) },
+                isError = wrong,
+                keyboardOptions =
+                    KeyboardOptions(
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Done,
+                        capitalization =
+                            when {
+                                task == Task.CODE -> KeyboardCapitalization.Characters
+                                task == Task.PHRASE &&
+                                    puzzle.answer.firstOrNull()?.isUpperCase() == true ->
+                                    KeyboardCapitalization.Sentences
+                                else -> KeyboardCapitalization.None
+                            },
+                        keyboardType =
+                            when (task) {
+                                Task.MATH -> KeyboardType.Number
+                                Task.PHRASE -> KeyboardType.Text
+                                else -> KeyboardType.Ascii
+                            },
+                    ),
+                keyboardActions = KeyboardActions(onDone = { check() }),
+            )
+            if (quiet && !answered)
+                Hint(
+                    tr(
+                        "Quiet while solving · up to $quietSeconds seconds",
+                        "Silencio durante el reto · hasta $quietSeconds segundos",
+                    ),
+                )
+            AnimatedVisibility(wrong) {
+                Text(
+                    tr(
+                        "Try again. Check each character.",
+                        "Inténtalo de nuevo. Revisa cada carácter.",
+                    ),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = colors.error,
+                )
+            }
+        }
+        Action(
+            if (stage + 1 < total) tr("Continue", "Continuar")
+            else if (count == 0) tr("Check answer", "Comprobar")
+            else tr("Stop alarm", "Detener alarma"),
+            Icons.Outlined.Done,
+        ) {
+            check()
+        }
+        footer()
+        if (count == 0)
+            TextButton(exit, Modifier.fillMaxWidth()) {
+                Text(tr("Exit practice", "Salir de la práctica"))
+            }
+    }
+}
