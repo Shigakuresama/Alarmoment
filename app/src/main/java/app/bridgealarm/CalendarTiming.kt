@@ -29,8 +29,7 @@ val Alarm.atStartInsteadOfLead: Boolean
 fun Alarm.startSuffix(): String =
     if (atStartInsteadOfLead && state == State.ARMED) tr("  ·  At start", "  ·  Al empezar") else ""
 
-// Both the headline and list use the same ordered snapshot. The headline is a summary,
-// so it must never consume the first (sometimes only) row in the list.
+// Views share this chronological order. Home assigns each row to just one section.
 fun List<Alarm>.comingUp(): List<Alarm> = filter {
     it.active
 }

@@ -139,6 +139,8 @@ class SoundLibrary(private val device: Context) {
         }
     }
 
+    // The caller must know whether the write reached disk before removing any audio files.
+    @android.annotation.SuppressLint("UseKtx")
     fun importAudio(uri: Uri): ImportResult =
         try {
             require(uri.scheme == "content")
@@ -186,6 +188,8 @@ class SoundLibrary(private val device: Context) {
             )
         }
 
+    // The caller must know whether the write reached disk before removing any audio files.
+    @android.annotation.SuppressLint("UseKtx")
     fun remove(id: String) {
         val f = file(id) ?: return
         if (defaultId == id) defaultId = DEFAULT_SOUND

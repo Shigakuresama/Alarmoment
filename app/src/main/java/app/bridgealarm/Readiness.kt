@@ -12,7 +12,6 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 
 // A value snapshot ensures a permission result changes the arguments of the lazy
 // list content. Reading system services in a skippable composable can leave a stale CTA.
@@ -26,6 +25,7 @@ data class DeviceStatus(
     val automaticZone: Boolean,
     val zone: String,
     val background: BackgroundAccess,
+    val backup: Boolean = true,
 )
 
 fun MainActivity.readDeviceStatus() =
@@ -45,6 +45,7 @@ fun MainActivity.readDeviceStatus() =
                 getSystemService(PowerManager::class.java)
                     .isIgnoringBatteryOptimizations(packageName),
         ),
+        backup = BackupAlert.enabled(this),
     )
 
 private fun MainActivity.channelOff() =
@@ -53,12 +54,12 @@ private fun MainActivity.channelOff() =
         ?.importance
         ?.let { it < NotificationManager.IMPORTANCE_HIGH } == true
 
-fun MainActivity.openAlarmChannel() {
+fun MainActivity.openAlarmChannel(channel: String = "wake") {
     runCatching {
         startActivity(
             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                .putExtra(Settings.EXTRA_CHANNEL_ID, "wake"),
+                .putExtra(Settings.EXTRA_CHANNEL_ID, channel),
         )
     }
         .onFailure { settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
@@ -79,44 +80,4 @@ fun VolumeWarning(a: MainActivity, device: DeviceStatus) {
             }
         }
     }
-}
-
-@Composable
-fun Readiness(a: MainActivity, device: DeviceStatus) {
-    Panel {
-        val on = tr("On", "Activo")
-        val off = tr("Off", "Inactivo")
-        val notify = device.notifications
-        Info(
-            Icons.Outlined.NotificationsActive,
-            tr("Alarm permissions", "Permisos de alarma"),
-            tr("Tap a permission to review it.", "Toca un permiso para revisarlo."),
-        )
-        fun status(value: Boolean) = if (value) on else off
-        TextButton({ a.openAlarmChannel() }, Modifier.fillMaxWidth()) {
-            Text(tr("Alerts", "Avisos") + " · " + status(notify && !device.disabledChannel))
-        }
-        if (Build.VERSION.SDK_INT >= 31)
-            TextButton(
-                { a.settings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM) },
-                Modifier.fillMaxWidth(),
-            ) {
-                Text(tr("Exact alarms", "Alarmas exactas") + " · " + status(device.exact))
-            }
-        if (Build.VERSION.SDK_INT >= 34)
-            TextButton(
-                { a.settings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT) },
-                Modifier.fillMaxWidth(),
-            ) {
-                Text(tr("Full screen", "Pantalla completa") + " · " + status(device.full))
-            }
-        if (Build.VERSION.SDK_INT >= 33)
-            OutlinedButton(
-                { a.settings(Settings.ACTION_APP_LOCALE_SETTINGS) },
-                Modifier.fillMaxWidth(),
-            ) {
-                Text(tr("Language · English / Español", "Idioma · English / Español"))
-            }
-    }
-    VolumeWarning(a, device)
 }

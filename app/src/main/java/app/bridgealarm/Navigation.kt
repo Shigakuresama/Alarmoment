@@ -1,0 +1,270 @@
+package app.bridgealarm
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.launch
+
+internal enum class Destination(val en: String, val es: String, val icon: ImageVector) {
+    ALARMS("Alarms", "Alarmas", Icons.Outlined.Alarm),
+    CALENDARS("Calendars", "Calendarios", Icons.Outlined.DateRange),
+    GROUPS("Groups", "Grupos", Icons.Outlined.Group),
+    SETTINGS("Settings", "Ajustes", Icons.Outlined.Settings),
+    SETUP("Alarm setup", "Configurar alarmas", Icons.Outlined.VerifiedUser),
+    SOUNDS("Sound & snooze", "Sonido y repetición", Icons.Outlined.MusicNote),
+    FACE("Alarm screen", "Pantalla de alarma", Icons.Outlined.Wallpaper),
+    CHALLENGES("Challenge library", "Biblioteca de retos", Icons.Outlined.Extension),
+    BUBBLES("Bubble reminder", "Recordatorio flotante", Icons.Outlined.Forum),
+    ABOUT("About & privacy", "Información y privacidad", Icons.Outlined.PrivacyTip);
+
+    val label
+        get() = tr(en, es)
+
+    val tab
+        get() =
+            when (this) {
+                ALARMS,
+                CALENDARS,
+                GROUPS,
+                SETTINGS -> this
+                else -> SETTINGS
+            }
+
+    companion object {
+        val tabs = entries.filter { it == it.tab }
+    }
+}
+
+/** Both layouts use the same selectable labels, active state and invitation count. */
+@Composable
+internal fun Destinations(
+    current: Destination,
+    invitations: Int,
+    rail: Boolean = false,
+    stacked: Boolean = false,
+    select: (Destination) -> Unit,
+) {
+    Surface(color = colors.surface, shadowElevation = 3.dp) {
+        if (rail) {
+            Column(
+                Modifier.selectableGroup()
+                    .width(124.dp)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (item in Destination.tabs) TabButton(
+                    item,
+                    item == current.tab,
+                    invitations,
+                    select,
+                    Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            Column(Modifier.selectableGroup().navigationBarsPadding().padding(6.dp)) {
+                for (line in Destination.tabs.chunked(if (stacked) 2 else 4)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (item in line) TabButton(
+                            item,
+                            item == current.tab,
+                            invitations,
+                            select,
+                            Modifier.weight(1f),
+                            stacked,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabButton(
+    item: Destination,
+    selected: Boolean,
+    invitations: Int,
+    select: (Destination) -> Unit,
+    modifier: Modifier,
+    horizontal: Boolean = false,
+) {
+    val background by
+        animateColorAsState(
+            if (selected) colors.secondaryContainer else colors.surface,
+            tween(190),
+            label = "Tab color",
+        )
+    val scale by animateFloatAsState(if (selected) 1.05f else .94f, tween(180), label = "Tab icon")
+    val ink = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
+
+    @Composable
+    fun symbol() {
+        BadgedBox(
+            badge = {
+                if (item == Destination.GROUPS && invitations > 0)
+                    Badge { Text(invitations.toString(), fontSize = 11.sp) }
+            },
+        ) {
+            Icon(
+                item.icon,
+                null,
+                Modifier.size(23.dp).graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
+                tint = ink,
+            )
+        }
+    }
+    @Composable
+    fun label() {
+        BasicText(
+            item.label,
+            maxLines = 1,
+            softWrap = false,
+            autoSize =
+                TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 13.sp, stepSize = .5.sp),
+            style =
+                type.labelMedium.copy(
+                    color = ink,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    letterSpacing = 0.sp,
+                ),
+        )
+    }
+    Surface(modifier, color = Color.Transparent, shape = RoundedCornerShape(19.dp)) {
+        val hit =
+            Modifier.drawBehind { drawRect(background) }
+                .selectable(selected, role = Role.Tab) { select(item) }
+                .heightIn(min = if (horizontal) 51.dp else 62.dp)
+                .padding(horizontal = 4.dp, vertical = 6.dp)
+        if (horizontal)
+            Row(
+                hit,
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                symbol()
+                label()
+            }
+        else
+            Column(
+                hit,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+            ) {
+                symbol()
+                label()
+            }
+    }
+}
+
+@Composable
+internal fun AlarmScaffold(
+    page: Destination,
+    snackbar: SnackbarHostState,
+    count: Int,
+    navigate: (Destination) -> Unit,
+    groups: @Composable () -> Unit,
+    body: LazyListScope.(Destination, Boolean) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val large = maxWidth >= 720.dp
+        val stacked = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.45f
+        val alarms = rememberLazyListState()
+        val calendars = rememberLazyListState()
+        val scope = rememberCoroutineScope()
+        // A remembered reference to a local function can retain the first page.
+        val select: (Destination) -> Unit = { item ->
+            if (item != page) {
+                navigate(item)
+            } else {
+                val list =
+                    when (item) {
+                        Destination.ALARMS -> alarms
+                        Destination.CALENDARS -> calendars
+                        else -> null
+                    }
+                if (list != null) scope.launch { list.animateScrollToItem(0) }
+            }
+        }
+        Scaffold(
+            containerColor = colors.background,
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (!large) Destinations(page, count, stacked = stacked, select = select)
+            },
+        ) { insets ->
+            Row(Modifier.padding(insets).fillMaxSize()) {
+                if (large) Destinations(page, count, rail = true, select = select)
+                AnimatedContent(
+                    page,
+                    Modifier.weight(1f),
+                    label = "Destination",
+                    transitionSpec = {
+                        val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        (fadeIn(tween(190, 35)) +
+                            slideInHorizontally(tween(270)) {
+                                direction * it / 12
+                            }) togetherWith
+                            (fadeOut(tween(110)) +
+                                slideOutHorizontally(tween(150)) {
+                                    -direction * it / 22
+                                })
+                    },
+                ) { p ->
+                    if (p == Destination.GROUPS) groups()
+                    else {
+                        val list =
+                            when (p) {
+                                Destination.ALARMS -> alarms
+                                Destination.CALENDARS -> calendars
+                                else -> rememberLazyListState()
+                            }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            LazyColumn(
+                                Modifier.widthIn(
+                                        max =
+                                            if (large && p == Destination.ALARMS) 1020.dp
+                                            else 620.dp,
+                                    )
+                                    .fillMaxSize(),
+                                state = list,
+                                contentPadding =
+                                    PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                body(p, large)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

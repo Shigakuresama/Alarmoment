@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Launch a new device in an isolated directory. Never run against a connected phone.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# shellcheck source=scripts/env.sh
+source scripts/env.sh
+app=app.bridgealarm.dev
+port=${ALARMOMENT_TEST_PORT_ANDROID:-5580}
+[[ "$port" =~ ^55[5-8][02468]$ ]] || exit 2
+export ANDROID_SERIAL=emulator-$port
+abi=arm64-v8a
+if [[ $(uname -m) == x86_64 ]]; then abi=x86_64; fi
+image="system-images;android-36;google_apis;$abi"
+apk=app/build/outputs/apk/debug/app-debug.apk
+tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+[[ -f "$apk" && -f "$tests" ]] || { echo 'Build debug and debugAndroidTest first.'; exit 2; }
+devices=$(adb devices)
+if grep -q "^${ANDROID_SERIAL}[[:space:]]" <<<"$devices"; then echo 'Test port is in use.'; exit 2; fi
+dir=$(mktemp -d "${TMPDIR:-/tmp}/alarmoment-test.XXXXXXXX")
+export ANDROID_AVD_HOME="$dir"
+export BRIDGE_TEMP_AVDS="$dir"
+out=app/build/reports/emulator
+mkdir -p "$out"
+avd=BridgePreviewA
+pid=''
+is_ours() {
+  local path
+  path=$(adb emu avd path 2>/dev/null | sed -n 1p | tr -d '\r')
+  [[ -d "$path" && "$path" -ef "$dir/$avd.avd" ]]
+}
+cleanup() {
+  if [[ -n "$pid" ]]; then
+    if is_ours; then adb emu kill >/dev/null || true; fi
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  fi
+  rm -rf -- "$dir"
+}
+trap cleanup EXIT
+avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
+emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim \
+  -no-metrics -memory 2688 -cores 2 -gpu swiftshader_indirect > "$dir/emulator.log" 2>&1 &
+pid=$!
+for _ in {1..150}; do
+  if ! kill -0 "$pid" 2>/dev/null; then tail -15 "$dir/emulator.log"; exit 1; fi
+  if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+  sleep 2
+done
+is_ours || { echo "Emulator path mismatch"; exit 1; }
+[[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Boot timed out'; exit 1; }
+accounts=$(adb shell dumpsys account | tr -d '\r' | sed -n 's/^ *Accounts: *\([0-9]*\) *$/\1/p')
+[[ "$accounts" == 0 && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || exit 1
+adb shell input keyevent 224
+adb shell wm dismiss-keyguard
+adb shell settings put system screen_off_timeout 1800000
+
+run_cases() {
+  local suite=$1 selector log
+  shift
+  selector="app.bridgealarm.$suite"
+  if (( $# == 1 )); then selector="$selector#$1"; fi
+  log="$out/$suite-$1.txt"
+  adb shell am instrument -w -r -e isolated yes -e class "$selector" \
+    "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$log"
+  python3 scripts/verify-instrumentation.py "$log" "$suite" "$@" || { tail -55 "$log"; exit 1; }
+}
+screens() {
+  local name
+  for name in "$@"; do
+    adb exec-out run-as "$app" cat "files/$name.png" >"$out/$name.png"
+    python3 -c 'import sys; sys.exit(open(sys.argv[1], "rb").read(8) != b"\x89PNG\r\n\x1a\n")' "$out/$name.png"
+  done
+}
+access() {
+  adb shell appops set "$app" SCHEDULE_EXACT_ALARM "$1"
+  adb shell appops set "$app" USE_FULL_SCREEN_INTENT "$1"
+}
+
+# A tag build is opt-in because both APKs must use the same development key.
+previous="${ALARMOMENT_BETA10_APK:-}"
+if [[ -n "$previous" ]]; then
+  signature() { apksigner verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'; }
+  signer=$(signature "$apk")
+  [[ -n "$signer" && "$signer" == "$(signature "$previous")" ]] || { echo "The test signers differ."; exit 1; }
+  info=$(aapt2 dump badging "$previous")
+  grep -q "^package: name='app.bridgealarm.dev' versionCode='10' versionName='0.5.0-beta10'" <<<"$info"
+  adb install -t "$previous"
+  adb install -t "$tests"
+  adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+  access allow
+  run_cases BetaUpgradeTest seedBeta10
+  adb install -r -t "$apk"
+  run_cases BetaUpgradeTest verifyBeta10
+  run_cases SetupJourneyTest upgradeWithHistoryDoesNotCoverExistingAlarms
+  adb shell pm clear "$app"
+  adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS
+else
+  adb install -t "$apk"
+  adb install -t "$tests"
+fi
+
+run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
+run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 saveAlarmResponsesDurably
+access deny
+run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
+screens welcome timing notifications lock-screen clean-home
+# Fresh start with the core grants and Calendar still denied.
+adb shell pm clear "$app"
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+access allow
+run_cases AlarmJourneyTest personalSetupAndCancellableTest
+run_cases AlarmJourneyTest silentPracticeKeepsTypoAtFirstDifference
+run_cases AlarmJourneyTest groupsExplainConnectionBeforeRegistration
+run_cases AlarmJourneyTest writeFailureKeepsDraftAndRetryCreatesOneAlarm
+run_cases AlarmJourneyTest nextAlarmActionsKeepTheSkippedDayAcrossRenameAndPractice
+screens next-personal skipped
+screens setup-summary calendar-consent first-launch settings test-active typo offline-groups draft-retry
+run_cases NavigationTest groupCountFollowsTheSelectedDestinationOnFoldAndUnfold
+screens badge-0 badge-1 badge-2
+run_cases BubbleTest dueOnlyWhenInUse previewAndPause randomIntervalSurvivesReopen
+run_cases GroupReviewTest accountCreationNeedsAgreementAndGoogleIsOptional uncertainSubmissionAndRevisionConflictKeepTheReviewedEdit sharingRestrictionLeavesAccountControlsAvailable restoredIdentityMustReauthenticateForAccountChanges
+screens consent check-result stale-review
+./scripts/seed-emulator.sh "$ANDROID_SERIAL"
+adb shell pm grant "$app" android.permission.READ_CALENDAR
+run_cases BridgeFlowsTest calendar
+run_cases BridgeFlowsTest restoreDefaultsAndCancel
+run_cases AlarmJourneyTest leadOnlyReviewAndGeminiReceipt
+run_cases BridgeFlowsTest phrases
+# Keep the synthetic schedule scrollable even on tall emulator profiles.
+adb shell wm size 1080x1780
+run_cases AlarmJourneyTest aSectionRetainsScrollAndReselectingItReturnsToTheTop
+adb shell wm size reset
+if [[ -z "$previous" ]]; then run_cases SetupJourneyTest upgradeWithHistoryDoesNotCoverExistingAlarms; fi
+screens category prefix confirm calendars agenda smart fixed personal-home defaults-confirm lead-review gemini-verified calendar-home current-status
+access deny
+run_cases AlarmJourneyTest accessDeniedNeverShowsAnArmedTime
+screens needs-access pending-alarms why-calendar
+access allow
+adb shell wm size 840x1910
+adb shell settings put system font_scale 2.0
+adb shell cmd uimode night yes
+adb shell cmd locale set-app-locales "$app" --user 0 --locales es
+sleep 1
+run_cases DisplayTest spanishDarkAndLargeType
+screens es-home es-calendars es-groups es-settings es-welcome es-summary
+adb shell wm size reset
+adb shell settings put system font_scale 1.0
+adb shell cmd uimode night no
+adb shell cmd locale set-app-locales "$app" --user 0 --locales en
+adb shell cmd connectivity airplane-mode enable
+for check in independentAlertRecoversOnce independentAlertClearsOnSnooze independentAlertClearsOnStop blockedNotificationsDoNotClaimBackupSound; do
+  if [[ "$check" == blocked* ]]; then adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS; fi
+  run_cases AlarmDeliveryTest "$check"
+done
+screens backup-alarm
+echo "Android journeys passed on the disposable API 36 emulator."

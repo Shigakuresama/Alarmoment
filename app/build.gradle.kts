@@ -5,12 +5,28 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.6"
 }
 
-// Public builds use only the debug signer. The release bundle is unsigned.
+// Only release uses the Play Console ID. The two test variants preserve their Beta 10 identities.
+// A production origin is pinned at build time. No token or client secret belongs in the APK.
+val sharingOrigin = providers.gradleProperty("alarmomentOrigin")
+    .orElse(providers.environmentVariable("ALARMOMENT_ORIGIN")).orElse("").get().trimEnd('/')
+require(!sharingOrigin.endsWith(".local") && !sharingOrigin.endsWith(".localhost") && (sharingOrigin.isEmpty() || sharingOrigin.matches(Regex("https://([a-z0-9-]+[.])+[a-z]{2,63}")))) {
+    "Use a public HTTPS origin with no path."
+}
+
+val supportEmail = providers.gradleProperty("alarmomentSupport")
+    .orElse(providers.environmentVariable("ALARMOMENT_SUPPORT")).orElse("").get().trim()
+require(supportEmail.isEmpty() || supportEmail.matches(Regex("[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,63}"))) {
+    "Specify a public support email address."
+}
+
 android {
     namespace = "app.bridgealarm"
     compileSdk = 36
     defaultConfig {
-        applicationId = "app.bridgealarm"
+        applicationId = "com.alarmoment.myapp"
+        buildConfigField("String", "SUPPORT_EMAIL", "\"" + supportEmail + "\"")
+        buildConfigField("String", "SHARING_ORIGIN", "\"" + sharingOrigin + "\"")
+        buildConfigField("boolean", "EXTERNAL_BUBBLES", "false")
         minSdk = 28
         targetSdk = 36
         versionCode = 10
@@ -29,18 +45,34 @@ android {
                 "proguard-rules.pro",
             )
         }
+        // A side-by-side preview exercises the same features and permissions as release.
+        // It can never collide with the Play signing identity or the existing beta's data.
+        create("demo") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            signingConfig = signingConfigs.getByName("debug")
+        }
         create("beta") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             versionNameSuffix = "-beta10"
+            buildConfigField("boolean", "EXTERNAL_BUBBLES", "true")
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
         debug {
-            applicationIdSuffix = ".dev"
             versionNameSuffix = "-beta10"
+            buildConfigField("boolean", "EXTERNAL_BUBBLES", "true")
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
     }
+    for (variant in listOf("debug", "beta")) {
+        sourceSets[variant].java.srcDir("src/preview/java")
+    }
+    sourceSets["demo"].java.srcDir("src/release/java")
+    sourceSets["main"].assets.srcDir("../server/legal")
+    sourceSets["test"].resources.srcDir("../contracts/fixtures")
     sourceSets["androidTest"].assets.srcDir("schemas")
     buildFeatures {
         compose = true
@@ -57,8 +89,11 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 // Room exports one shared schema per version. Don't let two variants create that file
 // concurrently when running the full release gate immediately after adding a migration.
 tasks.matching { it.name == "kspBetaKotlin" }.configureEach { mustRunAfter("kspDebugKotlin") }
-tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+tasks.matching { it.name == "kspDemoKotlin" }.configureEach {
     mustRunAfter("kspDebugKotlin", "kspBetaKotlin")
+}
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+    mustRunAfter("kspDebugKotlin", "kspBetaKotlin", "kspDemoKotlin")
 }
 
 dependencies {
@@ -66,17 +101,15 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("androidx.activity:activity-compose:1.12.2")
-    implementation("androidx.fragment:fragment:1.8.9")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
-    implementation("androidx.room:room-runtime:2.8.4")
-    implementation("androidx.work:work-runtime:2.10.5")
-    ksp("androidx.room:room-compiler:2.8.4")
-    implementation("com.android.billingclient:billing:9.2.1")
-    implementation("com.google.android.gms:play-services-ads:25.5.0")
-    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
-    implementation("androidx.credentials:credentials:1.5.0")
-    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
-    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("androidx.room:room-runtime:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    for (variant in listOf("debug", "beta")) {
+        add("${variant}Implementation", "com.android.billingclient:billing:9.2.1")
+    }
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.12.01"))
@@ -84,4 +117,11 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("beta")) {
+    it.applicationId.set("app.bridgealarm")
+}
+androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) {
+    it.applicationId.set("app.bridgealarm.dev")
 }

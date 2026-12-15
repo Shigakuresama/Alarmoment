@@ -1,0 +1,50 @@
+package app.bridgealarm
+
+import java.time.ZoneId
+
+internal const val MISSED_AFTER_MS = 10 * 60 * 1000L
+internal const val MAX_PHONE_ALARMS = 128
+
+internal data class PhoneQueue(val selected: List<Alarm>, val waiting: List<Alarm>)
+
+/** Only tied instants prefer personal alarms. Storage order and sync order are immaterial. */
+internal fun selectPhoneAlarms(rows: List<Alarm>, now: Long): PhoneQueue {
+    val eligible =
+        rows
+            .filter { it.active && it.fire >= now - MISSED_AFTER_MS }
+            .sortedWith(compareBy<Alarm> { it.fire }.thenBy { it.shared }.thenBy { it.id })
+    return PhoneQueue(eligible.take(MAX_PHONE_ALARMS), eligible.drop(MAX_PHONE_ALARMS))
+}
+
+internal data class ManualTiming(val at: Long, val skippedDay: Long, val snoozes: Int) {
+    fun applyTo(row: Alarm, paused: Boolean) =
+        row.copy(
+            start = if (snoozes > 0) row.start else at,
+            fire = at,
+            skippedDay = skippedDay,
+            snoozes = snoozes,
+            state = if (paused) State.PAUSED else State.DETECTED,
+            armed = 0,
+        )
+}
+
+/** The editor and the serialized writer make the same decision, including after midnight. */
+internal fun manualTiming(
+    previous: Alarm?,
+    clock: String,
+    days: Int,
+    now: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+): ManualTiming {
+    val same =
+        previous != null &&
+            previous.clock == clock &&
+            previous.days == days &&
+            previous.daily == (days > 0)
+    if (previous != null && same) {
+        if (previous.snoozes > 0 && previous.active && previous.fire > now)
+            return ManualTiming(previous.fire, previous.skippedDay, previous.snoozes)
+        return ManualTiming(previous.nextLocal(now, zone), previous.skippedDay, 0)
+    }
+    return ManualTiming(nextForDays(days, clock, now, zone), 0, 0)
+}

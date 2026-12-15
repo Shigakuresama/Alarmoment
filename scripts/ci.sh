@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Public builds use the Android debug signer only for the development APK.
+# The development and side-by-side preview APKs use the debug signer. The Play bundle stays unsigned.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/env.sh
@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 tasks=(:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest)
 case "$*" in
   "") ;;
-  --bundle) tasks+=(:app:bundleRelease) ;;
+  --bundle) tasks+=(:app:assembleDemo :app:testReleaseUnitTest :app:lintRelease :app:bundleRelease) ;;
   *) echo "Usage: $0 [--bundle]" >&2; exit 2 ;;
 esac
 
@@ -25,6 +25,17 @@ apksigner verify "$apk"
 badging=$(aapt2 dump badging "$apk")
 grep -q "^package: name='app.bridgealarm.dev'" <<<"$badging"
 
+if [[ "$*" == "--bundle" ]]; then
+  demo=app/build/outputs/apk/demo/app-demo.apk
+  apksigner verify "$demo"
+  badging=$(aapt2 dump badging "$demo")
+  grep -q "^package: name='com.alarmoment.myapp.preview'" <<<"$badging"
+  if grep -Eq 'SYSTEM_ALERT_WINDOW|PACKAGE_USAGE_STATS|FOREGROUND_SERVICE_SPECIAL_USE|com.android.vending.BILLING|permission.AD_ID' <<<"$badging"; then
+    echo 'A development permission leaked into the Play preview.' >&2
+    exit 1
+  fi
+fi
+
 python3 - "$@" <<'PY'
 from hashlib import sha256
 from pathlib import Path
@@ -34,14 +45,17 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 build = Path("app/build")
-suites = [ElementTree.parse(p).getroot() for p in
-          (build / "test-results/testDebugUnitTest").glob("TEST-*.xml")]
-count = sum(int(s.attrib["tests"]) for s in suites)
-if not count or any(int(s.attrib[k]) for s in suites for k in ("errors", "failures", "skipped")):
-    sys.exit("Expected a nonempty test suite without failures, errors or skips.")
-print(f"{count} unit tests passed. Debug APK signature and package verified.")
+variants = ["Debug", "Release"] if "--bundle" in sys.argv else ["Debug"]
+for variant in variants:
+    reports = build / "test-results" / f"test{variant}UnitTest"
+    suites = [ElementTree.parse(p).getroot() for p in reports.glob("TEST-*.xml")]
+    count = sum(int(s.attrib["tests"]) for s in suites)
+    if not count or any(int(s.attrib[k]) for s in suites for k in ("errors", "failures", "skipped")):
+        sys.exit(f"Expected a nonempty {variant} suite without failures, errors or skips.")
+    print(f"{count} {variant} unit tests passed.")
+print("Debug APK signature and package verified.")
 
-outputs = {"Bridge-Alarm-dev.apk": build / "outputs/apk/debug/app-debug.apk"}
+outputs = {"Alarmoment-dev.apk": build / "outputs/apk/debug/app-debug.apk"}
 if sys.argv[1:] == ["--bundle"]:
     aab = build / "outputs/bundle/release/app-release.aab"
     with ZipFile(aab) as archive:
@@ -50,13 +64,15 @@ if sys.argv[1:] == ["--bundle"]:
                                     n.upper().endswith((".RSA", ".DSA", ".EC", ".SF"))
                                     for n in archive.namelist()):
             sys.exit("Expected an intact, unsigned release bundle.")
-    outputs["Bridge-Alarm-unsigned.aab"] = aab
+    outputs["Alarmoment-preview.apk"] = build / "outputs/apk/demo/app-demo.apk"
+    outputs["Alarmoment-unsigned.aab"] = aab
     print("Unsigned release bundle checked.")
 
 dest = build / "ci"
 dest.mkdir(exist_ok=True)
 # A local debug-only rerun must never include a bundle from a previous check.
-(dest / "Bridge-Alarm-unsigned.aab").unlink(missing_ok=True)
+for obsolete in ("Bridge-Alarm-dev.apk", "Bridge-Alarm-unsigned.aab", "Alarmoment-preview.apk", "Alarmoment-unsigned.aab"):
+    (dest / obsolete).unlink(missing_ok=True)
 with (dest / "SHA256SUMS.txt").open("w", encoding="ascii") as sums:
     for name, source in outputs.items():
         path = copyfile(source, dest / name)

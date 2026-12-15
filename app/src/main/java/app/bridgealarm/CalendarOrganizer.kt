@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
@@ -262,18 +263,9 @@ fun ToggleLine(label: String, on: Boolean, enabled: Boolean = true, change: (Boo
 }
 
 @Composable
-fun CalendarHeading(a: MainActivity, v: ViewData, agenda: Boolean, select: (Boolean) -> Unit) {
-    var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    editing?.let { id ->
-        CategorySheet(a, v, v.categories.firstOrNull { it.id == id }) { editing = null }
-    }
+fun CalendarHeading(agenda: Boolean, select: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Heading(tr("Calendars", "Calendarios")) }
-            FilledTonalIconButton({ editing = "" }, modifier = Modifier.size(50.dp)) {
-                Icon(Icons.Outlined.Add, tr("Add category", "Añadir categoría"))
-            }
-        }
+        Heading(tr("Calendars", "Calendarios"))
         Row(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
@@ -293,11 +285,11 @@ fun CalendarHeading(a: MainActivity, v: ViewData, agenda: Boolean, select: (Bool
                 Surface(
                     onClick = { select(i == 1) },
                     modifier = Modifier.weight(1f).semantics { this.selected = selected },
-                    color = bg,
+                    color = Color.Transparent,
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Box(
-                        Modifier.heightIn(min = 48.dp).padding(6.dp),
+                        Modifier.drawBehind { drawRect(bg) }.heightIn(min = 48.dp).padding(6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -309,12 +301,17 @@ fun CalendarHeading(a: MainActivity, v: ViewData, agenda: Boolean, select: (Bool
                 }
             }
         }
-        if (!agenda && v.categories.isEmpty())
-            OutlinedButton({ editing = "" }, Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Palette, null)
-                Spacer(Modifier.width(8.dp))
-                Text(tr("Create a category", "Crear una categoría"))
-            }
+    }
+}
+
+@Composable
+fun AddCategory(a: MainActivity, v: ViewData) {
+    var adding by rememberSaveable { mutableStateOf(false) }
+    if (adding) CategorySheet(a, v, null) { adding = false }
+    TextButton({ adding = true }) {
+        Icon(Icons.Outlined.Palette, tr("Add category", "Añadir categoría"))
+        Spacer(Modifier.width(8.dp))
+        Text(tr("Create a category", "Crear una categoría"))
     }
 }
 

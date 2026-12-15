@@ -167,6 +167,7 @@ class BubbleStore(private val app: Context) {
     }
 
     fun syncService() {
+        if (!BuildConfig.EXTERNAL_BUBBLES) return
         if (
             !outside.value || !rule.value.enabled || !rule.value.valid || !BubbleAccess.ready(app)
         ) {

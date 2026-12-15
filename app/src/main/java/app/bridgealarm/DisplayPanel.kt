@@ -116,7 +116,7 @@ private fun FaceOption(a: MainActivity, face: AlarmFace, selected: Boolean, pick
             Box(contentAlignment = Alignment.Center) {
                 if (face == AlarmFace.HORIZON) {
                     Image(
-                        androidx.compose.ui.res.painterResource(R.drawable.horizon),
+                        androidx.compose.ui.res.painterResource(R.drawable.sunrise),
                         null,
                         Modifier.fillMaxWidth().height(57.dp).align(Alignment.BottomCenter),
                         contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,

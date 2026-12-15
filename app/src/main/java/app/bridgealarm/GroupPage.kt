@@ -15,64 +15,49 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 
 @Composable
-internal fun WhileVisible(a: androidx.activity.ComponentActivity, fast: Boolean = false) {
-    LaunchedEffect(a, fast) {
-        a.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (isActive) {
-                a.groups().refresh()
-                delay(if (fast) 4500 else 20000)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun GroupPage(a: MainActivity, data: ViewData, device: DeviceStatus) {
+internal fun GroupPage(a: MainActivity, data: ViewData, device: DeviceStatus, setup: () -> Unit) {
     val service = a.groups()
     val state by service.state.collectAsStateWithLifecycle()
     val view = state.view
     var selected by rememberSaveable { mutableStateOf("") }
     var account by remember { mutableStateOf(false) }
-    var form by remember { mutableStateOf<GroupForm?>(null) }
-    var review by remember { mutableStateOf<ReviewChange?>(null) }
+    val draft = a.groupDraft
+    val pending by service.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(state.ready, view?.uid, view?.restricted) {
+        if (state.ready) draft.resetFor(view?.takeUnless { it.restricted }?.uid.orEmpty())
+    }
     val group = view?.group(selected)
-    val current = form
-    fun change(r: ReviewChange) {
-        review = r
+    val current = draft.form.takeIf { draft.owner == view?.uid }
+    val change: (ReviewChange) -> Unit = { r ->
+        service.dismiss()
+        draft.review = pending?.change ?: r
     }
-    fun open(f: GroupForm) {
-        form = f
+    val open: (GroupForm) -> Unit = { f ->
+        service.dismiss()
+        if (pending == null) draft.form = f else draft.review = pending?.change
     }
-    fun close() {
-        form = null
+    val close: () -> Unit = {
+        if (!state.saving) draft.form = null
     }
     BackHandler(group != null) { selected = "" }
-    if (view != null) {
-        if (account) AccountSheet(a, state, view) { account = false }
+    if (view != null && pinned(state.server) && account)
+        AccountSheet(a, state, view) { account = false }
+    if (view != null && !view.restricted && pinned(state.server) && draft.owner == view.uid) {
         if (current != null)
-            key(current) {
+            key(current.what, current.group?.id, current.alarm?.id, current.feed?.id) {
                 when (current.what) {
                     "invite",
-                    "rights" -> MemberEditor(view, current.group, ::close, ::change)
+                    "rights" -> MemberEditor(view, current.group, close, change)
                     "alarm",
-                    "friend" -> SharedAlarmEditor(a, view, current, ::close, ::change)
-                    "calendar" ->
-                        ConnectCalendarEditor(a, view.me, data, current, ::close, ::change)
+                    "friend" -> SharedAlarmEditor(a, view, current, close, change)
+                    "calendar" -> ConnectCalendarEditor(a, view.me, data, current, close, change)
                 }
             }
-        review?.let { r ->
-            ConfirmChange(r, state.saving, { review = null }) {
-                review = null
-                form = null
-                service.mutate(r.body, r.grant)
-            }
+        GroupConfirmation(a, view, state, draft, pending, service::dismiss) { review ->
+            service.confirm(review) { ok -> draft.completed(review, ok) }
         }
     }
     val key = group?.id ?: view?.uid ?: ""
@@ -102,7 +87,7 @@ internal fun GroupPage(a: MainActivity, data: ViewData, device: DeviceStatus) {
                             if (group != null) group.people() else view?.let { "@" + it.me },
                         )
                     }
-                    if (view != null) {
+                    if (view != null && pinned(state.server)) {
                         IconButton({ service.refresh() }) {
                             Icon(Icons.Outlined.Refresh, tr("Sync now", "Sincronizar ahora"))
                         }
@@ -114,8 +99,27 @@ internal fun GroupPage(a: MainActivity, data: ViewData, device: DeviceStatus) {
             }
             if (!state.ready) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             else if (view == null) item { SignIn(a, state) }
-            else {
+            else if (!pinned(state.server)) item { PreviousService(a) }
+            else if (view.restricted) {
+                item { RestrictedAccount { account = true } }
+                if (state.issue.isNotEmpty()) item { GroupProblem(a, state) }
+            } else {
                 if (state.saving) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                pending?.let { saved ->
+                    if (!state.saving && draft.review == null)
+                        item {
+                            Panel {
+                                Text(
+                                    tr("A save needs checking", "Falta comprobar un cambio"),
+                                    style = type.titleMedium,
+                                )
+                                Hint(saved.change.title)
+                                Action(tr("Review previous save", "Revisar guardado anterior")) {
+                                    draft.review = saved.change
+                                }
+                            }
+                        }
+                }
                 if (state.issue.isNotEmpty() && !(state.issue == "offline" && state.leaving > 0))
                     item { GroupProblem(a, state) }
                 if (state.leaving > 0)
@@ -145,9 +149,13 @@ internal fun GroupPage(a: MainActivity, data: ViewData, device: DeviceStatus) {
                         )
                     }
                 if (!device.notifications || !device.exact || device.disabledChannel)
-                    item { Requirements(a, device) }
+                    item {
+                        OutlinedButton(setup, Modifier.fillMaxWidth()) {
+                            Text(tr("Review alarm setup", "Revisar configuración de alarmas"))
+                        }
+                    }
                 if (group != null) {
-                    groupDetails(a, view, group, data, state, ::open, ::change)
+                    groupDetails(a, view, group, data, state, open, change)
                 } else {
                     item {
                         Action(tr("New group", "Nuevo grupo"), Icons.Outlined.GroupAdd) {
@@ -175,13 +183,13 @@ internal fun GroupPage(a: MainActivity, data: ViewData, device: DeviceStatus) {
                             }
                         }
                     items(view.groups.sortedBy { it.joined }, key = { it.id }) { g ->
-                        GroupSummary(a, view, g, { selected = g.id }, ::change)
+                        GroupSummary(a, view, g, { selected = g.id }, change)
                     }
                     item {
                         Hint(
                             tr(
-                                "Checks while Bridge is open and periodically in the background. Open the app on both phones for urgent changes.",
-                                "Se sincroniza con Bridge abierto y periódicamente en segundo plano. Para cambios urgentes abre la app en ambos teléfonos.",
+                                "Checks while Alarmoment is open and periodically in the background. Open the app on both phones for urgent changes.",
+                                "Se sincroniza con Alarmoment abierto y periódicamente en segundo plano. Para cambios urgentes abre la app en ambos teléfonos.",
                             ),
                         )
                     }
@@ -201,7 +209,8 @@ private fun GroupSummary(
 ) {
     val mine = view.me == g.owner
     val other = g.other(view.me)
-    val next = g.events.firstOrNull { it.at > System.currentTimeMillis() }
+    val upcoming = g.upcoming(view.me, a.wallTime)
+    val next = upcoming.firstOrNull()
     val summary =
         when {
             !g.joined && mine -> tr("Invitation sent to @$other", "Invitación enviada a @$other")
@@ -220,10 +229,7 @@ private fun GroupSummary(
             Text(tr("Your permissions", "Tus permisos"), style = type.titleSmall)
             Hint(rightsText(g.grants))
             if (next == null) Hint(tr("No upcoming group alarms", "No hay alarmas próximas"))
-            else
-                for (e in g.events.filter { it.at > System.currentTimeMillis() }.take(4)) Text(
-                    a.stamp(e.at) + " · " + e.caption(),
-                )
+            else for (alert in upcoming.take(4)) SharedTimeLabel(a, alert)
             Hint(
                 tr(
                     "Join once. Every group alarm will ring on both phones. Leave at any time.",
@@ -279,8 +285,8 @@ private fun GroupSummary(
                 )
             if (next != null) {
                 HorizontalDivider()
-                Text(a.time(next.requested) + " · " + next.caption(), style = type.titleMedium)
-                if (g.joined) DeliverySummary(a, g, next)
+                SharedTimeLabel(a, next)
+                if (g.joined) DeliverySummary(a, g, next.event)
             }
             OutlinedButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(tr("Open group", "Abrir grupo"))
@@ -294,8 +300,8 @@ internal fun reportChange(view: SharedView, g: AlarmGroup): ReviewChange {
     return ReviewChange(
         tr("Report and block @$other?", "¿Denunciar y bloquear a @$other?"),
         tr(
-            "End all your groups with @$other and prevent new invitations. The local server keeps both usernames, a report of abuse and the time for up to 30 days. No messages or calendar details are attached.",
-            "Finaliza los grupos con @$other e impide nuevas invitaciones. El servidor local guarda los usuarios, una denuncia de abuso y la hora por hasta 30 días. No se adjuntan mensajes ni datos del calendario.",
+            "End all your groups with @$other and prevent new invitations. Alarmoment keeps both usernames, a report of abuse and the time for up to 30 days. No messages or calendar details are attached.",
+            "Finaliza los grupos con @$other e impide nuevas invitaciones. Alarmoment guarda los usuarios, una denuncia de abuso y la hora por hasta 30 días. No se adjuntan mensajes ni datos del calendario.",
         ),
         g.action("block", "report" to "abuse"),
     )

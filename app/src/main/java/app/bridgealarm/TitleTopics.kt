@@ -7,7 +7,6 @@ import java.util.Locale
 // Never guess a topic from a person's name. Require whole words or phrases
 // reviewed for that topic. The model still chooses the wording, not the subject.
 internal object TitleWords {
-    private val prefix = Regex("""^\s*(bridge alarm|alarma reto)\b""", RegexOption.IGNORE_CASE)
     private val contacts = Regex("""(?i)\S*(?:@|://|www\.|\.[a-z]{2,}\b)\S*|\S*\d\S*""")
     private val sensitiveSuffix =
         Regex(
@@ -18,8 +17,7 @@ internal object TitleWords {
 
     fun clean(title: String): List<String> {
         val text =
-            Normalizer.normalize(title.take(160), Normalizer.Form.NFKC)
-                .replace(prefix, "")
+            PrefixRule.content(Normalizer.normalize(title.take(160), Normalizer.Form.NFKC), null)
                 .replace(contacts, " ")
                 .replace(sensitiveSuffix, " ")
         return word.findAll(text).map { it.value }.filter { it.length <= 24 }.toList()

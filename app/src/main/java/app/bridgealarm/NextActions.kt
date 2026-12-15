@@ -1,0 +1,122 @@
+package app.bridgealarm
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.DayOfWeek
+
+internal fun Alarm.repeatLabel(): String =
+    if (pattern() == Pattern.CUSTOM)
+        DayOfWeek.entries.filter { days and it.bit() != 0 }.joinToString(" · ") { it.shortName() }
+    else pattern().label()
+
+/** Keep the first actions close to the time. Verification details are available on demand. */
+@Composable
+internal fun NextActions(
+    a: MainActivity,
+    alarm: Alarm,
+    source: String?,
+    openSource: (() -> Unit)?,
+    edit: () -> Unit,
+    practice: () -> Unit,
+) {
+    var why by rememberSaveable(alarm.id) { mutableStateOf(false) }
+    val undo = alarm.manual && alarm.canUndoSkip(a.wallTime)
+    val canSkip = alarm.manual && alarm.daily && alarm.snoozes == 0
+    Panel {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                when {
+                    !alarm.manual -> Icons.Outlined.DateRange
+                    alarm.daily -> Icons.Outlined.Repeat
+                    else -> Icons.Outlined.Alarm
+                },
+                null,
+                tint = colors.primary,
+            )
+            Text(
+                if (alarm.manual) alarm.repeatLabel() else source ?: tr("Calendar", "Calendario"),
+                Modifier.weight(1f),
+                fontWeight = FontWeight.SemiBold,
+                style = type.titleMedium,
+            )
+            if (alarm.manual)
+                TextButton(edit) {
+                    Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(tr("Edit", "Editar"))
+                }
+            else if (openSource != null)
+                TextButton(openSource) {
+                    Text(tr("Events", "Citas"))
+                    Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp))
+                }
+        }
+        AnimatedVisibility(undo) {
+            Text(
+                tr("Next occurrence skipped", "Omitida la próxima repetición"),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = type.bodyMedium,
+                color = colors.primary,
+            )
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 260.dp || LocalDensity.current.fontScale > 1.25f
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                maxItemsInEachRow = if (stacked) 1 else 2,
+            ) {
+                val action = Modifier.weight(1f).heightIn(min = 48.dp)
+                val space = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                FilledTonalButton(practice, action, contentPadding = space) {
+                    Icon(Icons.Outlined.PlayArrow, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(tr("Practice", "Practicar"))
+                }
+                if (!alarm.manual) {
+                    OutlinedButton({ why = !why }, action, contentPadding = space) {
+                        Text(
+                            if (why) tr("Hide details", "Ocultar detalles")
+                            else tr("Why this time?", "¿Por qué a esta hora?"),
+                        )
+                    }
+                } else if (canSkip)
+                    OutlinedButton(
+                        { a.engine().skipNext(alarm.id) },
+                        action,
+                        contentPadding = space,
+                    ) {
+                        Icon(
+                            if (undo) Icons.Outlined.Restore else Icons.Outlined.SkipNext,
+                            null,
+                            Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            if (undo) tr("Undo skip", "Deshacer")
+                            else tr("Skip next", "Omitir una"),
+                        )
+                    }
+            }
+        }
+        AnimatedVisibility(why) { TimeReason(a, alarm) }
+    }
+}

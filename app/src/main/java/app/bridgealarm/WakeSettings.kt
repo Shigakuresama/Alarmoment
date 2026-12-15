@@ -11,34 +11,18 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun WakeSettings(a: MainActivity, v: ViewData, device: DeviceStatus, calendars: () -> Unit) {
+fun WakeSettings(a: MainActivity, screen: Boolean) {
     val store = a.engine().options
     var o by remember { mutableStateOf(store.read()) }
     fun update(next: WakeOptions) {
         store.save(next)
         o = next
     }
-    val list =
-        v.choices
-            .mapNotNull { cal ->
-                v.sources.find { it.id == cal.id }?.let { cal.name + " · " + it.task.label() }
-            }
-            .joinToString("\n")
-    Panel {
-        Info(
-            Icons.Outlined.DateRange,
-            tr("Alarm calendars", "Calendarios de alarma"),
-            list.ifBlank {
-                tr(
-                    "Choose which events ring and how you wake up.",
-                    "Elige qué eventos suenan y con qué reto.",
-                )
-            },
-        )
-        Action(tr("Calendars & challenges", "Calendarios y retos"), action = calendars)
+    if (screen) {
+        DisplayPanel(a, o, ::update)
+        return
     }
     SoundPanel(a)
-    DisplayPanel(a, o, ::update)
     Panel {
         Info(
             Icons.Outlined.Snooze,
@@ -90,6 +74,10 @@ fun WakeSettings(a: MainActivity, v: ViewData, device: DeviceStatus, calendars: 
             ),
         )
     }
+}
+
+@Composable
+internal fun TimeSettings(a: MainActivity, device: DeviceStatus) {
     Panel {
         Info(
             Icons.Outlined.Public,

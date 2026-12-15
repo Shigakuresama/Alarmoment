@@ -108,18 +108,25 @@ fun BubbleSettings(a: MainActivity) {
         }
         if (rule.valid) {
             HorizontalDivider()
-            BubbleAccessSettings(a, rule)
+            if (BuildConfig.EXTERNAL_BUBBLES) BubbleAccessSettings(a, rule)
+            else
+                Hint(
+                    tr(
+                        "Reminders appear inside Alarmoment.",
+                        "Los avisos se muestran en Alarmoment.",
+                    ),
+                )
         } else {
             Hint(
-                if (android.os.Build.VERSION.SDK_INT >= 30)
+                if (BuildConfig.EXTERNAL_BUBBLES && android.os.Build.VERSION.SDK_INT >= 30)
                     tr(
-                        "Start inside Bridge. You can also turn on bubbles over other apps after saving.",
-                        "Empieza en Bridge. Tras guardar puedes activar las burbujas sobre otras apps.",
+                        "Start inside Alarmoment. You can also turn on bubbles over other apps after saving.",
+                        "Empieza en Alarmoment. Tras guardar puedes activar las burbujas sobre otras apps.",
                     )
                 else
                     tr(
-                        "Reminders appear while using Bridge.",
-                        "Los avisos aparecen al usar Bridge.",
+                        "Reminders appear while using Alarmoment.",
+                        "Los avisos aparecen al usar Alarmoment.",
                     ),
             )
         }
@@ -379,7 +386,11 @@ private fun BubbleEditor(a: MainActivity, rule: BubbleRule, close: () -> Unit) {
                                         tr("Bubble opacity", "Opacidad de la burbuja")
                                 },
                         )
-                        if (android.os.Build.VERSION.SDK_INT >= 30 && opacity > 80)
+                        if (
+                            BuildConfig.EXTERNAL_BUBBLES &&
+                                android.os.Build.VERSION.SDK_INT >= 30 &&
+                                opacity > 80
+                        )
                             Hint(
                                 tr(
                                     "Over other apps, opacity stops at 80% so taps pass through.",

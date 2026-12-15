@@ -17,18 +17,18 @@ async function keySet() {
   return { keys, ttl: Math.min(age * 1000, 6 * 60 * minute) }
 }
 
-export function googleVerifier(clientId, getKeys = keySet) {
-  const pending = new Map()
+export const termsVersion = '2026-12-15'
+
+export function googleVerifier(store, clientId, getKeys = keySet) {
   let cached = [], expiry = 0, refresh = null
   const requireEnabled = () => requireThat(clientId, 'google_off', 403)
   const decode = encoded => JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'))
   return {
-    challenge(forUser, now) {
+    async challenge(forUser, now) {
       requireEnabled()
-      for (const [id, challenge] of pending) if (challenge.until <= now) pending.delete(id)
-      requireThat(pending.size < 2000, 'slow', 429)
       const nonce = random()
-      pending.set(nonce, { forUser, until: now + 5 * minute })
+      await store.run('INSERT INTO challenges(fingerprint, principal, expires) VALUES ($1,$2,$3)',
+        digest(nonce), forUser, now + 5 * minute)
       return { clientId, nonce }
     },
     async subject(jwt, forUser, now) {
@@ -40,8 +40,7 @@ export function googleVerifier(clientId, getKeys = keySet) {
         const { alg, kid } = decode(head)
         requireThat(alg === 'RS256' && typeof kid === 'string')
         const token = decode(payload)
-        const challenge = pending.get(token.nonce)
-        requireThat(challenge && challenge.until > now && challenge.forUser === forUser &&
+        requireThat(typeof token.nonce === 'string' && token.nonce.length === 43 &&
           token.aud === clientId &&
           ['https://accounts.google.com', 'accounts.google.com'].includes(token.iss) &&
           Number.isSafeInteger(token.exp) && token.exp * 1000 > now &&
@@ -56,7 +55,11 @@ export function googleVerifier(clientId, getKeys = keySet) {
         const key = cached.find(k => k.kid === kid && k.kty === 'RSA' && k.alg === 'RS256' && k.use === 'sig')
         requireThat(key && verify('RSA-SHA256', Buffer.from(head + '.' + payload),
           createPublicKey({ key, format: 'jwk' }), Buffer.from(sig, 'base64url')))
-        requireThat(pending.delete(token.nonce))
+        // A second function can redeem the challenge. Exactly one caller can consume it.
+        const consumed = await store.one(
+          'DELETE FROM challenges WHERE fingerprint=$1 AND principal=$2 AND expires>$3 RETURNING expires',
+          digest(token.nonce), forUser, now)
+        requireThat(consumed)
         // A stable Google subject is sufficient. Neither email addresses nor ID tokens are retained.
         return digest('google:' + token.sub)
       } catch { throw new Problem('google_failed', 401) }
@@ -65,7 +68,7 @@ export function googleVerifier(clientId, getKeys = keySet) {
 }
 
 export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {}) {
-  const google = googleVerifier(clientId, getKeys)
+  const google = googleVerifier(store, clientId, getKeys)
   const fake = encode(randomBytes(16)) + '.' + encode(randomBytes(64))
   let hashing = 0
   async function hash(password, salt = encode(randomBytes(16))) {
@@ -80,71 +83,112 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
     } finally { hashing-- }
   }
 
-  function user(token, now) {
+  async function user(tx, token, now) {
     requireThat(typeof token === 'string' && token.length === 43, 'session', 401)
-    const row = store.one(`SELECT a.name, a.uid, a.google IS NOT NULL AS linked,
-      s.created AS signedIn, s.expires FROM sessions s JOIN accounts a ON a.name = s.name
-      WHERE s.hash = ? AND s.expires > ?`, digest(token), now)
+    const row = await tx.one(`SELECT a.name, a.uid, a.google IS NOT NULL AS linked, a.restricted_since IS NOT NULL AS restricted,
+      s.created AS "signedIn", s.expires, s.restored FROM sessions s JOIN accounts a ON a.name = s.name
+      WHERE s.hash = $1 AND s.expires > $2`, digest(token), now)
     requireThat(row, 'session', 401)
     return row
   }
 
-  function register(name, password, subject, now) {
-    requireThat(!store.one('SELECT 1 FROM accounts WHERE name=?', name), 'name_used', 409)
-    store.run('INSERT INTO accounts VALUES(?,?,?,?,?)', name, randomUUID(), password, subject, now)
+  async function register(tx, name, password, subject, now, terms) {
+    requireThat(terms === termsVersion, 'terms', 400)
+    const account = await tx.one(`INSERT INTO accounts(name,uid,pass,google,created,terms)
+      VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING uid`,
+      name, randomUUID(), password, subject, now, termsVersion)
+    requireThat(account, 'name_used', 409)
   }
 
-  function issue(name, now, confirm) {
-    const active = store.one('SELECT 1 FROM sessions WHERE name=? AND expires>?', name, now)
+  async function issue(tx, name, now, confirm, restoreExpiry = null) {
+    const active = await tx.one('SELECT 1 FROM sessions WHERE name=$1 AND expires>$2', name, now)
     requireThat(!active || confirm === true, 'replacement', 409)
     const token = random()
-    // A handle has one active phone. A fresh sign-in invalidates the previous session and its readiness.
-    store.run("DELETE FROM receipts WHERE name=? AND state <> 'stopped'", name)
-    store.run('INSERT OR REPLACE INTO sessions VALUES(?,?,?,?)', digest(token), name, now + 90 * day, now)
-    return { token, user: user(token, now) }
+    await tx.run("DELETE FROM receipts WHERE name=$1 AND state <> 'stopped'", name)
+    await tx.run(`INSERT INTO sessions(hash,name,expires,created,restored) VALUES($1,$2,$3,$4,$5)
+      ON CONFLICT(name) DO UPDATE SET hash=excluded.hash, expires=excluded.expires, created=excluded.created,
+        restored=excluded.restored, restore_hash=NULL`,
+      digest(token), name, restoreExpiry ?? now + 90 * day, now, restoreExpiry !== null)
+    return { token, user: await user(tx, token, now) }
   }
 
-  return { user, enabled: Boolean(clientId),
-    async execute(input, token, now) {
-      switch (input.action) {
-        case 'register': {
-          const name = handle(input.name)
-          const password = await hash(input.password)
-          return store.transaction(() => {
-            register(name, password, null, now)
-            return issue(name, now)
-          })
+  // Do expensive password derivation and Google's key fetch outside transactions. Recheck the
+  // exact account/session inside the transaction before creating, linking or deleting anything.
+  async function prepare(input, token, now) {
+    switch (input.action) {
+      // Android's encrypted Restore Credential carries a single-use transfer value.
+      // It cannot authorize ordinary requests. Its lifetime is bounded by the original login.
+      case 'prepareRestore':
+        return async tx => {
+          await user(tx, token, now)
+          const transfer = random()
+          await tx.run('UPDATE sessions SET restore_hash=$1 WHERE hash=$2', digest('restore/' + transfer), digest(token))
+          return { transfer }
         }
-        case 'login': {
-          const name = handle(input.name)
-          const account = store.one('SELECT uid,pass FROM accounts WHERE name=?', name)
-          const old = account?.pass || fake
-          const match = await hash(input.password, old.split('.')[0])
-          requireThat(timingSafeEqual(Buffer.from(old), Buffer.from(match)) && account &&
-            store.one('SELECT 1 FROM accounts WHERE uid=? AND pass=?', account.uid, old), 'login', 401)
-          return store.transaction(() => issue(name, now, input.confirm))
+      case 'restore': {
+        const { transfer } = input
+        requireThat(!token && typeof transfer === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(transfer),
+          'restore_expired', 401)
+        return async tx => {
+          const current = await tx.one(`UPDATE sessions SET restore_hash=NULL
+            WHERE restore_hash=$1 AND expires>$2 RETURNING name, expires`, digest('restore/' + transfer), now)
+          requireThat(current, 'restore_expired', 401)
+          return issue(tx, current.name, now, true, current.expires)
         }
-        case 'googleChallenge':
-          return google.challenge(token ? user(token, now).uid : '', now)
-        case 'google': {
-          const current = token ? user(token, now) : null
-          const subject = await google.subject(input.credential, current?.uid ?? '', now)
-          return store.transaction(() => {
-            const existing = store.one('SELECT name FROM accounts WHERE google=?', subject)
-            if (current) {
-              requireThat(user(token, now).uid === current.uid && input.confirm === true, 'confirm')
-              requireThat(!existing && !current.linked, 'linked', 409)
-              store.run('UPDATE accounts SET google=? WHERE uid=?', subject, current.uid)
-              return { user: user(token, now) }
-            }
-            if (existing) return issue(existing.name, now, input.confirm)
-            const name = handle(input.name)
-            register(name, null, subject, now)
-            return issue(name, now)
-          })
-        }
-        default: return null
       }
+      case 'register': {
+        const name = handle(input.name)
+        const password = await hash(input.password)
+        return async tx => {
+          await register(tx, name, password, null, now, input.terms)
+          return issue(tx, name, now)
+        }
+      }
+      case 'login':
+      case 'deleteWithPassword': {
+        const name = handle(input.name)
+        const account = await store.one('SELECT uid,pass FROM accounts WHERE name=$1', name)
+        const old = account?.pass || fake
+        const match = await hash(input.password, old.split('.')[0])
+        requireThat(timingSafeEqual(Buffer.from(old), Buffer.from(match)) && account, 'login', 401)
+        return async tx => {
+          requireThat(await tx.one('SELECT 1 FROM accounts WHERE uid=$1 AND pass=$2', account.uid, old), 'login', 401)
+          if (input.action === 'deleteWithPassword') return { remove: name }
+          return issue(tx, name, now, input.confirm)
+        }
+      }
+      case 'googleChallenge': {
+        const principal = token ? (await user(store, token, now)).uid : ''
+        const challenge = await google.challenge(principal, now)
+        return () => challenge
+      }
+      case 'google':
+      case 'deleteWithGoogle': {
+        const current = token ? await user(store, token, now) : null
+        const subject = await google.subject(input.credential, current?.uid ?? '', now)
+        return async tx => {
+          const existing = await tx.one('SELECT name FROM accounts WHERE google=$1', subject)
+          if (input.action === 'deleteWithGoogle') {
+            requireThat(!current && existing && existing.name === handle(input.name), 'login', 401)
+            return { remove: existing.name }
+          }
+          if (current) {
+            const actor = await user(tx, token, now)
+            requireThat(actor.uid === current.uid && input.confirm === true, 'confirm')
+            requireThat(!actor.restored, 'recent_login', 403)
+            requireThat(!existing && !actor.linked, 'linked', 409)
+            await tx.run('UPDATE accounts SET google=$1 WHERE uid=$2', subject, current.uid)
+            return { user: await user(tx, token, now) }
+          }
+          if (existing) return issue(tx, existing.name, now, input.confirm)
+          const name = handle(input.name)
+          await register(tx, name, null, subject, now, input.terms)
+          return issue(tx, name, now)
+        }
+      }
+      default: return null
     }
   }
+
+  return { user, enabled: Boolean(clientId), prepare }
 }

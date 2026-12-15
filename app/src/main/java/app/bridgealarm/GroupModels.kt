@@ -143,6 +143,8 @@ data class SharedView(
     val google: Boolean = false,
     val linked: Boolean = false,
     val muted: Boolean = false,
+    val restricted: Boolean = false,
+    val restored: Boolean = false,
 ) {
     fun excluding(exits: Set<String>) =
         if (exits.isEmpty()) this
@@ -291,6 +293,8 @@ data class SharedView(
                 root.getBoolean("google"),
                 root.getBoolean("linked"),
                 root.optBoolean("muted"),
+                root.optBoolean("restricted"),
+                root.optBoolean("restored"),
             )
         }
     }

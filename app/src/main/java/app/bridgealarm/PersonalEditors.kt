@@ -114,8 +114,8 @@ fun PrefixEditor(value: String?, change: (String?) -> Unit) {
                             )
                         value == null ->
                             tr(
-                                "Accepts Bridge Alarm or Alarma Reto.",
-                                "Acepta Bridge Alarm o Alarma Reto.",
+                                "Accepts Alarmoment or Alarma Reto.",
+                                "Acepta Alarmoment o Alarma Reto.",
                             )
                         else ->
                             tr(
@@ -158,65 +158,4 @@ fun PrefixEditor(value: String?, change: (String?) -> Unit) {
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
-}
-
-@Composable
-fun ReviewCalendarRule(
-    a: MainActivity,
-    calendar: String,
-    updated: Source,
-    impact: RuleImpact?,
-    filterChanged: Boolean,
-    close: () -> Unit,
-    apply: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(tr("Apply calendar rule?", "¿Aplicar regla del calendario?")) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(calendar, style = type.titleMedium)
-                Text(
-                    updated.mode.label() +
-                        if (updated.mode == Mode.PREFIX) " · " + updated.prefixLabel() else "",
-                )
-                if (impact == null)
-                    Hint(
-                        tr(
-                            "Close this review and refresh the calendar to check upcoming changes.",
-                            "Cierra esta revisión y actualiza el calendario para ver los cambios.",
-                        ),
-                    )
-                else {
-                    Text(tr("${impact.total} upcoming alarms", "${impact.total} alarmas próximas"))
-                    listOf(
-                            tr("Add", "Añadir") to impact.additions,
-                            tr("Remove", "Quitar") to impact.removals,
-                        )
-                        .forEach { (what, items) ->
-                            Text("$what · ${items.size}", fontWeight = FontWeight.Bold)
-                            items.take(8).forEach {
-                                Hint(day(it.start) + " · " + a.time(it.start) + " · " + it.title)
-                            }
-                            if (items.size > 8) Hint("+${items.size-8} " + tr("more", "más"))
-                        }
-                }
-                Hint(
-                    tr(
-                        "Personal alarms on this phone only. Original events stay in Google Calendar.",
-                        "Solo alarmas personales del teléfono. Las citas siguen en Google Calendar.",
-                    ),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(apply, enabled = impact != null || !filterChanged) {
-                Text(tr("Confirm rule", "Confirmar regla"))
-            }
-        },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
-    )
 }

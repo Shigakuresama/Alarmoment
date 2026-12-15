@@ -83,7 +83,7 @@ internal class CalendarReader(
                 } catch (e: Exception) {
                     if (e is SecurityException) throw e
                     readError()
-                    Log.w("Bridge", "Calendar read unavailable: " + e.javaClass.simpleName)
+                    Log.w("Alarmoment", "Calendar read unavailable: " + e.javaClass.simpleName)
                 }
             }
             if (!app.has(Manifest.permission.READ_CALENDAR)) throw SecurityException()
@@ -99,7 +99,7 @@ internal class CalendarReader(
                     )
             return CalendarBatch(checked, choices, reports, automaticSync, changes, error)
         } catch (e: Exception) {
-            Log.w("Bridge", "Calendar unavailable: " + e.javaClass.simpleName)
+            Log.w("Alarmoment", "Calendar unavailable: " + e.javaClass.simpleName)
             readError()
             return CalendarBatch(now, error = error)
         }

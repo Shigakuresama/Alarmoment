@@ -47,14 +47,51 @@ jobs:
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.*
+            app/build/reports/tests/testReleaseUnitTest/
+            app/build/reports/lint-results-release.*
           if-no-files-found: ignore
           retention-days: 3
       - name: Deliver verified test files
         if: success() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bridge-alarm-${{ github.sha }}
+          name: alarmoment-${{ github.sha }}
           path: app/build/ci/
           if-no-files-found: error
           compression-level: 0
           retention-days: 5
+
+  journeys:
+    name: Android 16 journeys and offline alarm delivery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+          cache-provider: basic
+          cache-read-only: ${{ github.event_name != 'push' }}
+      - name: Prepare the disposable API 36 device
+        run: |
+          sudo chown "$USER" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' emulator 'system-images;android-36;google_apis;x86_64'
+      - name: Run migrations and alarm journeys with synthetic events
+        run: |
+          ./gradlew --console=plain -PalarmomentOrigin= :app:assembleDebug :app:assembleDebugAndroidTest
+          ./scripts/emulator-check.sh
+      - name: Save disposable device results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alarmoment-android-journeys
+          path: app/build/reports/emulator/
+          if-no-files-found: error
+          retention-days: 3

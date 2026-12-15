@@ -64,7 +64,7 @@ class FeedJob : JobService() {
     }
 
     override fun onStartJob(params: JobParameters): Boolean {
-        Log.i("Bridge", "calendar job " + params.jobId)
+        Log.i("Alarmoment", "calendar job " + params.jobId)
         if (params.jobId == WATCH || params.jobId == NEXT)
             runCatching { watch(this, true, params.jobId) }
         engine().refresh(askAdapter = params.jobId == BACKUP) { jobFinished(params, false) }
@@ -101,8 +101,9 @@ class FireReceiver : BroadcastReceiver() {
 object Notices {
     fun channels(c: Context) {
         val manager = c.getSystemService(NotificationManager::class.java)
+        BackupAlert.createChannel(manager)
         manager.createNotificationChannel(
-            NotificationChannel("wake", "Bridge Alarm", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel("wake", "Alarmoment", NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
@@ -116,7 +117,12 @@ object Notices {
         )
     }
 
-    fun confirm(c: Context, a: Alarm, count: Int) {
+    const val OPEN_RECEIPT = "app.bridgealarm.SCHEDULE_RECEIPT"
+    const val RECEIPT_ROWS = "rows"
+
+    fun confirm(c: Context, batch: List<Alarm>) {
+        val a = batch.first()
+        val count = batch.size
         channels(c)
         val manager = c.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
@@ -124,8 +130,11 @@ object Notices {
             PendingIntent.getActivity(
                 c,
                 0,
-                Intent(c, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE,
+                Intent(c, MainActivity::class.java)
+                    .setAction(OPEN_RECEIPT)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putStringArrayListExtra(RECEIPT_ROWS, ArrayList(batch.map { it.id })),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         val extra = if (count > 1) "  ·  +" + (count - 1) else ""
         val msg = c.time(a.fire) + "  ·  " + a.challenge().label() + a.startSuffix() + extra
@@ -157,7 +166,7 @@ object Notices {
         }
     }
 
-    fun ringing(c: Context): Notification {
+    fun ringing(c: Context, backup: Boolean = false): Notification {
         channels(c)
         // Remove obsolete receipts before Android groups the urgent alert into a silent summary.
         val manager = c.getSystemService(NotificationManager::class.java)
@@ -171,12 +180,19 @@ object Notices {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE,
             )
-        return NotificationCompat.Builder(c, "wake")
+        return NotificationCompat.Builder(c, if (backup) BackupAlert.CHANNEL else "wake")
             .setGroup("bridge.waking")
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
             .setSmallIcon(R.drawable.notice)
-            .setContentTitle("Bridge Alarm")
-            .setContentText(tr("Solve the challenge to stop", "Resuelve el reto para detenerla"))
+            .setContentTitle("Alarmoment")
+            .setContentText(
+                if (backup)
+                    tr(
+                        "Playback failed. Open the backup alarm.",
+                        "Falló el audio. Abre la alarma de respaldo.",
+                    )
+                else tr("Solve the challenge to stop", "Resuelve el reto para detenerla"),
+            )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -196,10 +212,24 @@ class SoundService : Service() {
     override fun onBind(i: Intent?) = null
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
-        startForeground(78, Notices.ringing(this))
+        try {
+            startForeground(78, Notices.ringing(this))
+        } catch (_: RuntimeException) {
+            engine().delivery.warn()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         fun attach() {
             val head = engine().data.value.ringing.firstOrNull() ?: return
-            engine().audio.attach(chime, getSystemService(PowerManager::class.java), head.id)
+            engine().delivery.acquired()
+            try {
+                engine().audio.attach(chime, getSystemService(PowerManager::class.java), head.id)
+            } catch (_: RuntimeException) {
+                engine().audio.detach()
+                engine().delivery.detached()
+                engine().delivery.warn()
+                stopSelf(startId)
+            }
         }
         if (engine().data.value.ringing.isNotEmpty()) attach()
         else engine().recoverPlayback { Handler(Looper.getMainLooper()).post { attach() } }
@@ -207,8 +237,9 @@ class SoundService : Service() {
     }
 
     override fun onDestroy() {
+        engine().delivery.detached()
         engine().audio.detach()
-        Log.i("Bridge", "playback stopped")
+        Log.i("Alarmoment", "playback stopped")
         super.onDestroy()
     }
 }

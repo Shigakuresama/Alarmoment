@@ -23,11 +23,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build and test the local service
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Check Vercel handlers with disposable PostgreSQL
         run: |
-          docker build --pull --network=none --progress=plain -t bridge-beta:ci server
-          docker run --rm --network none --read-only -v "$PWD/scripts:/repo/scripts:ro" -v "$PWD/server:/repo/server:ro" -w /repo bridge-beta:ci node scripts/check-local.mjs
-          shellcheck scripts/start-local.sh scripts/*preview.sh scripts/package-beta.sh scripts/seed-emulator.sh ios/check.sh ios/Tests/fixture.sh
+          npm ci --prefix server --ignore-scripts --no-audit --no-fund
+          npm --prefix server test
+          npm --prefix server run build
+          shellcheck -x scripts/*.sh ios/check.sh ios/Tests/fixture.sh
 
   iphone:
     name: Check Swift rules, simulator and unsigned iPhone builds

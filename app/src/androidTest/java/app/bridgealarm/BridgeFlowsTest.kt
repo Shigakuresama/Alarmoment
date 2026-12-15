@@ -23,7 +23,15 @@ open class PhoneFlow {
 
     fun tap(text: String) = ui.onNodeWithText(text).performClick()
 
-    fun tab(text: String) = ui.onNode(hasText(text) or hasContentDescription(text)).performClick()
+    fun tab(text: String) =
+        ui.onNode(
+                hasText(text) and
+                    SemanticsMatcher.expectValue(
+                        androidx.compose.ui.semantics.SemanticsProperties.Role,
+                        androidx.compose.ui.semantics.Role.Tab,
+                    ),
+            )
+            .performClick()
 
     fun choose(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
 

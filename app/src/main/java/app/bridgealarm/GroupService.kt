@@ -18,7 +18,7 @@ import org.json.JSONObject
 fun Context.groups() = (applicationContext as BridgeApp).groups
 
 data class GroupState(
-    val server: String = if (BuildConfig.DEBUG) LOCAL_BRIDGE else "",
+    val server: String = BuildConfig.SHARING_ORIGIN,
     val view: SharedView? = null,
     val ready: Boolean = false,
     val offline: Boolean = false,
@@ -43,6 +43,7 @@ private class Login(
     var snapshot: JSONObject? = null,
     var exits: Map<String, String> = emptyMap(),
     var contacts: Map<String, String> = emptyMap(),
+    var pending: PendingReview? = null,
 ) {
     val api = GroupConnection(server)
 
@@ -65,6 +66,7 @@ private class Login(
                 "grants" to JSONArray().apply { for (g in grants) put(g.encode()) },
             )
             .also { if (snapshot != null) it.put("view", snapshot) }
+            .also { if (pending != null) it.put("pending", pending?.encode()) }
 
     companion object {
         fun read(o: JSONObject) =
@@ -81,6 +83,7 @@ private class Login(
                 if (o.has("contacts"))
                     o.items("contacts") { it.getString("group") to it.getString("number") }.toMap()
                 else emptyMap(),
+                o.optJSONObject("pending")?.let(PendingReview::parse),
             )
     }
 }
@@ -91,11 +94,14 @@ private class Login(
  */
 class GroupService internal constructor(private val app: Context) {
     val state = MutableStateFlow(GroupState())
+    internal val pending = MutableStateFlow<PendingReview?>(null)
     private val serial = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val queued = AtomicBoolean()
     private val saving = AtomicBoolean()
     private val vault by lazy { SessionVault(app) }
+    private val restore by lazy { AndroidRestore(app) }
+    private val checkedRestore = AtomicBoolean()
     private var loaded = false
     private var login: Login? = null
     private var lastReceipt = ""
@@ -111,6 +117,7 @@ class GroupService internal constructor(private val app: Context) {
             GroupNotices.sync(app, cached)
         }
         login = session
+        pending.value = session?.pending
         loaded = true
         state.value =
             GroupState(
@@ -123,20 +130,66 @@ class GroupService internal constructor(private val app: Context) {
                 leaving = session?.exits?.size ?: 0,
                 contacts = session?.contacts.orEmpty(),
             )
-        if (session != null) runCatching { GroupJob.watch(app, true) }
+        if (session != null) runCatching { GroupJob.watch(app, pinned(session.server)) }
+    }
+
+    // Only a transfer already supplied by the system can contact the service on a new install.
+    // No credential picker, personal calendar read or remote account check blocks onboarding.
+    fun restoreOnLaunch() {
+        val origin = BuildConfig.SHARING_ORIGIN
+        if (!pinned(origin) || !app.unlocked() || !checkedRestore.compareAndSet(false, true)) return
+        serial.execute {
+            try {
+                load()
+                val current = login
+                if (current == null) {
+                    restore.recover(origin) { transfer -> consumeTransfer(origin, transfer) }
+                } else if (pinned(current.server)) protect(current, fresh = false)
+            } catch (_: Exception) {
+                // Ordinary sync handles vault errors. Never replace an unreadable local account.
+            }
+        }
+    }
+
+    private fun consumeTransfer(origin: String, transfer: String) {
+        serial.execute {
+            if (login != null || saving.get() || !app.unlocked()) return@execute
+            try {
+                val reply =
+                    GroupConnection(origin)
+                        .send(
+                            payload("action" to "restore", "transfer" to transfer),
+                        )
+                require(reply.getBoolean("restored"))
+                start(origin, reply)
+            } catch (error: RemoteError) {
+                if (error.kind == "restore_expired") restore.clear()
+            } catch (_: Exception) {
+                // No automatic replay. An interrupted move leaves interactive sign-in available.
+            }
+        }
+    }
+
+    private fun protect(session: Login, fresh: Boolean) {
+        restore.protect(session.server, session.uid, fresh) {
+            session.api
+                .send(payload("action" to "prepareRestore"), session.token)
+                .getString("transfer")
+        }
     }
 
     private fun clear(issue: String = "") {
-        val server = state.value.server
         app.engine().useGroups(null).get(20, TimeUnit.SECONDS)
         GroupNotices.sync(app, null)
         runCatching { GroupJob.watch(app, false) }
+        restore.clear()
         vault.clear()
         login = null
+        pending.value = null
         loaded = true
         lastReceipt = ""
         published.clear()
-        state.value = GroupState(ready = true, server = server, issue = issue)
+        state.value = GroupState(ready = true, issue = issue)
     }
 
     private fun failure(error: Exception) {
@@ -179,6 +232,10 @@ class GroupService internal constructor(private val app: Context) {
             try {
                 load()
                 val active = login ?: return@execute
+                if (!pinned(active.server)) {
+                    state.update { it.copy(offline = true, issue = "previous_server") }
+                    return@execute
+                }
                 state.update { it.copy(syncing = true) }
                 val snapshot = fetch(active)
                 update(active, snapshot)
@@ -241,6 +298,7 @@ class GroupService internal constructor(private val app: Context) {
                     "name" to name.trim(),
                     "password" to password,
                     "confirm" to replace,
+                    "terms" to if (register) GROUP_TERMS else "",
                 )
             start(url, GroupConnection(url).send(body))
         }
@@ -250,7 +308,7 @@ class GroupService internal constructor(private val app: Context) {
         submit({ callback(challenge) }) {
             val active = login
             val url = endpoint(server) ?: throw RemoteError("server")
-            if (!url.startsWith("https://")) throw RemoteError("google_off")
+            if (!pinned(url)) throw RemoteError("previous_server")
             require(active == null || active.server == url)
             val response =
                 GroupConnection(url).send(payload("action" to "googleChallenge"), active?.token)
@@ -258,11 +316,17 @@ class GroupService internal constructor(private val app: Context) {
         }
     }
 
-    internal fun googleFinish(server: String, name: String, credential: String, linking: Boolean) =
+    internal fun googleFinish(
+        server: String,
+        name: String,
+        credential: String,
+        linking: Boolean,
+        register: Boolean,
+    ) =
         submit({}) {
             val url = endpoint(server) ?: throw RemoteError("server")
             val active = login
-            if (!url.startsWith("https://")) throw RemoteError("google_off")
+            if (!pinned(url)) throw RemoteError("previous_server")
             require((active != null) == linking && (active == null || active.server == url))
             val reply =
                 GroupConnection(url)
@@ -271,6 +335,7 @@ class GroupService internal constructor(private val app: Context) {
                             "action" to "google",
                             "name" to name.trim(),
                             "credential" to credential,
+                            "terms" to if (register) GROUP_TERMS else "",
                             "confirm" to true,
                         ),
                         active?.token,
@@ -286,6 +351,7 @@ class GroupService internal constructor(private val app: Context) {
         lastReceipt = ""
         runCatching { GroupJob.watch(app, true) }
         update(s, reply)
+        protect(s, fresh = true)
     }
 
     fun signOut(delete: Boolean = false, done: (Boolean) -> Unit = {}) =
@@ -293,34 +359,89 @@ class GroupService internal constructor(private val app: Context) {
             val s = login
             if (delete) {
                 requireNotNull(s).api.send(groupAction("closeAccount"), s.token)
-            } else if (s != null) {
+            } else if (s != null && pinned(s.server)) {
                 runCatching { s.api.send(groupAction("logout"), s.token) }
             }
             clear()
         }
 
-    fun mutate(body: JSONObject, grant: CalendarGrant? = null, done: (Boolean) -> Unit = {}) {
+    // Short-lived check-in codes never enter the saved draft.
+    fun mutate(body: JSONObject, done: (Boolean) -> Unit = {}) {
         val uid = state.value.view?.uid
         submit(done) {
             val s = login ?: throw RemoteError("session")
             require(s.uid == uid)
+            update(s, s.api.send(body, s.token))
+        }
+    }
+
+    private fun rememberPending(s: Login, next: PendingReview?) {
+        val previous = s.pending
+        s.pending = next
+        try {
+            vault.store(s.encode())
+            pending.value = next
+        } catch (e: Exception) {
+            s.pending = previous
+            throw e
+        }
+    }
+
+    private fun resolve(s: Login, prior: PendingReview): Boolean {
+        val status = s.api.send(prior.checkRequest(), s.token)
+        val applied = status.getBoolean("applied")
+        if (applied)
+            prior.change.grant?.let { grant ->
+                s.grants = s.grants.filterNot { it.rule == grant.rule } + grant
+            }
+        update(s, status)
+        rememberPending(s, null)
+        if (!applied && prior.evidenceExpired(status.getLong("now")))
+            throw RemoteError("unknown_save")
+        return applied
+    }
+
+    internal fun confirm(change: ReviewChange, done: (Boolean) -> Unit) {
+        val uid = state.value.view?.uid
+        submit(done) {
+            val s = login ?: throw RemoteError("session")
+            require(s.uid == uid)
+            val body = change.body
             if (body.optString("action") == "leave" && body.optString("scope") == "membership") {
                 leaveHere(s, body)
                 return@submit
             }
+            s.pending?.let { prior ->
+                if (prior.change.operation != change.operation) throw RemoteError("check_result")
+                val applied = resolve(s, prior)
+                if (!applied) throw RemoteError("not_saved")
+                return@submit
+            }
+            if (change.isStale(checkNotNull(state.value.view))) throw RemoteError("stale")
+            val grant = change.grant
             if (grant != null) {
                 val latest = app.engine().data.value
                 val reviewed =
                     body.items("entries") { SharedEntry(it.getString("key"), it.getLong("at")) }
                 if (!grant.stillMatches(latest, reviewed, System.currentTimeMillis()))
                     throw RemoteError("calendar_changed")
-                // Persist the consent first, in case the server accepts the request but the reply
-                // is lost.
-                s.grants = s.grants + grant
-                vault.store(s.encode())
             }
-            val reply = s.api.send(body, s.token)
+            val attempt = PendingReview(change, System.currentTimeMillis())
+            rememberPending(s, attempt)
+            val reply =
+                try {
+                    s.api.send(body, s.token)
+                } catch (e: RemoteError) {
+                    // Only a definitive rejection releases the operation. Network errors keep it.
+                    rememberPending(s, null)
+                    throw e
+                } catch (e: IOException) {
+                    if (!resolve(s, attempt)) throw RemoteError("not_saved")
+                    return@submit
+                }
+            if (grant != null) s.grants = s.grants.filterNot { it.rule == grant.rule } + grant
             update(s, reply)
+            rememberPending(s, null)
         }
     }
 
@@ -505,8 +626,12 @@ class GroupService internal constructor(private val app: Context) {
             session.grants.filter { grant ->
                 view.group(grant.group)?.feeds?.any { it.rule == grant.rule } == true
             }
+        // A confirmed restriction ends all memberships. Never replay an older invitation.
+        if (view.restricted && session.pending != null) rememberPending(session, null)
         if (
             session.snapshot == null ||
+                view.restricted != state.value.view?.restricted ||
+                view.restored != state.value.view?.restored ||
                 view.groups != state.value.view?.groups ||
                 notifications.isNotEmpty() ||
                 view.linked != state.value.view?.linked ||

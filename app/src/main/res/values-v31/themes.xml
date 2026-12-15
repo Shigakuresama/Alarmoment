@@ -1,4 +1,8 @@
 <resources>
+    <style name="BridgeTheme" parent="AlarmomentBase">
+        <item name="android:windowSplashScreenBackground">@color/bridge_ring_start</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/bridge_mark</item>
+    </style>
     <!-- Android 12+ creates a separate starting surface for the alarm task. -->
     <style name="BridgeRingTheme" parent="BridgeRingBase">
         <item name="android:windowSplashScreenBackground">@color/bridge_ring_start</item>

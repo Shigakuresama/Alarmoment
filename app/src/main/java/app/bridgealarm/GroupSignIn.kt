@@ -31,8 +31,39 @@ internal fun groupError(code: String) =
     when (code) {
         "offline" ->
             tr(
-                "Can’t reach the server. Already scheduled alarms stay on this phone. Reconnect and check for updates.",
-                "Sin conexión con el servidor. Las alarmas programadas siguen en el teléfono. Conéctate y busca cambios.",
+                "Groups is offline. Alarms already scheduled on this phone can still ring. Reconnect to check for changes.",
+                "Grupos sin conexión. Las alarmas programadas en este teléfono pueden seguir sonando. Conéctate para ver los cambios.",
+            )
+        "restricted" ->
+            tr(
+                "Sharing is restricted for this account.",
+                "Esta cuenta tiene restringido el acceso a grupos.",
+            )
+        "check_result" ->
+            tr(
+                "Check the previous save before starting another.",
+                "Comprueba el guardado anterior antes de continuar.",
+            )
+        "unknown_save" ->
+            tr(
+                "This confirmation is too old to verify. The service may already have saved it. Compare your draft with the current schedule before making a new change.",
+                "La confirmación es demasiado antigua. El servicio podría haber guardado el cambio. Compara tu borrador con el horario actual antes de hacer otro cambio.",
+            )
+        "not_saved" ->
+            tr(
+                "The service has no record of this save. Your draft is here. Review before retrying.",
+                "El servicio no tiene este cambio. Se conserva tu borrador. Revísalo antes de volver a enviarlo.",
+            )
+        "terms" ->
+            tr(
+                "To register, read and accept the group terms.",
+                "Para registrarte, lee y acepta las condiciones de los grupos.",
+            )
+        "upgrade" -> tr("Update Alarmoment to continue.", "Actualiza Alarmoment para continuar.")
+        "previous_server" ->
+            tr(
+                "This account belongs to an earlier service. No data has been transferred.",
+                "Esta cuenta pertenece a un servicio anterior. No se han transferido datos.",
             )
         "clock" ->
             tr(
@@ -85,13 +116,13 @@ internal fun groupError(code: String) =
             tr("That username is taken. Choose another.", "Ese usuario ya existe. Elige otro.")
         "google_off" ->
             tr(
-                "Google sign-in is off on this server. Use a Bridge username for the local beta.",
-                "Google no está configurado en este servidor. Usa un usuario de Bridge para la beta local.",
+                "Google sign-in is unavailable. Use your Alarmoment username.",
+                "Google no está disponible. Usa tu usuario de Alarmoment.",
             )
         "no_google" ->
             tr(
-                "Add a Google account on this device or sign in with a Bridge username.",
-                "Añade una cuenta de Google en este teléfono o usa tu nombre de usuario de Bridge.",
+                "Add a Google account on this device or sign in with an Alarmoment username.",
+                "Añade una cuenta de Google en este teléfono o usa tu nombre de usuario de Alarmoment.",
             )
         "google_failed" ->
             tr(
@@ -115,8 +146,8 @@ internal fun groupError(code: String) =
             )
         "recent_login" ->
             tr(
-                "Sign out and back in before deleting this account.",
-                "Cierra la sesión y vuelve a entrar para eliminar esta cuenta.",
+                "Sign out and back in first. You can also delete your account in Settings → About & privacy.",
+                "Cierra la sesión y vuelve a entrar. También puedes eliminar tu cuenta en Ajustes → Información y privacidad.",
             )
         "duplicate" ->
             tr(
@@ -126,21 +157,20 @@ internal fun groupError(code: String) =
         "self" -> tr("Invite someone with a different username.", "Invita a otra persona.")
         "no_match" ->
             tr(
-                "This person can’t be invited. Check that both accounts use the same server.",
-                "No es posible invitarle. Comprueba que ambas cuentas usan el mismo servidor.",
+                "Can’t invite that person. Check their Alarmoment username.",
+                "No se pudo enviar la invitación. Revisa el nombre de usuario en Alarmoment.",
             )
         "calendar_limit" ->
             tr(
                 "Narrow this calendar rule to 60 upcoming times.",
                 "Reduce la regla a 60 horas próximas.",
             )
-        "limit" ->
-            tr("This group has reached its beta limit.", "El grupo alcanzó el límite de la beta.")
+        "limit" -> tr("This group has reached its limit.", "El grupo alcanzó su límite.")
         "server",
         "redirect" ->
             tr(
-                "Check the server address. Only a direct, secure connection is accepted.",
-                "Revisa la dirección del servidor. Usa una conexión segura directa.",
+                "A secure connection to Alarmoment is unavailable. Try again later.",
+                "No se pudo establecer una conexión segura con Alarmoment. Vuelve a intentarlo más tarde.",
             )
         else ->
             tr(
@@ -149,7 +179,12 @@ internal fun groupError(code: String) =
             )
     }
 
-private fun MainActivity.google(server: String, name: String, linking: Boolean) {
+private fun MainActivity.google(
+    server: String,
+    name: String,
+    linking: Boolean,
+    register: Boolean = false,
+) {
     val service = groups()
     service.googleStart(server) { setup ->
         if (setup != null && !isFinishing && !isDestroyed)
@@ -173,6 +208,7 @@ private fun MainActivity.google(server: String, name: String, linking: Boolean) 
                         name,
                         GoogleIdTokenCredential.createFrom(result.data).idToken,
                         linking,
+                        register,
                     )
                 } catch (_: GetCredentialCancellationException) {
                     service.dismiss()
@@ -211,13 +247,20 @@ internal fun GroupProblem(a: MainActivity, s: GroupState) {
 
 @Composable
 fun SignIn(a: MainActivity, s: GroupState) {
+    val health = sharingConnection(s.server) ?: return
+    AccountForm(a, s, health)
+}
+
+@Composable
+internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) {
     var register by rememberSaveable { mutableStateOf(true) }
-    var server by rememberSaveable { mutableStateOf(s.server) }
+    val server = s.server
     var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
-    var advanced by rememberSaveable { mutableStateOf(server.isBlank()) }
-    val valid = endpoint(server) != null
+    var agreed by rememberSaveable { mutableStateOf(false) }
+    val handle = name.trim().matches(Regex("[A-Za-z][A-Za-z0-9_]{2,23}"))
+    val valid = !s.saving && (!register || (agreed && handle))
     var move by remember { mutableStateOf(false) }
     var google by remember { mutableStateOf(false) }
     if (move || google) {
@@ -242,7 +285,7 @@ fun SignIn(a: MainActivity, s: GroupState) {
             },
             confirmButton = {
                 TextButton({
-                    if (google) a.google(server, name, false)
+                    if (google) a.google(server, name, false, register)
                     else
                         a.groups().signIn(server, name, password, false, true) {
                             if (it) password = ""
@@ -264,14 +307,6 @@ fun SignIn(a: MainActivity, s: GroupState) {
         )
     }
     Panel {
-        Info(
-            Icons.Outlined.Groups,
-            tr("One alarm, two phones", "Una alarma, dos teléfonos"),
-            tr(
-                "Invite one person. Once they join, new group alarms ring on both phones. Snooze and stop separately.",
-                "Invita a una persona. Al aceptar, las alarmas del grupo sonarán en ambos teléfonos. Cada uno decide cuándo parar o posponer.",
-            ),
-        )
         Choices(
             listOf(true, false),
             register,
@@ -289,12 +324,19 @@ fun SignIn(a: MainActivity, s: GroupState) {
                 KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
             label = { Text(tr("Username", "Usuario")) },
             prefix = { Text("@") },
+            isError = name.isNotBlank() && !handle,
             supportingText = {
                 Text(
-                    tr(
-                        "Friends invite you by this name.",
-                        "Tus amigos te invitan con este nombre.",
-                    ),
+                    if (!handle)
+                        tr(
+                            "Start with a letter. Use 3–24 letters, numbers or underscores.",
+                            "Empieza por una letra. Usa de 3 a 24 letras, números o guiones bajos.",
+                        )
+                    else
+                        tr(
+                            "Friends invite you by this name.",
+                            "Tus amigos te invitan con este nombre.",
+                        ),
                 )
             },
         )
@@ -318,7 +360,26 @@ fun SignIn(a: MainActivity, s: GroupState) {
             },
             supportingText = { Text(tr("12–128 characters", "De 12 a 128 caracteres")) },
         )
+        if (register) {
+            Hint(
+                tr(
+                    "Shared labels, times and your time zone go to Alarmoment and your partner. Your personal alarms stay on your phone.",
+                    "Alarmoment y tu compañero reciben los nombres y horarios compartidos y tu zona horaria. Las alarmas personales quedan en el teléfono.",
+                ),
+            )
+            Row {
+                Box(Modifier.weight(1f)) { Privacy(a, terms = true) }
+                Box(Modifier.weight(1f)) { Privacy(a) }
+            }
+            ToggleLine(
+                tr("I accept the group terms", "Acepto las condiciones de los grupos"),
+                agreed,
+            ) {
+                agreed = it
+            }
+        }
         GroupProblem(a, s)
+        if (s.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button(
             {
                 if (register)
@@ -326,70 +387,22 @@ fun SignIn(a: MainActivity, s: GroupState) {
                 else move = true
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            enabled = valid && !s.saving && name.isNotBlank() && password.isNotEmpty(),
+            enabled = valid && handle && password.trim().length >= 12,
         ) {
             Text(
-                if (register) tr("Create Bridge account", "Crear cuenta de Bridge")
-                else tr("Sign in to Bridge", "Entrar en Bridge"),
+                if (register) tr("Create Alarmoment account", "Crear cuenta de Alarmoment")
+                else tr("Sign in to Alarmoment", "Entrar en Alarmoment"),
             )
         }
-        if (server.trim().startsWith("http://")) Hint(groupError("google_off"))
-        else {
-            OutlinedButton(
-                { google = true },
-                Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                enabled = valid && !s.saving,
-            ) {
-                Text(tr("Continue with Google", "Continuar con Google"))
-            }
+        if (health.google) {
+            SignInWithGoogle(valid) { google = true }
             Hint(
                 tr(
-                    "Google is optional. Personal alarms and calendar access stay separate.",
-                    "Google es opcional. Los permisos del calendario y las alarmas personales se gestionan aparte.",
+                    "Google is optional. Signing in does not grant calendar access.",
+                    "Google es opcional. Iniciar sesión no da acceso al calendario.",
                 ),
             )
         }
-    }
-    Spacer(Modifier.height(14.dp))
-    Panel {
-        Row(
-            Modifier.fillMaxWidth().clickable { advanced = !advanced },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) {
-                Info(
-                    Icons.Outlined.Dns,
-                    if (server == LOCAL_BRIDGE) tr("Local beta", "Beta local")
-                    else tr("Server", "Servidor"),
-                    server.ifBlank { tr("Choose a server", "Elige un servidor") },
-                )
-            }
-            Icon(Icons.Outlined.ExpandMore, null)
-        }
-        if (advanced) {
-            OutlinedTextField(
-                server,
-                { server = it.take(240) },
-                Modifier.fillMaxWidth(),
-                singleLine = true,
-                isError = !valid,
-                label = { Text(tr("Server address", "Dirección del servidor")) },
-                placeholder = { Text("https://…") },
-            )
-            Hint(
-                tr(
-                    "Only use a server you trust. Both phones must use the same service.",
-                    "Usa solo un servidor de confianza. Ambos teléfonos deben usar el mismo servicio.",
-                ),
-            )
-        }
-        if (server == LOCAL_BRIDGE)
-            Hint(
-                tr(
-                    "Keep the local server running and connect both phones by USB. Use a test password.",
-                    "Mantén el servidor local en marcha y conecta ambos teléfonos por USB. Usa una contraseña de prueba.",
-                ),
-            )
     }
 }
 
@@ -465,32 +478,34 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Hint(state.server)
-                    if (view.linked) Text(tr("Google connected", "Google conectado"))
-                    else if (view.google && state.server.startsWith("https://"))
-                        OutlinedButton({ request = "google" }) {
-                            Text(tr("Connect Google", "Conectar Google"))
-                        }
-                    else
+                    if (view.restored)
                         Hint(
                             tr(
-                                "Google sign-in is off for this server.",
-                                "Google está desactivado en este servidor.",
+                                "Android restored your sign-in. Sign out and sign in again to link Google. To delete your account, verify your identity on the deletion page.",
+                                "Android recuperó tu sesión. Para vincular Google, cierra la sesión y vuelve a entrar. Para eliminar tu cuenta, verifica tu identidad en la página de eliminación.",
                             ),
                         )
+                    Privacy(a, terms = true)
+                    Privacy(a)
+                    if (view.linked) Text(tr("Google connected", "Google conectado"))
+                    else if (
+                        !view.restored && view.google && pinned(state.server) && !state.offline
+                    )
+                        SignInWithGoogle(!state.saving) { request = "google" }
                     Text(
                         tr(
                             "Signing in on another phone moves this account there. An offline phone can still ring until it checks in.",
                             "Al entrar en otro teléfono se traslada la cuenta. Un teléfono sin conexión podría sonar hasta que sincronice.",
                         ),
                     )
-                    OutlinedButton({ request = "invites" }) {
-                        Text(
-                            if (view.muted)
-                                tr("Allow new invitations", "Permitir nuevas invitaciones")
-                            else tr("Mute new invitations", "Silenciar nuevas invitaciones"),
-                        )
-                    }
+                    if (!view.restricted)
+                        OutlinedButton({ request = "invites" }) {
+                            Text(
+                                if (view.muted)
+                                    tr("Allow new invitations", "Permitir nuevas invitaciones")
+                                else tr("Mute new invitations", "Silenciar nuevas invitaciones"),
+                            )
+                        }
                     if (state.leaving > 0)
                         Hint(
                             tr(
@@ -499,9 +514,11 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                             ),
                         )
                     OutlinedButton({ request = "logout" }) { Text(tr("Sign out", "Cerrar sesión")) }
-                    TextButton({ request = "delete" }) {
-                        Text(tr("Delete account", "Eliminar cuenta"), color = colors.error)
-                    }
+                    if (view.restored) WebDeletion()
+                    else
+                        TextButton({ request = "delete" }) {
+                            Text(tr("Delete account", "Eliminar cuenta"), color = colors.error)
+                        }
                 }
             },
             confirmButton = { TextButton(close) { Text(tr("Close", "Cerrar")) } },

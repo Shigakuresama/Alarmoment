@@ -1,6 +1,5 @@
 package app.bridgealarm
 
-import android.Manifest
 import android.app.*
 import android.content.*
 import android.os.*
@@ -8,37 +7,46 @@ import android.provider.Settings
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.*
-import androidx.compose.foundation.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.platform.*
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.*
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
-    val bubbles get() = (application as BridgeApp).bubbles
-    var bubbleOpens by mutableIntStateOf(0)
-        private set
+    internal val groupDraft by viewModels<GroupDraft>()
+    val bubbles
+        get() = (application as BridgeApp).bubbles
+
     var tick by mutableIntStateOf(0)
-    var groupOpens by mutableIntStateOf(0)
-        private set
+    internal var destination by mutableStateOf<Destination?>(null)
+    var receipt by mutableStateOf<List<String>>(emptyList())
+
+    private fun route(intent: Intent) {
+        when (intent.action) {
+            Notices.OPEN_RECEIPT -> {
+                receipt =
+                    intent
+                        .getStringArrayListExtra(Notices.RECEIPT_ROWS)
+                        .orEmpty()
+                        .take(MAX_PHONE_ALARMS)
+                        .filter { it.length in 1..128 }
+                        .distinct()
+                destination = Destination.ALARMS
+            }
+            GroupNotices.OPEN -> destination = Destination.GROUPS
+            BubbleAccess.OPEN -> destination = Destination.BUBBLES
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == GroupNotices.OPEN) groupOpens++
-        if (intent.action == BubbleAccess.OPEN) bubbleOpens++
+        route(intent)
     }
 
     var powerRevision by mutableIntStateOf(0)
@@ -48,15 +56,6 @@ class MainActivity : ComponentActivity() {
         private set
 
     private val changes by lazy { VisibleCalendarChanges(applicationContext) }
-    private val billing = lazy { runCatching { PlayStore(this) }.getOrNull() }
-    val store
-        get() = billing.value
-
-    override fun onDestroy() {
-        if (billing.isInitialized()) store?.close()
-        super.onDestroy()
-    }
-
     private val permission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             tick++
@@ -64,10 +63,12 @@ class MainActivity : ComponentActivity() {
             engine().refresh(askAdapter = true)
         }
 
+    fun needsSettings(p: String) =
+        engine().prefs.getBoolean("requested:$p", false) && !shouldShowRequestPermissionRationale(p)
+
     fun ask(p: String) {
         val key = "requested:$p"
-        if (engine().prefs.getBoolean(key, false) && !shouldShowRequestPermissionRationale(p))
-            settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        if (needsSettings(p)) settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
         else {
             engine().prefs.edit { putBoolean(key, true) }
             permission.launch(p)
@@ -96,11 +97,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // On Android 9 the default light scrim hides white controls on the dark setup and practice
+        // screens.
+        val transparent = android.graphics.Color.TRANSPARENT
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(transparent, transparent))
         Notices.channels(this)
-        if (intent.action == GroupNotices.OPEN && savedInstanceState == null) groupOpens++
-        if (intent.action == BubbleAccess.OPEN && savedInstanceState == null) bubbleOpens++
+        if (savedInstanceState == null) route(intent)
+        else receipt = savedInstanceState.getStringArrayList(Notices.RECEIPT_ROWS).orEmpty()
         setContent { BridgeTheme { Box(Modifier.fillMaxSize()) { App(this@MainActivity) } } }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putStringArrayList(Notices.RECEIPT_ROWS, ArrayList(receipt))
+        super.onSaveInstanceState(outState)
     }
 
     private val deviceChanges =
@@ -150,8 +159,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        groups().restoreOnLaunch()
         bubbles.inBridge = true
-        // Never replay a cue that fell due while Bridge was in the background.
+        // Never replay a cue that fell due while Alarmoment was in the background.
         bubbles.tick(eligible = false)
         bubbles.syncService()
         BridgeLanguage.refresh(this)
@@ -168,11 +178,26 @@ fun App(a: MainActivity) {
     val view by e.data.collectAsStateWithLifecycle()
     var showRepeats by rememberSaveable { mutableStateOf(false) }
     var agenda by rememberSaveable { mutableStateOf(false) }
-    var page by rememberSaveable { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableStateOf(Destination.ALARMS) }
     val sharing by a.groups().state.collectAsStateWithLifecycle()
-    LaunchedEffect(a.bubbleOpens) { if (a.bubbleOpens > 0) page = 4 }
-    LaunchedEffect(a.groupOpens) { if (a.groupOpens > 0) page = 2 }
-    WhileVisible(a, page == 2)
+    // A real alarm can temporarily take the whole window while a draft or the guide is open.
+    val retained = rememberSaveableStateHolder()
+    var guide by rememberSaveable { mutableStateOf<SetupStep?>(null) }
+    var startPending by rememberSaveable { mutableStateOf(!e.prefs.getBoolean(SETUP_DONE, false)) }
+    fun endGuide() {
+        retained.removeState("setup")
+        guide = null
+        startPending = false
+        e.prefs.edit { putBoolean(SETUP_DONE, true) }
+    }
+    LaunchedEffect(a.destination) {
+        a.destination?.let {
+            endGuide()
+            page = it
+            a.destination = null
+        }
+    }
+    WhileVisible(a, page == Destination.GROUPS && guide == null)
     var practice by rememberSaveable { mutableStateOf<Task?>(null) }
     var rehearsal by rememberSaveable { mutableStateOf<String?>(null) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
@@ -180,22 +205,6 @@ fun App(a: MainActivity) {
     // A fold moves the calendar card to another column or off screen. The event
     // browser belongs to the destination, not to a transient lazy-list item.
     var eventSource by rememberSaveable { mutableStateOf<String?>(null) }
-    val tasks =
-        listOf(
-            tr("Alarms", "Alarmas"),
-            tr("Calendars", "Calendarios"),
-            tr("Groups", "Grupos"),
-            tr("Practice", "Retos"),
-            tr("Settings", "Ajustes"),
-        )
-    val icons =
-        listOf(
-            Icons.Outlined.Alarm,
-            Icons.Outlined.DateRange,
-            Icons.Outlined.Group,
-            Icons.Outlined.Extension,
-            Icons.Outlined.Settings,
-        )
     val snackbar = remember { SnackbarHostState() }
     var success by remember { mutableIntStateOf(0) }
     LaunchedEffect(success) {
@@ -213,11 +222,6 @@ fun App(a: MainActivity) {
             }
         }
         return
-    }
-    val resumed = a.tick
-    LaunchedEffect(resumed, view.ready) {
-        if (BuildConfig.PLAY_KEY.isNotBlank() && view.ready && view.ringing.isEmpty())
-            a.store?.restore()
     }
     // The selected alarm can change position or be cancelled during practice.
     // Resolve the saved row again without scheduling, silencing or solving it.
@@ -244,8 +248,51 @@ fun App(a: MainActivity) {
         }
         return
     }
-    BackHandler(page != 0) { page = 0 }
+    val opening =
+        if (startPending && a.receipt.isEmpty() && a.destination == null) view.openingPage()
+        else null
+    when (opening) {
+        OpeningPage.LOADING -> {
+            OpeningMark()
+            return
+        }
+        // Render the destination immediately. Persist the decision only after this frame commits.
+        OpeningPage.WELCOME ->
+            SideEffect {
+                guide = SetupStep.WELCOME
+                startPending = false
+            }
+        OpeningPage.ALARMS -> SideEffect { endGuide() }
+        OpeningPage.READ_ERROR -> SideEffect { startPending = false }
+        null -> Unit
+    }
     val device = remember(a, a.tick, a.powerRevision) { a.readDeviceStatus() }
+    val currentGuide = if (opening == OpeningPage.WELCOME) SetupStep.WELCOME else guide
+    currentGuide?.let { start ->
+        retained.SaveableStateProvider("setup") {
+            Setup(
+                a,
+                view,
+                device,
+                start,
+                page != Destination.ALARMS,
+                add = {
+                    endGuide()
+                    showAdd = true
+                    editId = null
+                },
+            ) { destination ->
+                endGuide()
+                if (destination != null) page = destination
+            }
+        }
+        return
+    }
+    BackHandler(page != Destination.ALARMS) {
+        page = if (page.tab != page) page.tab else Destination.ALARMS
+    }
+    if (a.receipt.isNotEmpty() && view.ready)
+        ScheduleReceipt(a, a.receipt, view) { a.receipt = emptyList() }
     val browse: (String) -> Unit = { eventSource = it }
     if (view.ready && view.calendarReady) {
         eventSource?.let { id ->
@@ -264,179 +311,54 @@ fun App(a: MainActivity) {
                 it.id == editId && it.manual && (it.active || it.state == State.PAUSED)
             }
         if (editId == null || edit != null) {
-            ManualDialog(a, edit) {
-                showAdd = false
-                editId = null
+            retained.SaveableStateProvider("manual") {
+                ManualAlarmEditor(a, edit) {
+                    retained.removeState("manual")
+                    showAdd = false
+                    editId = null
+                }
             }
         } else
             LaunchedEffect(editId) {
+                retained.removeState("manual")
                 showAdd = false
                 editId = null
             }
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val large = maxWidth >= 720.dp
-        val compact = maxWidth < 370.dp || LocalDensity.current.fontScale > 1.2f
-        Scaffold(
-            containerColor = colors.background,
-            snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = {
-                if (!large)
-                    NavigationBar(containerColor = colors.surface) {
-                        tasks.forEachIndexed { index, label ->
-                            NavigationBarItem(
-                                index == page,
-                                { page = index },
-                                icon = {
-                                    val count = sharing.view?.pending() ?: 0
-                                    if (index == 2 && count > 0)
-                                        BadgedBox(
-                                            badge = {
-                                                androidx.compose.material3.Badge {
-                                                    Text(count.toString())
-                                                }
-                                            },
-                                        ) {
-                                            Icon(icons[index], if (compact) label else null)
-                                        }
-                                    else Icon(icons[index], if (compact) label else null)
-                                },
-                                label = if (compact) null else ({ Text(label, fontSize = 11.sp) }),
-                                colors =
-                                    NavigationBarItemDefaults.colors(
-                                        indicatorColor = colors.secondaryContainer,
-                                        selectedIconColor = colors.onSecondaryContainer,
-                                    ),
-                            )
-                        }
-                    }
-            },
-        ) { insets ->
-            Row(Modifier.padding(insets).fillMaxSize()) {
-                if (large)
-                    NavigationRail(containerColor = colors.background) {
-                        Spacer(Modifier.height(32.dp))
-                        tasks.forEachIndexed { index, label ->
-                            NavigationRailItem(
-                                index == page,
-                                { page = index },
-                                icon = { Icon(icons[index], null) },
-                                label = { Text(label) },
-                            )
-                        }
-                    }
-                AnimatedContent(
-                    page,
-                    Modifier.weight(1f),
-                    label = "Destination",
-                    transitionSpec = {
-                        (fadeIn(androidx.compose.animation.core.tween(160)) +
-                            slideInVertically(androidx.compose.animation.core.tween(205)) {
-                                it / 45
-                            }) togetherWith fadeOut(androidx.compose.animation.core.tween(110))
+    AlarmScaffold(
+        page,
+        snackbar,
+        sharing.view?.pending() ?: 0,
+        { page = it },
+        groups = { GroupPage(a, view, device) { guide = SetupStep.WELCOME } },
+    ) { p, large ->
+        when (p) {
+            Destination.ALARMS ->
+                home(
+                    a,
+                    view,
+                    large,
+                    device,
+                    { alarm ->
+                        showAdd = true
+                        editId = alarm?.id
                     },
-                ) { p ->
-                    if (p == 2) GroupPage(a, view, device)
-                    else {
-                        val list = rememberLazyListState()
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            LazyColumn(
-                                Modifier.widthIn(max = if (large && p == 0) 1020.dp else 620.dp)
-                                    .fillMaxSize(),
-                                state = list,
-                                contentPadding =
-                                    PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                when (p) {
-                                    0 ->
-                                        home(
-                                            a,
-                                            view,
-                                            large,
-                                            device,
-                                            {
-                                                showAdd = true
-                                                editId = it?.id
-                                            },
-                                            { page = 1 },
-                                            { page = 3 },
-                                            browse,
-                                            { rehearsal = it },
-                                            showRepeats,
-                                            { showRepeats = !showRepeats },
-                                        )
-                                    1 -> calendars(a, view, device, browse, agenda) { agenda = it }
-                                    3 -> challenges(a) { practice = it }
-                                    4 -> preferences(a, view, device) { page = 1 }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+                    {
+                        agenda = false
+                        page = Destination.CALENDARS
+                    },
+                    browse,
+                    { practice = e.defaultTask },
+                    { rehearsal = it },
+                    showRepeats,
+                    { showRepeats = !showRepeats },
+                )
+            Destination.CALENDARS -> calendars(a, view, device, browse, agenda) { agenda = it }
+            Destination.SETTINGS -> preferences(a, device) { page = it }
+            Destination.GROUPS -> Unit
+            else ->
+                settingsPage(p, a, view, device, { page = it }, { guide = it }) { practice = it }
         }
     }
     if (!showAdd && rehearsal == null && eventSource == null) BubbleHost(a)
-}
-
-@Composable
-fun Requirements(a: MainActivity, device: DeviceStatus) {
-    val missingCalendar = !device.calendar
-    val missingNotify = !device.notifications
-    val missingExact = !device.exact
-    val missingFull = !device.full
-    val next =
-        when {
-            missingNotify -> tr("Allow notifications", "Permitir notificaciones")
-            device.disabledChannel -> tr("Enable alarm alerts", "Activar avisos de alarma")
-            missingExact -> tr("Allow exact alarms", "Permitir alarmas exactas")
-            missingFull -> tr("Allow full-screen alarms", "Permitir pantalla completa")
-            missingCalendar -> tr("Allow calendar access", "Permitir acceso al calendario")
-            else -> return
-        }
-    Panel {
-        Info(
-            Icons.Outlined.Tune,
-            tr("Finish setup", "Completar ajustes"),
-            when {
-                missingNotify ->
-                    tr(
-                        "See confirmations and open the ringing alarm.",
-                        "Recibe avisos y abre la alarma.",
-                    )
-                device.disabledChannel ->
-                    tr(
-                        "Set alarm alerts to high priority.",
-                        "Selecciona prioridad alta para las alarmas.",
-                    )
-                missingExact ->
-                    tr("Let Android ring at the exact minute.", "Permite sonar a la hora exacta.")
-                missingFull ->
-                    tr(
-                        "Show the challenge over your lock screen.",
-                        "Muestra el reto en la pantalla bloqueada.",
-                    )
-                else ->
-                    tr(
-                        "Read Google Calendar events on this phone. Your events stay unchanged.",
-                        "Lee eventos de Google en este teléfono sin modificarlos.",
-                    )
-            },
-            true,
-        )
-        Action(next) {
-            when {
-                missingNotify && Build.VERSION.SDK_INT >= 33 ->
-                    a.ask(Manifest.permission.POST_NOTIFICATIONS)
-                missingNotify -> a.settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                device.disabledChannel -> a.openAlarmChannel()
-                missingExact && Build.VERSION.SDK_INT >= 31 ->
-                    a.settings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                missingFull && Build.VERSION.SDK_INT >= 34 ->
-                    a.settings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
-                missingCalendar -> a.ask(Manifest.permission.READ_CALENDAR)
-            }
-        }
-    }
 }

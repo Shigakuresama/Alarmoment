@@ -66,8 +66,33 @@ fun availableTasks(access: Access) =
         it != Task.COMBO || Policy.allows(access, Feature.COMBINATION)
     }
 
-data class Puzzle(val question: String, val answer: String) {
-    fun matches(input: String) = input.trim() == answer && answer.isNotBlank()
+data class Puzzle(val question: String, val answer: String, val phrase: Boolean = true) {
+    fun matches(input: String): Boolean =
+        answer.isNotBlank() &&
+            if (phrase) PrefixRule.normalize(input) == PrefixRule.normalize(answer)
+            else input.trim() == answer
+}
+
+/** Compare canonical graphemes but return the original EditText UTF-16 cursor position. */
+internal fun firstDifference(input: String, expected: String): Int {
+    val offset = input.length - input.trimStart().length
+    val typed = input.trim()
+    val target = PrefixRule.normalize(expected)
+    val iterator = java.text.BreakIterator.getCharacterInstance().apply { setText(typed) }
+    var start = iterator.first()
+    var matched = 0
+    while (true) {
+        val end = iterator.next()
+        if (end == java.text.BreakIterator.DONE) return offset + start
+        val cluster =
+            java.text.Normalizer.normalize(
+                typed.substring(start, end),
+                java.text.Normalizer.Form.NFC,
+            )
+        if (!target.startsWith(cluster, matched)) return offset + start
+        matched += cluster.length
+        start = end
+    }
 }
 
 fun interface Generator {
@@ -86,13 +111,13 @@ object Challenges {
                 Generator {
                     val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
                     val code = (1..6).map { chars[rng.nextInt(chars.length)] }.joinToString("")
-                    Puzzle(code, code)
+                    Puzzle(code, code, phrase = false)
                 }
             Task.MATH ->
                 Generator {
                     val a = 12 + rng.nextInt(58)
                     val b = 5 + rng.nextInt(25)
-                    Puzzle("$a + $b", (a + b).toString())
+                    Puzzle("$a + $b", (a + b).toString(), phrase = false)
                 }
         }.create()
 }

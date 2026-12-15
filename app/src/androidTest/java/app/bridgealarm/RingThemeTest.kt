@@ -22,7 +22,7 @@ class RingThemeTest {
             assertTrue(theme.resolveAttribute(attribute, value, true))
             // System UI can fall back to white when the window color is only an inline literal.
             assertNotEquals(0, value.resourceId)
-            assertEquals(Color.rgb(11, 54, 59), context.getColor(value.resourceId))
+            assertEquals(Color.rgb(32, 31, 76), context.getColor(value.resourceId))
         }
 
         checkBackground(android.R.attr.windowBackground)

@@ -59,9 +59,12 @@ fun validText(value: String, limit: Int) =
         value.firstOrNull()?.isLowSurrogate() != true &&
         value.lastOrNull()?.isHighSurrogate() != true
 
-/** Null means the original two-language rule. A blank custom prefix can never mean match-all. */
+/**
+ * Null accepts the new name and both Beta 10 prefixes. A blank custom prefix can never mean
+ * match-all.
+ */
 object PrefixRule {
-    val defaults = listOf("Bridge Alarm", "Alarma Reto")
+    val defaults = listOf("Alarmoment", "Alarma Reto", "Bridge Alarm")
 
     fun normalize(value: String): String = Normalizer.normalize(value.trim(), Normalizer.Form.NFC)
 
@@ -96,47 +99,4 @@ fun Source.acceptsTitle(title: String) = Rules.accepts(mode, title, prefix)
 fun Source.promptTitle(title: String) =
     if (mode == Mode.PREFIX) PrefixRule.content(title, prefix) else title
 
-fun Source.prefixLabel() = prefix ?: tr("Bridge Alarm or Alarma Reto", "Bridge Alarm o Alarma Reto")
-
-data class RuleImpact(
-    val additions: List<Occurrence>,
-    val removals: List<Occurrence>,
-    val total: Int,
-)
-
-fun ruleImpact(
-    candidate: Source,
-    report: CalendarReport,
-    alarms: List<Alarm>,
-    now: Long,
-): RuleImpact {
-    val current = alarms.filter { it.source == candidate.id }.associateBy { it.eventKey() }
-    val add = mutableListOf<Occurrence>()
-    val remove = mutableListOf<Occurrence>()
-    var count = 0
-    for (event in report.upcoming) {
-        if (
-            event.excluded ||
-                event.cancelled ||
-                event.missing ||
-                event.allDay ||
-                event.declined ||
-                event.start <= now
-        )
-            continue
-        val old = current[event.eventKey()]
-        val was = old?.active == true
-        val keep =
-            when {
-                old?.state == State.RINGING ||
-                    old?.state == State.DONE && old.start == event.start -> false
-                old?.custom == true ||
-                    (old != null && old.start == event.start && old.snoozes > 0 && was) -> was
-                else -> candidate.acceptsTitle(event.title)
-            }
-        if (keep) count++
-        if (keep && !was) add.add(event)
-        if (!keep && was) remove.add(event)
-    }
-    return RuleImpact(add, remove, count)
-}
+fun Source.prefixLabel() = prefix ?: tr("Alarmoment or Alarma Reto", "Alarmoment o Alarma Reto")

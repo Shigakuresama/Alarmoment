@@ -3,9 +3,9 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
-if [[ ! -f Bridge-Alarm-dev.apk ]]; then cd ..;fi
-apk="$PWD/Bridge-Alarm-dev.apk"
-if [[ ! -f "$apk" ]];then apk="$PWD/app/build/ci/Bridge-Alarm-dev.apk";fi
+if [[ ! -f Alarmoment-dev.apk ]]; then cd ..;fi
+apk="$PWD/Alarmoment-dev.apk"
+if [[ ! -f "$apk" ]];then apk="$PWD/app/build/ci/Alarmoment-dev.apk";fi
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:/opt/homebrew/bin:$PATH"
 if [[ -z "${JAVA_HOME:-}" && -x "$HOME/Library/BridgeAlarmTools/jdk/bin/java" ]];then
@@ -84,12 +84,9 @@ if [[ "$ready" != yes || $(target emu avd name 2>/dev/null | sed -n '1p' | tr -d
   echo "No dedicated emulator available at $port. No other phone was changed."
   exit 1
 fi
-echo "Opening Bridge on Android $choice..."
+echo "Opening Alarmoment on Android $choice..."
 target install -r -t "$apk"
-if ! target reverse --list | awk '$2=="tcp:8787"{found=1} END{exit !found}'; then
-  target reverse --no-rebind tcp:8787 tcp:8787
-fi
 target shell am start -n app.bridgealarm.dev/app.bridgealarm.MainActivity
-echo "Open Groups. Keep Start Bridge.command running for group changes."
+echo "Groups checks the configured Alarmoment service over HTTPS."
 echo "Choose a different username on each phone. Close the emulator window when finished."
 if [[ -n "${emulator_pid:-}" && ${1:-} != --phone ]];then wait "$emulator_pid";fi

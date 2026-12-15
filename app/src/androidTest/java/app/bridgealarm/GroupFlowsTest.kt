@@ -9,6 +9,19 @@ import org.junit.Test
 /** All accounts and calendar data are synthetic on a disposable pair of emulators. */
 class GroupFlowsTest : PhoneFlow() {
     private val args = InstrumentationRegistry.getArguments()
+
+    @org.junit.Before
+    fun requireDisposableService() {
+        val origin = args.getString("testOrigin")
+        check(origin != null && pinned(origin)) {
+            "Use a dedicated hosted test service and supply its testOrigin"
+        }
+        if (!engine.prefs.getBoolean(SETUP_DONE, false)) {
+            ready("Skip for now")
+            choose("Skip for now")
+        }
+    }
+
     private val person
         get() = args.getString("person") ?: "alex"
 
@@ -35,14 +48,15 @@ class GroupFlowsTest : PhoneFlow() {
         tab("Groups")
         waitFor { service.state.value.ready }
         if (service.state.value.view == null) {
-            ready("Create Bridge account")
+            ready("Create Alarmoment account")
             if (args.getString("login") == "yes") tap("Sign in")
             if (person == "alex") shot("signup")
             fill("Username", person)
             fill("Password", "Disposable test login 593")
+            if (args.getString("login") != "yes") choose("I accept the group terms")
             choose(
-                if (args.getString("login") == "yes") "Sign in to Bridge"
-                else "Create Bridge account",
+                if (args.getString("login") == "yes") "Sign in to Alarmoment"
+                else "Create Alarmoment account",
             )
             if (args.getString("login") == "yes") tap("Confirm")
         }
@@ -156,21 +170,22 @@ class GroupFlowsTest : PhoneFlow() {
     fun repeatOverview() {
         waitFor { engine.data.value.alarms.comingUp().let { it.size > it.nextPerSeries().size } }
         val future = engine.data.value.alarms.comingUp()
-        val count = future.nextPerSeries().size
+        val count = homeSchedule(future).summary.size
         val list = ui.onNode(hasScrollToIndexAction())
         list.performScrollToNode(hasText("Show all repeat dates"))
-        ui.onNodeWithContentDescription("$count upcoming").assertIsDisplayed()
+        if (count > 0) ui.onNodeWithContentDescription("$count upcoming").assertIsDisplayed()
         shot("dates-collapsed")
         choose("Show all repeat dates")
         ready("Show next date only")
-        ui.onNodeWithContentDescription("${future.size} upcoming").assertIsDisplayed()
+        ui.onNodeWithContentDescription("${homeSchedule(future).later.size} upcoming")
+            .assertIsDisplayed()
         shot("dates-expanded")
         list.performScrollToNode(hasText(day(future.last().fire), substring = true))
         shot("dates-later")
         list.performScrollToNode(hasText("Show next date only"))
         choose("Show next date only")
         ready("Show all repeat dates")
-        ui.onNodeWithContentDescription("$count upcoming").assertExists()
+        if (count > 0) ui.onNodeWithContentDescription("$count upcoming").assertExists()
         assertEquals(future.map { it.id }, engine.data.value.alarms.comingUp().map { it.id })
     }
 

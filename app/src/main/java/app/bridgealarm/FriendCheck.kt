@@ -177,13 +177,26 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
         }
     }
     ask?.let { review ->
-        ConfirmChange(review, state.saving, { ask = null }) {
-            ask = null
-            service.mutate(review.body)
+        ConfirmChange(
+            review,
+            state.saving,
+            { ask = null },
+            message = state.issue.takeIf { it.isNotEmpty() }?.let(::groupError).orEmpty(),
+        ) {
+            service.mutate(review.body) { ok -> if (ok) ask = null }
         }
     }
     AlarmScene(options.face, a.time(row.fire), count) {
         Panel {
+            val failed by engine.delivery.failed.collectAsStateWithLifecycle()
+            if (failed)
+                Text(
+                    tr(
+                        "Normal audio couldn’t start. Check backup sound in Settings.",
+                        "El audio no se inició. Revisa el respaldo en Ajustes.",
+                    ),
+                    color = colors.error,
+                )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     tr("Friend code", "Código de amigo"),

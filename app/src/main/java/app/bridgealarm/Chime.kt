@@ -54,7 +54,7 @@ class Chime(private val c: Context) : AlarmAudio {
             releaseMedia()
             if (!loop) endPreview(false)
             else if (sound.id != DEFAULT_SOUND) {
-                Log.w("Bridge", "Sound unavailable · using bundled fallback")
+                Log.w("Alarmoment", "Sound unavailable · using bundled fallback")
                 prepare(library.sound(DEFAULT_SOUND), true, 0)
             } else useSystemAlarm()
         }
@@ -103,7 +103,7 @@ class Chime(private val c: Context) : AlarmAudio {
                         }
                     media.start()
                     Log.i(
-                        "Bridge",
+                        "Alarmoment",
                         "playback active=" +
                             media.isPlaying +
                             " loop=" +
@@ -137,7 +137,7 @@ class Chime(private val c: Context) : AlarmAudio {
     }
 
     private fun useSystemAlarm() {
-        Log.w("Bridge", "Using system alarm fallback")
+        Log.w("Alarmoment", "Using system alarm fallback")
         runCatching {
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             fallback =

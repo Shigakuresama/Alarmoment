@@ -1,0 +1,69 @@
+name: Missed alarm
+description: Report a late, silent or missing alarm without sharing personal information
+title: "Alarm delivery on Android"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Omit names, emails, calendar titles, exact times, phrases, codes and account details. Do not attach screenshots, calendars, device IDs or full logs.
+  - type: input
+    id: device
+    attributes:
+      label: Phone model, Android version and Alarmoment build
+      placeholder: Example — Pixel 8, Android 16, Alarmoment preview
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: What kind of alarm was it?
+      options:
+        - Personal alarm
+        - Calendar
+        - Shared alarm
+        - Friend check-in
+        - Two-minute sound test
+        - Unsure
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: What did the app show before it was due?
+      options:
+        - Scheduled on this phone
+        - Scheduled on both
+        - Not scheduled
+        - Waiting for a slot or another phone
+        - Unsure
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: What happened?
+      options:
+        - No notification, screen or sound
+        - Notification only
+        - Sound without the challenge opening
+        - Challenge opened without sound
+        - Rang late or at an unexpected time
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: circumstances
+    attributes:
+      label: Which conditions applied?
+      options:
+        - label: Screen locked
+        - label: Recently rebooted
+        - label: No internet connection
+        - label: Battery saver or restricted background activity
+        - label: Do Not Disturb or low alarm volume
+        - label: Recently changed calendar event, time zone or clock
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce using made-up examples
+      description: Include approximate delay and whether a separate two-minute sound test worked. Leave personal details out.

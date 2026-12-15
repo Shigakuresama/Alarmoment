@@ -47,8 +47,8 @@ private fun PowerState.description() =
     when (this) {
         PowerState.RESTRICTED ->
             tr(
-                "Android may block alarms and calendar updates. Allow background use for Bridge Alarm.",
-                "Android puede bloquear alarmas y cambios de calendario. Permite el uso de Bridge Alarm en segundo plano.",
+                "Android may block alarms and calendar updates. Allow background use for Alarmoment.",
+                "Android puede bloquear alarmas y cambios de calendario. Permite el uso de Alarmoment en segundo plano.",
             )
         PowerState.SAVER ->
             tr(
@@ -62,8 +62,8 @@ private fun PowerState.description() =
             )
         PowerState.UNRESTRICTED ->
             tr(
-                "Android allows Bridge Alarm to check for changes while the phone is idle.",
-                "Android permite que Bridge Alarm revise los cambios con el teléfono en reposo.",
+                "Android allows Alarmoment to check for changes while the phone is idle.",
+                "Android permite que Alarmoment revise los cambios con el teléfono en reposo.",
             )
     }
 
@@ -158,8 +158,8 @@ private fun BatterySteps(
         Text(
             if (legacyList)
                 tr(
-                    "In Battery optimization, choose All apps → Bridge Alarm → Don’t optimize → Done.",
-                    "En Optimización de batería, elige Todas las apps → Bridge Alarm → No optimizar → Listo.",
+                    "In Battery optimization, choose All apps → Alarmoment → Don’t optimize → Done.",
+                    "En Optimización de batería, elige Todas las apps → Alarmoment → No optimizar → Listo.",
                 )
             else if (Build.VERSION.SDK_INT < 31)
                 tr(
@@ -205,8 +205,8 @@ private fun BatterySteps(
         Text(tr("On your Galaxy", "En tu Galaxy"), style = type.titleMedium)
         Hint(
             tr(
-                "Keep Bridge Alarm and Google Calendar out of deep sleep. Check Never sleeping apps in Device care.",
-                "Evita que Bridge Alarm y Google Calendar entren en suspensión profunda. Revisa las aplicaciones sin suspensión en Cuidado del dispositivo.",
+                "Keep Alarmoment and Google Calendar out of deep sleep. Check Never sleeping apps in Device care.",
+                "Evita que Alarmoment y Google Calendar entren en suspensión profunda. Revisa las aplicaciones sin suspensión en Cuidado del dispositivo.",
             ),
         )
         if (manual) {
@@ -227,8 +227,8 @@ private fun BatterySteps(
     HorizontalDivider()
     Hint(
         tr(
-            "For a new event, wait for Bridge Alarm to confirm the time and challenge. Google Calendar may still be syncing.",
-            "Para una cita nueva, espera a que Bridge Alarm confirme la hora y el reto. Google Calendar puede seguir sincronizando.",
+            "For a new event, wait for Alarmoment to confirm the time and challenge. Google Calendar may still be syncing.",
+            "Para una cita nueva, espera a que Alarmoment confirme la hora y el reto. Google Calendar puede seguir sincronizando.",
         ),
     )
 }

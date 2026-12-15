@@ -60,8 +60,8 @@ internal object BubbleAccess {
             .onFailure {
                 store.notice.value =
                     tr(
-                        "Android couldn't start the bubble service. Open Bridge and try again.",
-                        "Android no pudo iniciar las burbujas. Abre Bridge e inténtalo de nuevo.",
+                        "Android couldn't start the bubble service. Open Alarmoment and try again.",
+                        "Android no pudo iniciar las burbujas. Abre Alarmoment e inténtalo de nuevo.",
                     )
             }
     }
@@ -92,8 +92,8 @@ internal fun BubbleAccessSettings(a: MainActivity, rule: BubbleRule) {
     if (Build.VERSION.SDK_INT < 30) {
         Hint(
             tr(
-                "Inside Bridge only. Display over apps requires Android 11 or later.",
-                "Solo en Bridge. Para mostrar sobre otras apps se necesita Android 11 o posterior.",
+                "Inside Alarmoment only. Display over apps requires Android 11 or later.",
+                "Solo en Alarmoment. Para mostrar sobre otras apps se necesita Android 11 o posterior.",
             ),
         )
         return
@@ -103,15 +103,18 @@ internal fun BubbleAccessSettings(a: MainActivity, rule: BubbleRule) {
     Text(tr("Where to show", "Dónde mostrar"), style = type.titleSmall)
     Hint(
         when {
-            !outside -> tr("Inside Bridge only", "Solo dentro de Bridge")
+            !outside -> tr("Inside Alarmoment only", "Solo dentro de Alarmoment")
             !grants ->
-                tr("Inside Bridge only · Check permissions", "Solo en Bridge · Revisa los permisos")
+                tr(
+                    "Inside Alarmoment only · Check permissions",
+                    "Solo en Alarmoment · Revisa los permisos",
+                )
             !rule.enabled ->
                 tr("Also over other apps when resumed", "También sobre otras apps al reanudar")
             active ->
                 tr(
-                    "Bridge and other apps · Unlocked only",
-                    "Bridge y otras apps · Solo al desbloquear",
+                    "Alarmoment and other apps · Unlocked only",
+                    "Alarmoment y otras apps · Solo al desbloquear",
                 )
             else -> tr("Waiting to start", "Esperando para iniciar")
         },
@@ -157,7 +160,7 @@ internal fun BubbleAccessSettings(a: MainActivity, rule: BubbleRule) {
     }
     if (outside) {
         TextButton({ store.setOutside(false) }) {
-            Text(tr("Use inside Bridge only", "Usar solo en Bridge"))
+            Text(tr("Use inside Alarmoment only", "Usar solo en Alarmoment"))
         }
     }
     notice?.let { Hint(it) }
@@ -182,14 +185,14 @@ private fun BubbleSetup(a: MainActivity, tick: Int, close: () -> Unit) {
     ) {
         Text(
             tr(
-                "Bridge can float your phrase while your phone is unlocked. Anyone looking at the screen can see it.",
-                "Bridge puede mostrar tu frase mientras usas el teléfono desbloqueado. Quien mire la pantalla podrá verla.",
+                "Alarmoment can float your phrase while your phone is unlocked. Anyone looking at the screen can see it.",
+                "Alarmoment puede mostrar tu frase mientras usas el teléfono desbloqueado. Quien mire la pantalla podrá verla.",
             ),
         )
         Hint(
             tr(
-                "Display access draws a bubble without taking taps. Usage access checks the foreground app to avoid games. Bridge never saves or sends app names or reads screen content.",
-                "El permiso de superposición permite que los toques pasen. El acceso de uso identifica la app activa para evitar juegos. Bridge no guarda ni envía nombres de apps ni lee la pantalla.",
+                "Display access draws a bubble without taking taps. Usage access checks the foreground app to avoid games. Alarmoment never saves or sends app names or reads screen content.",
+                "El permiso de superposición permite que los toques pasen. El acceso de uso identifica la app activa para evitar juegos. Alarmoment no guarda ni envía nombres de apps ni lee la pantalla.",
             ),
         )
         Hint(
@@ -221,8 +224,8 @@ private fun BubbleSetup(a: MainActivity, tick: Int, close: () -> Unit) {
         if (!ready)
             Hint(
                 tr(
-                    "If Android shows a list, choose Bridge Alarm.",
-                    "Si Android muestra una lista, elige Bridge Alarm.",
+                    "If Android shows a list, choose Alarmoment.",
+                    "Si Android muestra una lista, elige Alarmoment.",
                 ),
             )
     }

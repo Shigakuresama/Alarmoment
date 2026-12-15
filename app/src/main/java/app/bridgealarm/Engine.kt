@@ -85,6 +85,7 @@ class Engine internal constructor(private val app: Context) {
 
     val smart = SmartText { app.assets.open(it) }
     val audio = AudioSession()
+    internal val delivery = BackupAlert(app)
     private val db by lazy { Store.open(device) }
     private val dao by lazy { db.records() }
     private val reader = CalendarReader(app, CalendarFeed(app.contentResolver), prefs, smart)
@@ -128,7 +129,7 @@ class Engine internal constructor(private val app: Context) {
                 action()
                 publish()
             } catch (e: Exception) {
-                Log.e("Bridge", "Operation failed: " + e.javaClass.simpleName)
+                Log.e("Alarmoment", "Operation failed: " + e.javaClass.simpleName)
                 if (BuildConfig.DEBUG) e.printStackTrace()
                 data.value =
                     data.value.copy(
@@ -169,7 +170,14 @@ class Engine internal constructor(private val app: Context) {
             if (reset || zone || !reconciled) {
                 reconciled = true
                 for (a in dao.alarms()) {
-                    if (zone && a.manual && a.snoozes == 0 && a.active && a.clock.isNotEmpty()) {
+                    if (
+                        zone &&
+                            a.manual &&
+                            !a.soundTest &&
+                            a.snoozes == 0 &&
+                            a.active &&
+                            a.clock.isNotEmpty()
+                    ) {
                         val at = a.nextLocal(now)
                         save(a.copy(start = at, fire = at, state = State.DETECTED))
                     } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
@@ -226,7 +234,7 @@ class Engine internal constructor(private val app: Context) {
                 reader.fetch(request, sources, snapshot)
             }
                 .getOrElse {
-                    Log.w("Bridge", "Calendar worker failed: " + it.javaClass.simpleName)
+                    Log.w("Alarmoment", "Calendar worker failed: " + it.javaClass.simpleName)
                     CalendarBatch(
                         0,
                         error =
@@ -387,48 +395,93 @@ class Engine internal constructor(private val app: Context) {
         sounds.remove(id)
     }
 
-    fun manual(
+    internal val manualSave = MutableStateFlow<ManualSave?>(null)
+
+    internal fun manual(
+        request: String,
         title: String,
         time: String,
         days: Int,
         task: Task,
-        id: String? = null,
-        sound: String = "",
-        mode: ManualPhrase = ManualPhrase.FIXED,
-        answer: String? = null,
-    ) = work {
-        val existing = id?.let { dao.get(it) }
-        if (
-            id != null &&
-                (existing == null ||
-                    !existing.manual ||
-                    (!existing.active && existing.state != State.PAUSED))
+        id: String?,
+        sound: String,
+        mode: ManualPhrase,
+        answer: String,
+    ) {
+        if (manualSave.value?.pending == true) return
+        val saving = ManualSave(request)
+        manualSave.value = saving
+        var stored = false
+        work(
+            done = {
+                manualSave.value = saving.copy(pending = false, stored = stored)
+            },
         ) {
-            return@work
+            val existing = id?.let { dao.get(it) }
+            if (
+                id != null &&
+                    (existing == null ||
+                        !existing.manual ||
+                        (!existing.active && existing.state != State.PAUSED))
+            )
+                return@work
+            if (task !in availableTasks(access.value) && existing?.task != task) return@work
+            val text = answer.trim()
+            if (!validText(text, 60) && !(text == existing?.phrase && text.isNotBlank()))
+                return@work
+            val now = System.currentTimeMillis()
+            val timing = manualTiming(existing, time, days, now)
+            val draft =
+                Alarm(
+                    id ?: request,
+                    title.trim().ifEmpty { "Alarmoment" },
+                    if (timing.snoozes > 0) checkNotNull(existing).start else timing.at,
+                    task,
+                    daily = days > 0,
+                    days = days,
+                    clock = time,
+                    sound = sound,
+                    phrase = text,
+                    phraseMode = mode,
+                )
+            val updated = timing.applyTo(draft, paused = existing?.state == State.PAUSED)
+            save(updated)
+            stored = true
+            schedule()
         }
-        if (task !in availableTasks(access.value) && existing?.task != task) return@work
-        val text = (answer ?: existing?.phrase ?: phrase).trim()
-        if (
-            !validText(text, 60) &&
-                !(existing != null && text == existing.phrase && text.isNotBlank())
-        )
-            return@work
-        val at = nextForDays(days, time, System.currentTimeMillis())
+    }
+
+    internal fun startSoundTest() = work {
+        if (!app.exact() || dao.get(TEST_ALARM_ID) != null) return@work
+        val at = System.currentTimeMillis() + 120_000L
+        prefs.edit {
+            remove("lastSoundTest")
+            remove("audioStartFailed")
+        }
         save(
             Alarm(
-                id ?: UUID.randomUUID().toString(),
-                title.trim().ifEmpty { "Bridge Alarm" },
+                TEST_ALARM_ID,
+                tr("Sound check", "Prueba de sonido"),
                 at,
-                task,
-                daily = days > 0,
-                days = days,
-                clock = time,
-                sound = sound,
-                phrase = text,
-                phraseMode = mode,
+                Task.PHRASE,
+                phrase = tr("I am awake", "Estoy despierto"),
             ),
         )
         schedule()
+    }
+
+    internal fun cancelSoundTest() = work {
+        val row = dao.get(TEST_ALARM_ID)?.takeIf { it.active } ?: return@work
+        cancel(row)
+        dao.remove(row)
+        schedule()
+    }
+
+    internal fun finishSoundTest(heard: Boolean) = work {
+        val row = dao.get(TEST_ALARM_ID) ?: return@work
+        if (row.state != State.DONE && row.state != State.MISSED) return@work
+        prefs.edit { putString("lastSoundTest", if (heard) "heard" else "missed") }
+        dao.remove(row)
     }
 
     fun enabled(id: String, enabled: Boolean) = work {
@@ -527,6 +580,9 @@ class Engine internal constructor(private val app: Context) {
         val next = options.read().defer(a, now) ?: return@work
         try {
             check(app.exact())
+            val queue = selectPhoneAlarms(dao.alarms() + next, now)
+            // Never silence a ringing alarm for a snooze Android cannot immediately arm.
+            check(queue.selected.any { it.id == id })
             db.runInTransaction {
                 dao.put(next)
                 arm(next, now)
@@ -537,44 +593,60 @@ class Engine internal constructor(private val app: Context) {
             return@work
         }
         advancePlayback()
-        Notices.confirm(app, next.copy(state = State.ARMED), 1)
+        schedule()
+        Notices.confirm(app, listOf(next.copy(state = State.ARMED)))
         if (app.unlocked()) app.groups().refresh()
     }
 
     private fun schedule() {
         val now = System.currentTimeMillis()
         dao.prune(now - 86400000L)
-        var count = 0
-        val confirmed = mutableListOf<Alarm>()
-        for (a in dao.alarms().filter { it.active }.sortedBy { if (it.shared) 1 else 0 }) {
-            when {
-                a.fire < now - 600000 -> {
-                    if (a.daily) {
-                        val t = a.nextLocal(now)
-                        save(a.copy(start = t, fire = t, snoozes = 0, state = State.DETECTED))
-                        executor.execute { refresh() }
-                    } else save(a.copy(state = State.MISSED))
-                }
-                !app.exact() -> if (a.state != State.ERROR) dao.put(a.copy(state = State.ERROR))
-                ++count > 128 ->
-                    if (a.state != State.QUEUED) {
-                        cancel(a)
-                        dao.put(a.copy(state = State.QUEUED))
+        val active =
+            dao.alarms()
+                .filter { it.active }
+                .mapNotNull { row ->
+                    if (row.fire >= now - MISSED_AFTER_MS) return@mapNotNull row
+                    if (!row.daily) {
+                        save(row.copy(state = State.MISSED))
+                        return@mapNotNull null
                     }
+                    val at = row.nextLocal(now)
+                    row.copy(start = at, fire = at, snoozes = 0, state = State.DETECTED, armed = 0)
+                        .also { save(it) }
+                }
+        val queue = selectPhoneAlarms(active, now)
+        val confirmed = mutableListOf<Alarm>()
+        val allowed = app.exact()
+        var receiptsChanged = false
+        fun hold(row: Alarm, state: State) {
+            if (row.state == state) return
+            // Release displaced registrations before filling slots, even on a full device.
+            cancel(row)
+            dao.put(row.copy(state = state, armed = 0))
+            receiptsChanged = true
+        }
+        queue.waiting.forEach { hold(it, if (allowed) State.QUEUED else State.ERROR) }
+        for (a in queue.selected) {
+            when {
+                !allowed -> hold(a, State.ERROR)
                 a.state != State.ARMED -> {
                     try {
                         val armed = arm(a, now)
+                        receiptsChanged = true
                         if (a.armed == 0L || a.detected > a.armed) {
                             confirmed.add(armed)
-                            Log.i("Bridge", "armed local_ms=" + (armed.armed - a.detected))
+                            Log.i("Alarmoment", "armed local_ms=" + (armed.armed - a.detected))
                         }
-                    } catch (e: RuntimeException) {
-                        dao.put(a.copy(state = State.ERROR))
+                    } catch (_: RuntimeException) {
+                        hold(a, State.ERROR)
                     }
                 }
             }
         }
-        confirmed.firstOrNull()?.let { Notices.confirm(app, it, confirmed.size) }
+        if (confirmed.isNotEmpty()) Notices.confirm(app, confirmed)
+        // A personal alarm can displace a shared alarm or free its slot. Never block on sync.
+        if (receiptsChanged && app.unlocked() && app.groups().state.value.view != null)
+            app.groups().refresh()
     }
 
     fun fire(id: String?, revision: Long?, done: () -> Unit) =
@@ -588,20 +660,13 @@ class Engine internal constructor(private val app: Context) {
             )
                 return@work
             rows
-                .filter { it.active && it.fire <= now + 500 && it.fire >= now - 600000 }
+                .filter { it.active && it.fire <= now + 500 && it.fire >= now - MISSED_AFTER_MS }
                 .forEach {
                     dao.put(it.copy(state = State.RINGING))
                     cancel(it)
                 }
             publish()
-            if (data.value.ringing.isNotEmpty()) {
-                try {
-                    app.startForegroundService(Intent(app, SoundService::class.java))
-                } catch (e: RuntimeException) {
-                    app.getSystemService(NotificationManager::class.java)
-                        .notify(78, Notices.ringing(app))
-                }
-            }
+            if (data.value.ringing.isNotEmpty()) delivery.start()
             schedule()
         }
 
@@ -620,8 +685,10 @@ class Engine internal constructor(private val app: Context) {
         // The next player's sound is selected from the newly committed queue.
         // Publish before handing the next occurrence to the main thread.
         publish()
-        if (data.value.ringing.isEmpty()) app.stopService(Intent(app, SoundService::class.java))
-        else
+        if (data.value.ringing.isEmpty()) {
+            delivery.clear()
+            app.stopService(Intent(app, SoundService::class.java))
+        } else
             Handler(Looper.getMainLooper()).post {
                 data.value.ringing.firstOrNull()?.let { audio.advance(it.id) }
             }
