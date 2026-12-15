@@ -1,0 +1,2 @@
+"NSAlarmKitUsageDescription" = "Hacer sonar tus alarmas aunque Bridge esté cerrado y el teléfono esté bloqueado.";
+"NSCalendarsFullAccessUsageDescription" = "Leer los calendarios que elijas para programar alarmas de tus citas. Bridge nunca modifica los eventos.";
