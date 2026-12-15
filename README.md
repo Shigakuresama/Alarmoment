@@ -1,6 +1,6 @@
 # Bridge Alarm
 
-**[Download the Android APK · 0.5.0 Beta 9](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/download/v0.5.0-beta9/Bridge-Alarm-0.5.0-beta9.apk)** · Android 9 or newer · 79 MiB · [Release notes and checksums](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/tag/v0.5.0-beta9)
+**[Download the Android APK · 0.5.0 Beta 10](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/download/v0.5.0-beta10/Bridge-Alarm-0.5.0-beta10.apk)** · Android 9 or newer · 79 MiB · [Release notes and checksums](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/tag/v0.5.0-beta10)
 
 Bridge turns selected calendar events into alarms. Set personal alarms without an account, or invite one person and schedule alarms on two phones. Android and iPhone have separate native apps and use the same optional local service. Both interfaces support English and Spanish.
 
@@ -16,6 +16,18 @@ This is a development build. If Android reports a signing conflict, keep the exi
 
 **Personal alarms work offline.** Groups and friend codes require both phones to connect to the [same sharing service](server/README.md). This beta has no hosted server or Google sign-in. Android can use Google calendars already synced to your phone. The iPhone pilot is available as [Xcode source](ios/README.md).
 
+## Set up bubble reminders
+
+1. In **Settings → Bubble reminder**, tap **Test bubble** for an immediate preview. It works while paused and outside active hours. **Replay** repeats the animation. **Done** returns without changing the schedule.
+2. Tap **Create reminder** or **Edit reminder**. Type your phrase and try **Test** before saving. Choose **Fixed** for a steady interval, such as every 15 minutes, or **Random** for a fresh wait each time, such as 10–30 minutes. Both accept 1–1,440 minutes, with no daily cap.
+3. Set the active hours, including overnight, or choose **All day**. Tap **Save and enable**. The next time appears in Settings. A reminder that would fall in quiet hours waits until the next opening. Missed reminders do not pile up.
+4. On Android 11 and newer, **Show over other apps** is optional. Allow notifications for the silent pause control, **Display over other apps** to draw the phrase, and **Usage access** to check which app is open and skip games. Return to Bridge and tap **Enable**. No Accessibility service is needed.
+5. Tap **Test over other apps** and go Home within eight seconds. Return to Settings to see the result. **Use inside Bridge only** stops floating reminders. **Pause reminders** in the notification stops both modes. Open Bridge again after a reboot or if Android stops the service.
+
+Cross-app reminders appear only while unlocked. They let taps through and use at most 80% opacity. Bridge skips recognized games, hidden system bars, the keyboard, calls, ringing alarms and apps it cannot identify. Detection depends on the app information and window state Android supplies. Bridge checks recent app transitions locally and never saves or sends app names or reads screen content. Anyone looking at your screen can see the phrase.
+
+Android 9–10 and the iPhone pilot show reminders inside Bridge only. No account or sharing service is required for bubbles.
+
 ## Try the local beta
 
 If you have the Mac kit, unzip it, open **Start here.html** in the **Bridge Alarm Local** folder and double-click **Start Bridge.command** in Finder. Leave that window open. Choose **1** for Android and iPhone or **2** for two Androids. You can also launch a single app and use personal features with the service off.
@@ -27,7 +39,7 @@ If you have the Mac kit, unzip it, open **Start here.html** in the **Bridge Alar
 | Groups | Create a different test username on each phone. Invite by username and accept on the other phone. Joining once covers all group alarms. Use the one-minute test, then try snoozing only one phone. |
 | Permissions | The creator can grant Add, Connect, Edit and Delete separately. With Delete off, the guest cannot remove their own shared alarms. A person reviews a change before it affects both schedules. |
 | Calendar sharing | One phone publishes matching times. The other receives a neutral “Calendar reminder”. Titles, guests, locations, notes, rules and personal phrases stay on the source phone. |
-| Bubble reminder | Choose a phrase, typeface, direction, opacity, time window and daily limit. Bubbles run inside the active app. Pause whenever you want. |
+| Bubble reminder | Test a phrase, choose a font, direction and opacity, then set a fixed or random interval. Start inside Bridge or opt in to floating reminders on Android 11 or later. |
 | Friend code | Request help with a specific alarm. If the other person accepts, only your alarm rings. They can reply with a one-use code. Backup and immediate safety stop are separate outcomes. |
 
 **Open Groups on both phones when changing a schedule.** Wait for **Scheduled on both**. That means both phones reported the same time and revision. An offline phone can still ring at an old time until it syncs. The beta does not use FCM or APNs. Newly received invitations, changes and replies need synchronization. Already scheduled alarms use the local system clock.

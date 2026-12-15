@@ -66,9 +66,20 @@ Use the last command as the template for the following cases. Replace the method
 
 After the one-minute test, complete the snoozed alarm and check the stopped status on both phones. Restart the dedicated phones, including once offline. Neither completed alarm should ring again. A later repeat must stay scheduled. The service and both clients also test recovery from a stale snapshot.
 
-Run `BubbleTest#previewAndPause` and `BubbleTest#dueOnlyWhenInUse` separately. The latter places a synthetic reminder due while inactive, confirms it was skipped, then checks a foreground appearance and immediate pause. To inspect accessibility, use a signed-in test phone at 200% text size, Spanish locale and dark mode before running `DisplayTest#spanishDarkAndLargeType`.
+To inspect accessibility, use a signed-in test phone at 200% text size, Spanish locale and dark mode before running `DisplayTest#spanishDarkAndLargeType`.
 
 For the previous-app upgrade, use another fresh emulator. Install the 0.4.4 development APK signed by the same local debug key, then the current test APK. Run `BetaUpgradeTest#seedPrevious` with `-e seedPrevious yes`. Update with `adb -s SERIAL install -r -t app/build/ci/Bridge-Alarm-dev.apk` and run `BetaUpgradeTest#verifyMigrated`. Do not uninstall or reset storage between these steps.
+
+## Bubble reminders
+
+Use disposable emulators and synthetic phrases. Run `BubbleTest#previewAndPause`, `BubbleTest#randomIntervalSurvivesReopen` and `BubbleTest#dueOnlyWhenInUse` separately using the Android test command above. They check the draft preview, invalid intervals, saving, returning to Bridge without replaying a missed cue, and pausing. Repeat on Android 9 and a current Android version. On Android 9 and 10, confirm only the in-app option is offered.
+
+1. Set a reminder in Beta 9. Update in place with the same signer. Check that the text, hours, style and enabled state survived. The old daily counter must be gone, the initial random range must be 30–60 minutes and display over other apps must be off.
+2. Pause, open **Test bubble**, then **Replay** and **Done**. Repeat from the editor with an unsaved phrase and the keyboard up, outside active hours and in a floating window. The preview stays visible until closed. No test should change the saved text or advance a planned time.
+3. On Android 11 or newer choose **Fixed**, 1 minute, **All day**, then **Save and enable**. Use **Show over other apps**. Check that Enable needs notifications, display and usage access. Grant them on the test emulator. Go Home. Verify four appearances, one minute apart, each clearing on its own. Repeat with **Random** from 1 to 2 minutes and check the actual gaps.
+4. Try **Test over other apps**. During the countdown open the home screen, a normal app marked as productivity, a game, an app with no category, a full-screen view and a text field with its keyboard up, one at a time. Only the first two should show a bubble. Tap through a bubble and enter immersive mode during movement. Check that it disappears. Return to Bridge to see the outcome of each test.
+5. Lock the phone during the countdown. Confirm the overlay stays hidden through unlock. Revoke access and verify the fallback to Bridge. Test **Use inside Bridge only** and the silent notification’s **Pause reminders**. Verify regular alarms keep working.
+6. In a disposable iPhone simulator whose name starts with `BridgeAlarmBeta`, run `BubbleUITests/testPreviewAndFrequency` to check preview, replay, saving a fixed interval, switching to random and pausing. Reminders stay inside Bridge on iPhone.
 
 ## iPhone and Android
 
