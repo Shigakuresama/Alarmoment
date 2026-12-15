@@ -114,8 +114,26 @@ abstract class Store : RoomDatabase() {
                 }
             }
 
+        // Alarm responses must survive a sudden restart. The default WAL mode may leave
+        // acknowledged changes in memory until its next checkpoint. On older Android
+        // use one connection so the same durability setting covers every write.
+        private val durableWrites =
+            object : RoomDatabase.Callback() {
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    val sql = "PRAGMA synchronous = FULL"
+                    if (db.isExecPerConnectionSQLSupported)
+                        db.execPerConnectionSQL(sql, emptyArray())
+                    else db.execSQL(sql)
+                }
+            }
+
         fun open(context: Context, name: String = "bridge.db") =
             Room.databaseBuilder(context, Store::class.java, name)
+                .apply {
+                    if (android.os.Build.VERSION.SDK_INT < 30)
+                        setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+                }
+                .addCallback(durableWrites)
                 .addMigrations(
                     migration,
                     calendarIdentity,

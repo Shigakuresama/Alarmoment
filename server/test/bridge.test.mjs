@@ -22,7 +22,8 @@ async function people(t, grants = 3, pending = false) {
       const g = view ?? await group()
       return request({ action, group:g?.id, rev:g?.rev, op:randomUUID(), confirm:true, ...fields })
     }
-    return { request, sync, group, act }
+    const reenter = () => app.request({action:'login',name,password:secret,confirm:true})
+    return { request, sync, group, act, reenter }
   }
   const a = await person('alex'), b = await person('sam'), stranger = await person('pat')
   await a.act('invite', { name:'Morning crew', guest:'sam', grants })
@@ -118,6 +119,44 @@ test('receipt links to one revision, only its sender can report snooze or stop, 
   await b.sync([receipt])
   const edited = await a.group()
   assert.ok(edited.receipts.every(r=>r.revision!==edited.events[0].revision && r.at===e.at))
+})
+
+test('a restored phone cannot undo its stop or change the next occurrence or partner',async t=>{
+  const {a,b,now}=await people(t)
+  await a.act('add',manual(now,127))
+  const g=await a.group(), [first,next]=g.events
+  const data=e=>({group:g.id,event:e.id,revision:e.revision,at:e.at,state:'armed'})
+  await a.sync([{ ...data(first), state:'stopped' }])
+  await b.sync([data(first)])
+  for (const state of ['snoozed','armed','ringing','permission','missed']) {
+    await a.sync([{...data(first),state}])
+    const receipt=(await a.group()).receipts.find(r=>r.name==='alex' && r.event===first.id)
+    assert.equal(receipt.state,'stopped')
+  }
+  const sync=await a.sync([data(next)])
+  const rows=sync.groups[0].receipts
+  assert.equal(rows.find(r=>r.name==='alex' && r.event===next.id).state,'armed')
+  assert.equal(rows.find(r=>r.name==='sam' && r.event===first.id).state,'armed')
+  await a.act('edit',{ ...manual(now,127), alarm:g.alarms[0].id, at:now+4*minute })
+  const updated=(await a.group()).events[0]
+  await a.sync([data(updated)])
+  assert.equal((await a.group()).receipts.find(r=>r.name==='alex' && r.event===first.id).state,'stopped')
+})
+
+test('moving a session clears readiness while preserving only that person’s completed occurrences',async t=>{
+  const {a,b,now}=await people(t)
+  await a.act('add',manual(now,127))
+  const g=await a.group(), [first,next]=g.events
+  const delivery=(e,state)=>({group:g.id,event:e.id,revision:e.revision,at:e.at,state})
+  await a.sync([delivery(first,'stopped'),delivery(next,'armed')])
+  await b.sync([delivery(first,'armed'),delivery(next,'stopped')])
+  await a.request({ action:'logout', confirm:true })
+  const moved=await a.reenter()
+  assert.deepEqual(moved.groups[0].receipts.filter(r=>r.name==='alex').map(r=>r.state),['stopped'])
+  const replaced=await b.reenter()
+  assert.equal(replaced.groups[0].receipts.length,2)
+  assert.ok(replaced.groups[0].receipts.every(r=>r.state==='stopped'))
+  await rejects(b.sync(),'session')
 })
 
 test('feeds carry neutral schedules only, moves replace an instance, failed reads keep it, verified removal cancels',async t=>{

@@ -97,6 +97,22 @@ class SharedPlanTest {
     }
 
     @Test
+    fun myPriorStopSurvivesAnOlderPhoneSnapshotWithoutSilencingAnyoneElse() {
+        val stopped = PhoneReceipt("alex", item.id, item.revision, item.at, "stopped", now)
+        val done = group.copy(receipts = listOf(stopped))
+        val restored = armed.copy(snoozes = 1, fire = now + 4000)
+        assertEquals(State.DONE, plan(done, listOf(restored)).write.single().state)
+        assertTrue(plan(done).write.isEmpty())
+        val moved = done.copy(events = listOf(item.copy(revision = 3, at = item.at + 120000)))
+        assertTrue(plan(moved).write.isEmpty())
+        val existing = armed.copy(state = State.RINGING)
+        assertTrue(plan(done, listOf(existing)).write.isEmpty())
+        assertTrue(plan(done, listOf(existing)).withdraw.isEmpty())
+        assertEquals(1, plan(group.copy(receipts = listOf(stopped.copy(name = "sam")))).write.size)
+        assertEquals(1, plan(done.copy(events = listOf(item.copy(id = "next-day")))).write.size)
+    }
+
+    @Test
     fun aQueuedOrUnpermittedScheduleIsNeverGreen() {
         val update = plan(rows = listOf(armed))
         assertEquals(

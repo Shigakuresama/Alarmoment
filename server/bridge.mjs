@@ -45,7 +45,7 @@ export function bridge({ file, clock = Date.now, ...options } = {}) {
               groups.removeAccount(name, now)
             } else {
               store.run('DELETE FROM sessions WHERE hash=?', digest(token))
-              store.run('DELETE FROM receipts WHERE name=?', name)
+              store.run("DELETE FROM receipts WHERE name=? AND state <> 'stopped'", name)
             }
             return { signedOut: true }
           default: {

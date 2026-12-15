@@ -12,6 +12,36 @@ class AllMigrationsTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = instrumentation.targetContext.createDeviceProtectedStorageContext()
 
+    @Test
+    fun saveAlarmResponsesDurably() {
+        val name = "bridge-durability-${UUID.randomUUID()}.db"
+        try {
+            val db = Store.open(device, name)
+            try {
+                val connection = db.openHelper.writableDatabase
+                val mode =
+                    connection.query("PRAGMA synchronous").use {
+                        check(it.moveToFirst())
+                        it.getInt(0)
+                    }
+                assertTrue("Expected FULL or stronger durability, got $mode", mode >= 2)
+                db.records()
+                    .put(Alarm("test", "Example", 123456L, Task.PHRASE, state = State.RINGING))
+                db.records().put(checkNotNull(db.records().get("test")).copy(state = State.DONE))
+            } finally {
+                db.close()
+            }
+            val reopened = Store.open(device, name)
+            try {
+                assertEquals(State.DONE, reopened.records().get("test")?.state)
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            device.deleteDatabase(name)
+        }
+    }
+
     @Test fun schema1() = upgrade(1)
 
     @Test fun schema2() = upgrade(2)

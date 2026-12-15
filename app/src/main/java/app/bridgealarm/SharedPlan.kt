@@ -83,6 +83,20 @@ data class SharedPlan(
                 val me = checkNotNull(view)
                 val id = digest("shared\u0000${me.uid}\u0000${g.id}\u0000${e.id}")
                 val row = old[id]
+                // Recovery is per person and occurrence, never a group-wide stop. A stale
+                // phone can have lost its last local write or have no row after a device move.
+                // A live challenge and all private calendar alarms stay under local control.
+                if (
+                    !check && row?.state != State.RINGING && g.receipt(me.me, e)?.state == "stopped"
+                ) {
+                    if (row != null) {
+                        wanted.add(id)
+                        slots.add(PhoneSlot(g.id, e, id))
+                        val done = row.copy(state = State.DONE, slot = e.revision)
+                        if (done != row) changes.add(done)
+                    }
+                    return
+                }
                 val feed = g.feeds.firstOrNull { it.id == e.feed }
                 if (feed != null) {
                     val source = local.keys.firstOrNull { sharedSource(g.id, it) == feed.source }

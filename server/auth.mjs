@@ -99,7 +99,7 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
     requireThat(!active || confirm === true, 'replacement', 409)
     const token = random()
     // A handle has one active phone. A fresh sign-in invalidates the previous session and its readiness.
-    store.run('DELETE FROM receipts WHERE name=?', name)
+    store.run("DELETE FROM receipts WHERE name=? AND state <> 'stopped'", name)
     store.run('INSERT OR REPLACE INTO sessions VALUES(?,?,?,?)', digest(token), name, now + 90 * day, now)
     return { token, user: user(token, now) }
   }

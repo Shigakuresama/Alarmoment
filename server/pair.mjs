@@ -241,8 +241,14 @@ export function pairs(store) {
       if (!event || event.revision !== item.revision) continue
       if (item.state === 'armed' && (item.at <= now ||
           ![event.at, event.at - event.lead * minute].includes(item.at))) continue
-      store.run(`INSERT OR REPLACE INTO receipts(name,gid,event,revision,at,state,seen)
-        VALUES(?,?,?,?,?,?,?)`, actor, item.group, item.event, item.revision, item.at, item.state, now)
+      // A stop belongs only to this participant and occurrence. Out-of-order replies
+      // and older snapshots must not turn it back into a pending or snoozed alarm.
+      store.run(`INSERT INTO receipts(name,gid,event,revision,at,state,seen)
+        VALUES(?,?,?,?,?,?,?) ON CONFLICT(name,gid,event) DO UPDATE SET
+        revision=excluded.revision, at=excluded.at, state=excluded.state, seen=excluded.seen
+        WHERE receipts.state <> 'stopped' OR
+          (excluded.state='stopped' AND excluded.revision>receipts.revision)`,
+        actor, item.group, item.event, item.revision, item.at, item.state, now)
     }
   }
 

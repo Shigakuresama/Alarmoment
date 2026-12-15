@@ -97,6 +97,14 @@ import Foundation
     check(
       GroupPlan.make(edit, saved: [snoozed], now: now).place == [snoozed],
       "preserve snooze on remote edit")
+    let completed = view(pair(true, [status(guest, action: "stopped")]))
+    check(GroupPlan.make(completed, saved: [], now: now).place.isEmpty, "no replay after restoring")
+    let recovery = GroupPlan.make(completed, saved: [snoozed], now: now)
+    check(recovery.cancel == [snoozed] && recovery.place.isEmpty, "remove obsolete snooze")
+    let theirs = view(pair(true, [status(owner, action: "stopped")]))
+    check(GroupPlan.make(theirs, saved: [], now: now).place.count == 1, "independent stop")
+    let ongoing = GroupPlan.make(completed, saved: [row], now: now, ringing: [row.activeID])
+    check(ongoing.cancel.isEmpty, "never remotely silence a ringing device")
     var stopped = row
     stopped.enabled = false
     stopped.finished = now

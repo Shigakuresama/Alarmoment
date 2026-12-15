@@ -87,6 +87,14 @@ struct GroupPlan {
       }
       func include(_ item: SharedInstant, friend: Bool) {
         let old = previous.first { $0.source == group.id && $0.key == item.id }
+        // A restored app may have lost a prior local stop. Recover only this account's
+        // occurrence, never affecting a live challenge, a partner, or a personal clock.
+        if !friend, group.status(snap.name, item)?.state == "stopped",
+          old?.pending == nil, old?.finished == nil, old?.skipped == nil,
+          old.map({ !ringing.contains($0.activeID) }) ?? true
+        {
+          return
+        }
         let locked =
           old.map {
             ringing.contains($0.activeID) || $0.snoozeID != nil || $0.pending != nil

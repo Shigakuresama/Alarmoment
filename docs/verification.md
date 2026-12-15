@@ -52,7 +52,7 @@ Use the last command as the template for the following cases. Replace the method
 
 | Order | Device and case | Check |
 | --- | --- | --- |
-| 1 | A · `AllMigrationsTest` | Room opens every prior schema and preserves a long saved answer. |
+| 1 | A · `AllMigrationsTest` | Room opens all six prior schemas and preserves a long saved answer. A seventh case checks storage durability and reads back a completed alarm. |
 | 2 | A · `BridgeFlowsTest#calendar`, `restoreDefaultsAndCancel`, `phrases` | Studio becomes Projects with a mint leaf. Three built-in matches become two Focus entries after confirmation. Cancel keeps IDs. A blank fixed phrase disables Save. |
 | 3 | A and B · `GroupFlowsTest#account` | Each creates a different account. A uses alex and B uses sam. |
 | 4 | A · `invite`, B · `join` | The invitation appears in notifications and in Groups. B has no shared alarms before consent. |
@@ -63,6 +63,8 @@ Use the last command as the template for the following cases. Replace the method
 | 9 | A · `rights`, B · `checkReadOnly` | The creator revokes Add. The other member loses the Add control. |
 | 10 | A · `leaveWhileOffline`, `stayGoneAfterRestart` | Remove only A’s test forward before the cases. Local group alarms stay gone after a restart. Personal alarms remain. |
 | 11 | A then B · `removalSynced` | Restore A’s forward with `adb -s "$A" reverse --no-rebind tcp:8787 tcp:8787` first. Both phones withdraw group alarms. |
+
+After the one-minute test, complete the snoozed alarm and check the stopped status on both phones. Restart the dedicated phones, including once offline. Neither completed alarm should ring again. A later repeat must stay scheduled. The service and both clients also test recovery from a stale snapshot.
 
 Run `BubbleTest#previewAndPause` and `BubbleTest#dueOnlyWhenInUse` separately. The latter places a synthetic reminder due while inactive, confirms it was skipped, then checks a foreground appearance and immediate pause. To inspect accessibility, use a signed-in test phone at 200% text size, Spanish locale and dark mode before running `DisplayTest#spanishDarkAndLargeType`.
 
