@@ -37,6 +37,21 @@ class AlarmDeliveryTest {
             "state:started" in it && "USAGE_ALARM" in it
         }
 
+    private fun awaitBackup() {
+        var alerts = 0
+        var streams = 0
+        var consecutive = 0
+        fun readings() =
+            "Backup notifications=$alerts, alarm streams=$streams, channel enabled=${BackupAlert.enabled(app)}"
+        waitFor(6000, details = ::readings) {
+            alerts = backup().size
+            streams = players()
+            check(alerts <= 1 && streams <= 1) { readings() }
+            consecutive = if (alerts == 1 && streams == 1) consecutive + 1 else 0
+            consecutive >= 2
+        }
+    }
+
     private fun configure(value: Int) {
         app.packageManager.setComponentEnabledSetting(service, value, PackageManager.DONT_KILL_APP)
     }
@@ -101,7 +116,7 @@ class AlarmDeliveryTest {
                 assertTrue(backup().isEmpty())
                 assertEquals(0, players())
             } else {
-                waitFor(6000) { backup().size == 1 && players() == 1 }
+                awaitBackup()
                 assertTrue(BackupAlert.enabled(app))
                 val posted = backup().single()
                 assertEquals(BackupAlert.CHANNEL, posted.notification.channelId)
