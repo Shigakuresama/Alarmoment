@@ -1,0 +1,43 @@
+name: iPhone and sharing service
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  service:
+    name: Isolated accounts and schedule checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test the local service
+        run: |
+          docker build --pull --network=none --progress=plain -t bridge-beta:ci server
+          docker run --rm --network none --read-only -v "$PWD/scripts:/repo/scripts:ro" -v "$PWD/server:/repo/server:ro" -w /repo bridge-beta:ci node scripts/check-local.mjs
+          shellcheck scripts/start-local.sh scripts/*preview.sh scripts/package-beta.sh scripts/seed-emulator.sh ios/check.sh ios/Tests/fixture.sh
+
+  iphone:
+    name: Check Swift rules, simulator and unsigned iPhone builds
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify iPhone without a signing account
+        run: |
+          xcodebuild -version
+          ./ios/check.sh

@@ -77,6 +77,13 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const host = process.env.BIND || '127.0.0.1'
   const file = resolve(process.env.BRIDGE_DB || 'data/bridge.sqlite')
   const service = httpService({ file, clientId: process.env.GOOGLE_CLIENT_ID })
+  service.once('error', error => {
+    console.error(error.code === 'EADDRINUSE'
+      ? 'This port is already in use. If Bridge is running, use its open window.'
+      : 'The sharing server could not open its listening port.')
+    process.exitCode = 1
+    service.close()
+  })
   service.listen(port, host, () => console.log(`Bridge Alarm listening on ${host}:${port}`))
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => service.close())
 }

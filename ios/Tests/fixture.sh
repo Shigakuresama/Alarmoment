@@ -3,7 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 SIM=${1:?Pass the UUID of a disposable BridgeAlarmBeta simulator}
 action=${2:-create}
-[[ "$SIM" =~ ^[a-fA-F0-9-]{36}$ ]] && xcrun simctl list devices | grep -F "($SIM) (Booted)" | grep -q 'BridgeAlarmBeta' || { echo "Use a disposable booted BridgeAlarmBeta simulator"; exit 1; }
+if [[ ! "$SIM" =~ ^[a-fA-F0-9-]{36}$ ]] ||
+  ! xcrun simctl list devices | grep -F "($SIM) (Booted)" | grep 'BridgeAlarmBeta' >/dev/null; then
+  echo "Use a disposable booted BridgeAlarmBeta simulator"
+  exit 1
+fi
 [[ "$action" = create || "$action" = move || "$action" = cancel ]] || exit 1
 dir=$(mktemp -d)
 app="$dir/BridgeFixture.app"
@@ -31,7 +35,7 @@ xcrun simctl privacy "$SIM" grant calendar "$id"
 container="$(xcrun simctl get_app_container "$SIM" "$id" data)"
 marker="$(uuidgen)"
 SIMCTL_CHILD_FIXTURE_MARKER="$marker" SIMCTL_CHILD_FIXTURE_ACTION="$action" xcrun simctl launch --terminate-running-process "$SIM" "$id"
-for n in {1..40}; do
+for _ in {1..40}; do
   if [[ -f "$container/Documents/$marker.txt" ]]; then
     cat "$container/Documents/$marker.txt"
     echo

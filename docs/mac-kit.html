@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Start here · Bridge Alarm</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#0a343a;--sea:#06685f;--muted:#496367;--mint:#d2f2e3;--bg:#f5f6ef;--border:#d4e0d9}
+body{background:var(--bg);color:var(--ink);margin:0;font:17px/1.53 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1110px;margin:auto;padding:30px 40px 72px}
+header,header span,.jump,.hero,.tag{display:flex;align-items:center}header{justify-content:space-between;gap:16px;margin-bottom:24px}header span{font-size:21px;letter-spacing:-.75px;font-weight:730;gap:9px}
+svg{flex:none}.tag{border-radius:999px;background:#e6ece4;color:var(--sea);font-size:13px;letter-spacing:.04em;font-weight:650;padding:7px 13px}
+.hero{position:relative;overflow:hidden;isolation:isolate;background:#0b363b;color:white;border-radius:30px;min-height:285px;padding:40px 44px}
+.hero img{position:absolute;width:68%;height:auto;bottom:0;right:0;z-index:-2}
+.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(94deg,#0b363b 33%,rgba(11,54,59,.92) 40%,transparent 65%),linear-gradient(180deg,#0b363b 8%,transparent 42%)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(40px,5vw,63px);letter-spacing:-.055em;line-height:1.02;margin:10px 0 16px}h2{font-size:29px;letter-spacing:-1.15px;line-height:1.16;margin:36px 0 16px}
+h3{font-size:21px;letter-spacing:-.6px;line-height:1.24;margin:10px 0}
+.eyebrow{font-size:12px;letter-spacing:.14em;font-weight:700;text-transform:uppercase;color:#b9f4dd}.hero p{max-width:368px;color:#dcf5ea}
+.grid{display:grid;gap:15px;grid-template-columns:repeat(3,1fr)}
+article,details{background:white;border:1px solid #e2e8e0;border-radius:21px;padding:24px}
+article p,details p,li,footer{color:var(--muted)}article p,details p,li{font-size:16px}p+p,li+li{margin-top:10px}b,strong{color:var(--ink);font-weight:650}
+.n{height:32px;width:32px;border-radius:12px;display:grid;place-items:center;background:var(--mint);color:var(--sea);font-weight:bold}
+.jump{gap:12px;flex-wrap:wrap;background:#e4f3e9;border-radius:18px;padding:20px 24px;margin-top:14px;font-size:16px} .jump p{flex:1 1 285px}
+kbd{display:inline-block;text-align:center;min-width:25px;font:bold 15px/1.45 ui-monospace,Menlo,monospace;padding:0 5px;color:var(--ink);background:white;border:1px solid #acc7be;border-bottom-width:2px;border-radius:6px} .grid kbd,details kbd{background:#f3f7f4}
+strong{overflow-wrap:anywhere}code{overflow-wrap:anywhere;font-size:.88em}
+summary{cursor:pointer;font-weight:650;letter-spacing:-.28px;line-height:1.35}details{padding:19px 22px;margin:10px 0;border-radius:16px}summary::marker{color:var(--sea)}
+details p,details ul,details ol{max-width:815px;margin:14px 0 0}ol,ul{padding-left:23px}
+summary:focus-visible{outline:3px solid #c67840;outline-offset:5px}footer{margin-top:26px;font-size:14px;max-width:850px}
+@media(max-width:880px){.grid{grid-template-columns:1fr}article{padding:22px 22px 22px 70px;position:relative}.n{position:absolute;top:23px;left:21px}h3{margin-top:0}.hero{min-height:330px;padding:32px}.hero img{width:80%}.hero p{max-width:320px}.hero:after{background:linear-gradient(90deg,#0b363b 23%,rgba(11,54,59,.86) 44%,transparent 78%),linear-gradient(#0b363b 24%,transparent 62%)}}
+@media(max-width:610px){main{padding:20px 16px 40px}header{margin:0 3px 18px}header span{font-size:19px}.hero{display:block;min-height:0;padding:27px 23px 38%;border-radius:22px}.hero img{width:100%}.hero:after{background:linear-gradient(#0b363b 57%,transparent 76%)}.hero p{font-size:16px}h2{font-size:25px;margin-top:28px}.tag{font-size:12px;padding:5px 10px}article{padding:20px 17px 20px 60px}.n{left:16px;top:19px}.jump{padding:18px}}
+@media print{main{padding:0}.hero{background:white;color:var(--ink);min-height:0;padding:8px}.hero p,.eyebrow{color:var(--ink)}.hero img,.hero:after{display:none}article,details,.jump{break-inside:avoid}details> :not(summary){display:block!important}}
+</style>
+<main>
+<header><span><svg width="31" height="31" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect rx="10" width="32" height="32" fill="#0b4746"/><circle cx="16" cy="17" r="8" stroke="#d2f8e2" stroke-width="2"/><path d="M6 10l4-4m12 0 4 4M16 12v5l4 2M9 26l2-2m10 0 2 2" stroke="#ffdf97" stroke-width="2" stroke-linecap="round"/></svg>Bridge Alarm</span><div class="tag">Local beta 9</div></header>
+<section class="hero">
+<img src="../app/src/main/res/drawable-nodpi/horizon.png" alt="">
+<div><div class="eyebrow">Start here · Mac</div>
+<h1>One alarm.<br>Two phones.</h1>
+<p>Use two virtual phones on this Mac. Join once, then set an alarm for both. Each person can snooze or stop their own.</p></div>
+</section>
+<h2>Open your first group</h2>
+<section class="grid">
+<article><span class="n">1</span><h3>Start Bridge</h3><p>In Finder, open the unzipped <b>Bridge Alarm Local</b> folder. Double-click <strong>Start Bridge.command</strong>. Leave its Terminal window open.</p><p>Everything for sharing runs on this Mac. Google sign-in is off.</p></article>
+<article><span class="n">2</span><h3>Choose two phones</h3><p>Type <kbd>1</kbd> for Android and iPhone, or <kbd>2</kbd> for two Androids. Press Return and allow a few minutes for the first launch.</p><p>On each phone, allow alarms and notifications. Calendar access is optional.</p></article>
+<article><span class="n">3</span><h3>Invite and join</h3><p>Open <b>Groups</b> on both. Create two test accounts with different names and separate passwords of at least 12 characters.</p><p>Choose <b>New group</b> on one, invite the other by username and review the permissions. Confirm and join on the other phone.</p></article>
+</section>
+<section class="jump"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#006960" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="20" r="12"/><path d="M18 13v7l6 3M4 10l6-6m16 0 6 6M8 33l3-3m14 0 3 3"/></svg><p><b>Try the one-minute test in your group.</b> Keep Groups open, confirm the test and look for <b>Scheduled on both</b>. The alarm may make a real sound. Try snoozing just one phone.</p></section>
+<h2>What to try next</h2>
+<details><summary>Explore personal alarms without an account</summary>
+<p>For just one virtual phone, choose <kbd>3</kbd> for Android or <kbd>4</kbd> for iPhone. You can also open the matching <strong>Open Android.command</strong> or <strong>Open iPhone.command</strong> in Finder without starting the server.</p>
+<ul><li>Tap <b>+</b> and name an alarm “Call Mom”. Try the smart phrase, then switch to a fixed answer like “Passport, wallet, keys”. Practice before saving.</li>
+<li>On a phone with a test calendar, choose a category, color and icon. Set <b>Prefix</b> to “Focus”. A timed event called “Focus: Walk” qualifies. “Focusing today” stays out. Review the additions and removals before confirming.</li>
+<li>In Settings, preview a bubble with your own words and direction. It only appears while you’re using Bridge. Pause it whenever you like.</li></ul></details>
+<details><summary>Control what the other person can change</summary>
+<p>As the creator, allow Add and turn Delete off. The other person can add an alarm after confirming but cannot delete it, even if they added it. Calendar access and editing have their own switches. Joining covers all future group alarms.</p>
+<p>A shared calendar sends matching times with a neutral label. A friend check is different. It asks a friend for help with your alarm. Only you ring. The friend must accept separately. Use the preset reply, a backup after two minutes or the immediate safety exit.</p></details>
+<details><summary>Check a missing alarm or invitation</summary>
+<ol><li>Keep the Mac awake and the starter running. Check that both users are in <b>Groups</b> and the server is <code>http://127.0.0.1:8787</code>. Use different usernames. Usernames start with a letter and contain 3–24 letters, numbers or underscores.</li>
+<li>On Android, follow <b>Finish setup</b> for notifications, exact alarms and full-screen alarms. On iPhone, if no prompt appears, use Bridge’s Settings to open iPhone Settings and enable <b>Alarms</b>.</li>
+<li>Check the times on both phones. An offline phone can keep its old alarm. New changes and invitations need a sync. Reopen Groups before relying on a change. The local beta has no cloud push service.</li></ol></details>
+<details><summary>Use a spare Android phone or check Mac requirements</summary>
+<p>For an approved spare phone with USB debugging already set up, connect it and use <kbd>U</kbd>. Check the model before answering the separate connection and installation prompts. The development app keeps its data separate from the regular Android app. If a different test build has a conflicting signature, keep it in place and use the virtual phone instead.</p>
+<p>The Mac kit uses Node 26, an Android SDK with the API 36 Google APIs image and JDK 17, or Xcode with a matching iOS 26+ simulator on Apple silicon. The included iPhone app runs in Simulator. Always review system prompts. The starter does not install missing tools.</p></details>
+<details><summary>Finish a session and keep personal alarms safe</summary>
+<p>Remove any test alarms you no longer want. Leave the group while both phones are connected and wait for both lists to refresh. Closing the server alone leaves scheduled alarms in place. Close the virtual phones, type <kbd>Q</kbd> in the starter window and press Return.</p>
+<p>Accounts persist on this Mac under <code>~/Library/Application Support/Bridge Alarm Beta</code>. To remove a test account, sign in again and use Delete account while the service is running. Use invented information throughout.</p></details>
+<footer>Bridge Alarm 0.5.0 · Development preview. Use a separate reliable alarm for anything important. The test phones are for trying the controls and confirming schedules. Check actual sound on a real device before depending on it.</footer>
+</main>
+</html>
