@@ -36,9 +36,11 @@ open class PhoneFlow {
     fun choose(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
 
     fun fill(label: String, value: String) {
-        ui.onNode(hasSetTextAction() and hasText(label))
-            .performScrollTo()
-            .performTextReplacement(value)
+        val field = hasSetTextAction() and hasText(label)
+        ui.waitUntil("Editable field $label", 5000) {
+            ui.onAllNodes(field).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNode(field).performScrollTo().performTextReplacement(value)
         if (filming) {
             viewFor(450)
             val instrumentation = InstrumentationRegistry.getInstrumentation()
