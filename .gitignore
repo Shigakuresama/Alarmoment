@@ -25,3 +25,12 @@ credentials*.json
 
 # Local support screenshots can contain calendar titles and other private data.
 .codex-attachments/
+
+# User sessions, calendar times and test databases stay on the server.
+*.sqlite*
+server/data/
+*.db
+*.db-wal
+*.db-shm
+xcuserdata/
+DerivedData/
