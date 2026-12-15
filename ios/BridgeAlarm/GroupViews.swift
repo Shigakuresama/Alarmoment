@@ -229,6 +229,18 @@ struct PilotLogin: View {
   @State private var password = ""
   @State private var address = GroupHTTP.initialAddress
   @State private var review = false
+
+  private var confirmationMessage: String {
+    let notice = create
+      ? t(
+        "Calendar access is a separate choice.",
+        "El acceso al calendario se elige por separado.")
+      : t(
+        "This replaces the previous phone for this account. An offline phone may still ring.",
+        "Se sustituirá el teléfono anterior. Sin conexión aún puede sonar.")
+    return "@\(name.clean) · \(address.clean)\n\(notice)"
+  }
+
   var body: some View {
     Tile {
       Label(t("Alarms for two", "Alarmas para dos"), systemImage: "person.2").font(.title2.bold())
@@ -286,15 +298,7 @@ struct PilotLogin: View {
         }
         Button(t("Cancel", "Cancelar"), role: .cancel) {}
       } message: {
-        Text(
-          "@" + name.clean + " · " + address.clean + "\n"
-            + (create
-              ? t(
-                "Calendar access is a separate choice.",
-                "El acceso al calendario se elige por separado.")
-              : t(
-                "This replaces the previous phone for this account. An offline phone may still ring.",
-                "Se sustituirá el teléfono anterior. Sin conexión aún puede sonar.")))
+        Text(confirmationMessage)
       }
   }
 }
