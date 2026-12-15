@@ -43,7 +43,7 @@ The Node suite uses disposable PostgreSQL test storage. It covers independent fu
 3. Restart the phone after scheduling, with enough time to finish booting. Test before the first unlock and after it. Ensure an already solved occurrence stays solved. Record human hearing separately from Android reporting an active audio stream.
 4. Test with the application process gone, without using Android’s Force stop. Force stop prevents normal alarm delivery. Do not depend on an emulator result for a specific manufacturer.
 
-The automated offline alarm cases disable the sound service on their disposable emulator to exercise playback recovery. They check a single backup alert, recovery, snooze, stop and blocked notifications. They cannot verify a physical speaker.
+The offline emulator tests count active alarm players through [Android's playback API](https://developer.android.com/reference/android/media/AudioManager#getActivePlaybackConfigurations()). A control starts two players and checks the count as it rises to two and returns to zero. The remaining cases disable the sound service to check a single backup alert, recovery, snooze, stop and blocked notifications. A person must still confirm the sound on a physical phone.
 
 ## Family controls
 

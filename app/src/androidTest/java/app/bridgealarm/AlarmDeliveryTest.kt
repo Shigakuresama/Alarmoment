@@ -5,6 +5,9 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
 import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
@@ -19,6 +22,7 @@ class AlarmDeliveryTest {
     private val engine = app.engine()
     private val service = ComponentName(app, SoundService::class.java)
     private val manager = app.getSystemService(NotificationManager::class.java)
+    private val audio = app.getSystemService(AudioManager::class.java)
     private val id = "lab-" + UUID.randomUUID()
 
     private fun row() = engine.data.value.alarms.find { it.id == id }
@@ -32,9 +36,10 @@ class AlarmDeliveryTest {
             .bufferedReader()
             .use { it.readText() }
 
+    // A pending AudioHandler message can repeat a live player in dumpsys audio.
     private fun players() =
-        shell("dumpsys audio").lineSequence().count {
-            "state:started" in it && "USAGE_ALARM" in it
+        audio.activePlaybackConfigurations.count {
+            it.audioAttributes.usage == AudioAttributes.USAGE_ALARM
         }
 
     private fun awaitBackup() {
@@ -66,6 +71,34 @@ class AlarmDeliveryTest {
         check(app.packageName == "app.bridgealarm.dev" && app.exact())
         check(shell("cmd connectivity airplane-mode").trim() == "enabled")
         check(players() == 0)
+    }
+
+    @Test
+    fun detectsOverlappingAlarmPlayers() {
+        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+        val tones = mutableListOf<MediaPlayer>()
+        try {
+            repeat(2) {
+                val tone =
+                    checkNotNull(
+                        MediaPlayer.create(
+                            app,
+                            R.raw.chime,
+                            attributes,
+                            AudioManager.AUDIO_SESSION_ID_GENERATE,
+                        ),
+                    )
+                tones += tone
+                tone.isLooping = true
+                tone.start()
+                waitFor { players() == tones.size }
+            }
+            tones.first().stop()
+            waitFor { players() == 1 }
+        } finally {
+            tones.forEach { it.release() }
+        }
+        waitFor { players() == 0 }
     }
 
     @Test fun independentAlertRecoversOnce() = failure(recover = true)
