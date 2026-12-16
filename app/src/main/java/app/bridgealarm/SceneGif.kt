@@ -5,8 +5,9 @@ import java.io.DataInputStream
 import java.io.InputStream
 
 /**
- * Keep the GIF palette, frame rectangles, timing and image data only. Android handles LZW decoding.
- * Discard comments, text blocks, application extensions and trailing bytes from a picker result.
+ * Keep the GIF palette, frame rectangles, timing and image data only. Check every frame before
+ * import. Discard comments, text blocks, application extensions and trailing bytes from a picker
+ * result.
  */
 internal class SceneGif(source: InputStream) {
     private val input = DataInputStream(source.buffered())
@@ -26,20 +27,22 @@ internal class SceneGif(source: InputStream) {
         if (keep) output.write(buffer, 0, length)
     }
 
-    private fun blocks(keep: Boolean) {
-        var count = 0
+    private fun blocks(frame: GifFrame? = null) {
         while (true) {
             val length = read()
-            if (keep) output.write(length)
+            if (frame != null) output.write(length)
             if (length == 0) break
-            transfer(length, keep)
-            count++
+            transfer(length, keep = frame != null)
+            frame?.feed(buffer, length)
         }
-        if (keep) require(count > 0)
+        frame?.finish()
     }
 
-    private fun palette(flags: Int) {
-        if (flags and 0x80 != 0) transfer(3 shl ((flags and 7) + 1))
+    private fun palette(flags: Int, fallback: Int = 0): Int {
+        if (flags and 0x80 == 0) return fallback
+        val colors = 1 shl ((flags and 7) + 1)
+        transfer(3 * colors)
+        return colors
     }
 
     private fun word(offset: Int) =
@@ -72,7 +75,7 @@ internal class SceneGif(source: InputStream) {
         val width = word(0)
         val height = word(2)
         require(width in 1..MAX_EDGE && height in 1..MAX_EDGE && width * height <= MAX_PIXELS)
-        palette(buffer[4].toInt())
+        val globalColors = palette(buffer[4].toInt())
         var frames = 0
         var pending: ByteArray? = null
         while (true) {
@@ -82,9 +85,9 @@ internal class SceneGif(source: InputStream) {
                         0xf9 -> pending = control()
                         0x01 -> {
                             pending = null
-                            blocks(false)
+                            blocks()
                         }
-                        else -> blocks(false)
+                        else -> blocks()
                     }
                 0x2c -> {
                     frames++
@@ -95,11 +98,12 @@ internal class SceneGif(source: InputStream) {
                     transfer(9)
                     require(word(4) in 1..(width - word(0)))
                     require(word(6) in 1..(height - word(2)))
-                    palette(buffer[8].toInt())
+                    val pixels = word(4) * word(6)
+                    val colors = palette(buffer[8].toInt(), globalColors)
                     val codeSize = read()
                     require(codeSize in 2..8)
                     output.write(codeSize)
-                    blocks(true)
+                    blocks(GifFrame(codeSize, colors, pixels))
                 }
                 0x3b -> {
                     require(frames >= 1 && output.size() < MAX_BYTES)

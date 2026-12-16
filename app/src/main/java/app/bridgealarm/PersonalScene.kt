@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,14 +56,34 @@ internal object PersonalScene {
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
 
-    private fun clip(bytes: ByteArray): AnimatedImageDrawable {
-        val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
+    private fun clip(data: ByteBuffer): AnimatedImageDrawable {
+        val source = ImageDecoder.createSource(data)
         val drawable = ImageDecoder.decodeDrawable(source) as AnimatedImageDrawable
         drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
         return drawable
     }
 
-    private data class Import(val bytes: ByteArray, val animated: Boolean)
+    // New clips carry a private, per-import ID in the same atomic write as the bytes.
+    // A previous opt-in cannot play a replacement, even if Android kills the picker
+    // between the file commit and the preferences write. JPEGs keep their old format.
+    private val clipHeader = "AMG1".toByteArray(Charsets.US_ASCII)
+    private const val ID_LENGTH = 36
+
+    private data class Import(val bytes: ByteArray, val clipId: String? = null)
+
+    private data class Media(val data: ByteBuffer, val clipId: String?)
+
+    private fun media(raw: ByteArray): Media {
+        val data = ByteBuffer.wrap(raw)
+        if (
+            raw.size < clipHeader.size + ID_LENGTH ||
+                !clipHeader.indices.all { raw[it] == clipHeader[it] }
+        )
+            return Media(data, null)
+        val id = String(raw, clipHeader.size, ID_LENGTH, Charsets.US_ASCII)
+        data.position(clipHeader.size + ID_LENGTH)
+        return Media(data.slice(), id)
+    }
 
     private fun encode(c: Context, uri: Uri): Import {
         val resolver = c.contentResolver
@@ -81,12 +102,12 @@ internal object PersonalScene {
             }
         return try {
             if (clean != null && animated) {
-                clip(clean)
-                Import(clean, true)
+                clip(ByteBuffer.wrap(clean))
+                Import(clean, UUID.randomUUID().toString())
             } else
                 ByteArrayOutputStream().use {
                     check(bitmap.compress(Bitmap.CompressFormat.JPEG, 91, it))
-                    Import(it.toByteArray(), false)
+                    Import(it.toByteArray())
                 }
         } finally {
             bitmap.recycle()
@@ -98,7 +119,7 @@ internal object PersonalScene {
         val version = changes.value
         return withContext(Dispatchers.IO) {
             try {
-                val (bytes, gif) = encode(c, uri)
+                val (bytes, clipId) = encode(c, uri)
                 ensureActive()
                 synchronized(this@PersonalScene) {
                     // Ignore a late picker result if its slot was removed or replaced.
@@ -106,6 +127,10 @@ internal object PersonalScene {
                     val file = target(c, owner)
                     val output = file.startWrite()
                     try {
+                        if (clipId != null) {
+                            output.write(clipHeader)
+                            output.write(clipId.toByteArray(Charsets.US_ASCII))
+                        }
                         output.write(bytes)
                         file.finishWrite(output)
                     } catch (failure: Throwable) {
@@ -113,7 +138,7 @@ internal object PersonalScene {
                         throw failure
                     }
                     if (owner.isEmpty()) legacy(c).delete()
-                    c.engine().options.setGifPlayback(owner, if (gif) false else null)
+                    c.engine().options.replaceGif(owner, clipId)
                     changes.value++
                     true
                 }
@@ -126,15 +151,24 @@ internal object PersonalScene {
     }
 
     @Synchronized
-    private fun bytes(c: Context, owner: String): ByteArray? =
-        if (c.unlocked()) existing(c, owner)?.readFully() else null
+    private fun stored(c: Context, owner: String): Media? {
+        if (!c.unlocked()) return null
+        val image = existing(c, owner)?.readFully()?.let(::media) ?: return null
+        val settings = c.engine().options
+        // Recover an interrupted write as a new still import, never as an opt-in.
+        if (image.clipId != settings.gifId(owner)) {
+            settings.replaceGif(owner, image.clipId)
+            changes.value++
+        }
+        return image
+    }
 
     suspend fun read(c: Context, owner: String = "", thumbnail: Boolean = false): ImageBitmap? =
         withContext(Dispatchers.IO) {
             runCatching {
-                val data = bytes(c, owner) ?: return@withContext null
+                val image = stored(c, owner) ?: return@withContext null
                 still(
-                        ImageDecoder.createSource(ByteBuffer.wrap(data)),
+                        ImageDecoder.createSource(image.data),
                         if (thumbnail) PREVIEW_EDGE else EDGE,
                     )
                     .asImageBitmap()
@@ -145,7 +179,10 @@ internal object PersonalScene {
     suspend fun animation(c: Context, owner: String): AnimatedImageDrawable? =
         withContext(Dispatchers.IO) {
             try {
-                bytes(c, owner)?.let(::clip)
+                val image = stored(c, owner) ?: return@withContext null
+                if (image.clipId != null && c.engine().options.approvedGif(owner) == image.clipId)
+                    clip(image.data)
+                else null
             } catch (_: Exception) {
                 null
             }
@@ -157,7 +194,7 @@ internal object PersonalScene {
     fun remove(c: Context, owner: String = "") {
         if (c.unlocked()) {
             target(c, owner).delete()
-            c.engine().options.setGifPlayback(owner, null)
+            c.engine().options.replaceGif(owner, null)
             if (owner.isEmpty()) legacy(c).delete()
         }
         changes.value++
