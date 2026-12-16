@@ -234,12 +234,18 @@ internal fun LazyListScope.challenges(a: MainActivity, practice: (Task) -> Unit)
 }
 
 @Composable
-internal fun Privacy(a: MainActivity, terms: Boolean = false) {
+internal fun Privacy(
+    a: MainActivity,
+    terms: Boolean = false,
+    link: @Composable (String, () -> Unit) -> Unit = { label, show ->
+        TextButton(show, Modifier.fillMaxWidth()) { Text(label) }
+    },
+) {
     var open by remember { mutableStateOf(false) }
     val title =
         if (terms) tr("Group terms", "Condiciones de los grupos")
         else tr("Privacy policy", "Política de privacidad")
-    TextButton({ open = true }, Modifier.fillMaxWidth()) { Text(title) }
+    link(title) { open = true }
     if (open) {
         val policy =
             remember(terms) {
@@ -252,8 +258,17 @@ internal fun Privacy(a: MainActivity, terms: Boolean = false) {
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(policy)
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // The same plain-text notice is bundled for offline use and rendered on the web.
+                    for ((i, section) in policy.trim().split("\n\n").withIndex()) {
+                        val parts = section.split('\n', limit = 2)
+                        if (parts.size == 2 && i != 0)
+                            Text(parts.first(), Modifier.semantics { heading() }, style = type.titleMedium)
+                        Text(parts.last())
+                    }
                     if (BuildConfig.SUPPORT_EMAIL.isNotBlank()) {
                         Text(tr("Contact", "Contacto"), style = type.titleMedium)
                         androidx.compose.foundation.text.selection.SelectionContainer {

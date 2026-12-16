@@ -156,7 +156,8 @@ internal fun LazyListScope.settingsPage(
             )
         }
     }
-    guideItem(a, page)
+    // The backup guide belongs to the enabled state, never to the date form.
+    if (page != Destination.BACKUP) guideItem(a, page)
     when (page) {
         Destination.TOOLS -> toolMenu(a, open)
         Destination.ASSISTANT -> item(key = "alarm-assistant") { AlarmAssistant(a, view, review) }
@@ -196,6 +197,14 @@ internal fun LazyListScope.settingsPage(
             item {
                 Panel {
                     Info(Icons.Outlined.Info, "Alarmoment", BuildConfig.VERSION_NAME)
+                    Info(Icons.Outlined.Person, tr("Developer", "Desarrollador"), "Sergio Correa Martinengo")
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Info(
+                            Icons.Outlined.Email,
+                            tr("Support and privacy", "Soporte y privacidad"),
+                            BuildConfig.SUPPORT_EMAIL.ifBlank { "alarmomentapp@gmail.com" },
+                        )
+                    }
                     Hint(
                         tr(
                             "Only “Scheduled” means Android accepted the alarm. Calendar changes can take time. Repeating events are checked 45 days ahead.",

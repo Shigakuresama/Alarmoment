@@ -124,7 +124,7 @@ internal fun Setup(
                     label = "Setup step",
                 ) { current ->
                     when (current) {
-                        SetupStep.WELCOME -> Welcome(next, { exit(null) })
+                        SetupStep.WELCOME -> Welcome(a, next) { exit(null) }
                         SetupStep.SOUND ->
                             SetupCheck(
                                 a,
@@ -160,7 +160,7 @@ internal fun Setup(
 }
 
 @Composable
-private fun Welcome(start: () -> Unit, skip: () -> Unit) {
+private fun Welcome(a: MainActivity, start: () -> Unit, skip: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val height = maxHeight
         val compact = LocalDensity.current.fontScale > 1.35f || height < 570.dp
@@ -218,7 +218,12 @@ private fun Welcome(start: () -> Unit, skip: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 GuideAction(tr("Set up alarms", "Configurar alarmas"), start)
-                GuideLink(tr("Skip for now", "Ahora no"), skip)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { GuideLink(tr("Skip for now", "Ahora no"), skip) }
+                    Box(Modifier.weight(1f)) {
+                        Privacy(a) { label, show -> GuideLink(label, show) }
+                    }
+                }
             }
         }
     }

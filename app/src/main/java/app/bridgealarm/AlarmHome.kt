@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
@@ -52,7 +53,7 @@ internal fun homeSchedule(rows: List<Alarm>): HomeSchedule {
 }
 
 @Composable
-internal fun BrandHeader(tools: () -> Unit, add: () -> Unit) {
+internal fun BrandHeader(a: MainActivity, tools: () -> Unit, add: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -62,18 +63,32 @@ internal fun BrandHeader(tools: () -> Unit, add: () -> Unit) {
             null,
             Modifier.size(40.dp).background(Ink, RoundedCornerShape(13.dp)).padding(3.dp),
         )
-        BasicText(
-            "Alarmoment",
-            Modifier.weight(1f).semantics { heading() },
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(15.sp, 29.sp, .5.sp),
-            style =
-                type.headlineLarge.copy(
-                    color = colors.onBackground,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-.045).em,
-                ),
-        )
+        Privacy(a) { label, show ->
+            Column(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClickLabel = label, onClick = show),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                BasicText(
+                    "Alarmoment",
+                    Modifier.fillMaxWidth().semantics { heading() },
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(15.sp, 27.sp, .5.sp),
+                    style =
+                        type.headlineLarge.copy(
+                            color = colors.onBackground,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-.045).em,
+                        ),
+                )
+                Text(
+                    label,
+                    style = type.labelMedium,
+                    color = colors.primary,
+                    textDecoration = TextDecoration.Underline,
+                )
+            }
+        }
         Surface(tools, shape = RoundedCornerShape(16.dp), color = colors.secondaryContainer) {
             Column(
                 Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)

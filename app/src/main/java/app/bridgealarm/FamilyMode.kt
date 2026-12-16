@@ -42,7 +42,7 @@ internal fun FamilyMode(a: MainActivity, mode: SharingMode, toAlarms: () -> Unit
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Heading(tr("Groups", "Grupos"))
-            if (!reviewed) FeatureGuide(a, Destination.GROUPS)
+            // Keep the age check neutral. GroupPage shows the guide after the person opts in.
             SunriseReveal(Modifier.fillMaxWidth().aspectRatio(3.65f).clip(Shell))
             Panel(Modifier.animateContentSize()) {
                 when {
@@ -236,8 +236,8 @@ internal fun FamilySetting(a: MainActivity) {
                             )
                         mode.connected ->
                             tr(
-                                "This signs you out, turns off backup access and removes group alarms from this phone. Personal alarms and your account stay intact. Other phones may still ring. Reopening Groups requires your screen lock and a new age check.",
-                                "Se cerrará tu sesión, se bloqueará el acceso a las copias y se quitarán las alarmas de grupo de este teléfono. Se conservan tus alarmas personales y tu cuenta. Otros teléfonos pueden sonar. Para volver a Grupos necesitarás el bloqueo del teléfono y una nueva comprobación de edad.",
+                                "This signs you out, turns off backups and removes upcoming group alarms here. Stop any alarm already ringing before lending the phone. Other phones may still ring. Your account and personal alarms stay. Reopening Groups requires your screen lock and a new age check.",
+                                "Se cerrará tu sesión, se bloquearán las copias y se quitarán las próximas alarmas de grupo. Si una ya suena, apágala antes de prestar el teléfono. Otros teléfonos pueden sonar. Conservas tu cuenta y tus alarmas personales. Para volver a Grupos, confirma el bloqueo y repite la comprobación de edad.",
                             )
                         else ->
                             tr(

@@ -76,8 +76,8 @@ internal fun BackupScreen(a: MainActivity, view: ViewData, open: (Destination) -
                         Icons.Outlined.Cloud,
                         tr("Optional online tools", "Herramientas en línea opcionales"),
                         tr(
-                            "Continue to enable backups and Groups. Only back up files you choose. Share only with adults you know.",
-                            "Continúa para habilitar las copias y los grupos. Solo se guardará lo que elijas. Comparte solo con adultos conocidos.",
+                            "Continuing enables Groups and backups and may restore a previous sign-in. Nothing is backed up until you choose a destination and confirm. Only share with adults you know. Turn off Groups in Settings before lending the phone to a child.",
+                            "Al continuar se habilitan Grupos y las copias. Se puede recuperar una sesión anterior. Solo se crea una copia si eliges un destino y confirmas. Comparte solo con adultos conocidos. Desactiva Grupos en Ajustes antes de prestar el teléfono a un menor.",
                         ),
                     )
                     Action(tr("Enable account tools", "Activar herramientas de cuenta")) {
@@ -94,7 +94,11 @@ internal fun BackupScreen(a: MainActivity, view: ViewData, open: (Destination) -
                 if (failed) Text(tr("Try again.", "Vuelve a intentarlo."), color = colors.error)
                 Privacy(a)
             }
-        SharingMode.ADULT -> key(session.view?.uid) { BackupControls(a, view, session, open) }
+        SharingMode.ADULT ->
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                FeatureGuide(a, Destination.BACKUP)
+                key(session.view?.uid) { BackupControls(a, view, session, open) }
+            }
     }
 }
 
@@ -214,8 +218,8 @@ private fun BackupControls(
             }
             Hint(
                 tr(
-                    "Saves labels, times, repeat days, challenges, phrases and bubble styles. Excludes calendars, groups, sign-in details, photos and audio files.",
-                    "Incluye nombres, horas, días, retos, frases y estilos de las burbujas. No incluye calendarios, grupos, datos de acceso, fotos ni audios.",
+                    "Includes personal alarm labels, times, repeat days, challenges and phrases, plus reminder text, schedules and styles, even when paused. Excludes calendars, groups, sign-in details, photos and audio files.",
+                    "Incluye nombres, horas, días, retos y frases de las alarmas personales y el texto, los horarios y estilos de los recordatorios, incluso los pausados. Excluye calendarios, grupos, datos de acceso, fotos y audios.",
                 ),
             )
             Hint(
