@@ -193,8 +193,14 @@ fun App(a: MainActivity) {
     var agenda by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(Destination.ALARMS) }
     var trail by rememberSaveable { mutableStateOf(emptyList<Destination>()) }
+    var backwards by remember { mutableStateOf(false) }
     fun navigate(target: Destination) {
         if (target == page) return
+        backwards =
+            if (target == target.tab) {
+                target == page.tab ||
+                    Destination.tabs.indexOf(target) < Destination.tabs.indexOf(page.tab)
+            } else target in trail
         trail =
             when {
                 target == target.tab -> emptyList()
@@ -204,6 +210,7 @@ fun App(a: MainActivity) {
         page = target
     }
     fun goBack() {
+        backwards = true
         page = trail.lastOrNull() ?: if (page.tab != page) page.tab else Destination.ALARMS
         trail = trail.dropLast(1)
     }
@@ -372,6 +379,7 @@ fun App(a: MainActivity) {
     retained.SaveableStateProvider("main") {
         AlarmScaffold(
             page,
+            backwards,
             snackbar,
             sharing.view?.pending() ?: 0,
             ::navigate,

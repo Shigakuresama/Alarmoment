@@ -102,7 +102,7 @@ internal fun LazyListScope.preferences(
 }
 
 @Composable
-private fun Setting(page: Destination, summary: String, open: (Destination) -> Unit) {
+internal fun Setting(page: Destination, summary: String, open: (Destination) -> Unit) {
     SettingsLink(page.icon, page.label, summary, page.art) { open(page) }
 }
 
@@ -122,10 +122,10 @@ internal fun SettingsLink(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (art == null) Icon(icon, null, tint = colors.primary)
-        else Illustration(art, Modifier.size(40.dp))
+        else Illustration(art, Modifier.size(43.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-            Hint(summary)
+            Text(summary, style = type.bodySmall, color = colors.onSurfaceVariant)
         }
         Icon(Icons.Outlined.ChevronRight, null, tint = colors.onSurfaceVariant)
     }
