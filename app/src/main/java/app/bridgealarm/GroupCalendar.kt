@@ -44,7 +44,7 @@ internal fun ConnectCalendarEditor(
             else CalendarGrant.create(g.id, s, data.alarms, replace.id, minutes)
         }
     val entries = grant?.preview(data, System.currentTimeMillis())
-    val name = data.choices.find { it.id == selected }?.name.orEmpty()
+    val name = selected?.let { data.calendarLabels[it]?.full }.orEmpty()
     val previewTitle =
         if (replace != null) tr("Review shared rule", "Revisar regla compartida")
         else tr("Share a calendar", "Compartir calendario")
@@ -134,7 +134,7 @@ internal fun ConnectCalendarEditor(
         else {
             for (choice in available) {
                 val title =
-                    data.choices.find { it.id == choice.id }?.name
+                    data.calendarLabels[choice.id]?.full
                         ?: tr("Unavailable calendar", "Calendario no disponible")
                 OptionChip(selected == choice.id, title) { selected = choice.id }
             }

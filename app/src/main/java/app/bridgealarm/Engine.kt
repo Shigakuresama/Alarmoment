@@ -64,6 +64,11 @@ data class ViewData(
     val categories: List<Category> = emptyList(),
     val links: Map<String, String> = emptyMap(),
 ) {
+    internal val calendarLabels by lazy { calendarLabelsFor(choices) }
+
+    internal fun labelFor(choice: CalendarChoice) =
+        calendarLabels[choice.id] ?: CalendarLabel(choice.name)
+
     fun category(source: String): Category? =
         links[source]?.let { key -> categories.firstOrNull { it.id == key } }
 

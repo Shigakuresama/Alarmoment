@@ -105,6 +105,7 @@ internal fun readRuleReport(
 fun ReviewCalendarRule(
     a: MainActivity,
     calendar: CalendarChoice,
+    localName: String,
     updated: Source,
     initial: RuleImpact?,
     close: () -> Unit,
@@ -149,7 +150,7 @@ fun ReviewCalendarRule(
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(calendar.name, style = type.titleMedium)
+                    Text(localName, style = type.titleMedium)
                     Hint(
                         updated.mode.label() +
                             if (updated.mode == Mode.PREFIX) " · " + updated.prefixLabel() else "",

@@ -311,6 +311,13 @@ done
 adb shell pm grant "$app" android.permission.READ_CALENDAR
 run_cases StudioCalendarsTest multipleCalendarsHideAndReopenWithoutLosingAlarms
 screens connected-calendars hide-calendar filtered-agenda combined-agenda single-event-edit single-event-saved
+# Rename only the two disposable calendars. Their accounts, source IDs and event times stay put.
+for label in River Forest; do
+    adapter="caller_is_syncadapter=true&account_name=$label%40example.invalid&account_type=LOCAL"
+    adb shell "content update --uri '$tables/calendars?$adapter' --where \"account_type='LOCAL' AND name='$label@example.invalid'\" --bind calendar_displayName:s:Plans"
+done
+run_cases CalendarNamesTest chooseOneOfTwoCalendarsWithTheSameName
+screens calendar-names names-in-agenda
 run_cases StudioBackupTest encryptedFileRequiresAdultChoiceAndRestoresPausedOnlyOnce
 screens backup-tools
 # The local membership fixture requires a fresh app and an offline APK.

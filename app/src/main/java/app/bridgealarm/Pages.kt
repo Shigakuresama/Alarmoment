@@ -172,9 +172,13 @@ internal fun LazyListScope.challenges(a: MainActivity, practice: (Task) -> Unit)
                             }
                         if (source.phraseStyle == PhraseStyle.SMART)
                             example?.let {
-                                (calendar.name + " · " + source.phraseStyle.label()) to it.phrase
+                                (snapshot.labelFor(calendar).full +
+                                    " · " +
+                                    source.phraseStyle.label()) to it.phrase
                             }
-                        else calendar.name to CalendarPhrases.text(source, calendar.name)
+                        else
+                            snapshot.labelFor(calendar).full to
+                                CalendarPhrases.text(source, calendar.name)
                     }
             }
         if (phrases.isNotEmpty())
@@ -261,11 +265,16 @@ internal fun Privacy(
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // The same plain-text notice is bundled for offline use and rendered on the web.
+                    // The same plain-text notice is bundled for offline use and rendered on the
+                    // web.
                     for ((i, section) in policy.trim().split("\n\n").withIndex()) {
                         val parts = section.split('\n', limit = 2)
                         if (parts.size == 2 && i != 0)
-                            Text(parts.first(), Modifier.semantics { heading() }, style = type.titleMedium)
+                            Text(
+                                parts.first(),
+                                Modifier.semantics { heading() },
+                                style = type.titleMedium,
+                            )
                         Text(parts.last())
                     }
                     if (BuildConfig.SUPPORT_EMAIL.isNotBlank()) {

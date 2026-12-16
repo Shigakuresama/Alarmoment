@@ -29,6 +29,12 @@ Wait for the first successful local read before deciding whether to show Welcome
 | Groups | Use a neutral age screen. Keep sharing offline for anyone under 18 or skipping. After an adult accepts the safety notice, check the hosted service before showing account entry. Manage invitations, shared times and friend check-ins. | Reveal a count on the Groups tab and rail. Review an uncertain save against the service before sending it again. Offer blocking, reporting and account deletion |
 | Settings | Reopen setup, change sound, snooze, language and privacy controls | Tools on Alarms opens a menu in this section. Back returns to the menu that opened the feature. The four main destinations remain in place. |
 
+### Calendars with the same name
+
+Connect each calendar separately and check its account before confirming the times. In **Create a category**, [calendars with identical names](screenshots/calendar-names.png) show their accounts under the name. If the same account contains more than one calendar with that name, each has a number. Reordering the provider rows leaves their numbers unchanged. The app still saves the category against each calendar’s original identifier.
+
+The [Agenda](screenshots/names-in-agenda.png), event list and local group confirmation also distinguish duplicate names. People in a group receive the times they agreed to share. The local account label stays on the device. **Manage calendars** hides an entry from Calendars and Agenda. Its alarms remain on Alarms.
+
 ### Tools and quick guides
 
 The app follows the device language on first launch, using Spanish for Spanish devices and English otherwise. The Tools switch can override this choice. Keep each guide short and skippable. Completing or skipping it persists on the device. Tutorials can open each guide again.

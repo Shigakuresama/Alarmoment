@@ -99,7 +99,7 @@ internal fun CalendarVisibility(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(calendar.name, style = type.titleSmall)
+                                        Text(view.labelFor(calendar).title, style = type.titleSmall)
                                         Hint(
                                             if (!shown) tr("Hidden", "Oculto")
                                             else if (calendar.id in connected)
