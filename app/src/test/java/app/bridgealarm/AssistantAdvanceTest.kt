@@ -81,6 +81,36 @@ class AssistantAdvanceTest {
     }
 
     @Test
+    fun completeHalfHourAdvancesWithAnArticleKeepBothChoices() {
+        for (text in
+            listOf(
+                "Every day at seven with a half hour early",
+                "Cada día a las siete con una media hora de anticipación",
+                "Every day at 7 with a half hour in advance",
+                "Cada día a las 7 con una media hora antes",
+            )) {
+            assertNull(text, parse(text))
+            val choices = checkNotNull(AlarmInterpreter.choices(text)) { text }
+            val morning = checkNotNull(parse(choices.first))
+            assertEquals("07:00", morning.clock)
+            assertEquals(1800, morning.leadSeconds)
+            assertEquals(127, morning.days)
+            val evening = checkNotNull(parse(choices.second))
+            assertEquals("19:00", evening.clock)
+            assertEquals(1800, evening.leadSeconds)
+        }
+        assertEquals(1810, parse("At seven am with a half hour and ten seconds early")?.leadSeconds)
+        val draft = checkNotNull(parse("Mañana a las 8 am"))
+        assertEquals(
+            draft.copy(leadSeconds = 1800),
+            parse("con una media hora de anticipación", draft),
+        )
+        assertEquals("07:30", parse("una media hora antes", draft)?.clock)
+        assertEquals("19:35", parse("in a half hour")?.clock)
+        assertEquals("19:35", parse("en una media hora")?.clock)
+    }
+
+    @Test
     fun advancesConsumeWholeAmountsAndNeverGuessFromTheLastWord() {
         for ((phrase, seconds) in
             mapOf(

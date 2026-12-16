@@ -40,7 +40,8 @@ class SmartDraftTest : ToolFlow() {
             skipGuide()
             fill(
                 "Describe an alarm",
-                "Mañana a las siete y media con 1 hora 5 minutos y 30 segundos de anticipación para trabajar",
+                // Pasted input can encode ñ and ó as two code units each.
+                "Man\u0303ana a las siete y media con 1 hora 5 minutos y 30 segundos de anticipacio\u0301n para trabajar",
             )
             ui.onNodeWithContentDescription("Send request").performClick()
             ready("Morning or evening?")

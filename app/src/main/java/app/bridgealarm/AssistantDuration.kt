@@ -59,7 +59,7 @@ internal object AssistantDuration {
 
     const val minuteUnit = """(?:min(?:ute|uto)?s?|m)"""
     const val hourUnit = """(?:hours?|horas?|hrs?|h)"""
-    const val halfHour = "(?:half an hour|half hour|media hora)"
+    const val halfHour = "(?:half an hour|(?:a )?half hour|(?:una )?media hora)"
     const val quarterHour = "(?:a quarter of an hour|a quarter hour|un cuarto de hora)"
 
     // A parser must not quietly keep the smallest part of a larger spoken amount.
