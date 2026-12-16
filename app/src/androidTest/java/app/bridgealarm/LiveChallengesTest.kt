@@ -1,6 +1,7 @@
 package app.bridgealarm
 
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import org.junit.Assert.*
@@ -27,7 +28,7 @@ class LiveChallengesTest : AlarmPhone() {
                 engine.options.setFaceOverride(scene.id, AlarmFace.PHOTO)
             }
             check(dao.alarms().none { it.active || it.state == State.RINGING })
-            engine.options.save(saved.copy(quiet = false))
+            engine.options.save(saved.copy(quiet = task == Task.PHOTO, quietSeconds = 15))
             sleepBeforeScheduling()
             val at = System.currentTimeMillis() + 7000L
             dao.put(
@@ -78,13 +79,17 @@ class LiveChallengesTest : AlarmPhone() {
         }
     }
 
+    private fun button(label: String): AccessibilityNodeInfo? {
+        var node = liveNode {
+            it.text?.toString() == label || it.contentDescription?.toString() == label
+        }
+        while (node != null && !node.isClickable) node = node.parent
+        return node?.takeIf { it.isEnabled && it.isVisibleToUser }
+    }
+
     private fun press(label: String) {
         waitFor(18000, { "Missing action $label" }) {
-            var node = liveNode {
-                it.text?.toString() == label || it.contentDescription?.toString() == label
-            }
-            while (node != null && !node.isClickable) node = node.parent
-            node != null && node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            button(label)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         }
     }
 
@@ -152,7 +157,36 @@ class LiveChallengesTest : AlarmPhone() {
     fun livePhoto() =
         ring(Task.PHOTO) {
             openCamera()
-            press("Take photo")
+            val shutter = "Take photo"
+            val waiting = "Sound paused · up to 15 s"
+            val active = "Alarm active"
+            // A fixed-size label can keep the same accessibility node across both states.
+            fun status(): String? {
+                val node = liveNode {
+                    it.text?.toString() == waiting || it.text?.toString() == active
+                }
+                return if (node?.refresh() == true) node.text?.toString() else null
+            }
+            fun readings() =
+                "quiet=${engine.audio.quiet.value}, players=${players()}, status=${status()}, shutter=${button(shutter) != null}"
+            waitFor(14000, ::readings) {
+                engine.audio.quiet.value &&
+                    players() == 0 &&
+                    status() == waiting &&
+                    button(shutter) != null
+            }
+            val paused = Rect().also(checkNotNull(button(shutter))::getBoundsInScreen)
+            captureScreen("shutter-paused")
+            waitFor(20000, ::readings) {
+                !engine.audio.quiet.value &&
+                    players() == 1 &&
+                    status() == active &&
+                    button(shutter) != null
+            }
+            captureScreen("shutter-resumed")
+            val resumed = Rect().also(checkNotNull(button(shutter))::getBoundsInScreen)
+            assertEquals("Keep the shutter under the user's finger", paused, resumed)
+            press(shutter)
         }
 
     @Test fun liveQr() = ring(Task.QR, ::openCamera)

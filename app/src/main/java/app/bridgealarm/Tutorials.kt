@@ -109,8 +109,8 @@ private fun Destination.steps(): List<String> =
                     "Escucha un tono, comprueba el volumen de alarma y elige si quieres vibración.",
                 ),
                 tr(
-                    "Choose how long to snooze and whether typing should quiet the alarm.",
-                    "Decide cuánto tiempo posponerla y si debe bajar el sonido al escribir.",
+                    "Set the snooze length and choose whether to pause sound while solving a challenge.",
+                    "Elige cuánto tiempo posponer la alarma y si quieres pausar el sonido al resolver un reto.",
                 ),
             )
         Destination.FACE ->

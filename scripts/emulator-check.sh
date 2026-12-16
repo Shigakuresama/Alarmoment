@@ -127,6 +127,7 @@ if [[ "$camera" == imagefile:* ]]; then
     adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
     run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory
     screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory
+    screens shutter-paused shutter-resumed
   fi
   exit 0
 fi
@@ -257,7 +258,7 @@ adb shell cmd uimode night no
 run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds dailyPreviewMovesOnWhenItsSecondPassesWithoutScheduling
 screens advance-picker advance-editor advance-home
 run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
-screens gradual-volume alarm-muted
+screens gradual-volume alarm-muted challenge-pause
 run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation
 screens personal-category home-compact home-categories home-filter home-filtered home-events
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
@@ -273,7 +274,9 @@ run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved
 screens dawn-scene scene-choices photo-scene
 run_cases AnimatedSceneTest bothLandscapesMovePauseAndRespectAStoredOptOut androidRemoveAnimationsPausesAnOpenScene
 screens aurora coast motion
-run_cases ScenePauseTest shortWindowsAlwaysOfferPause switchingToMathKeepsAnExplicitPause completingTheCodeKeepsAnExplicitPause
+run_cases ScenePauseTest shortWindowsAlwaysOfferPause switchingToMathKeepsAnExplicitPause completingTheCodeKeepsAnExplicitPause \
+  resumingSoundKeepsTheAnswerFieldInPlace resumingSoundKeepsTheMemoryCardsInPlace \
+  aWrappedSoundStatusPreservesTheAnswerFieldAtDoubleTextSize
 run_cases GifSceneTest nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata newClipsStartStillAndPlaybackFollowsTheCategory thumbnailRecoveryKeepsAnImportButRemovalCancelsIt
 screens gif-settings gif-live
 run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterCorrectingOneCharacter \
