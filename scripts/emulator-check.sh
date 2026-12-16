@@ -11,7 +11,11 @@ case "${1:-}" in
   --qr-only|--challenges) camera="imagefile:$PWD/scripts/testdata/qr-camera.png" ;;
   *) echo 'Usage: emulator-check.sh [--qr-only|--challenges]'; exit 2 ;;
 esac
-port=${ALARMOMENT_TEST_PORT_ANDROID:-5580}
+# ADB can briefly keep the first serial marked offline after the emulator exits.
+# Start the separate camera fixture on its own port and retain the busy-port guard.
+default_port=5580
+if [[ "$camera" == imagefile:* ]]; then default_port=5584; fi
+port=${ALARMOMENT_TEST_PORT_ANDROID:-$default_port}
 [[ "$port" =~ ^55[5-8][02468]$ ]] || exit 2
 export ANDROID_SERIAL=emulator-$port
 abi=arm64-v8a
