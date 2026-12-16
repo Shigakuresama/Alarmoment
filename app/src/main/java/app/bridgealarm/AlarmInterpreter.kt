@@ -30,7 +30,10 @@ internal object AlarmInterpreter {
     private val beforeEvent = AssistantDuration.event
     private val namedTime = Regex("""\b(noon|midnight|mediodia|medianoche)\b""")
     private val clockToken =
-        Regex("""(?<![\d:])(\d{1,2})(?::(\d\d))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)?(?![\d:])""")
+        Regex(
+            """(?<![\d:])(\d{1,2})(?::(\d\d))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)?(?![\d:])""",
+            RegexOption.IGNORE_CASE,
+        )
     private val weekdays =
         listOf(
                 "mondays?|lunes",
@@ -106,10 +109,15 @@ internal object AlarmInterpreter {
         )
             return null
         val date = writtenDate.find(text)
+        // Quoted labels and advances are masked in place. Match the clock in that original
+        // coordinate space. Removing a combining accent can shorten the text before the hour.
         val candidate =
             clockToken
-                .findAll(text)
-                .filterNot { date != null && it.range.first in date.range }
+                .findAll(request.text)
+                .filterNot { token ->
+                    date != null &&
+                        normalize(request.text.take(token.range.first)).length in date.range
+                }
                 .singleOrNull() ?: return null
         val h = candidate.groupValues[1]
         if (
@@ -119,11 +127,8 @@ internal object AlarmInterpreter {
                 h.toInt() !in 1..12
         )
             return null
-        val stamp = candidate.value.trim()
-        val pos = candidate.range.first
-        if (!wording.text.startsWith(stamp, pos)) return null
-        fun set(period: String) =
-            wording.text.replaceRange(pos, pos + stamp.length, "$stamp $period")
+        val end = candidate.range.first + candidate.value.trimEnd().length
+        fun set(period: String) = wording.text.replaceRange(end, end, " $period")
         return set("am") to set("pm")
     }
 

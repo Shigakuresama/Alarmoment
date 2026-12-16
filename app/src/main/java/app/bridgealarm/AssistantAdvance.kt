@@ -18,16 +18,17 @@ internal object AssistantAdvance {
     private val quarterHour = Regex(AssistantDuration.quarterHour)
     private val part = """(?:${halfHour.pattern}|${quarterHour.pattern}|$value\s*$unit)"""
     private val component = Regex("""($value)\s*($unit)""")
+    // Match both ways a keyboard can encode an acute accent without rewriting the user's text.
+    private const val advanceNoun = "(?:anticipaci|antelaci)(?:ó|o\u0301?)n"
     private val clause =
         Regex(
-            """\b(?:with\s+|con\s+)?($part(?:\s*,?\s*(?:(?:y|and)\s+)?$part){0,2})\s+(early|in advance|de anticipaci[oó]n|de antelaci[oó]n|antes(?!\s+de))\b""",
+            """\b(?:with\s+|con\s+)?($part(?:\s*,?\s*(?:(?:y|and)\s+)?$part){0,2})\s+(early|in advance|de $advanceNoun|antes(?!\s+de))\b""",
             RegexOption.IGNORE_CASE,
         )
-    private val clear =
-        Regex("""\b(on time|sin anticipaci[oó]n|sin antelaci[oó]n)\b""", RegexOption.IGNORE_CASE)
+    private val clear = Regex("""\b(on time|sin $advanceNoun)\b""", RegexOption.IGNORE_CASE)
     private val target =
         Regex(
-            """\b(at|a las?|noon|midnight|mediod[ií]a|medianoche)\b|\d""",
+            """\b(at|a las?|noon|midnight|mediod(?:í|i\u0301?)a|medianoche)\b|\d""",
             RegexOption.IGNORE_CASE,
         )
 
