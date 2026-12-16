@@ -28,9 +28,55 @@ class AssistantClockTest {
     }
 
     @Test
+    fun combiningMarksKeepTheDayAndAskWhichHalfOfTheDay() {
+        for (prefix in listOf("Mañana", "Man\u0303ana", "¡Despie\u0301rtame man\u0303ana!")) {
+            val text = "$prefix a las siete y media"
+            assertNull(text, parse(text))
+            val choices = checkNotNull(AlarmInterpreter.choices(text))
+            assertEquals("07:30", parse(choices.first)?.clock)
+            assertEquals("19:30", parse(choices.second)?.clock)
+            assertEquals(
+                now.toLocalDate().plusDays(1).toEpochDay(),
+                parse(choices.first)?.scheduledDay,
+            )
+        }
+    }
+
+    @Test
+    fun onlyTheAmbiguousHourChangesAfterAnAccentDateLabelAndAdvance() {
+        val label = "Cafe\u0301 7"
+        val prefix = "Despie\u0301rtame el 7 de enero «$label» con 7 minutos antes"
+        val text = "$prefix a las 7"
+        val choices = checkNotNull(AlarmInterpreter.choices(text))
+        assertEquals("$text am" to "$text pm", choices)
+        val evening = checkNotNull(parse(choices.second))
+        assertEquals("19:00", evening.clock)
+        assertEquals(label, evening.title)
+        assertEquals(LocalDate.of(2027, 1, 7).toEpochDay(), evening.scheduledDay)
+        assertEquals(420, evening.leadSeconds)
+    }
+
+    @Test
+    fun pastedSpanishIncludesTheWholeAdvanceAndRespectsExplicitPeriods() {
+        val raw = "Cada di\u0301a a las siete con una media hora de anticipacio\u0301n"
+        val choices = checkNotNull(AlarmInterpreter.choices(raw))
+        assertEquals(1800, parse(choices.first)?.leadSeconds)
+        val explicit = "Man\u0303ana a las siete P. M. con media hora de antelacio\u0301n"
+        assertNull(AlarmInterpreter.choices(explicit))
+        val idea = checkNotNull(parse(explicit))
+        assertEquals("19:00", idea.clock)
+        assertEquals(1800, idea.leadSeconds)
+        assertEquals(
+            idea.copy(leadSeconds = 0),
+            AlarmInterpreter.parse("Sin anticipacio\u0301n", now, true, idea),
+        )
+    }
+
+    @Test
     fun anArticleCannotHideAnUnfinishedAmount() {
         for (text in
             listOf(
+                "At seven and a half in the morning",
                 "Tomorrow at seven and a half in the morning",
                 "At seven and a quarter am",
                 "Mañana a las siete y un cuarto de la mañana",
