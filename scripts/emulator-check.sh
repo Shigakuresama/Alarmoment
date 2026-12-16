@@ -223,6 +223,12 @@ run_cases InterfaceTest spanishLayoutKeepsTheContactAndControlsReachable
 screens spa-home spa-more spa-author
 run_cases InterfaceTest developerAddressCanBeCopiedAndPoliciesOpenOffline
 screens about-author about-contact
+run_cases EditorLayoutTest selectAClockAndRepeatKeepTheDraftAndCancelCleanly
+screens editor-clock editor-challenges
+adb shell settings put secure show_ime_with_hard_keyboard 1
+run_cases EditorLayoutTest spanishEditorKeepsActionsVisibleWithTheKeyboard
+screens editor-es editor-keyboard
+adb shell settings put secure show_ime_with_hard_keyboard 0
 run_cases OpeningTipsTest spacedTipsSurviveRotationAndCanBeTurnedOff
 screens opening-tip
 run_cases CategorySceneTest selectingAndRemovingACategoryChangesOnlyItsOwnScreen

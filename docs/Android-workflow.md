@@ -74,6 +74,14 @@ The assistant runs on the phone. Try “Mañana a las siete y media con 45 segun
 
 A [coincidence warning](screenshots/smart-overlap.png) compares the next alert with armed personal alarms down to the second. It includes later occurrences of a recurring alarm and respects a skipped date. It ignores the row under edit, test tones, calendars, groups and paused alarms. Change the time or keep both. Cancel leaves the existing alarm intact. Only Save in the editor can create the [new alarm](screenshots/smart-saved.png).
 
+### Personal alarm editor
+
+Tap **+** in Alarms, or open a personal alarm and tap **Edit**. [Change time](screenshots/editor-clock.png) opens Android’s clock. The hands follow the selected time. **Next** shows the first actual ring after the repeat days, early alert and any skipped date are applied. Select **Custom** and one or more days to choose your own repeat schedule.
+
+Below the time, set an optional name and category. Choose one of the [eight challenges](screenshots/editor-challenges.png) and a sound. A change only takes effect after **Save** succeeds. The draft survives rotation. A failed save keeps the edits on screen for a retry.
+
+On a narrow screen at [200% text](screenshots/editor-es-large.png), the dial gives way to the digital time and choices stack vertically. [The keyboard](screenshots/editor-keyboard-large.png) leaves the active input and both actions in view. **Done** closes the keyboard and returns to the draft.
+
 ### Occasional tips
 
 After setup and the Alarms guide, the fourth eligible launcher opening may show a [quick tip](screenshots/opening-tip.png). Visits must be at least three hours apart. Wait at least seven days between tips. Keep the counter, two timestamps and next topic on this device. Skip notification links, history restores, blocked alerts, muted alarms, sound tests, snoozes and alarms due within 20 minutes. The tip yields to a live alarm immediately.

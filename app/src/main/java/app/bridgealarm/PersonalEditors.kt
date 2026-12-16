@@ -30,7 +30,7 @@ fun ManualPhraseEditor(
             OutlinedTextField(
                 fixed,
                 { if (it.length <= 60 || it.length < fixed.length) typePhrase(it) },
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().revealEditorInput(),
                 singleLine = true,
                 isError = !validText(fixed.trim(), 60),
                 label = { Text(tr("Your exact phrase", "Tu frase exacta")) },

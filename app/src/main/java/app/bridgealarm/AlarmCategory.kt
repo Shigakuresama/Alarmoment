@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -22,6 +23,7 @@ internal fun AlarmCategoryPicker(
     enabled: Boolean = true,
     change: (String) -> Unit,
 ) {
+    val focus = LocalFocusManager.current
     val current = view.categories.firstOrNull { it.id == selected }
     var expanded by remember { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -29,7 +31,10 @@ internal fun AlarmCategoryPicker(
 
     Box {
         OutlinedButton(
-            onClick = { expanded = true },
+            onClick = {
+                focus.clearFocus()
+                expanded = true
+            },
             enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),

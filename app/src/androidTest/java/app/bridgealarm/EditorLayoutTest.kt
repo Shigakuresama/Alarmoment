@@ -1,0 +1,142 @@
+package app.bridgealarm
+
+import android.view.View
+import android.widget.TimePicker
+import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import java.time.DayOfWeek
+import org.junit.Assert.*
+import org.junit.Test
+
+class EditorLayoutTest : ToolFlow() {
+    private fun readyToSave(text: String) {
+        // Smart phrases are resolved off the UI thread after each name change.
+        waitFor { ui.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().size == 1 }
+        ui.onNodeWithText(text).assertIsDisplayed().assertIsEnabled()
+    }
+
+    private fun openEditor() {
+        skipGuide()
+        ui.onNodeWithContentDescription("Add alarm")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        ready("Manual alarm")
+        skipGuide()
+    }
+
+    @Test
+    fun selectAClockAndRepeatKeepTheDraftAndCancelCleanly() {
+        val before = engine.data.value.alarms
+        openEditor()
+        ui.onNodeWithText("Change time").assertHeightIsAtLeast(48.dp).performClick()
+        onView(isAssignableFrom(TimePicker::class.java))
+            .perform(
+                object : ViewAction {
+                    override fun getDescription() = "Set 06:25 on the Android clock"
+
+                    override fun getConstraints() = isAssignableFrom(TimePicker::class.java)
+
+                    override fun perform(controller: UiController, view: View) {
+                        val picker = view as TimePicker
+                        picker.hour = 6
+                        picker.minute = 25
+                        controller.loopMainThreadUntilIdle()
+                    }
+                },
+            )
+        onView(withId(android.R.id.button1)).perform(click())
+        val clock = ui.activity.time(nextDayTime("06:25", System.currentTimeMillis()))
+        ready(clock)
+        val save = ui.onNodeWithText("Save")
+        readyToSave("Save")
+        save.assertHeightIsAtLeast(48.dp)
+        choose("Custom")
+        ready("Select at least one day.")
+        save.assertIsNotEnabled()
+        val monday = ui.onNodeWithText(DayOfWeek.MONDAY.shortName())
+        val friday = ui.onNodeWithText(DayOfWeek.FRIDAY.shortName())
+        friday.performScrollTo()
+        val originalColumn = friday.getUnclippedBoundsInRoot().left
+        monday.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).assertIsOff().performClick()
+        monday.assertIsOn()
+        assertEquals(originalColumn, friday.getUnclippedBoundsInRoot().left)
+        choose(DayOfWeek.WEDNESDAY.shortName())
+        ui.onNodeWithText("Manual alarm").performScrollTo()
+        shot("editor-clock")
+        val name = "Swimming"
+        val field = hasSetTextAction() and hasText("Label")
+        ui.onNode(field).performScrollTo().performClick()
+        ui.onNode(field).performTextReplacement(name)
+        readyToSave("Save")
+        ui.onNode(field).performImeAction()
+        ui.onNode(field).assertTextContains(name)
+        val memory = ui.onNodeWithText("Memory")
+        memory.performScrollTo().assertHeightIsAtLeast(48.dp)
+        val left = memory.getUnclippedBoundsInRoot().left
+        memory.performClick().assertIsSelected()
+        assertEquals(left, memory.getUnclippedBoundsInRoot().left)
+        ui.onNodeWithText("Challenge").performScrollTo()
+        shot("editor-challenges")
+        ui.activityRule.scenario.recreate()
+        ready("Manual alarm")
+        ui.onNode(field).assertTextContains(name)
+        ui.onNodeWithText("Memory").assertIsSelected()
+        ui.onNodeWithText(clock).assertExists()
+        readyToSave("Save")
+        ui.onNodeWithText("Cancel").assertHeightIsAtLeast(48.dp).performClick()
+        ready("Tools")
+        assertEquals(before.map { it.id }, engine.data.value.alarms.map { it.id })
+    }
+
+    @Test
+    fun spanishEditorKeepsActionsVisibleWithTheKeyboard() {
+        switchLocale("es")
+        ready("Herramientas")
+        if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
+        ui.onNodeWithContentDescription("Añadir alarma")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        ready("Alarma manual")
+        if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
+        ready("Cambiar hora")
+        shot("editor-es")
+        fits("Cambiar hora", 2)
+        fits("Guardar", 2)
+        fits("Cancelar", 2)
+        choose("Diaria")
+        val label = hasSetTextAction() and hasText("Nombre")
+        ui.onNode(label).performScrollTo().performClick()
+        ui.onNode(label).performTextReplacement("Caminar")
+        ui.onNode(label).assertIsFocused()
+        readyToSave("Guardar")
+        ui.onNodeWithText("Cancelar").assertIsDisplayed()
+        // Focus alone is insufficient. With a large font the footer can sit over
+        // the whole input while the keyboard is still animating into place.
+        fun inputVisible(): Boolean {
+            val input = ui.onNode(label)
+            val fieldBounds = input.getUnclippedBoundsInRoot()
+            val actions = ui.onNodeWithText("Guardar").getUnclippedBoundsInRoot()
+            return input.isDisplayed() &&
+                fieldBounds.bottom <= actions.top &&
+                fieldBounds.top >= 0.dp
+        }
+        waitFor(5000) { inputVisible() }
+        shot("editor-keyboard")
+        assertTrue("Keyboard covered the focused input", inputVisible())
+        ui.onNode(label).performImeAction()
+        ui.onNode(label).assertTextContains("Caminar")
+        ui.onNodeWithText("Categoría").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Cancelar").performClick()
+        ready("Herramientas")
+        switchLocale("")
+        ready("Tools")
+    }
+}

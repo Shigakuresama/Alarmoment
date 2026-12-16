@@ -159,7 +159,8 @@ private fun AmountField(
             onValueChange = { edited ->
                 if (edited.length <= 2 && edited.all { it in '0'..'9' }) change(edited)
             },
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = name },
+            modifier =
+                Modifier.fillMaxWidth().revealEditorInput().semantics { contentDescription = name },
             placeholder = { Text("00", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
             isError = (text.toIntOrNull() ?: 0) > highest,
             singleLine = true,

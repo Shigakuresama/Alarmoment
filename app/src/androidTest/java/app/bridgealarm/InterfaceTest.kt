@@ -33,27 +33,27 @@ internal fun PhoneFlow.fits(value: String, lines: Int) {
     }
 }
 
-class InterfaceTest : ToolFlow() {
-    private fun switchLocale(code: String) {
-        val before = ui.activity
-        ui.runOnUiThread { AppLocale.apply(before, code) }
-        // Avoid waiting for a Compose frame on the window Android just detached.
-        // Find the replacement activity through the platform first, with a timeout.
-        waitFor {
-            ui.runOnUiThread {
-                ActivityLifecycleMonitorRegistry.getInstance()
-                    .getActivitiesInStage(Stage.RESUMED)
-                    .filterIsInstance<MainActivity>()
-                    .any {
-                        it !== before &&
-                            it.hasWindowFocus() &&
-                            it.window.decorView.isLaidOut &&
-                            AppLocale.selected(it) == code
-                    }
-            }
+internal fun PhoneFlow.switchLocale(code: String) {
+    val before = ui.activity
+    ui.runOnUiThread { AppLocale.apply(before, code) }
+    // Avoid waiting for a Compose frame on the window Android just detached.
+    // Find the replacement activity through the platform first, with a timeout.
+    waitFor {
+        ui.runOnUiThread {
+            ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<MainActivity>()
+                .any {
+                    it !== before &&
+                        it.hasWindowFocus() &&
+                        it.window.decorView.isLaidOut &&
+                        AppLocale.selected(it) == code
+                }
         }
     }
+}
 
+class InterfaceTest : ToolFlow() {
     @Test
     fun spanishLayoutKeepsTheContactAndControlsReachable() {
         switchLocale("es")
