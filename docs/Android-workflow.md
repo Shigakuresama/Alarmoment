@@ -29,6 +29,12 @@ Wait for the first successful local read before deciding whether to show Welcome
 | Groups | Use a neutral age screen. Keep sharing offline for anyone under 18 or skipping. After an adult accepts the safety notice, check the hosted service before showing account entry. Manage invitations, shared times and friend check-ins. | Reveal a count on the Groups tab and rail. Review an uncertain save against the service before sending it again. Offer blocking, reporting and account deletion |
 | Settings | Reopen setup, change sound, snooze, language and privacy controls | Tools on Alarms opens a menu in this section. Back returns to the menu that opened the feature. The four main destinations remain in place. |
 
+### Calendars with the same name
+
+Connect each calendar separately and check its account before confirming the times. In **Create a category**, [calendars with identical names](screenshots/calendar-names.png) show their accounts under the name. If the same account contains more than one calendar with that name, each has a number. Reordering the provider rows leaves their numbers unchanged. The app still saves the category against each calendar’s original identifier.
+
+The [Agenda](screenshots/names-in-agenda.png), event list and local group confirmation also distinguish duplicate names. People in a group receive the times they agreed to share. The local account label stays on the device. **Manage calendars** hides an entry from Calendars and Agenda. Its alarms remain on Alarms.
+
 ### Tools and quick guides
 
 The app follows the device language on first launch, using Spanish for Spanish devices and English otherwise. The Tools switch can override this choice. Keep each guide short and skippable. Completing or skipping it persists on the device. Tutorials can open each guide again.
@@ -74,9 +80,19 @@ The assistant runs on the phone. Try “Mañana a las siete y media con 45 segun
 
 A [coincidence warning](screenshots/smart-overlap.png) compares the next alert with armed personal alarms down to the second. It includes later occurrences of a recurring alarm and respects a skipped date. It ignores the row under edit, test tones, calendars, groups and paused alarms. Change the time or keep both. Cancel leaves the existing alarm intact. Only Save in the editor can create the [new alarm](screenshots/smart-saved.png).
 
+### Find an alarm after it rings
+
+Open [Filter alarms](screenshots/find-name.png) to search by name. “cafe” finds “Café”. Check **Completed today** to see alarms answered on the current local day, including daily alarms that already show tomorrow’s time. Source and category narrow the same list. The search stays on the device and clears on a fresh launch. After a manual edit, only filters that would hide the saved alarm are cleared. For example, renaming “Café” to “Gym” drops the search for “cafe” and keeps **Completed today**.
+
+If another alarm rings first, the [next time on this phone](screenshots/find-completed.png) stays visible above the results. Use the pencil to edit a repeating alarm, or **Edit & reuse** to schedule a finished one-time alarm again. **Show all** clears the filters and keeps your choice of view and order. An older build may have no completion time on record. Search by name alone in that case.
+
 ### Personal alarm editor
 
 Tap **+** in Alarms, or open a personal alarm and tap **Edit**. [Change time](screenshots/editor-clock.png) opens Android’s clock. The hands follow the selected time. **Next** shows the first actual ring after the repeat days, early alert and any skipped date are applied. Select **Custom** and one or more days to choose your own repeat schedule.
+
+Open [Ring early](screenshots/advance-picker.png) to see the date and exact ring time while editing hours, minutes and seconds. The preview follows the selected repeat days and any skipped occurrence. If the time passes with the dialog open, a repeating draft moves to its next occurrence. **Apply** updates the draft. **Save** schedules it. Closing the editor leaves the previous alarm intact.
+
+An individual calendar event and a group occurrence also preview the proposed time. A calendar event falls back to the event start if its early time has passed. A group member choosing a custom time sees a warning if it is already past.
 
 Below the time, set an optional name and category. Choose one of the [eight challenges](screenshots/editor-challenges.png) and a sound. A change only takes effect after **Save** succeeds. The draft survives rotation. A failed save keeps the edits on screen for a retry.
 

@@ -43,7 +43,7 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
             Choices(listOf(1, 2, 3, 5), o.limit, { it.toString() }) { update(o.copy(limit = it)) }
         }
         HorizontalDivider()
-        Toggle(tr("Quiet while typing", "Silencio al escribir"), o.quiet) {
+        Toggle(tr("Pause sound during challenges", "Pausar el sonido durante el reto"), o.quiet) {
             update(o.copy(quiet = it))
         }
         if (o.quiet) {
@@ -52,8 +52,8 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
             }
             Hint(
                 tr(
-                    "One pause per ring. The alarm resumes if you leave the challenge or submit an incorrect answer.",
-                    "Una pausa por alarma. El sonido vuelve si sales del reto o envías una respuesta incorrecta.",
+                    "One pause per alarm. Sound returns when time runs out, you leave the challenge or you make a mistake.",
+                    "Una pausa por alarma. El sonido vuelve al terminar el tiempo, si sales del reto o si te equivocas.",
                 ),
             )
         }

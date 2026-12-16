@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (String) -> Unit) {
     val e = a.engine()
+    val label = v.labelFor(c)
     var practicing by rememberSaveable(c.id) { mutableStateOf<String?>(null) }
     practicing?.let { phrase ->
         ChallengePreview(a, phrase, categoryId = v.category(c.id)?.id.orEmpty()) {
@@ -96,7 +97,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
             current.mode != updated.mode ||
             current.leadSeconds != updated.leadSeconds ||
             (updated.mode == Mode.PREFIX && updated.prefix != current.prefix)
-    if (review) ReviewCalendarRule(a, c, updated, impact, { review = false }, save)
+    if (review) ReviewCalendarRule(a, c, label.full, updated, impact, { review = false }, save)
     if (confirmPrimary)
         AlertDialog(
             onDismissRequest = { confirmPrimary = false },
@@ -132,7 +133,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
         ) {
             Info(
                 if (connected) Icons.Outlined.CheckCircle else Icons.Outlined.CalendarMonth,
-                c.name,
+                label.title,
                 c.account +
                     "\n" +
                     when {

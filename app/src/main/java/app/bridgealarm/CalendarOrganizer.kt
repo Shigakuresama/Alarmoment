@@ -218,9 +218,11 @@ internal fun CategorySheet(
                         )
                     v.choices.forEach { choice ->
                         val old = v.category(choice.id)
+                        val label = v.labelFor(choice)
                         ToggleLine(
-                            choice.name + if (old != null && old.id != id) " · " + old.name else "",
+                            label.title + if (old != null && old.id != id) " · " + old.name else "",
                             choice.id in sources,
+                            detail = label.account,
                         ) { on ->
                             sources = if (on) sources + choice.id else sources - choice.id
                         }
@@ -249,7 +251,13 @@ internal fun CategorySheet(
 }
 
 @Composable
-fun ToggleLine(label: String, on: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) {
+fun ToggleLine(
+    label: String,
+    on: Boolean,
+    enabled: Boolean = true,
+    detail: String? = null,
+    change: (Boolean) -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -265,11 +273,11 @@ fun ToggleLine(label: String, on: Boolean, enabled: Boolean = true, change: (Boo
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Checkbox(on, null, enabled = enabled)
-        Text(
-            label,
-            Modifier.weight(1f),
-            color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(label, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
+            if (detail != null)
+                Text(detail, style = type.bodySmall, color = colors.onSurfaceVariant)
+        }
     }
 }
 
@@ -341,14 +349,15 @@ fun LazyListScope.calendarAgenda(a: MainActivity, v: ViewData, browse: (String) 
                 )
             }
         }
-    val names = v.choices.associate { it.id to it.name }
+    val names = v.calendarLabels
     val zone = java.time.ZoneId.systemDefault()
     for ((date, events) in
         alarms.groupBy { java.time.Instant.ofEpochMilli(it.fire).atZone(zone).toLocalDate() }) {
         item(key = "date-$date") { Section(day(events.first().fire)) }
         items(events, key = { "agenda-" + it.id }) { alarm ->
             val category = v.category(alarm.source)
-            val source = listOfNotNull(category?.name, names[alarm.source]).joinToString(" · ")
+            val source =
+                listOfNotNull(category?.name, names[alarm.source]?.full).joinToString(" · ")
             Panel(
                 Modifier.animateItem().clickable(enabled = names.containsKey(alarm.source)) {
                     browse(alarm.source)

@@ -3,6 +3,7 @@ package app.bridgealarm
 import android.app.NotificationManager
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -132,6 +133,8 @@ abstract class AlarmPhone {
     protected fun waitForRingingWindow(timeout: Long = 12000) {
         var stable = 0
         var focus = ""
+        // Older Android reports the focused window under windows instead of displays.
+        val report = if (Build.VERSION.SDK_INT < 30) "windows" else "displays"
         fun details() =
             "focus=$focus, power=${wakefulness()}, state=${row()?.state}, streams=${players()}"
         waitFor(timeout, ::details) {
@@ -140,7 +143,7 @@ abstract class AlarmPhone {
                 return@waitFor false
             }
             focus =
-                shell("dumpsys window displays")
+                shell("dumpsys window $report")
                     .lineSequence()
                     .firstOrNull { "mCurrentFocus" in it }
                     .orEmpty()

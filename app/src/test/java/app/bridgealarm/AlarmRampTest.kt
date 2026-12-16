@@ -29,6 +29,19 @@ class AlarmRampTest {
     }
 
     @Test
+    fun aReplacementPlayerContinuesAtTheSamePointEvenAfterAPause() {
+        val original = checkNotNull(AlarmRamp.from(30, 1))
+        val resumed = checkNotNull(AlarmRamp.from(30, 1, 6000))
+        val replacement = checkNotNull(resumed.after(3000))
+        assertEquals(21000L, replacement.remainingMillis)
+        assertEquals(original.gain(.30f), replacement.gain(0f), .00001f)
+        assertEquals(original.gain(.65f), replacement.gain(.5f), .00001f)
+        assertSame(replacement, replacement.after(-1))
+        assertNull(replacement.after(21000))
+        assertNull(replacement.after(Long.MAX_VALUE))
+    }
+
+    @Test
     fun disabledAndUnexpectedValuesCannotProduceAnIndefiniteOrSilentRamp() {
         assertNull(AlarmRamp.from(0, 1))
         assertNull(AlarmRamp.from(-1, 1))

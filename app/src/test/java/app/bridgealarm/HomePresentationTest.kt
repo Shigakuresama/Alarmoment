@@ -52,6 +52,49 @@ class HomePresentationTest {
         presentHome(view, options, false, now, Locale.forLanguageTag("es"), zone)
 
     @Test
+    fun showTheCategoryOnceWithoutAnAccountInTheAlarmList() {
+        val office = CalendarChoice("office", 7, "Plans", "office@example.invalid", true, true)
+        val home = office.copy(id = "home", local = 8, account = "home@example.invalid")
+        val named = view.copy(choices = listOf(home, office))
+        assertEquals("Árboles · Plans", named.alarmSourceText(calendar))
+        assertEquals("Plans", named.alarmSourceText(calendar, groupedByCategory = true))
+        assertEquals("Trabajo", named.alarmSourceText(alarm))
+        assertNull(named.alarmSourceText(alarm, groupedByCategory = true))
+        assertNull(named.alarmSourceText(shared))
+        val same = named.copy(choices = listOf(office.copy(name = "Árboles")))
+        assertEquals("Árboles", same.alarmSourceText(calendar))
+    }
+
+    @Test
+    fun savingAnEditRelaxesOnlyFiltersThatWouldHideIt() {
+        val options =
+            HomeOptions(AlarmLayout.CATEGORY, true, AlarmOrigin.PERSONAL, work.id, " cafe ", true)
+        val saved = alarm.copy(title = "Café mañana", completedAt = now, daily = true, days = 127)
+        assertEquals(options, options.afterPersonalEdit(saved, now, zone))
+        assertEquals(
+            options.copy(query = ""),
+            options.afterPersonalEdit(saved.copy(title = "Mañana"), now, zone),
+        )
+        assertEquals(
+            options.copy(category = null),
+            options.afterPersonalEdit(saved.copy(categoryId = hobby.id), now, zone),
+        )
+        val ungrouped = options.copy(category = "")
+        assertEquals(
+            ungrouped,
+            ungrouped.afterPersonalEdit(saved.copy(categoryId = ""), now, zone),
+        )
+        assertEquals(
+            options.copy(completedToday = false),
+            options.afterPersonalEdit(saved, now + 3600_000, zone),
+        )
+        assertEquals(
+            options.copy(origin = AlarmOrigin.ALL),
+            options.copy(origin = AlarmOrigin.SHARED).afterPersonalEdit(saved, now, zone),
+        )
+    }
+
+    @Test
     fun everyModeShowsEachUpcomingAlarmOnceAndKeepsUrgentFailures() {
         for (layout in AlarmLayout.entries) {
             val model = home(HomeOptions(layout))
@@ -80,6 +123,63 @@ class HomePresentationTest {
         assertTrue(home(options.copy(origin = AlarmOrigin.SHARED)).noMatches)
         assertEquals(home(HomeOptions()), home(options.copy(category = "gone")))
         assertEquals(listOf(shared), home(options.copy(category = "")).upcoming.single().rows)
+    }
+
+    @Test
+    fun accentIndependentSearchCombinesWithOriginAndCategoryWithoutChangingDelivery() {
+        val appointment = calendar.copy(title = "Preparar el café")
+        val data = view.copy(alarms = view.alarms - calendar + appointment)
+        val options =
+            HomeOptions(
+                layout = AlarmLayout.CATEGORY,
+                byName = true,
+                query = " CAFE  ",
+                category = hobby.id,
+                origin = AlarmOrigin.CALENDAR,
+            )
+        val selected = presentHome(data, options, false, now, zone = zone)
+        assertEquals(appointment, selected.upcoming.single().rows.single())
+        assertEquals(alarm, selected.schedule.next)
+        assertTrue(selected.nextOutside)
+        assertEquals(listOf(failed), selected.schedule.attention)
+        assertEquals(HomeOptions(AlarmLayout.CATEGORY, true), options.clearFilter())
+        assertTrue(
+            presentHome(data, options.copy(category = work.id), false, now, zone = zone).noMatches,
+        )
+        assertFalse(HomeOptions(query = "   ").filtered)
+    }
+
+    @Test
+    fun completionBelongsToTheLocalDayOfTheAnswerAndDoesNotDuplicateTomorrow() {
+        val daily =
+            alarm.copy(
+                id = "daily",
+                fire = now + 86400000L,
+                start = now + 86400000L,
+                daily = true,
+                days = 127,
+                completedAt = now - 5000,
+            )
+        val lastNight = alarm.copy(id = "previous", completedAt = now - 86400000L)
+        val once =
+            alarm.copy(
+                id = "once",
+                state = State.DONE,
+                fire = now - 20000,
+                completedAt = now - 8000,
+            )
+        val missed = once.copy(id = "missed", state = State.MISSED, completedAt = 0L)
+        val data = view.copy(alarms = listOf(alarm, daily, once, missed, lastNight))
+        for (layout in AlarmLayout.entries) {
+            val filter = HomeOptions(layout, completedToday = true)
+            val selected = presentHome(data, filter, false, now, zone = zone)
+            assertEquals(alarm, selected.schedule.next)
+            assertEquals(listOf(daily), selected.upcoming.flatMap { it.rows })
+            assertEquals(listOf(once), selected.recent)
+            val tomorrow = presentHome(data, filter, false, now + 3600000, zone = zone)
+            assertTrue(tomorrow.noMatches)
+            assertTrue(tomorrow.recent.isEmpty())
+        }
     }
 
     @Test

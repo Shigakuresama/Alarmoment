@@ -34,7 +34,14 @@ class SharedFeedsTest {
 
     @Test
     fun onlyOpaqueKeysAndTimesLeaveThePhone() {
-        val times = grant.preview(data, now)!!
+        val duplicate =
+            data.choices.single().copy(id = "work", local = 4, account = "work@example.invalid")
+        val view = data.copy(choices = data.choices + duplicate)
+        assertEquals(
+            "My calendar · sample@example.invalid",
+            view.calendarLabels.getValue(source.id).full,
+        )
+        val times = grant.preview(view, now)!!
         assertEquals(1, times.size)
         val request = grant.connect(g, times, false).toString()
         listOf(
@@ -42,6 +49,7 @@ class SharedFeedsTest {
                 "confidential",
                 "Private id",
                 "sample@example.invalid",
+                "work@example.invalid",
                 "My calendar",
                 "id-secret",
                 "phrase",

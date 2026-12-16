@@ -51,14 +51,16 @@ class Chime(private val c: Context) : AlarmAudio {
             return
         }
         player = media
-        var played = false
+        val started = SystemClock.elapsedRealtime()
+        fun currentRamp() = ramp?.after(SystemClock.elapsedRealtime() - started)
+
         fun failed() {
             if (player !== media) return
             releaseMedia()
             if (!loop) endPreview(false)
             else if (sound.id != DEFAULT_SOUND) {
                 Log.w("Alarmoment", "Sound unavailable · using bundled fallback")
-                prepare(library.sound(DEFAULT_SOUND), true, if (played) null else ramp)
+                prepare(library.sound(DEFAULT_SOUND), true, currentRamp())
             } else useSystemAlarm()
         }
         val watchdog = Runnable { failed() }
@@ -92,12 +94,11 @@ class Chime(private val c: Context) : AlarmAudio {
                     return@setOnPreparedListener
                 }
                 try {
-                    if (ramp != null) {
-                        // A player that cannot shape volume must still ring.
-                        shaper = runCatching { ramp.attach(media) }.getOrNull()
+                    // A player that cannot shape volume must still ring.
+                    currentRamp()?.let { rise ->
+                        shaper = runCatching { rise.attach(media) }.getOrNull()
                     }
                     media.start()
-                    played = true
                     Log.i(
                         "Alarmoment",
                         "playback active=" +

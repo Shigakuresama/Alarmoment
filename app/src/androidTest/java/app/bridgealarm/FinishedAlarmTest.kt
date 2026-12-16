@@ -68,7 +68,20 @@ class FinishedAlarmTest : ToolFlow() {
             shot("daily-again")
             tap("Edit")
             ready("Manual alarm")
-            fill("Label", "Early walk")
+            val labelField = hasSetTextAction() and hasText("Label")
+            ui.onNode(labelField).performScrollTo().performClick()
+            ui.waitForIdle()
+            // Renaming a math alarm should not briefly disable Save while waiting
+            // for a phrase that this challenge never uses.
+            ui.mainClock.autoAdvance = false
+            try {
+                ui.onNode(labelField).performTextReplacement("Early walk")
+                ui.mainClock.advanceTimeByFrame()
+                ui.onNode(labelField).assertTextContains("Early walk")
+                ui.onNodeWithText("Save").assertIsEnabled()
+            } finally {
+                ui.mainClock.autoAdvance = true
+            }
             readyToSave("Save")
             waitFor { current()?.title == "Early walk" && current()?.state == State.ARMED }
             assertEquals(next.fire, current()?.fire)
@@ -78,6 +91,8 @@ class FinishedAlarmTest : ToolFlow() {
     @Test
     fun aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel() =
         stopped(false) { original ->
+            val done = checkNotNull(current())
+            assertTrue(done.completedAt >= original.fire)
             reveal(hasText("Recent"))
             shot("recent-reuse")
             reveal(hasText("Edit & reuse"))

@@ -45,16 +45,18 @@ class AlarmDeliveryTest : AlarmPhone() {
             )
         try {
             media.isLooping = true
-            val fade = checkNotNull(AlarmRamp.from(3, 1))
+            // The four-second default tone must loop at least twice before reaching full gain.
+            // Checking only the first three seconds missed decoder failures on Android 9.
+            val fade = checkNotNull(AlarmRamp.from(10, 1))
             val shaper = fade.attach(media)
             try {
                 media.start()
                 val start = shaper.volume
                 assertTrue("Initial player gain $start", start in .005f..0.03f)
-                waitFor(4500, { "Player gain ${shaper.volume}" }) { shaper.volume in .06f..0.8f }
+                waitFor(8000, { "Player gain ${shaper.volume}" }) { shaper.volume in .06f..0.8f }
                 val middle = shaper.volume
                 assertTrue(middle > start)
-                waitFor(6000, { "Player gain ${shaper.volume}" }) { shaper.volume >= .99f }
+                waitFor(12500, { "Player gain ${shaper.volume}" }) { shaper.volume >= .99f }
                 assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
                 assertEquals(1, players())
                 assertTrue(media.isPlaying)

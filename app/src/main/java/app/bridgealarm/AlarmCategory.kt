@@ -84,7 +84,7 @@ internal fun AlarmCategoryPicker(
 
 @Composable
 internal fun CompletionNote(a: MainActivity, alarm: Alarm) {
-    if (alarm.completedAt <= 0 || alarm.completedAt.localDay() != a.wallTime.localDay()) return
+    if (!alarm.completedOn(a.wallTime.localDay())) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),

@@ -353,7 +353,7 @@ internal fun LazyListScope.groupDetails(
         items(g.feeds, key = { "feed-" + it.id }) { f ->
             val grant = state.grants.firstOrNull { it.rule == f.rule }
             val local = data.sources.firstOrNull { it.id == grant?.source }
-            val name = data.choices.firstOrNull { it.id == grant?.source }?.name
+            val name = grant?.let { data.calendarLabels[it.source]?.full }
             val entries = upcoming.filter { it.event.feed == f.id }
             var showAll by rememberSaveable { mutableStateOf(false) }
             Panel {

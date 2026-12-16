@@ -7,9 +7,11 @@ Set an alarm, follow several calendars or wake up together. Try the challenge in
 <tr><td>Check the next alarm</td><td>Choose a tool</td><td>Practice a challenge</td></tr>
 </table>
 
-[Android preview](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/tag/v0.5.1-beta10-alarmoment.2) · [Changes in 0.5.1](docs/releases/0.5.1-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
+[Public Android preview 0.5.1](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/tag/v0.5.1-beta10-alarmoment.2) · [Build 14 guide](docs/releases/0.5.3-alarmoment.md) · [Build 13](docs/releases/0.5.2-alarmoment.md) · [Changes in 0.5.1](docs/releases/0.5.1-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
 
 These screens use fictional data. The preview can update the previous signed Alarmoment preview. It installs alongside Bridge Alarm and the Play app. Each app keeps separate alarms. Check the other installation before setting the same wake-up twice. To participate in closed testing, join and install through Google Play.
+
+The first closed Google Play test is for invited adults in the United States. The [Play testing link](https://play.google.com/apps/testing/com.alarmoment.myapp) opens with an eligible Google account. Check the installed version in **Settings → About & privacy**. The public preview linked above predates the build 14 features below.
 
 ## Set your first alarm
 
@@ -17,6 +19,12 @@ These screens use fictional data. The preview can update the previous signed Ala
 2. Tap **Test in 2 minutes**. Lock the screen, listen for the alarm and type the phrase. Answer the hearing question on your phone. Check volume, battery restrictions and notification channels before relying on the alarm. A powered-off or force-stopped phone cannot ring.
 3. Tap **+** to choose a time. For a suggestion, open **Tools → Alarm assistant** and type “Tomorrow at 7:30 am with memory” or “Mañana a las 7:30 con memoria”. Review the draft and save it. Look for **Scheduled on this phone**.
 4. Open **Tools** for bubbles, challenges, sound, a full-screen photo or a backup. Each quick guide can be skipped and replayed from **Tutorials**. The device language selects English or Spanish by default. You can also choose either language manually.
+
+## Find a daily alarm you already stopped
+
+Use **Filter alarms → Completed today** or search by name. A repeating alarm shows its next occurrence. Tap the pencil to edit it. In build 13, expand the upcoming row first. **Ring early** lets you enter hours, minutes and seconds and check the next ring time before saving.
+
+Switch between cards, compact rows, categories and events. The filter only changes what you see. In **Tools → Alarm screen**, assign a background to one category or keep the default for all alarms.
 
 ## Choose your calendars
 
@@ -26,7 +34,7 @@ Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorro
 
 ## Share an alarm or back up your settings
 
-Children, teens and anyone who skips the on-device age question keep personal alarms, local calendar rules and practice. Groups, accounts, backups and friend codes are adult tools. Turn off Groups before lending a signed-in phone to a child.
+Alarmoment is designed for ages 13+. People under 18 and anyone who skips the on-device age question keep personal alarms, local calendar rules and practice. Groups, accounts, backups and friend codes are adult tools. Turn off Groups before lending a signed-in phone to a child.
 
 - **Sign in.** Adults can create an Alarmoment username with a password or use Google in the connected beta. Google sign-in is in testing. Use a separate account and phone for each person.
 - **Alarm groups.** Choose **New group**, enter a username and tap **Add another person** for each additional guest. Review up to nine guests. Only the organizer sees the whole list and manages a larger group’s alarms. Each guest accepts separately. Check how many phones scheduled the same time. Everyone snoozes or stops independently.

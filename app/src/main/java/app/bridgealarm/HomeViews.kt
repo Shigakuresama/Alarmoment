@@ -14,6 +14,8 @@ import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -29,6 +31,8 @@ private val stateSaver =
                 SORT_NAME to state.byName,
                 "origin" to state.origin.name,
                 "category" to state.category,
+                "query" to state.query,
+                "completedToday" to state.completedToday,
             )
         },
         restore = { saved ->
@@ -37,6 +41,8 @@ private val stateSaver =
                 saved[SORT_NAME] == true,
                 AlarmOrigin.entries.firstOrNull { it.name == saved["origin"] } ?: AlarmOrigin.ALL,
                 saved["category"] as? String,
+                (saved["query"] as? String).orEmpty(),
+                saved["completedToday"] == true,
             )
         },
     )
@@ -90,76 +96,51 @@ internal fun HomeControls(
     var categories by rememberSaveable { mutableStateOf(false) }
     val category = view.categories.firstOrNull { it.id == options.category }
     val categoryLabel = category?.name ?: tr("No category", "Sin categoría")
-    val filterLabel =
-        when {
-            options.category == null -> options.origin.label()
-            options.origin == AlarmOrigin.ALL -> categoryLabel
-            else -> options.origin.label() + " · " + categoryLabel
-        }
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            onClick = { filters = true },
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = if (options.filtered) colors.primaryContainer else colors.surface,
+    val filterLabel = buildList {
+        if (options.query.isNotBlank()) add(options.query)
+        if (options.completedToday) add(tr("Completed today", "Completadas hoy"))
+        if (options.origin != AlarmOrigin.ALL) add(options.origin.label())
+        if (options.category != null) add(categoryLabel)
+    }
+        .joinToString(" · ")
+        .ifEmpty { AlarmOrigin.ALL.label() }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stack =
+            maxWidth / LocalDensity.current.fontScale < if (options.filtered) 520.dp else 284.dp
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            maxItemsInEachRow = if (stack) 1 else 2,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                Icon(
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                ListAction(
+                    Modifier.weight(1f),
                     Icons.Outlined.FilterList,
                     tr("Filter alarms", "Filtrar alarmas"),
-                    Modifier.size(20.dp),
-                )
-                Text(
                     filterLabel,
-                    Modifier.weight(1f),
-                    style = type.labelLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!options.filtered) Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp))
+                    if (options.filtered) colors.primary else colors.surface,
+                ) {
+                    filters = true
+                }
+                if (options.filtered)
+                    IconButton({ apply(options.clearFilter()) }) {
+                        Icon(Icons.Outlined.Close, tr("Clear filters", "Quitar filtros"))
+                    }
             }
-        }
-        if (options.filtered)
-            IconButton({ apply(options.clearFilter()) }) {
-                Icon(Icons.Outlined.Close, tr("Clear filters", "Quitar filtros"))
-            }
-        Surface(
-            onClick = { views = true },
-            modifier = Modifier.weight(.9f).heightIn(min = 48.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = colors.secondaryContainer,
-        ) {
-            Row(
-                Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ListAction(
+                Modifier.weight(1f),
+                options.layout.icon,
+                tr("View and sort", "Vista y orden"),
+                options.layout.label(),
+                colors.secondaryContainer,
             ) {
-                Icon(
-                    options.layout.icon,
-                    tr("View and sort", "Vista y orden"),
-                    Modifier.size(20.dp),
-                )
-                Text(
-                    options.layout.label(),
-                    Modifier.weight(1f),
-                    style = type.labelLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp))
+                views = true
             }
         }
     }
     if (filters)
-        FilterDialog(
+        AlarmFilterDialog(
             view,
             options,
             manage = {
@@ -174,65 +155,36 @@ internal fun HomeControls(
 }
 
 @Composable
-private fun FilterDialog(
-    view: ViewData,
-    current: HomeOptions,
-    manage: () -> Unit,
-    apply: (HomeOptions) -> Unit,
-    close: () -> Unit,
+private fun ListAction(
+    modifier: Modifier,
+    icon: ImageVector,
+    label: String,
+    choice: String,
+    background: Color,
+    action: () -> Unit,
 ) {
-    var origin by rememberSaveable { mutableStateOf(current.origin) }
-    var category by rememberSaveable { mutableStateOf(current.category) }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(tr("Filter alarms", "Filtrar alarmas")) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(tr("Source", "Origen"), style = type.titleSmall)
-                Choices(AlarmOrigin.entries, origin, { it.label() }) { origin = it }
-                HorizontalDivider()
-                Text(tr("Category", "Categoría"), style = type.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OptionChip(category == null, tr("All categories", "Todas las categorías")) {
-                        category = null
-                    }
-                    for (entry in view.categories) OptionChip(category == entry.id, entry.name) {
-                        category = entry.id
-                    }
-                    OptionChip(category == "", tr("No category", "Sin categoría")) { category = "" }
-                }
-                TextButton(manage) {
-                    Icon(Icons.AutoMirrored.Outlined.Label, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(tr("Manage categories", "Gestionar categorías"))
-                }
-                Hint(
-                    tr("Filters only change what you see.", "Los filtros solo cambian lo que ves."),
-                )
-            }
-        },
-        confirmButton = {
-            Button({
-                apply(
-                    current.copy(origin = origin, category = category).forCatalog(view.categories),
-                )
-                close()
-            }) {
-                Text(tr("Apply filters", "Aplicar filtros"))
-            }
-        },
-        dismissButton = {
-            TextButton({
-                apply(current.clearFilter())
-                close()
-            }) {
-                Text(tr("Show all", "Ver todas"))
-            }
-        },
-    )
+    Surface(
+        onClick = action,
+        modifier = modifier.heightIn(min = 48.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = background,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(icon, label, Modifier.size(20.dp))
+            Text(
+                choice,
+                Modifier.weight(1f),
+                style = type.labelLarge,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp))
+        }
+    }
 }
 
 @Composable

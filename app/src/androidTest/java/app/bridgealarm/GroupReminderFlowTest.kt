@@ -82,8 +82,10 @@ class GroupReminderFlowTest : ToolFlow() {
             set("Hours", "1")
             set("Minutes", "05")
             set("Seconds", "30")
-            tap("Apply")
             val early = target - 3_930_000
+            ready("Preview · " + ui.activity.stamp(early))
+            assertEquals(target, row()?.fire)
+            tap("Apply")
             ready("This phone · " + ui.activity.stamp(early))
             val button = hasText("Apply on this phone")
             reveal(button)

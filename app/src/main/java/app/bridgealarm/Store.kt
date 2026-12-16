@@ -4,6 +4,18 @@ import android.content.Context
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.time.Instant
+import java.time.ZoneId
+
+internal fun Records.expireHistory(now: Long, zone: ZoneId = ZoneId.systemDefault()) {
+    // The answer can fall on a different date than the alarm. A local day can also last 25 hours.
+    val before = now - 86_400_000L
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val midnight = today.atStartOfDay(zone).toInstant().toEpochMilli()
+    val completedBefore = minOf(before, midnight)
+    prune(before, completedBefore)
+    forgetCompletions(completedBefore)
+}
 
 @Dao
 interface Records {
@@ -42,9 +54,10 @@ interface Records {
     @Delete fun remove(s: Source)
 
     @Query(
-        "DELETE FROM Alarm WHERE fire < :before AND state IN ('DONE','SKIP','CANCELLED','MISSED')",
+        "DELETE FROM Alarm WHERE fire < :before AND completedAt < :completedBefore " +
+            "AND state IN ('DONE','SKIP','CANCELLED','MISSED')",
     )
-    fun prune(before: Long)
+    fun prune(before: Long, completedBefore: Long)
 }
 
 @Database(

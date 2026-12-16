@@ -86,7 +86,7 @@ internal fun CalendarCheck(a: MainActivity, view: ViewData, exact: Boolean) {
                             { selected = choice.id },
                             label = {
                                 Column(Modifier.padding(vertical = 6.dp)) {
-                                    Text(choice.name)
+                                    Text(view.labelFor(choice).title)
                                     Text(choice.account, style = type.bodySmall)
                                 }
                             },

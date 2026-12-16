@@ -140,7 +140,9 @@ fun EventsSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(c.name, style = type.titleLarge, fontWeight = FontWeight.Bold)
+                    val label = v.labelFor(c)
+                    Text(label.title, style = type.titleLarge, fontWeight = FontWeight.Bold)
+                    label.account?.let { Hint(it) }
                     Text(
                         v.calendarCount(c.id),
                         style = type.bodyMedium,

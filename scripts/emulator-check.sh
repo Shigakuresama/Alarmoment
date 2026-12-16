@@ -131,6 +131,7 @@ if [[ "$camera" == imagefile:* ]]; then
     adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
     run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory
     screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory
+    screens shutter-paused shutter-resumed
   fi
   exit 0
 fi
@@ -161,7 +162,7 @@ fi
 run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
 run_cases RingLoadTest aReadFailureOffersRetryAndCloseWithoutDismissingAnAlarm
 screens ring-retry
-run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 saveAlarmResponsesDurably
+run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
 access deny
 run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
 screens welcome timing notifications lock-screen clean-home
@@ -245,10 +246,23 @@ run_cases CategorySceneTest selectingAndRemovingACategoryChangesOnlyItsOwnScreen
 screens category-choices category-photo category-alarm
 run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel
 screens daily-again recent-reuse
-run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds
+run_cases FindAlarmTest findTodaysDailyAlarmEvenWhenSomethingElseRingsFirst
+screens find-name find-completed
+run_cases FindAlarmTest savingADailyAlarmKeepsEveryFilterThatStillApplies
+adb shell wm size 862x1850
+adb shell settings put system font_scale 2.0
+adb shell cmd uimode night yes
+adb shell settings put secure show_ime_with_hard_keyboard 1
+run_cases FindAlarmTest spanishSearchCanBeClearedAndCancelled
+screens find-keyboard find-empty
+adb shell settings put secure show_ime_with_hard_keyboard 0
+adb shell settings put system font_scale 1.0
+adb shell wm size reset
+adb shell cmd uimode night no
+run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds dailyPreviewMovesOnWhenItsSecondPassesWithoutScheduling
 screens advance-picker advance-editor advance-home
 run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
-screens gradual-volume alarm-muted
+screens gradual-volume alarm-muted challenge-pause
 run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation
 screens personal-category home-compact home-categories home-filter home-filtered home-events
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
@@ -265,7 +279,9 @@ screens dawn-scene scene-choices photo-scene
 run_cases LandscapePacingTest slowLandscapeLeavesRoomForInput
 run_cases AnimatedSceneTest bothLandscapesMovePauseAndRespectAStoredOptOut androidRemoveAnimationsPausesAnOpenScene
 screens aurora coast motion
-run_cases ScenePauseTest shortWindowsAlwaysOfferPause switchingToMathKeepsAnExplicitPause completingTheCodeKeepsAnExplicitPause
+run_cases ScenePauseTest shortWindowsAlwaysOfferPause switchingToMathKeepsAnExplicitPause completingTheCodeKeepsAnExplicitPause \
+  resumingSoundKeepsTheAnswerFieldInPlace resumingSoundKeepsTheMemoryCardsInPlace \
+  aWrappedSoundStatusPreservesTheAnswerFieldAtDoubleTextSize
 run_cases GifSceneTest nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata newClipsStartStillAndPlaybackFollowsTheCategory thumbnailRecoveryKeepsAnImportButRemovalCancelsIt
 screens gif-settings gif-live
 run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterCorrectingOneCharacter \
@@ -299,6 +315,13 @@ done
 adb shell pm grant "$app" android.permission.READ_CALENDAR
 run_cases StudioCalendarsTest multipleCalendarsHideAndReopenWithoutLosingAlarms
 screens connected-calendars hide-calendar filtered-agenda combined-agenda single-event-edit single-event-saved
+# Rename only the two disposable calendars. Their accounts, source IDs and event times stay put.
+for label in River Forest; do
+    adapter="caller_is_syncadapter=true&account_name=$label%40example.invalid&account_type=LOCAL"
+    adb shell "content update --uri '$tables/calendars?$adapter' --where \"account_type='LOCAL' AND name='$label@example.invalid'\" --bind calendar_displayName:s:Plans"
+done
+run_cases CalendarNamesTest chooseOneOfTwoCalendarsWithTheSameName
+screens calendar-names names-in-agenda
 run_cases StudioBackupTest encryptedFileRequiresAdultChoiceAndRestoresPausedOnlyOnce
 screens backup-tools
 # The local membership fixture requires a fresh app and an offline APK.

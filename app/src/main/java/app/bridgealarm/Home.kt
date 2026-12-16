@@ -67,11 +67,8 @@ internal fun LazyListScope.home(
 ) {
     val schedule = model.schedule
     val next = schedule.next
-    val names =
-        view.choices.associate {
-            it.id to (view.category(it.id)?.name?.plus(" · ").orEmpty() + it.name)
-        }
-    val nextSource = names[next?.source]
+    val nextSource =
+        next?.takeIf { it.source in view.calendarLabels }?.let { view.alarmSourceText(it) }
     item(key = "brand") { BrandHeader(a, tools) { edit(null) } }
     if (view.ready) guideItem(a, Destination.ALARMS)
     // Never tell a returning user their alarms disappeared while Room is opening.
@@ -102,7 +99,7 @@ internal fun LazyListScope.home(
         item(key = "needs-action") {
             var details by rememberSaveable { mutableStateOf(false) }
             Attention(a, schedule.attention, device) { details = true }
-            if (details) PendingAlarms(a, schedule.attention, names, edit) { details = false }
+            if (details) PendingAlarms(a, schedule.attention, view, edit) { details = false }
         }
     val fresh =
         view.sources.isEmpty() && schedule.empty && view.alarms.none { it.state == State.PAUSED }
@@ -173,7 +170,7 @@ internal fun LazyListScope.home(
             if (device.totalSilence) QuietHours(a) else VolumeWarning(a, device)
         }
     if ((!wide || !model.featured) && hasTools) item(key = "home-tools") { tools() }
-    if (model.noMatches && options.filtered && schedule.attention.isEmpty())
+    if (model.noMatches && options.filtered)
         item(key = "empty-filter") {
             Panel {
                 Text(
@@ -234,16 +231,16 @@ internal fun LazyListScope.home(
                 item(key = "group:" + (section.eventDay ?: section.category?.id ?: "none")) {
                     HomeSectionHeading(section)
                 }
-            homeRows(a, section.rows, options, view, names, edit, rehearse, next?.id)
+            homeRows(a, section.rows, options, view, edit, rehearse, next?.id)
         }
     }
     if (model.excluded.isNotEmpty()) {
         item(key = "excluded-heading") { Section(tr("Excluded events", "Eventos excluidos")) }
-        homeRows(a, model.excluded, options, view, names, edit)
+        homeRows(a, model.excluded, options, view, edit)
     }
     if (model.paused.isNotEmpty()) {
         item(key = "paused-heading") { Section(tr("Paused", "En pausa")) }
-        homeRows(a, model.paused, options, view, names, edit)
+        homeRows(a, model.paused, options, view, edit)
     }
     recentAlarms(a, model.recent, edit)
 }
@@ -313,12 +310,11 @@ fun Alarm.leadSummary(a: android.content.Context): String {
 internal fun AlarmRow(
     a: MainActivity,
     alarm: Alarm,
-    source: String?,
+    view: ViewData,
     edit: (Alarm?) -> Unit,
     rehearse: ((String) -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val catalog by a.engine().data.collectAsStateWithLifecycle()
     Panel(Modifier.clickable { open = !open }) {
         Info(
             when {
@@ -333,11 +329,9 @@ internal fun AlarmRow(
                 alarm.challengeLabel() +
                 " · " +
                 alarm.statusText() +
-                (if (alarm.manual) catalog.category(alarm)?.name else source)
-                    ?.let { "  ·  " + it }
-                    .orEmpty(),
+                view.alarmSourceText(alarm)?.let { "  ·  $it" }.orEmpty(),
             alarm.manual,
-            category = catalog.category(alarm),
+            category = view.category(alarm),
         ) {
             if (alarm.editableFor(null))
                 IconButton({ edit(alarm) }) {
@@ -551,7 +545,7 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
 private fun PendingAlarms(
     a: MainActivity,
     alarms: List<Alarm>,
-    names: Map<String, String>,
+    view: ViewData,
     edit: (Alarm?) -> Unit,
     close: () -> Unit,
 ) {
@@ -580,7 +574,7 @@ private fun PendingAlarms(
                 AlarmRow(
                     a,
                     row,
-                    names[row.source],
+                    view,
                     edit = { alarm ->
                         close()
                         edit(alarm)

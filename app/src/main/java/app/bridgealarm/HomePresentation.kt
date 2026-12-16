@@ -4,6 +4,13 @@ import java.text.Collator
 import java.time.ZoneId
 import java.util.Locale
 
+/** Home shows the calendar name once. Account names stay in the calendar picker. */
+internal fun ViewData.alarmSourceText(row: Alarm, groupedByCategory: Boolean = false): String? {
+    val tag = if (groupedByCategory) null else category(row)?.name
+    val calendar = calendarLabels[row.source]?.title
+    return listOfNotNull(tag, calendar).distinct().joinToString(" · ").ifEmpty { null }
+}
+
 internal enum class AlarmLayout {
     CARDS,
     COMPACT,
@@ -48,17 +55,39 @@ internal data class HomeOptions(
     val byName: Boolean = false,
     val origin: AlarmOrigin = AlarmOrigin.ALL,
     val category: String? = null,
+    val query: String = "",
+    val completedToday: Boolean = false,
 ) {
     val filtered
-        get() = category != null || origin != AlarmOrigin.ALL
+        get() =
+            category != null || origin != AlarmOrigin.ALL || query.isNotBlank() || completedToday
 
-    fun clearFilter() = copy(origin = AlarmOrigin.ALL, category = null)
+    fun clearFilter() = HomeOptions(layout, byName)
+
+    /** An edit should not take the user back to an unrelated alarm at the top of the list. */
+    fun afterPersonalEdit(
+        row: Alarm,
+        now: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): HomeOptions =
+        copy(
+            origin = origin.takeIf { it.accepts(row) } ?: AlarmOrigin.ALL,
+            category = category?.takeIf { it == row.categoryId },
+            query = query.takeIf { row.matchesTitle(TitleWords.fold(it.trim())) }.orEmpty(),
+            completedToday = completedToday && row.completedOn(now.localDay(zone), zone),
+        )
 
     fun forCatalog(categories: List<Category>) =
         if (!category.isNullOrEmpty() && categories.none { it.id == category })
             copy(category = null)
         else this
 }
+
+private fun Alarm.matchesTitle(foldedQuery: String) =
+    foldedQuery.isEmpty() || foldedQuery in TitleWords.fold(title)
+
+internal fun Alarm.completedOn(day: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean =
+    completedAt > 0 && completedAt.localDay(zone) == day && !soundTest
 
 internal data class AlarmSection(
     val rows: List<Alarm>,
@@ -100,8 +129,12 @@ internal fun presentHome(
     fun categoryOf(row: Alarm): Category? =
         categories[if (row.manual) row.categoryId else view.links[row.source]]
 
+    val search = TitleWords.fold(prefs.query.trim())
+    val today = now.localDay(zone)
     fun accepts(row: Alarm): Boolean =
         prefs.origin.accepts(row) &&
+            (!prefs.completedToday || row.completedOn(today, zone)) &&
+            row.matchesTitle(search) &&
             (prefs.category == null || categoryOf(row)?.id.orEmpty() == prefs.category)
 
     val schedule = homeSchedule(view.alarms)

@@ -12,12 +12,37 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal data class ManualSave(
     val request: String,
     val pending: Boolean = true,
     val stored: Boolean = false,
 )
+
+// Only a smart phrase needs to wait for the model. Key its result to the draft
+// so the previous title's answer cannot be saved while a new one is generated.
+@Composable
+private fun ManualPhrase.editorAnswer(
+    title: String,
+    fixed: String,
+    previous: Alarm?,
+    model: TitleGenerator,
+): String? {
+    val spanish = BridgeLanguage.spanish
+    if (this != ManualPhrase.SMART) return resolve(title, fixed, previous, model, spanish)
+    val content by
+        key(title, spanish, previous?.title, previous?.phrase, previous?.phraseMode) {
+            produceState<String?>(null) {
+                value =
+                    withContext(Dispatchers.Default) {
+                        resolve(title, fixed, previous, model, spanish)
+                    }
+            }
+        }
+    return content
+}
 
 @Composable
 fun ManualAlarmEditor(
@@ -48,16 +73,19 @@ fun ManualAlarmEditor(
     var leadSeconds by rememberSaveable {
         mutableIntStateOf(alarm?.leadSeconds ?: idea?.leadSeconds ?: 0)
     }
-    val timing =
+    fun timingFor(advance: Int) =
         manualTiming(
             alarm,
             clock,
             days,
             a.wallTime,
             scheduledDay = scheduledDay,
-            leadSeconds = leadSeconds,
+            leadSeconds = advance,
         )
-    val passed = scheduledDay != 0L && timing.at <= a.wallTime
+    val timing = timingFor(leadSeconds)
+    a.RefreshDraftAt(timing.at)
+    fun isPast(at: Long) = scheduledDay != 0L && at <= a.wallTime
+    val passed = isPast(timing.at)
     var sound by rememberSaveable { mutableStateOf(alarm?.sound.orEmpty()) }
     var mode by rememberSaveable { mutableStateOf(alarm?.phraseMode ?: ManualPhrase.SMART) }
     var fixed by rememberSaveable { mutableStateOf(alarm?.phrase ?: a.engine().phrase) }
@@ -72,34 +100,26 @@ fun ManualAlarmEditor(
             onSaved()
             close()
         }
-    val spanish = BridgeLanguage.spanish
-    val answer by
-        key(title, mode, fixed, spanish, usesPhrase) {
-            produceState<String?>(null) {
-                value =
-                    if (!usesPhrase) alarm?.phrase ?: a.engine().phrase
-                    else
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                            mode.resolve(title, fixed, alarm, a.engine().smart, spanish)
-                        }
-            }
-        }
+    val answer =
+        if (usesPhrase) mode.editorAnswer(title, fixed, alarm, a.engine().smart)
+        else alarm?.phrase ?: a.engine().phrase
     trying?.let { text -> ChallengePreview(a, text, categoryId = categoryId) { trying = null } }
     val needsDays = repeat == Pattern.CUSTOM && days == 0
     val prefix =
         if (alarm?.state == State.PAUSED) tr("Off · If resumed", "En pausa · Si se reactiva")
         else tr("Next", "Próxima")
-    val next =
+    fun timingLabel(label: String, at: Long, advance: Int) =
         when {
             needsDays -> tr("Select at least one day.", "Elige al menos un día.")
-            passed && leadSeconds > 0 ->
+            isPast(at) && advance > 0 ->
                 tr(
                     "The early alarm is in the past. Shorten the advance or choose a later time.",
                     "El aviso previo ya pasó. Redúcelo o elige una hora posterior.",
                 )
-            passed -> tr("Choose a future time or date", "Elige una hora o fecha futura")
-            else -> "$prefix · " + day(timing.at) + " · " + a.time(timing.at)
+            isPast(at) -> tr("Choose a future time or date", "Elige una hora o fecha futura")
+            else -> "$label · " + a.stamp(at)
         }
+    val next = timingLabel(prefix, timing.at, leadSeconds)
     AlarmEditorLayout(
         saving = saving,
         valid = !passed && !needsDays && answer != null,
@@ -171,7 +191,16 @@ fun ManualAlarmEditor(
                     selectCustom = { custom = it },
                     selectDay = { selectedDay = it },
                 )
-                AdvancePicker(leadSeconds) { leadSeconds = it }
+                AdvancePicker(
+                    leadSeconds,
+                    preview = { advance ->
+                        val at = timingFor(advance).at
+                        a.RefreshDraftAt(at)
+                        timingLabel(tr("Preview", "Vista previa"), at, advance)
+                    },
+                ) {
+                    leadSeconds = it
+                }
             }
             Panel {
                 EditorSection(tr("Details", "Detalles"))

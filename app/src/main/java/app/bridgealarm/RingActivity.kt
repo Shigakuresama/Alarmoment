@@ -10,6 +10,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -105,7 +108,7 @@ class RingActivity : ComponentActivity() {
                                         view.category(a)?.id.orEmpty(),
                                         options.face,
                                     ),
-                                quietSeconds = options.quietSeconds,
+                                quietSeconds = if (options.quiet) options.quietSeconds else 0,
                                 footer = { SnoozeAction(a, options) },
                             ) {
                                 engine.audio.solved()
@@ -165,13 +168,7 @@ internal fun Challenge(
                         Task.QR -> CameraPuzzle(current, typing, ::finishStep)
                         else -> error("Unexpected nested challenge")
                     }
-                    if (quiet)
-                        Hint(
-                            tr(
-                                "Quiet while solving · up to $quietSeconds seconds",
-                                "Silencio durante el reto · hasta $quietSeconds segundos",
-                            ),
-                        )
+                    if (count > 0 && quietSeconds > 0) SoundStatus(quiet, quietSeconds)
                     OutlinedButton({ fallback = true }, Modifier.fillMaxWidth()) {
                         Text(tr("Use math instead", "Cambiar a cálculo"))
                     }
@@ -333,13 +330,7 @@ private fun Solve(
                     ),
                 keyboardActions = KeyboardActions(onDone = { check() }),
             )
-            if (quiet && !answered)
-                Hint(
-                    tr(
-                        "Quiet while solving · up to $quietSeconds seconds",
-                        "Silencio durante el reto · hasta $quietSeconds segundos",
-                    ),
-                )
+            if (count > 0 && quietSeconds > 0) SoundStatus(quiet && !answered, quietSeconds)
             AnimatedVisibility(wrong) {
                 Text(
                     if (task == Task.PHRASE)
@@ -367,6 +358,49 @@ private fun Solve(
             check()
         }
         ChallengeFooter(count, exit, footer)
+    }
+}
+
+@Composable
+private fun SoundStatus(paused: Boolean, seconds: Int) {
+    val activeLabel = tr("Alarm active", "Alarma activa")
+    val pauseLabel = tr("Sound paused · up to $seconds s", "Sonido en pausa · hasta $seconds s")
+    val tint by
+        animateColorAsState(
+            if (paused) colors.primary else colors.onSurfaceVariant,
+            label = "Challenge sound",
+        )
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Crossfade(paused, Modifier.size(18.dp), label = "Challenge sound icon") { quiet ->
+            Icon(
+                if (quiet) Icons.AutoMirrored.Outlined.VolumeOff
+                else Icons.AutoMirrored.Outlined.VolumeUp,
+                contentDescription = null,
+                tint = tint,
+            )
+        }
+        // Reserve the taller translation at this width and font scale. Only the current
+        // status reaches accessibility services and neither state moves the controls.
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val style = type.bodyMedium
+            val measure = rememberTextMeasurer()
+            val lines =
+                maxOf(
+                    measure.measure(activeLabel, style, constraints = constraints).lineCount,
+                    measure.measure(pauseLabel, style, constraints = constraints).lineCount,
+                )
+            Text(
+                if (paused) pauseLabel else activeLabel,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = style,
+                color = tint,
+                minLines = lines,
+            )
+        }
     }
 }
 
