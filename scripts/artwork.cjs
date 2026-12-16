@@ -11,12 +11,36 @@ function render(file,svg,width) {
 }
 const ink='#201F4C', peach='#FFB587', yellow='#FFE6A6', ivory='#FFF8ED', violet='#C6B8FF'
 const svg=(w,h,body)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>\n`
-// Under the adaptive mask the wide stroke remains visible at launcher sizes.
-// The hands form a check. The four-pointed star occupies a deliberate break in the dial.
+// Alarmoment. A clock with a bell and a star contains the same layered sunrise as the alarm screen.
+// Keep a separate single-ink silhouette for themed icons and status-bar notifications.
+const dial='M54 32A24 24 0 1 1 53.99 32Z'
+const sparkle='M76 20C77.6 28 79 29.4 87 31C79 32.6 77.6 34 76 42C74.4 34 73 32.6 65 31C73 29.4 74.4 28 76 20Z'
+const hand='M42.7 48.2L54 56L63.8 41.9'
+const bell='M26.5 43C19 31.5 35.8 18.7 45 28.2C37.8 30.8 31.9 35.5 26.5 43Z'
+const legs='M40 73L34.5 80M68 73L73.5 80'
+const single=[
+  ['M72.5 42.2A22.2 22.2 0 1 1 57 34',ivory,5.8],
+  [legs,ivory,5.6],[bell,ivory,0],[hand,ivory,5.2],[sparkle,ivory,0],
+]
 const paths=[
-  ['M76 53 A22.2 22.2 0 1 1 53.5 33.8',ivory,6.9],
-  ['M43.6 55 L52 63.4 L64 48.8',peach,6.5],
-  ['M70 22 C71.6 31.5 73.5 33.4 82.8 35 C73.5 36.6 71.6 38.5 70 48 C68.4 38.5 66.5 36.6 57.2 35 C66.5 33.4 68.4 31.5 70 22 Z',yellow,0],
+  [legs,peach,6.5],
+  [bell,'#F99478',0],
+  ['M28.7 35Q31.4 29.6 36 29.5',ivory,2.5],
+  [dial,'#EC796D',5.7],
+  [dial,ivory,0],
+  ['M30.15 55 Q44.5 49 54.5 54T77.9 54A24 24 0 0 1 30.15 55Z','#FFD59B',0],
+  ['M43 62A11.4 11.4 0 0 1 65.8 62Z','#FF9F55',0],
+  ['M31 62Q38 52 47 59Q57 66 77.9 54A24 24 0 0 1 31 62Z','#CD92C6',0],
+  ['M32 65Q46 69 61 61T77.4 60.8A24 24 0 0 1 32 65Z','#8272CE',0],
+  ['M36.6 72Q48 63 73.8 69.4A24 24 0 0 1 36.6 72Z','#504BA3',0],
+  ['M47 67.5H61M50 71H57',yellow,1.65],
+  [dial,'#FDAD86',2.6],
+  ['M54 38V40M36.5 55H38M70 55H71.5',ink,2.5],
+  [hand,ink,4.8],
+  ['M54 52.2A3.8 3.8 0 1 1 53.99 52.2Z',ink,0],
+  ['M54 54.5A1.5 1.5 0 1 1 53.99 54.5Z',yellow,0],
+  [sparkle,ink,4.2],
+  [sparkle,yellow,0],
 ]
 function glyph(color) {
   return paths.map(([path,fill,stroke])=>stroke
@@ -28,8 +52,8 @@ function android(name, mono, tight) {
   write(`${resources}/drawable/${name}.xml`,`<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="${tight?32:108}dp" android:height="${tight?32:108}dp"
     android:viewportWidth="${viewport}" android:viewportHeight="${viewport}">
-    <group android:translateX="${tight?-21:0}" android:translateY="${tight?-21:0}">
-${paths.map(([path,fill,stroke])=>`        <path android:pathData="${path}" ${stroke
+    <group android:translateX="${tight?-21:0}" android:translateY="${tight?-21:0}"${tight?'':' android:pivotX="54" android:pivotY="54" android:scaleX="0.88" android:scaleY="0.88"'}>
+${(mono ? single : paths).map(([path,fill,stroke])=>`        <path android:pathData="${path}" ${stroke
     ? `android:strokeColor="${mono?'#FFFFFF':fill}" android:strokeWidth="${stroke}" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="@android:color/transparent"`
     : `android:fillColor="${mono?'#FFFFFF':fill}"`}/>`).join('\n')}
     </group>
@@ -115,9 +139,10 @@ for(let i=0;i<84;i++) {
   if(x>296 && x<733 && y>52) continue
   sky+='<circle cx="'+num(x)+'" cy="'+num(y)+'" r="'+num(rand()*1.35+.45)+'" fill="'+violet+'" opacity="'+num(rand()*.65+.15)+'"/>'
 }
-const stars=[[803,127,16],[749,62,6],[185,187,9],[254,84,14],[154,56,5],[920,188,5]]
+const stars=[[868,127,16],[817,62,6],[185,187,9],[254,84,14],[154,56,5],[920,188,5]]
 const dawn=scenery.replace(star(493,65,4,ivory),'').replace(star(640,39,11,ivory),'')
-const banner=svg(1024,500,sky+'<g transform="translate(0 181.43) scale(.71111112)">'+dawn+'</g>'+stars.map(args=>star(...args,yellow)).join('')+face)
+const insignia='<g transform="translate(57 30) scale(2.9)">'+glyph()+'</g>'
+const banner=svg(1024,500,sky+'<g transform="translate(0 181.43) scale(.71111112)">'+dawn+'</g>'+stars.map(args=>star(...args,yellow)).join('')+'<g transform="translate(96 0)">'+insignia+face+'</g>')
 const bytes=new Resvg(banner).render().asPng()
 const rgb=execFileSync('magick',['png:-','-strip','-alpha','off','PNG24:-'],{input:bytes})
 write(art+'/feature.png',rgb)

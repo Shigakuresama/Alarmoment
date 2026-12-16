@@ -98,6 +98,12 @@ internal fun MainActivity.changeSummary(old: AlarmGroup?, next: AlarmGroup?): St
     val details = mutableListOf<String>()
     if (old == null || old.grants != next.grants)
         details += tr("Permissions now", "Permisos actuales") + " · " + rightsText(next.grants)
+    if (old?.members != next.members)
+        details +=
+            tr(
+                "Group members or invitations changed.",
+                "Cambiaron los miembros o las invitaciones.",
+            )
     if (old?.zones != next.zones)
         details += tr("Time zones", "Zonas horarias") + " · " + next.zones.values.joinToString()
     if (old?.joined != next.joined)

@@ -23,12 +23,28 @@ fun LazyListScope.calendars(
     device: DeviceStatus,
     browse: (String) -> Unit,
     agenda: Boolean,
+    hidden: Set<String>,
+    setHidden: (Set<String>) -> Unit,
     select: (Boolean) -> Unit,
 ) {
     val e = a.engine()
     item(key = "calendar-heading") { CalendarHeading(agenda, select) }
+    if (agenda) guideItem(a, agendaLesson()) else guideItem(a, Destination.CALENDARS)
+    val visible = v.calendarDisplay(hidden)
+    if (device.calendar && v.calendarReady && v.choices.isNotEmpty()) {
+        item(key = "calendar-visibility") { CalendarVisibility(a, v, hidden, setHidden) }
+        if (visible.choices.isEmpty())
+            item {
+                Hint(
+                    tr(
+                        "All calendars are hidden. Use Hidden to show them again.",
+                        "Todos los calendarios están ocultos. Pulsa Ocultos para mostrarlos.",
+                    ),
+                )
+            }
+    }
     if (agenda) {
-        calendarAgenda(a, v, browse)
+        calendarAgenda(a, visible, browse)
         return
     }
     if (!device.calendar) {
@@ -56,32 +72,33 @@ fun LazyListScope.calendars(
                 Panel {
                     Info(
                         Icons.Outlined.Sync,
-                        tr("Waiting for Google Calendar", "Esperando Google Calendar"),
+                        tr("Find your calendars", "Busca tus calendarios"),
                         tr(
-                            "Sign in on this device. Turn on sync for your Google calendar.",
-                            "Inicia sesión en este dispositivo. Activa la sincronización de tu calendario de Google.",
+                            "Add your accounts in Android and enable sync for the calendars you want.",
+                            "Añade tus cuentas en Android y activa los calendarios que quieras sincronizar.",
                         ),
                     )
+                    AddCalendarAccount(a)
                     Action(tr("Account settings", "Cuentas")) {
                         a.settings(Settings.ACTION_SYNC_SETTINGS)
                     }
                 }
             }
         if (v.automaticSync == false) item { SyncPaused(a) }
-        if (v.sources.isEmpty() && v.choices.any { it.sync })
+        if (v.sources.isEmpty() && visible.choices.any { it.sync })
             item {
                 Heading(
                     tr("Connect a calendar", "Conectar un calendario"),
                     tr(
-                        "Choose a calendar below. Preview your alarm times before saving.",
-                        "Elige un calendario para ver a qué hora sonarán las alarmas antes de guardar.",
+                        "Add as many calendars as you like. Open each one to review its alarms before saving.",
+                        "Añade los calendarios que quieras. Abre cada uno y revisa sus alarmas antes de guardar.",
                     ),
                 )
             }
-        if (v.sources.isNotEmpty())
-            item(key = "calendar-check") { CalendarCheck(a, v, device.exact) }
-        groupedCalendars(a, v, browse)
-        item(key = "calendar-category") { AddCategory(a, v) }
+        if (visible.sources.isNotEmpty())
+            item(key = "calendar-check") { CalendarCheck(a, visible, device.exact) }
+        groupedCalendars(a, visible, browse)
+        item(key = "calendar-category") { AddCategory(a, visible) }
         if (v.sources.isNotEmpty())
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -108,8 +125,8 @@ fun ConfirmDisconnect(s: Source, e: Engine, close: () -> Unit) {
         text = {
             Text(
                 tr(
-                    "Removes its upcoming alarms from this phone. Events stay in Google Calendar.",
-                    "Quita sus alarmas futuras del teléfono. Los eventos siguen en Google Calendar.",
+                    "Removes its upcoming alarms from this phone. Events stay in your calendar.",
+                    "Quita sus alarmas futuras del teléfono. Los eventos siguen en tu calendario.",
                 ),
             )
         },
@@ -179,31 +196,7 @@ internal fun LazyListScope.challenges(a: MainActivity, practice: (Task) -> Unit)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             availableTasks(access).forEach { task ->
                 Panel {
-                    Info(
-                        when (task) {
-                            Task.PHRASE -> Icons.Outlined.Keyboard
-                            Task.CODE -> Icons.Outlined.Password
-                            Task.MATH -> Icons.Outlined.Calculate
-                            Task.RANDOM -> Icons.Outlined.Shuffle
-                            Task.COMBO -> Icons.Outlined.Layers
-                        },
-                        task.label(),
-                        when (task) {
-                            Task.PHRASE -> tr("Manual alarms · ", "Alarmas manuales · ") + e.phrase
-                            Task.CODE -> tr("Six random characters", "Seis caracteres aleatorios")
-                            Task.MATH -> tr("Add two numbers", "Suma dos números")
-                            Task.RANDOM ->
-                                tr(
-                                    "Phrase, code or math, chosen for each alarm",
-                                    "Frase, código o cálculo para cada alarma",
-                                )
-                            Task.COMBO ->
-                                tr(
-                                    "Copy a code, then solve a sum",
-                                    "Copia un código y resuelve una suma",
-                                )
-                        },
-                    )
+                    ChallengeInfo(task, e.phrase)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             { practice(task) },

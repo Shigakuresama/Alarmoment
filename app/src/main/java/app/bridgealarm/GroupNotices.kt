@@ -106,6 +106,11 @@ object GroupNotices {
                 "check_invite" -> tr("Friend check-in request", "Solicitud de reto con amigo")
                 "code_requested" -> tr("Your friend needs a code", "Tu amigo necesita un código")
                 "code_shared" -> tr("Your friend replied", "Tu amigo respondió")
+                "members" ->
+                    tr(
+                        "Group expanded · Organizer manages alarms",
+                        "Grupo ampliado · Solo quien organiza edita alarmas",
+                    )
                 "join" -> tr("Your invitation was accepted", "Se aceptó tu invitación")
                 "confirmed" -> tr("Friend confirmed", "Confirmado por un amigo")
                 "backup" -> tr("Backup used", "Se usó la alternativa")

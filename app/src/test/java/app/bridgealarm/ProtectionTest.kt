@@ -74,7 +74,7 @@ class ProtectionTest {
     fun pendingPurchaseGrantsNothing() {
         val state = Receipt.resolve(Access.FREE, true, false, true)
         assertEquals(Access.PENDING, state)
-        assertFalse(Policy.canAdd(state, 1))
+        assertFalse(Policy.allows(state, Feature.PROFILE))
     }
 
     @Test

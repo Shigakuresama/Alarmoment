@@ -13,6 +13,15 @@ function safeInteger(raw) {
   return value
 }
 
+// Ten phones can commit to the same schedule at once. Spread out fresh
+// transactions instead of sending everyone back in the same narrow interval.
+function conflictDelay(code, attempt) {
+  const retries = code === '40001' ? 9 : code === '40P01' ? 3 : 0
+  if (attempt >= retries) return 0
+  const base = Math.min(192, 8 * 2 ** attempt)
+  return base + Math.floor(Math.random() * base)
+}
+
 function queries(client) {
   const run = (sql, ...values) => client.query(sql, values)
   const all = async (...args) => (await run(...args)).rows
@@ -43,9 +52,11 @@ export function database(options) {
   // after an unknown network outcome. Member, revision, operation and notice commit together.
   async function transaction(action) {
     const secret = await ready()
+    const retryUntil = performance.now() + 3000
     for (let attempt = 0; ; attempt++) {
       const client = await pool.connect()
       let discard = false
+      let delay
       try {
         await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE')
         const result = await action({ ...queries(client), codeKey: secret })
@@ -53,11 +64,12 @@ export function database(options) {
         return result
       } catch (error) {
         try { await client.query('ROLLBACK') } catch { discard = true }
-        if (attempt >= 3 || !['40001', '40P01'].includes(error.code)) throw error
+        delay = conflictDelay(error.code, attempt)
+        if (!delay || performance.now() + delay > retryUntil) throw error
       } finally {
         client.release(discard)
       }
-      await wait((2 ** attempt) * 8 + Math.floor(Math.random() * 12))
+      await wait(delay)
     }
   }
 

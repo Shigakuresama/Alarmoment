@@ -1,6 +1,5 @@
 package app.bridgealarm
 
-import android.app.Activity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
@@ -19,17 +18,19 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 
 enum class AlarmFace {
     HORIZON,
     MIDNIGHT,
     FOCUS,
-    CLASSIC;
+    CLASSIC,
+    DAWN,
+    PHOTO;
 
     fun label() =
         when (this) {
+            DAWN -> tr("Dawn", "Alba")
+            PHOTO -> tr("My photo", "Mi foto")
             HORIZON -> tr("Horizon", "Horizonte")
             MIDNIGHT -> tr("Midnight", "Medianoche")
             FOCUS -> tr("Focus", "Enfoque")
@@ -38,6 +39,8 @@ enum class AlarmFace {
 
     fun description() =
         when (this) {
+            DAWN -> tr("Friends at sunrise", "Amigos al amanecer")
+            PHOTO -> tr("Your picture on the lock screen", "Tu foto en la pantalla bloqueada")
             HORIZON -> tr("Sunrise over a lake", "Amanecer sobre un lago")
             MIDNIGHT -> tr("Warm lettering on deep black", "Letras cálidas sobre negro")
             FOCUS -> tr("Bold type and high contrast", "Letra gruesa y alto contraste")
@@ -49,6 +52,8 @@ enum class AlarmFace {
 private fun scenePalette(face: AlarmFace): ColorScheme =
     when (face) {
         AlarmFace.CLASSIC -> colors
+        AlarmFace.DAWN,
+        AlarmFace.PHOTO,
         AlarmFace.HORIZON ->
             darkColorScheme(
                 primary = Lavender,
@@ -88,25 +93,6 @@ private fun scenePalette(face: AlarmFace): ColorScheme =
                 error = Color(0xff8b160e),
             )
     }
-
-@Composable
-private fun AlarmBars() {
-    val view = LocalView.current
-    val darkIcons = colors.background.luminance() > .5f
-    DisposableEffect(view, darkIcons) {
-        val window =
-            (view.parent as? DialogWindowProvider)?.window ?: (view.context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val oldStatus = controller?.isAppearanceLightStatusBars
-        val oldBar = controller?.isAppearanceLightNavigationBars
-        controller?.isAppearanceLightStatusBars = darkIcons
-        controller?.isAppearanceLightNavigationBars = darkIcons
-        onDispose {
-            if (oldStatus != null) controller.isAppearanceLightStatusBars = oldStatus
-            if (oldBar != null) controller.isAppearanceLightNavigationBars = oldBar
-        }
-    }
-}
 
 // No running animation. The sky and dial are static drawing commands.
 @Composable
@@ -223,6 +209,8 @@ private fun AlarmHero(face: AlarmFace, time: String, count: Int, compact: Boolea
                         }
                     }
                 AlarmFace.MIDNIGHT -> Spacer(Modifier.height(18.dp))
+                AlarmFace.DAWN,
+                AlarmFace.PHOTO -> Spacer(Modifier.height(60.dp))
                 AlarmFace.CLASSIC -> Spacer(Modifier.height(9.dp))
             }
     }
@@ -236,8 +224,10 @@ fun AlarmScene(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     MaterialTheme(colorScheme = scenePalette(face)) {
-        AlarmBars()
+        MatchSystemBars()
         Surface(Modifier.fillMaxSize(), color = colors.background) {
+            if (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
+                SceneImage(face, Modifier.fillMaxSize())
             BoxWithConstraints(
                 Modifier.safeDrawingPadding().imePadding(),
                 contentAlignment = Alignment.Center,
@@ -266,11 +256,15 @@ fun AlarmScene(
                         Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { form() }
                     }
                 } else {
+                    val fullImage = !compact && (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
                     Column(
                         Modifier.widthIn(max = 510.dp)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(vertical = 10.dp),
+                            .heightIn(min = if (fullImage) height else 0.dp)
+                            .padding(top = if (fullImage) 22.dp else 10.dp, bottom = 10.dp),
+                        verticalArrangement =
+                            if (fullImage) Arrangement.SpaceBetween else Arrangement.Top,
                     ) {
                         // Leave room for the question, error and submit button above the IME.
                         // A single line still identifies a second simultaneous alarm.

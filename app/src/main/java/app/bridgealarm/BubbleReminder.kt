@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
@@ -42,11 +43,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** The activity and the optional foreground service take turns with this one clock. */
 class BubbleStore(private val app: Context) {
     private val saved = app.getSharedPreferences("gentle_reminders", Context.MODE_PRIVATE)
-    private val migrated = saved.contains("frequency")
-    val rule =
-        MutableStateFlow(
+    private val archive = "reminders.v2"
+
+    private fun load(): List<BubbleEntry> {
+        saved.getString(archive, null)?.let { value ->
+            return runCatching { BubbleCodec.read(value) }.getOrDefault(emptyList())
+        }
+        val legacy =
             BubbleRule(
-                text = saved.getString("text", "").orEmpty(),
+                text = saved.getString("text", "").orEmpty().trim(),
                 from = saved.getInt("from", 540),
                 until = saved.getInt("until", 1080),
                 font = BubbleFont.entries.getOrElse(saved.getInt("font", 0)) { BubbleFont.SYSTEM },
@@ -62,17 +67,44 @@ class BubbleStore(private val app: Context) {
                 minimum = saved.getInt("minimum", 30),
                 maximum = saved.getInt("maximum", 60),
                 enabled = saved.getBoolean("enabled", false),
-            ),
-        )
-    val schedule =
-        MutableStateFlow(
-            BubbleHistory(
-                if (migrated) saved.getLong("next", 0) else 0,
-                saved.getLong("shown", 0),
-            ),
-        )
-    val history
-        get() = schedule.value
+            )
+        if (!legacy.valid) return emptyList()
+        val next = if (saved.contains("frequency")) saved.getLong("next", 0) else 0L
+        val entry = BubbleEntry("beta10", legacy, BubbleHistory(next, saved.getLong("shown", 0)))
+        val items = listOf(entry)
+        saved.edit {
+            putString(archive, BubbleCodec.write(items))
+            for (old in
+                listOf(
+                    "text",
+                    "from",
+                    "until",
+                    "font",
+                    "alpha",
+                    "direction",
+                    "frequency",
+                    "every",
+                    "minimum",
+                    "maximum",
+                    "enabled",
+                    "shown",
+                    "next",
+                    "limit",
+                    "count",
+                    "day",
+                )) remove(old)
+        }
+        return items
+    }
+
+    private val entries = MutableStateFlow(load())
+    internal val reminders = entries.asStateFlow()
+    internal val firstActive
+        get() = entries.value.firstOrNull { it.active }
+
+    internal fun current(id: String) = entries.value.find { it.id == id }
+
+    internal fun unchanged(item: BubbleEntry) = current(item.id)?.rule == item.rule
 
     val outside = MutableStateFlow(saved.getBoolean("outside", false))
     val running = MutableStateFlow(false)
@@ -80,81 +112,71 @@ class BubbleStore(private val app: Context) {
     val notice = MutableStateFlow<String?>(null)
     var inBridge = false
 
-    init {
-        if (!migrated) {
-            // The old daily counter and future slot cannot suppress the upgraded schedule.
-            saved.edit {
-                putString("frequency", rule.value.frequency.name)
-                remove("limit")
-                remove("count")
-                remove("day")
-                remove("next")
-            }
-        }
+    private fun replace(next: List<BubbleEntry>) {
+        if (next == entries.value) return
+        saved.edit { putString(archive, BubbleCodec.write(next)) }
+        entries.value = next
     }
 
-    fun update(next: BubbleRule) {
-        if (next.enabled && !next.valid) return
-        val clean = next.copy(text = next.text.trim())
-        val old = rule.value
-        val keepTime =
-            old.enabled &&
-                clean.enabled &&
-                old.from == clean.from &&
-                old.until == clean.until &&
-                old.frequency == clean.frequency &&
-                old.every == clean.every &&
-                old.minimum == clean.minimum &&
-                old.maximum == clean.maximum
-        val timing = if (keepTime) history else BubbleHistory(shown = history.shown)
-        val planned =
-            BubblePolicy.evaluate(clean, timing, System.currentTimeMillis(), false).history
-        saved.edit {
-            putString("text", clean.text)
-            putInt("from", clean.from)
-            putInt("until", clean.until)
-            putInt("font", clean.font.ordinal)
-            putInt("alpha", clean.opacity)
-            putInt("direction", clean.direction.ordinal)
-            putString("frequency", clean.frequency.name)
-            putInt("every", clean.every)
-            putInt("minimum", clean.minimum)
-            putInt("maximum", clean.maximum)
-            putBoolean("enabled", clean.enabled)
-            putLong("next", planned.next)
-            putLong("shown", planned.shown)
-        }
+    @Synchronized
+    fun update(id: String, next: BubbleRule) {
+        if (id.isBlank() || !next.valid) return
+        val existing = current(id)
+        val value = (existing ?: BubbleEntry(id, next)).updated(next, System.currentTimeMillis())
+        replace(
+            if (existing == null) entries.value + value
+            else entries.value.map { if (it.id == id) value else it },
+        )
         notice.value = null
-        schedule.value = planned
-        rule.value = clean
         syncService()
     }
 
-    fun record(h: BubbleHistory) {
-        if (h == history) return
-        schedule.value = h
-        saved.edit {
-            putLong("next", h.next)
-            putLong("shown", h.shown)
+    @Synchronized
+    fun delete(id: String) {
+        replace(entries.value.filterNot { it.id == id })
+        syncService()
+    }
+
+    @Synchronized
+    internal fun restorePaused(incoming: List<BubbleEntry>): Int {
+        val known = entries.value.mapTo(hashSetOf()) { archiveId(it.id) }
+        val added = incoming.filter {
+            it.rule.valid && !it.rule.enabled && known.add(archiveId(it.id))
         }
+        if (added.isNotEmpty()) replace(entries.value + added)
+        return added.size
     }
 
-    fun tick(eligible: Boolean, now: Long = System.currentTimeMillis()): Boolean {
-        val next = BubblePolicy.evaluate(rule.value, history, now, eligible)
-        record(next.history)
-        return next.show
+    @Synchronized
+    fun pauseAll() {
+        replace(
+            entries.value.map {
+                it.copy(rule = it.rule.copy(enabled = false), history = it.history.copy(next = 0))
+            },
+        )
+        syncService()
     }
 
-    // A new schedule may be due sooner than a timer already sleeping on the previous one.
-    // Recheck the wall clock periodically as well, including after a time zone change.
+    @Synchronized
+    internal fun record(id: String, history: BubbleHistory) {
+        replace(entries.value.map { if (it.id == id) it.copy(history = history) else it })
+    }
+
+    @Synchronized
+    internal fun tick(eligible: Boolean, now: Long = System.currentTimeMillis()): BubbleEntry? {
+        val result = scheduleBubbles(entries.value, now, eligible)
+        replace(result.entries)
+        return result.show
+    }
+
     suspend fun waitIfEarly(now: Long, maxWait: Long): Boolean {
-        if (history.next <= now) return false
+        val previous = entries.value
+        if (previous.any { it.active && it.history.next <= now }) return false
         tick(eligible = false, now)
-        val current = history
-        if (current.next <= now) return false
-        withTimeoutOrNull(minOf(current.next - now, maxWait)) {
-            schedule.first { it != current }
-        }
+        val current = entries.value
+        val next = current.filter { it.active }.minOfOrNull { it.history.next } ?: return false
+        if (next <= now) return false
+        withTimeoutOrNull(minOf(next - now, maxWait)) { entries.first { it != current } }
         return true
     }
 
@@ -168,9 +190,7 @@ class BubbleStore(private val app: Context) {
 
     fun syncService() {
         if (!BuildConfig.EXTERNAL_BUBBLES) return
-        if (
-            !outside.value || !rule.value.enabled || !rule.value.valid || !BubbleAccess.ready(app)
-        ) {
+        if (!outside.value || firstActive == null || !BubbleAccess.ready(app)) {
             if (running.value)
                 app.stopService(android.content.Intent(app, BubbleOverlayService::class.java))
             return
@@ -216,18 +236,19 @@ internal fun BubbleFont.family() =
 internal fun BubbleHost(a: MainActivity) {
     val v = LocalView.current
     val store = a.bubbles
-    val rule by store.rule.collectAsStateWithLifecycle()
-    var current by remember { mutableStateOf<BubbleRule?>(null) }
-    LaunchedEffect(rule) {
-        if (!rule.enabled || !rule.valid) return@LaunchedEffect
+    val entries by store.reminders.collectAsStateWithLifecycle()
+    var current by remember { mutableStateOf<BubbleEntry?>(null) }
+    val active = entries.any { it.active }
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
         a.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
                 while (isActive) {
                     val now = System.currentTimeMillis()
                     if (current == null && store.waitIfEarly(now, 15000L)) continue
                     val eligible = safeForCue(a, v)
-                    if (!eligible) current = null
-                    if (current == null && store.tick(eligible, now)) current = rule
+                    if (!eligible || current?.let { !store.unchanged(it) } == true) current = null
+                    if (current == null) current = store.tick(eligible, now)
                     delay(if (current == null) 500 else 200)
                 }
             } finally {
@@ -236,15 +257,18 @@ internal fun BubbleHost(a: MainActivity) {
         }
     }
     current?.let { message ->
-        DriftingBubble(
-            message,
-            sample = false,
-            pause = {
-                store.update(rule.copy(enabled = false))
-                current = null
-            },
-            done = { current = null },
-        )
+        key(message.id) {
+            DriftingBubble(
+                message.rule,
+                sample = false,
+                pause = {
+                    if (store.unchanged(message))
+                        store.update(message.id, message.rule.copy(enabled = false))
+                    current = null
+                },
+                done = { current = null },
+            )
+        }
     }
 }
 
@@ -260,6 +284,7 @@ internal fun BubblePreview(rule: BubbleRule, close: () -> Unit) {
                 decorFitsSystemWindows = false,
             ),
     ) {
+        MatchSystemBars()
         Column(
             Modifier.fillMaxSize()
                 .background(colors.background)
@@ -338,6 +363,7 @@ private fun DriftingBubble(rule: BubbleRule, sample: Boolean, pause: () -> Unit,
     val motion = remember(rule) { rule.direction.pick(!ValueAnimator.areAnimatorsEnabled()) }
     val progress = remember(rule) { Animatable(0f) }
     val finish by rememberUpdatedState(done)
+    val phase = bubblePhase(rule, true)
     LaunchedEffect(rule) {
         if (motion == BubbleDirection.STILL) delay(9000)
         else {
@@ -357,7 +383,7 @@ private fun DriftingBubble(rule: BubbleRule, sample: Boolean, pause: () -> Unit,
         val h = with(LocalDensity.current) { maxHeight.toPx() }
         val w = with(LocalDensity.current) { maxWidth.toPx() }
         Surface(
-            color = Ink.copy(alpha = rule.opacity / 100f),
+            color = rule.color.tint(phase).copy(alpha = rule.opacity / 100f),
             contentColor = Color.White,
             shape = RoundedCornerShape(27.dp),
             border = BorderStroke(1.dp, Color.White.copy(alpha = .36f)),
@@ -388,19 +414,12 @@ private fun DriftingBubble(rule: BubbleRule, sample: Boolean, pause: () -> Unit,
                 Modifier.padding(start = 16.dp, end = 5.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    rule.text,
+                BubbleText(
+                    rule,
+                    phase,
                     Modifier.weight(1f, fill = false).semantics {
                         liveRegion = LiveRegionMode.Polite
                     },
-                    fontFamily = rule.font.family(),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    style =
-                        type.bodyLarge.copy(
-                            shadow =
-                                androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 5f),
-                        ),
                 )
                 if (!sample)
                     IconButton(pause) {

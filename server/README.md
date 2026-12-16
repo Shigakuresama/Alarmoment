@@ -11,6 +11,7 @@ The Android client starts with Groups disconnected. It checks a date locally and
 ## Connect a hosted environment
 
 1. Select the intended project, branch, database and role in Neon. Give staging its own data. In an **empty** database, run [001-init.sql](migrations/001-init.sql) once. The transaction creates the schema and the private value used for friend codes. Never replay it in an initialized database or on cold start.
+   Then apply [002-cloud-backups.sql](migrations/002-cloud-backups.sql). For existing v1 databases, apply only migration 002. This creates one account-owned ciphertext record with a revision and timestamp, removed automatically on account deletion. Never re-run the bootstrap on existing accounts.
 2. Use Node.js 24 from this directory. Set `ALARMOMENT_SUPPORT` to the public support address. Leave `GOOGLE_CLIENT_ID` unset for password-only access. The bundle contains the public pages and function code. It excludes the database connection, operator tool and tests.
 
    ```sh
@@ -48,13 +49,17 @@ Android uses [Restore Credentials](https://developer.android.com/identity/sign-i
 
 This extension requires Google Play services 26.43 or newer on Android 9 or later. Check an actual phone-to-phone transfer and an encrypted cloud restore for both sign-in methods. Confirm ordinary login still works with unavailable services, an old transfer or an expired session. Check that a signed-out account stays signed out and that no calendar permission or personal alarm transfers through the service.
 
-## What the two people do
+## Sharing an alarm
 
-Each uses a separate account and agrees to the group terms before joining. One invites the other by username. The recipient must accept. Changes to access, shared labels and times require review. The creator controls Add, Connect, Edit and Delete. Either person can leave. Calendar feeds send matching times, lead intervals and group-specific keys. Private calendar titles, names, locations, participants and challenge answers stay on the device.
+An organizer can invite up to nine other adults by username. Each person uses a separate account, accepts the terms and decides whether to join. An invitation alone schedules nothing. In a larger group the organizer controls the alarms and sees each response. A guest sees the organizer and their own status. Guests can leave independently. The organizer can remove a guest. Each phone registers the time with Android, then reports the outcome. Check the count of scheduled phones for the same time and revision before relying on the alarm. Each person controls their own snooze and stop. A disconnected phone may keep an earlier alarm until it reconnects.
 
-- **Shared alarm.** Each phone registers the time with Android, then reports the outcome. Wait for **Scheduled on both** for the current time and revision. A disconnected phone may keep an earlier time until it reconnects. Schedule rules use their own time zone.
+- **Two-person groups.** The creator controls Add, Connect, Edit and Delete permissions. Either person can leave. Wait for **Scheduled on both**. Shared calendar feeds send matching times, lead intervals and group-specific keys. Calendar titles, names, locations, participants and challenge answers stay on the device.
 - **Friend check-in.** Only the requesting phone rings. The helper accepts ahead of time and can send the six-digit code when due. The code expires after use or 30 minutes. Five verification attempts are allowed. The backup challenge opens after two minutes and the safety exit remains available.
 - **Delivery.** Open Groups on both phones to refresh invitations, times and status. The foreground checks frequently during a due check-in and slows down to about once a minute on an idle screen. The app also requests periodic background refresh subject to Android power and network conditions. There is no remote push provider. Do not rely on instant delivery, particularly for last-minute changes.
+
+## Encrypted backups
+
+Adults can save one current encrypted copy per account or choose a file provider. Encryption happens on the phone with a separate passphrase. The service stores ciphertext, the revision and date. There is no passphrase recovery. Restored alarms and reminder bubbles start paused. The copy excludes group state, calendar rules, imported media and login credentials. The user can delete the online copy independently. Deleting the account also removes it. A separately exported file remains under the user’s control.
 
 ## Operating the service
 

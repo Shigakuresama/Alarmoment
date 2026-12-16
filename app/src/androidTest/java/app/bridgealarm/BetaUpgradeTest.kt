@@ -59,6 +59,20 @@ class BetaUpgradeTest {
                 current().any { it.id == paused && it.state == State.PAUSED }
         }
         val row = current().single { it.id == daily }
+        // Beta 10 kept one schedule in the top level of this preference file.
+        assertTrue(
+            context
+                .getSharedPreferences("gentle_reminders", 0)
+                .edit()
+                .putString("text", "Look away from the screen")
+                .putBoolean("enabled", true)
+                .putString("frequency", "FIXED")
+                .putInt("every", 42)
+                .putInt("alpha", 78)
+                .putLong("shown", 1200L)
+                .putLong("next", row.fire)
+                .commit(),
+        )
         assertTrue(
             context
                 .getSharedPreferences("beta10_fixture", 0)
@@ -92,6 +106,14 @@ class BetaUpgradeTest {
         val paused = rows.single { it.id == saved.getString("paused", null) }
         assertEquals(State.PAUSED, paused.state)
         assertEquals("Studio meeting", paused.title)
+        val reminder = BubbleStore(context).reminders.value.single()
+        assertEquals("Look away from the screen", reminder.rule.text)
+        assertTrue(reminder.active)
+        assertEquals(BubbleFrequency.FIXED, reminder.rule.frequency)
+        assertEquals(42, reminder.rule.every)
+        assertEquals(78, reminder.rule.opacity)
+        assertEquals(BubbleHistory(daily.fire, 1200L), reminder.history)
+        assertEquals(listOf(reminder), BubbleStore(context).reminders.value)
     }
 
     // Retain the original 0.4.4 schema fixture for older upgrades.

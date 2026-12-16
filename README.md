@@ -1,50 +1,40 @@
 # Alarmoment
 
-Set an alarm or follow a calendar. When the alarm rings, solve a short challenge to turn it off. Personal alarms work offline on Android 9 and later, without an account.
+Set an alarm, follow several calendars or wake up together. Try the challenge in silence before you go to bed. Personal alarms run offline on Android 9 and later.
 
 <table>
-<tr><td width="33%"><img src="docs/screenshots/rule.png" alt="Review shows the proposed alert 15 minutes before the event starts"></td><td width="33%"><img src="docs/screenshots/alarm.png" alt="Android confirmed the alarm 15 minutes before the event"></td><td width="33%"><img src="docs/screenshots/phrase.png" alt="The full screen alarm asks for the phrase I am awake"></td></tr>
-<tr><td>Review ring times</td><td>See what Android scheduled</td><td>Finish the challenge</td></tr>
+<tr><td width="33%"><img src="docs/screenshots/alarm.png" alt="A daily 7 AM alarm confirmed by Android"></td><td width="33%"><img src="docs/screenshots/tools.png" alt="Tools with illustrated shortcuts and the language selector"></td><td width="33%"><img src="docs/screenshots/memory.png" alt="Find the matching pairs of red pandas and capybaras"></td></tr>
+<tr><td>Check the next alarm</td><td>Choose a tool</td><td>Practice a challenge</td></tr>
 </table>
 
-These Android screenshots use a fictitious calendar and a separate sound test. The sunrise and clock mark are included with the app.
+[Android preview](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/tag/v0.5.1-beta10-alarmoment.2) · [Changes in 0.5.1](docs/releases/0.5.1-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
 
-[Download the Android beta](https://github.com/Shigakuresama/BridgeAlarm-Public/releases/tag/v0.5.0-beta10-alarmoment.1) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
+These screens use fictional data. The preview can update the previous signed Alarmoment preview. It installs alongside Bridge Alarm and the Play app. Each app keeps separate alarms. Check the other installation before setting the same wake-up twice. To participate in closed testing, join and install through Google Play.
 
-The preview installs alongside Bridge Alarm and the Google Play app. Each keeps its own alarms. Check your previous installation before scheduling the same wake-up twice.
+## Set your first alarm
 
-## Try one alarm
+1. Tap **Set up alarms** and follow the Android prompts. In **Do Not Disturb**, allow alarms in the sound filters for any modes you use at night. Return to **Settings → Alarm setup** whenever you need to check access.
+2. Tap **Test in 2 minutes**. Lock the screen, listen for the alarm and type the phrase. Answer the hearing question on your phone. Check volume, battery restrictions and notification channels before relying on the alarm. A powered-off or force-stopped phone cannot ring.
+3. Tap **+** to choose a time. For a suggestion, open **Tools → Alarm assistant** and type “Tomorrow at 7:30 am with memory” or “Mañana a las 7:30 con memoria”. Review the draft and save it. Look for **Scheduled on this phone**.
+4. Open **Tools** for bubbles, challenges, sound, a full-screen photo or a backup. Each quick guide can be skipped and replayed from **Tutorials**. The device language selects English or Spanish by default. You can also choose either language manually.
 
-1. Tap **Set up alarms** on the [welcome screen](docs/screenshots/guide.png). The guide explains exact timing, alerts and lock screen access as needed. To come back later, open **Settings → Alarm setup**.
-2. Choose **Set a personal alarm**. Save a time and look for **Scheduled on this phone**. Only alarms accepted by Android get the main countdown. An earlier alarm that needs attention appears above it.
-3. Test with **Settings → Alarm setup → Test in 2 minutes** and lock the screen. Check the sound, complete the phrase and tell the app whether you heard it. Cancel from Alarms at any time before it rings. **Practice silently** runs a challenge without scheduling an alarm.
+## Choose your calendars
 
-Check volume, Do Not Disturb and battery restrictions on your phone before relying on an alarm. A powered-off or force-stopped phone cannot ring.
+On **Calendars**, connect each calendar synced to Android and give it a rule. Use **Manage calendars** to hide calendars from the list and Agenda. Hidden calendars keep ringing. **Hidden** lets you show them again. Disconnecting removes the rule and its alarms. Alarmoment never edits events. Adding an account to Android and signing in to Alarmoment are separate choices.
 
-## Try a calendar
+Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorrow at 8 AM. In **Calendars → Test a Gemini request**, check the calendar, title and confirmed time. With a 15-minute warning, the alarm is at 7:45. If sync finishes between 7:45 and 8:00, the alarm can fall back to 8:00. The built-in alarm assistant works locally and needs no external AI key.
 
-Choose **Use my calendar** to allow read access. Select a synced Google calendar, review the actual ring times and confirm. For a calendar named *Studio* with the prefix *Focus*, try this request in Gemini.
+## Share an alarm or back up your settings
 
-> In Google Calendar, create an event called “Focus Wake up” on my calendar “Studio” tomorrow at 8 AM.
+Children, teens and anyone who skips the on-device age question keep personal alarms, local calendar rules and practice. Groups, accounts, backups and friend codes are adult tools. Turn off Groups before lending a signed-in phone to a child.
 
-Open **Calendars → Test a Gemini request**, choose the calendar and event, then check the title and the time Android accepted. With a 15-minute lead the alarm is at 7:45. If the event arrives after 7:45 but before 8:00, Alarmoment can ring at 8:00 instead. A voice assistant's reply alone cannot confirm an alarm. Alarmoment never edits events.
+- **Sign in.** Adults can create an Alarmoment username with a password or use Google in the connected beta. Google sign-in is in testing. Use a separate account and phone for each person.
+- **Alarm groups.** Choose **New group**, enter a username and tap **Add another person** for each additional guest. Review up to nine guests. Only the organizer sees the whole list and manages a larger group’s alarms. Each guest accepts separately. Check how many phones scheduled the same time. Everyone snoozes or stops independently.
+- **Two-person groups.** Use a separate pair to share selected calendar times or request a friend check-in. Only the requesting phone rings for a check-in. The helper accepts in advance and supplies a single-use six-digit code when due.
+- **Manual backups.** Under **Tools → Cloud backup**, save an encrypted copy of personal alarms and reminders to your account or to a file. Keep the passphrase. It cannot be recovered. Review the restored items and turn them on when ready. Your calendars, groups, imported sounds and photos stay out of the copy.
 
-## Availability
+This Android revision builds on [Beta 10](docs/releases/0.5.0-beta10.md). The iPhone source pilot remains separate. Builds without an HTTPS service still support the personal tools.
 
-| Feature | What you need |
-| --- | --- |
-| Personal alarms, challenges and in-app reminders | Android 9 or later. Alarm delivery works offline after scheduling. |
-| Calendar rules | A synced Google calendar on the phone and optional read permission. The Play configuration supports one connected calendar. |
-| Two-person groups and friend codes | Two adults, two phones, separate accounts and internet access. The connected beta includes the service address. Both people must agree. |
-| Google sign-in for Groups | Pending Google client setup. Use a username and password for now. Calendar access is separate. |
-| iPhone | The earlier Bridge Alarm source pilot remains separate. This revision covers Android. |
+[Contribute](CONTRIBUTING.md) · [Test](docs/verification.md) · [Android workflow](docs/Android-workflow.md) · [Hosting and Google](server/README.md) · [Play checklist](docs/play-release.md) · [Review coverage](docs/review-status.md)
 
-This branch builds on [Bridge Alarm Beta 10](docs/releases/0.5.0-beta10.md). The older release predates this redesign. The Alarmoment Play package has separate storage. Existing alarms do not transfer between package IDs. A build without a configured service explains sharing before anyone enters account details.
-
-Children, teens and anyone who skips the age question can use personal alarms, practice and local calendar rules. Their phone stays disconnected from Groups. The date is checked and discarded on the phone. Before lending a signed-in phone to a child, turn off Groups in Settings.
-
-For a shared alarm, wait for **Scheduled on both**. For a friend check-in, only the requesting phone rings. The helper accepts first and can share a one-use six-digit code when the alarm is due. A backup challenge and a safety stop remain available.
-
-[Build and test](CONTRIBUTING.md) · [Verify the Android journeys](docs/verification.md) · [How the screens fit together](docs/Android-workflow.md) · [Hosted sharing and Google](server/README.md) · [Play checklist](docs/play-release.md) · [Review coverage](docs/review-status.md)
-
-Please use the **Missed alarm** issue form for delivery problems. Leave out calendar titles, names, exact phrases, account details and codes.
+Use the **Missed alarm** issue form to report a problem. Keep names, personal calendar details, login information, phrases and codes private.

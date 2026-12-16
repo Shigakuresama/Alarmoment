@@ -6,13 +6,11 @@ import java.security.SecureRandom
 import java.time.*
 
 enum class Feature {
-    ADDITIONAL_CALENDAR,
     EVENT_RULE,
     AD_FREE,
     PROFILE,
     SMART_PHRASES,
     COMBINATION,
-    QR,
 }
 
 enum class Access {
@@ -25,8 +23,12 @@ enum class Access {
 object Policy {
     fun allows(access: Access, feature: Feature): Boolean =
         when (feature) {
-            Feature.QR -> false // reserved, not offered
-            else -> access == Access.VERIFIED || (BuildConfig.PRO_PREVIEW && access == Access.TEST)
+            Feature.EVENT_RULE,
+            Feature.AD_FREE,
+            Feature.PROFILE,
+            Feature.SMART_PHRASES,
+            Feature.COMBINATION ->
+                access == Access.VERIFIED || (BuildConfig.PRO_PREVIEW && access == Access.TEST)
         }
 
     fun canUsePhrase(access: Access, style: PhraseStyle, existing: Source?): Boolean =
@@ -38,8 +40,18 @@ object Policy {
             PhraseStyle.CUSTOM -> existing?.phraseStyle == style || allows(access, Feature.PROFILE)
         }
 
-    fun canAdd(access: Access, count: Int) =
-        count == 0 || allows(access, Feature.ADDITIONAL_CALENDAR)
+    /** Only the rule being saved matters. Other calendars never consume an entitlement. */
+    fun canConfigure(access: Access, source: Source, existing: Source?): Boolean {
+        if (source.id.isBlank() || !PrefixRule.valid(source.prefix)) return false
+        if (existing != null && existing.id != source.id) return false
+        if (source.task !in availableTasks(access) && existing?.task != source.task) return false
+        if (!canUsePhrase(access, source.phraseStyle, existing)) return false
+        if (source.phraseStyle != PhraseStyle.CUSTOM) return true
+        val untouched =
+            existing?.phraseStyle == PhraseStyle.CUSTOM &&
+                existing.customPhrase == source.customPhrase
+        return source.customPhrase.isNotBlank() && (untouched || allows(access, Feature.PROFILE))
+    }
 }
 
 enum class Task {
@@ -47,7 +59,10 @@ enum class Task {
     CODE,
     MATH,
     RANDOM,
-    COMBO;
+    COMBO,
+    PHOTO,
+    QR,
+    MEMORY;
 
     companion object {
         val basics = listOf(PHRASE, CODE, MATH)
@@ -105,7 +120,10 @@ object Challenges {
     fun create(kind: Task, phrase: String): Puzzle =
         when (kind) {
             Task.COMBO,
-            Task.RANDOM -> error("Expand challenge stages first")
+            Task.RANDOM,
+            Task.PHOTO,
+            Task.QR,
+            Task.MEMORY -> error("Only text stages have a keyboard puzzle")
             Task.PHRASE -> Generator { Puzzle(phrase, phrase) }
             Task.CODE ->
                 Generator {
@@ -115,9 +133,15 @@ object Challenges {
                 }
             Task.MATH ->
                 Generator {
-                    val a = 12 + rng.nextInt(58)
-                    val b = 5 + rng.nextInt(25)
-                    Puzzle("$a + $b", (a + b).toString(), phrase = false)
+                    val a = 2 + rng.nextInt(8)
+                    val b = 2 + rng.nextInt(8)
+                    val c = 16 + rng.nextInt(59)
+                    when (rng.nextInt(4)) {
+                        0 -> Puzzle("$c + $b", (c + b).toString(), phrase = false)
+                        1 -> Puzzle("$c − $a", (c - a).toString(), phrase = false)
+                        2 -> Puzzle("$a × $b", (a * b).toString(), phrase = false)
+                        else -> Puzzle("${a * b} ÷ $b", a.toString(), phrase = false)
+                    }
                 }
         }.create()
 }
@@ -191,6 +215,8 @@ data class Alarm(
     @ColumnInfo(defaultValue = "''") val sound: String = "",
     @ColumnInfo(defaultValue = "0") val skippedDay: Long = 0,
     @ColumnInfo(defaultValue = "'FIXED'") val phraseMode: ManualPhrase = ManualPhrase.FIXED,
+    // Epoch day for an explicitly dated one-off. Zero keeps the original next-available-time rule.
+    @ColumnInfo(defaultValue = "0") val scheduledDay: Long = 0,
 ) {
     val active
         get() = state in setOf(State.DETECTED, State.QUEUED, State.ARMED, State.ERROR)

@@ -61,7 +61,8 @@ internal fun GroupPage(
             key(current.what, current.group?.id, current.alarm?.id, current.feed?.id) {
                 when (current.what) {
                     "invite",
-                    "rights" -> MemberEditor(view, current.group, close, change)
+                    "members" -> InviteEditor(view, current.group, close, change)
+                    "rights" -> MemberEditor(checkNotNull(current.group), close, change)
                     "alarm",
                     "friend" -> SharedAlarmEditor(a, view, current, close, change)
                     "calendar" -> ConnectCalendarEditor(a, view.me, data, current, close, change)
@@ -95,7 +96,12 @@ internal fun GroupPage(
                     Box(Modifier.weight(1f)) {
                         Heading(
                             group?.name ?: tr("Alarm groups", "Grupos"),
-                            if (group != null) group.people() else view?.let { "@" + it.me },
+                            when {
+                                group?.organizerView == true ->
+                                    tr("Organized by you", "Tú organizas")
+                                group != null -> group.people()
+                                else -> view?.let { "@" + it.me }
+                            },
                         )
                     }
                     if (view != null && pinned(state.server)) {
@@ -108,6 +114,7 @@ internal fun GroupPage(
                     }
                 }
             }
+            if (group == null) guideItem(a, Destination.GROUPS)
             if (!state.ready) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             else if (view == null) item { SignIn(a, state) }
             else if (!pinned(state.server)) item { PreviousService(a) }
@@ -137,7 +144,7 @@ internal fun GroupPage(
                     item {
                         Hint(
                             tr(
-                                "Removed on this phone. Waiting to tell the other phone that you left. Reconnect before signing out.",
+                                "Removed on this phone. Your departure is waiting to sync. Reconnect before signing out.",
                                 "Se retiró de este teléfono. Falta avisar al otro teléfono de tu salida. Conéctate antes de cerrar la sesión.",
                             ),
                         )
@@ -187,8 +194,8 @@ internal fun GroupPage(
                                 HorizontalDivider()
                                 Hint(
                                     tr(
-                                        "After joining once, both phones receive every new group alarm. Each phone controls its own snooze and stop.",
-                                        "Después de aceptar, los dos teléfonos reciben cada alarma nueva del grupo. Cada uno decide cuándo posponer o parar.",
+                                        "Invite up to nine people. Each person accepts once and controls snooze and stop on their own phone.",
+                                        "Invita hasta a nueve personas. Cada una acepta una vez y decide cuándo posponer o parar en su teléfono.",
                                     ),
                                 )
                             }
@@ -199,8 +206,8 @@ internal fun GroupPage(
                     item {
                         Hint(
                             tr(
-                                "Checks while Alarmoment is open and periodically in the background. Open the app on both phones for urgent changes.",
-                                "Se sincroniza con Alarmoment abierto y periódicamente en segundo plano. Para cambios urgentes abre la app en ambos teléfonos.",
+                                "Checks while Alarmoment is open and periodically in the background. Open the app on every phone for urgent changes.",
+                                "Se sincroniza con Alarmoment abierto y periódicamente en segundo plano. Para cambios urgentes abre la app en cada teléfono.",
                             ),
                         )
                     }
@@ -224,6 +231,7 @@ private fun GroupSummary(
     val next = upcoming.firstOrNull()
     val summary =
         when {
+            g.organizerView -> g.rosterSummary()
             !g.joined && mine -> tr("Invitation sent to @$other", "Invitación enviada a @$other")
             !g.joined -> tr("@$other invited you", "@$other te invitó")
             else -> g.people()
@@ -234,31 +242,45 @@ private fun GroupSummary(
             g.name,
             summary,
             !g.joined,
+            art = if (g.joined) Artwork.PEOPLE else null,
         )
-        if (!g.joined && g.expires > 0L) Hint(tr("Expires", "Caduca") + " · " + a.stamp(g.expires))
+        if (!g.organizerView && !g.joined && g.expires > 0L)
+            Hint(tr("Expires", "Caduca") + " · " + a.stamp(g.expires))
         if (!g.joined && !mine) {
             Text(tr("Your permissions", "Tus permisos"), style = type.titleSmall)
             Hint(rightsText(g.grants))
             if (next == null) Hint(tr("No upcoming group alarms", "No hay alarmas próximas"))
             else for (alert in upcoming.take(4)) SharedTimeLabel(a, alert)
             Hint(
-                tr(
-                    "Join once. Every group alarm will ring on both phones. Leave at any time.",
-                    "Únete una vez. Todas las alarmas del grupo sonarán en ambos teléfonos. Puedes salir cuando quieras.",
-                ),
+                if (g.team)
+                    tr(
+                        "Only @$other manages this group and sees your time zone and alarm status. Other guests can’t see you. Leave anytime.",
+                        "Solo @$other gestiona el grupo y ve tu zona horaria y el estado de tu alarma. Los demás invitados no te ven. Puedes salir cuando quieras.",
+                    )
+                else
+                    tr(
+                        "Join once. Every group alarm will ring on both phones. Leave at any time.",
+                        "Únete una vez. Todas las alarmas del grupo sonarán en ambos teléfonos. Puedes salir cuando quieras.",
+                    ),
             )
             Action(tr("Join group", "Unirme al grupo")) {
                 val events = g.events.filter { it.at > System.currentTimeMillis() }
                 review(
                     ReviewChange(
                         tr("Join ${g.name}?", "¿Unirte a ${g.name}?"),
-                        tr(
-                            "${g.people()} share time zones and receive current and future alarms. You snooze and stop independently. Leave at any time.\n\n",
-                            "${g.people()} comparten zonas horarias y reciben las alarmas actuales y futuras. Cada uno puede posponer, parar o salir.\n\n",
-                        ) +
-                            rightsText(g.grants) +
-                            "\n\n" +
-                            events.joinToString("\n") { a.stamp(it.at) + " · " + it.caption() },
+                        if (g.team)
+                            tr(
+                                "Join @$other’s group for current and future alarms. Only the organizer sees your username, time zone and alarm status. Stop, snooze or leave independently.\n\n",
+                                "Únete al grupo de @$other para recibir alarmas actuales y futuras. Solo quien organiza ve tu usuario, zona horaria y estado de alarma. Puedes parar, posponer o salir.\n\n",
+                            ) + events.joinToString("\n") { a.stamp(it.at) + " · " + it.caption() }
+                        else
+                            tr(
+                                "${g.people()} share time zones and receive current and future alarms. You snooze and stop independently. Leave at any time.\n\n",
+                                "${g.people()} comparten zonas horarias y reciben las alarmas actuales y futuras. Cada uno puede posponer, parar o salir.\n\n",
+                            ) +
+                                rightsText(g.grants) +
+                                "\n\n" +
+                                events.joinToString("\n") { a.stamp(it.at) + " · " + it.caption() },
                         g.action("join", "phoneZone" to java.time.ZoneId.systemDefault().id),
                         tr("Confirm join", "Confirmar unión"),
                     ),
@@ -306,26 +328,32 @@ private fun GroupSummary(
     }
 }
 
-internal fun reportChange(view: SharedView, g: AlarmGroup): ReviewChange {
-    val other = g.other(view.me)
+internal fun reportChange(
+    view: SharedView,
+    g: AlarmGroup,
+    other: String = g.other(view.me),
+): ReviewChange {
     return ReviewChange(
         tr("Report and block @$other?", "¿Denunciar y bloquear a @$other?"),
         tr(
-            "End all your groups with @$other and prevent new invitations. Alarmoment keeps both usernames, a report of abuse and the time for up to 30 days. No messages or calendar details are attached.",
-            "Finaliza los grupos con @$other e impide nuevas invitaciones. Alarmoment guarda los usuarios, una denuncia de abuso y la hora por hasta 30 días. No se adjuntan mensajes ni datos del calendario.",
+            "End your connection with @$other across all groups and prevent new invitations. Alarmoment keeps both usernames, a report of abuse and the time for up to 30 days. No messages or calendar details are attached.",
+            "Finaliza la conexión con @$other en todos los grupos e impide nuevas invitaciones. Alarmoment guarda los usuarios, una denuncia de abuso y la hora por hasta 30 días. No se adjuntan mensajes ni datos del calendario.",
         ),
-        g.action("block", "report" to "abuse"),
+        g.action("block", "report" to "abuse").apply { if (g.organizerView) put("member", other) },
     )
 }
 
-internal fun blockChange(view: SharedView, g: AlarmGroup): ReviewChange {
-    val other = g.other(view.me)
+internal fun blockChange(
+    view: SharedView,
+    g: AlarmGroup,
+    other: String = g.other(view.me),
+): ReviewChange {
     return ReviewChange(
         tr("Block @$other?", "¿Bloquear a @$other?"),
         tr(
-            "Ends all groups and check-ins between ${g.people()} and prevents new invitations from this account.",
-            "Finaliza los grupos y retos de ${g.people()} y evita más invitaciones de esta cuenta.",
+            "Ends your connection with @$other in every group and prevents new invitations. Other guests keep their alarms.",
+            "Termina la conexión con @$other en todos los grupos y evita nuevas invitaciones. Los demás conservan sus alarmas.",
         ),
-        g.action("block"),
+        g.action("block").apply { if (g.organizerView) put("member", other) },
     )
 }

@@ -28,10 +28,36 @@ is_ours() {
   path=$(adb emu avd path 2>/dev/null | sed -n 1p | tr -d '\r')
   [[ -d "$path" && "$path" -ef "$dir/$avd.avd" ]]
 }
+emulator_child_running() {
+  local child
+  for child in $(jobs -p); do
+    if [[ "$child" == "$pid" ]] && kill -0 "$child" 2>/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
 cleanup() {
-  if [[ -n "$pid" ]]; then
-    if is_ours; then adb emu kill >/dev/null || true; fi
-    kill "$pid" 2>/dev/null || true
+  # Only stop the emulator this shell launched. ADB may be unresponsive at exit.
+  if [[ -n "$pid" ]] && emulator_child_running; then
+    echo "Stopping the disposable emulator."
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in {1..15}; do
+      emulator_child_running || break
+      sleep 1
+    done
+    if emulator_child_running; then
+      echo "The disposable emulator did not shut down in 15 seconds." >&2
+      kill -KILL "$pid" 2>/dev/null || true
+      for _ in {1..5}; do
+        emulator_child_running || break
+        sleep 1
+      done
+    fi
+    if emulator_child_running; then
+      echo "Emulator still active. Keeping the temporary directory." >&2
+      exit 1
+    fi
     wait "$pid" 2>/dev/null || true
   fi
   rm -rf -- "$dir"
@@ -39,7 +65,7 @@ cleanup() {
 trap cleanup EXIT
 avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
 emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim \
-  -no-metrics -memory 2688 -cores 2 -gpu swiftshader_indirect > "$dir/emulator.log" 2>&1 &
+  -no-metrics -memory 2688 -cores 2 -gpu swiftshader_indirect -camera-back emulated > "$dir/emulator.log" 2>&1 &
 pid=$!
 for _ in {1..150}; do
   if ! kill -0 "$pid" 2>/dev/null; then tail -15 "$dir/emulator.log"; exit 1; fi
@@ -100,7 +126,7 @@ else
 fi
 
 run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
-run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 saveAlarmResponsesDurably
+run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 saveAlarmResponsesDurably
 access deny
 run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
 screens welcome timing notifications lock-screen clean-home
@@ -156,4 +182,48 @@ for check in independentAlertRecoversOnce independentAlertClearsOnSnooze indepen
   run_cases AlarmDeliveryTest "$check"
 done
 screens backup-alarm
+# The earlier journeys use one six-event calendar and a restricted profile.
+# Start a fresh app profile on this same owned, offline emulator for the multi-account checks.
+is_ours || exit 1
+adb shell pm clear "$app"
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+access allow
+adb shell cmd locale set-app-locales "$app" --user 0 --locales ""
+run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed searchForAChallengeAndStartSilentPractice deviceDefaultSpanishOverrideAndReturn setupOpensSystemSoundControlsAndPreservesMode
+screens toolbox tool-tip tool-replay tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
+run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
+screens group-create group-invite-review group-delivery group-members
+run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
+screens bubbles-list bubbles-style bubble-preview
+run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
+screens smart-draft review-date scheduled-smart-alarm
+run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved
+screens dawn-scene scene-choices photo-scene
+run_cases CameraPracticeTest photoCanSwitchToMathWithoutCameraAccess
+run_cases CameraPracticeTest practiceGuideActionsAreReadableOnAlarmBackground
+run_cases CameraPracticeTest matchingCardsStayRevealedOnRotation
+screens math-alternative camera-opt-in memory-guide memory-pairs
+adb shell pm grant "$app" android.permission.CAMERA
+run_cases CameraPracticeTest shutterEndsPractice
+run_cases CameraPracticeTest qrHelpAndFallbackAreAvailable
+screens photo-shutter qr-scanning
+# Add two synthetic calendars from independent on-device accounts. The emulator is discarded.
+tables='content://com.android.calendar'
+start=$(date +%s)
+for label in River Forest; do
+    account="$label@example.invalid"
+    adapter="caller_is_syncadapter=true&account_name=$label%40example.invalid&account_type=LOCAL"
+    adb shell "content insert --uri '$tables/calendars?$adapter' --bind account_name:s:$account --bind account_type:s:LOCAL --bind name:s:$account --bind calendar_displayName:s:$label --bind ownerAccount:s:$account --bind sync_events:i:1 --bind visible:i:1 --bind calendar_access_level:i:700 --bind calendar_color:i:-15965606 --bind calendar_timezone:s:America/Los_Angeles"
+    cal=$(adb shell "content query --uri '$tables/calendars' --where \"name='$account'\" --projection _id" |tr -d '\r')
+    [[ "$cal" =~ ^Row:\ 0\ _id=([0-9]+)$ ]] || exit 1
+    cal="${BASH_REMATCH[1]}"
+    at=$(((start + 21600 + 1800*cal)*1000))
+    end=$((at+1800000))
+    adb shell "content insert --uri '$tables/events?$adapter' --bind calendar_id:i:$cal --bind _sync_id:s:alarmoment_$label --bind uid2445:s:alarmoment_$account --bind title:s:'Alarmoment $label hike' --bind dtstart:l:$at --bind dtend:l:$end --bind eventTimezone:s:America/Los_Angeles --bind eventStatus:i:1"
+done
+adb shell pm grant "$app" android.permission.READ_CALENDAR
+run_cases StudioCalendarsTest multipleCalendarsHideAndReopenWithoutLosingAlarms
+screens connected-calendars hide-calendar filtered-agenda combined-agenda
+run_cases StudioBackupTest encryptedFileRequiresAdultChoiceAndRestoresPausedOnlyOnce
+screens backup-tools
 echo "Android journeys passed on the disposable API 36 emulator."

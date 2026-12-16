@@ -43,6 +43,55 @@ enum class BubbleFont {
         }
 }
 
+enum class BubbleColor {
+    NIGHT,
+    OCEAN,
+    BERRY,
+    FOREST,
+    SUNSET,
+    AURORA;
+
+    fun label() =
+        when (this) {
+            NIGHT -> tr("Night", "Noche")
+            OCEAN -> tr("Ocean", "Océano")
+            BERRY -> tr("Berry", "Mora")
+            FOREST -> tr("Forest", "Bosque")
+            SUNSET -> tr("Sunset", "Ocaso")
+            AURORA -> tr("Color cycle", "Cambiar de color")
+        }
+}
+
+enum class BubbleSize(val sp: Int) {
+    SMALL(15),
+    MEDIUM(18),
+    LARGE(23),
+    XL(28);
+
+    fun label() =
+        when (this) {
+            SMALL -> tr("Small", "Pequeño")
+            MEDIUM -> tr("Medium", "Mediano")
+            LARGE -> tr("Large", "Grande")
+            XL -> "XL"
+        }
+}
+
+enum class BubbleEffect {
+    PLAIN,
+    GLOW,
+    PULSE,
+    SHIMMER;
+
+    fun label() =
+        when (this) {
+            PLAIN -> tr("Plain", "Normal")
+            GLOW -> tr("Glow", "Brillo")
+            PULSE -> tr("Pulse", "Pulso")
+            SHIMMER -> tr("Shimmer", "Destello")
+        }
+}
+
 enum class BubbleFrequency {
     FIXED,
     RANDOM;
@@ -62,6 +111,9 @@ data class BubbleRule(
     val minimum: Int = 30,
     val maximum: Int = 60,
     val enabled: Boolean = false,
+    val color: BubbleColor = BubbleColor.NIGHT,
+    val size: BubbleSize = BubbleSize.MEDIUM,
+    val effect: BubbleEffect = BubbleEffect.PLAIN,
 ) {
     val validTiming
         get() =

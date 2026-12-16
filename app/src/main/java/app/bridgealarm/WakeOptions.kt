@@ -26,8 +26,7 @@ enum class Pattern(val days: Int) {
 
 fun DayOfWeek.bit() = 1 shl (value - 1)
 
-fun DayOfWeek.shortName() =
-    getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+fun DayOfWeek.shortName() = getDisplayName(java.time.format.TextStyle.SHORT, BridgeLanguage.locale)
 
 // Zero = once. Otherwise bits 0..6 are Monday..Sunday in the device's local zone.
 fun nextForDays(days: Int, clock: String, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
@@ -46,9 +45,23 @@ fun nextForDays(days: Int, clock: String, now: Long, zone: ZoneId = ZoneId.syste
 fun Long.localDay(zone: ZoneId = ZoneId.systemDefault()) =
     Instant.ofEpochMilli(this).atZone(zone).toLocalDate().toEpochDay()
 
+internal fun datedOrNext(
+    days: Int,
+    clock: String,
+    scheduledDay: Long,
+    now: Long,
+    zone: ZoneId,
+): Long {
+    if (days > 0 || scheduledDay == 0L) return nextForDays(days, clock, now, zone)
+    val local = LocalDate.ofEpochDay(scheduledDay).atTime(LocalTime.parse(clock))
+    return local.atZone(zone).toInstant().toEpochMilli()
+}
+
+internal fun Alarm.expiredDate(now: Long) = scheduledDay != 0L && !daily && nextLocal(now) <= now
+
 fun Alarm.nextLocal(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
     val mask = if (!daily) 0 else days.takeIf { it in 1..127 } ?: 127
-    val candidate = nextForDays(mask, clock, now, zone)
+    val candidate = datedOrNext(mask, clock, scheduledDay, now, zone)
     return if (daily && skippedDay != 0L && candidate.localDay(zone) == skippedDay)
         nextForDays(mask, clock, candidate, zone)
     else candidate

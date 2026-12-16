@@ -102,7 +102,7 @@
       if (response.signedOut !== true) throw new Error('unconfirmed')
       username.value = ''
       form.hidden = true
-      inform(t('Your Alarmoment account and shared groups have been deleted.', 'Se eliminaron tu cuenta de Alarmoment y tus grupos.'))
+      inform(t('Your Alarmoment account and its backup have been deleted. Groups you organized have ended.', 'Se eliminaron tu cuenta de Alarmoment y su copia. Se cerraron los grupos que organizabas.'))
     } catch (error) {
       if (error.message === '401' || error.message === '400')
         inform(t('Check your username and sign in again.', 'Revisa tu usuario y vuelve a identificarte.'))

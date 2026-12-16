@@ -24,7 +24,13 @@ fun day(at: Long): String {
     return when (date) {
         LocalDate.now() -> tr("Today", "Hoy")
         LocalDate.now().plusDays(1) -> tr("Tomorrow", "Mañana")
-        else -> date.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+        else ->
+            date.format(
+                DateTimeFormatter.ofPattern(
+                    if (BridgeLanguage.spanish) "EEE d MMM" else "EEE, MMM d",
+                    BridgeLanguage.locale,
+                ),
+            )
     }
 }
 
@@ -54,6 +60,7 @@ fun LazyListScope.home(
     rehearse: (String) -> Unit,
     showRepeats: Boolean,
     toggleRepeats: () -> Unit,
+    tools: () -> Unit,
 ) {
     val schedule = homeSchedule(view.alarms)
     val displayed = if (showRepeats) schedule.later else schedule.summary
@@ -67,7 +74,8 @@ fun LazyListScope.home(
         view.alarms.filter {
             it.state == State.SKIP && it.custom && it.start > System.currentTimeMillis()
         }
-    item(key = "brand") { BrandHeader { edit(null) } }
+    item(key = "brand") { BrandHeader(tools) { edit(null) } }
+    if (view.ready) guideItem(a, Destination.ALARMS)
     // Never tell a returning user their alarms disappeared while Room is opening.
     if (!view.ready) {
         item {
@@ -375,9 +383,18 @@ internal fun Options(
         }
         if (alarm.manual) {
             Hint(alarm.repeatLabel())
+            val expired = alarm.state == State.PAUSED && alarm.expiredDate(a.wallTime)
+            if (expired)
+                Hint(
+                    tr(
+                        "Edit the date to resume this alarm.",
+                        "Edita la fecha para reactivar esta alarma.",
+                    ),
+                )
             OutlinedButton(
                 { e.enabled(alarm.id, alarm.state == State.PAUSED) },
                 Modifier.fillMaxWidth(),
+                enabled = !expired,
             ) {
                 Text(
                     if (alarm.state == State.PAUSED) tr("Resume alarm", "Reactivar alarma")
@@ -402,7 +419,7 @@ internal fun Options(
             if (!alarm.active || alarm.lead == 0 || alarm.snoozes > 0) Hint(alarm.leadSummary(a))
             if (Policy.allows(access, Feature.EVENT_RULE)) {
                 Text(tr("Challenge for this event", "Reto de esta cita"), style = type.labelLarge)
-                Choices(availableTasks(access), task, { it.label() }) { task = it }
+                TaskPicker(availableTasks(access), task) { task = it }
                 Text(tr("Minutes before", "Minutos antes"), style = type.labelLarge)
                 Choices(listOf(0, 5, 10, 15, 30, 60), lead, { "$it min" }) { lead = it }
                 Action(tr("Apply to this event", "Aplicar al evento")) {

@@ -82,7 +82,8 @@ class MainActivity : ComponentActivity() {
                 Intent(
                     action,
                     if (
-                        action == Settings.ACTION_SYNC_SETTINGS ||
+                        action == Settings.ACTION_ADD_ACCOUNT ||
+                            action == Settings.ACTION_SYNC_SETTINGS ||
                             action == Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS ||
                             action == Settings.ACTION_SOUND_SETTINGS ||
                             action == Settings.ACTION_DATE_SETTINGS
@@ -94,6 +95,9 @@ class MainActivity : ComponentActivity() {
         }
             .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
     }
+
+    override fun attachBaseContext(base: android.content.Context) =
+        super.attachBaseContext(AppLocale.wrap(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -177,8 +181,26 @@ fun App(a: MainActivity) {
     val e = a.engine()
     val view by e.data.collectAsStateWithLifecycle()
     var showRepeats by rememberSaveable { mutableStateOf(false) }
+    var hiddenCalendars by remember {
+        mutableStateOf(e.prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty().toSet())
+    }
     var agenda by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(Destination.ALARMS) }
+    var trail by rememberSaveable { mutableStateOf(emptyList<Destination>()) }
+    fun navigate(target: Destination) {
+        if (target == page) return
+        trail =
+            when {
+                target == target.tab -> emptyList()
+                target in trail -> trail.takeWhile { it != target }
+                else -> trail + page
+            }
+        page = target
+    }
+    fun goBack() {
+        page = trail.lastOrNull() ?: if (page.tab != page) page.tab else Destination.ALARMS
+        trail = trail.dropLast(1)
+    }
     val sharing by a.groups().state.collectAsStateWithLifecycle()
     // A real alarm can temporarily take the whole window while a draft or the guide is open.
     val retained = rememberSaveableStateHolder()
@@ -193,13 +215,14 @@ fun App(a: MainActivity) {
     LaunchedEffect(a.destination) {
         a.destination?.let {
             endGuide()
-            page = it
+            navigate(it)
             a.destination = null
         }
     }
     WhileVisible(a, page == Destination.GROUPS && guide == null)
     var practice by rememberSaveable { mutableStateOf<Task?>(null) }
     var rehearsal by rememberSaveable { mutableStateOf<String?>(null) }
+    var suggestion by rememberSaveable { mutableStateOf<AlarmIdea?>(null) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     // A fold moves the calendar card to another column or off screen. The event
@@ -242,6 +265,7 @@ fun App(a: MainActivity) {
             e.phrase,
             a.time(System.currentTimeMillis()),
             exit = { practice = null },
+            practiceGuide = { GuideCard(a, testing.lesson()) },
         ) {
             practice = null
             success++
@@ -283,14 +307,12 @@ fun App(a: MainActivity) {
                 },
             ) { destination ->
                 endGuide()
-                if (destination != null) page = destination
+                if (destination != null) navigate(destination)
             }
         }
         return
     }
-    BackHandler(page != Destination.ALARMS) {
-        page = if (page.tab != page) page.tab else Destination.ALARMS
-    }
+    BackHandler(page != Destination.ALARMS) { goBack() }
     if (a.receipt.isNotEmpty() && view.ready)
         ScheduleReceipt(a, a.receipt, view) { a.receipt = emptyList() }
     val browse: (String) -> Unit = { eventSource = it }
@@ -312,7 +334,13 @@ fun App(a: MainActivity) {
             }
         if (editId == null || edit != null) {
             retained.SaveableStateProvider("manual") {
-                ManualAlarmEditor(a, edit) {
+                ManualAlarmEditor(
+                    a,
+                    edit,
+                    suggestion,
+                    onSaved = { if (suggestion != null) navigate(Destination.ALARMS) },
+                ) {
+                    suggestion = null
                     retained.removeState("manual")
                     showAdd = false
                     editId = null
@@ -325,41 +353,85 @@ fun App(a: MainActivity) {
                 editId = null
             }
     }
-    AlarmScaffold(
-        page,
-        snackbar,
-        sharing.view?.pending() ?: 0,
-        { page = it },
-        groups = {
-            GroupPage(a, view, device, { page = Destination.ALARMS }) { guide = SetupStep.WELCOME }
-        },
-    ) { p, large ->
-        when (p) {
-            Destination.ALARMS ->
-                home(
-                    a,
-                    view,
-                    large,
-                    device,
-                    { alarm ->
-                        showAdd = true
-                        editId = alarm?.id
-                    },
-                    {
-                        agenda = false
-                        page = Destination.CALENDARS
-                    },
-                    browse,
-                    { practice = e.defaultTask },
-                    { rehearsal = it },
-                    showRepeats,
-                    { showRepeats = !showRepeats },
-                )
-            Destination.CALENDARS -> calendars(a, view, device, browse, agenda) { agenda = it }
-            Destination.SETTINGS -> preferences(a, device) { page = it }
-            Destination.GROUPS -> Unit
-            else ->
-                settingsPage(p, a, view, device, { page = it }, { guide = it }) { practice = it }
+    retained.SaveableStateProvider("main") {
+        AlarmScaffold(
+            page,
+            snackbar,
+            sharing.view?.pending() ?: 0,
+            ::navigate,
+            groups = {
+                GroupPage(a, view, device, { navigate(Destination.ALARMS) }) {
+                    guide = SetupStep.WELCOME
+                }
+            },
+        ) { p, large ->
+            when (p) {
+                Destination.ALARMS ->
+                    home(
+                        a,
+                        view,
+                        large,
+                        device,
+                        { alarm ->
+                            showAdd = true
+                            editId = alarm?.id
+                        },
+                        {
+                            agenda = false
+                            navigate(Destination.CALENDARS)
+                        },
+                        browse,
+                        { practice = e.defaultTask },
+                        { rehearsal = it },
+                        showRepeats,
+                        { showRepeats = !showRepeats },
+                        { navigate(Destination.TOOLS) },
+                    )
+                Destination.CALENDARS ->
+                    calendars(
+                        a,
+                        view,
+                        device,
+                        browse,
+                        agenda,
+                        hiddenCalendars,
+                        { hidden ->
+                            hiddenCalendars = hidden
+                            e.prefs.edit { putStringSet(HIDDEN_CALENDARS, hidden) }
+                        },
+                    ) {
+                        agenda = it
+                    }
+                Destination.SETTINGS -> preferences(a, device, ::navigate)
+                Destination.GROUPS -> Unit
+                else ->
+                    settingsPage(
+                        p,
+                        a,
+                        view,
+                        device,
+                        ::navigate,
+                        { guide = it },
+                        trail.lastOrNull() ?: p.tab,
+                        ::goBack,
+                        { draft ->
+                            suggestion = draft
+                            editId = null
+                            showAdd = true
+                        },
+                        {
+                            editId = null
+                            suggestion = null
+                            showAdd = true
+                        },
+                        {
+                            agenda = true
+                            navigate(Destination.CALENDARS)
+                        },
+                    ) {
+                        practice = it
+                    }
+            }
         }
     }
     if (!showAdd && rehearsal == null && eventSource == null) BubbleHost(a)

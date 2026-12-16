@@ -50,7 +50,7 @@ internal object BubbleAccess {
         Build.VERSION.SDK_INT >= 30 && Settings.canDrawOverlays(c) && notifications(c) && usage(c)
 
     fun start(c: Context, store: BubbleStore, test: Boolean = false) {
-        if (!store.outside.value || !store.rule.value.enabled || !store.inBridge || !ready(c))
+        if (!store.outside.value || store.firstActive == null || !store.inBridge || !ready(c))
             return
         runCatching {
             val intent = Intent(c, BubbleOverlayService::class.java)

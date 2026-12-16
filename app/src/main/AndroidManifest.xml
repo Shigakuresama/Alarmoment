@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -17,7 +20,7 @@
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove"/>
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_TOPICS" tools:node="remove"/>
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove"/>
-    <!-- Locale configuration is discovered on Android 13+. Older phones use the device locale. -->
+    <!-- Locale configuration is discovered on Android 13+. Older phones use the app language preference. -->
     <application tools:targetApi="33" android:name=".BridgeApp" android:localeConfig="@xml/languages" android:dataExtractionRules="@xml/extract"
         android:allowBackup="false" android:fullBackupContent="false" android:label="@string/app_name" android:icon="@mipmap/launcher"
         android:theme="@style/BridgeTheme" android:resizeableActivity="true" android:usesCleartextTraffic="false">

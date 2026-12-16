@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 APP = "com.alarmoment.myapp"
 REQUIRED = {
-    "READ_CALENDAR", "READ_SYNC_SETTINGS", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM",
+    "CAMERA", "READ_CALENDAR", "READ_SYNC_SETTINGS", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM",
     "USE_FULL_SCREEN_INTENT", "RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE",
     "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "VIBRATE", "WAKE_LOCK", "INTERNET",
 }
@@ -37,6 +37,10 @@ def check_manifest(xml):
     allowed = {"android.permission." + key for key in REQUIRED}
     allowed.add(APP + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
     check(permissions == allowed, f"Review permission changes {sorted(permissions ^ allowed)}")
+    features = {entry.get(ANDROID + "name"): entry.get(ANDROID + "required")
+                for entry in root.findall("uses-feature")}
+    for camera in ("android.hardware.camera", "android.hardware.camera.autofocus"):
+        check(features.get(camera) == "false", "Camera challenges must stay optional on Play")
     app = root.find("application")
     for key in ("allowBackup", "usesCleartextTraffic", "fullBackupContent", "debuggable", "testOnly"):
         default = "false" if key in ("debuggable", "testOnly") else None
@@ -96,6 +100,8 @@ def check_submission(bundle, archive):
     terms = re.search(r'GROUP_TERMS = "([^"]+)"', terms_file.read_text())[1]
     check(health.get("ok") is True and health.get("protocol") == 1 and health.get("terms") == terms,
           "Check the hosted service and group terms")
+    check(health.get("google") is True and health.get("backups") == 1 and health.get("groupMax") == 10,
+          "Check Google sign-in, account backups and group capacity on the pinned service")
     for language in ("", "/es"):
         for page in ("/privacy", "/terms", "/delete-account"):
             html = public_text(origin + language + page)

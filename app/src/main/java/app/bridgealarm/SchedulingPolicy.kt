@@ -35,16 +35,18 @@ internal fun manualTiming(
     days: Int,
     now: Long,
     zone: ZoneId = ZoneId.systemDefault(),
+    scheduledDay: Long = if (days == 0) previous?.scheduledDay ?: 0L else 0L,
 ): ManualTiming {
     val same =
         previous != null &&
             previous.clock == clock &&
             previous.days == days &&
+            previous.scheduledDay == scheduledDay &&
             previous.daily == (days > 0)
     if (previous != null && same) {
         if (previous.snoozes > 0 && previous.active && previous.fire > now)
             return ManualTiming(previous.fire, previous.skippedDay, previous.snoozes)
         return ManualTiming(previous.nextLocal(now, zone), previous.skippedDay, 0)
     }
-    return ManualTiming(nextForDays(days, clock, now, zone), 0, 0)
+    return ManualTiming(datedOrNext(days, clock, scheduledDay, now, zone), 0, 0)
 }

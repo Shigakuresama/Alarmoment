@@ -21,7 +21,7 @@ test('native API checks Postgres, bounds input, isolates origins and rate limits
   const {store, connect} = await testDatabase(t)
   const service = handler({store, cost:1024})
   const other = handler({store: connect(), cost:1024})
-  assert.deepEqual(await (await call(service, 'health')).json(),{ok:true,protocol:1,google:false,terms})
+  assert.deepEqual(await (await call(service, 'health')).json(),{ok:true,protocol:1,backups:1,groupMax:10,google:false,terms})
   const post = (body,extra={}) => call(service, 'v1', body, extra)
   assert.equal((await post(signup,{origin})).status,403)
   assert.equal((await post(signup,{'content-type':'text/plain'})).status,415)

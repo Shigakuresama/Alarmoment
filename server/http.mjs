@@ -1,3 +1,4 @@
+import { maxGuests } from './teams.mjs'
 import { bridge } from './bridge.mjs'
 import { Problem, requireThat } from './clock.mjs'
 import { termsVersion } from './auth.mjs'
@@ -57,7 +58,7 @@ export function handler(options) {
       } else requireThat(!origin, 'native_client', 403)
       if (route === 'health' && request.method === 'GET') {
         await store.limit(null, null, Date.now())
-        return json(200, { ok: true, protocol: 1, google: app.google, terms: termsVersion })
+        return json(200, { ok: true, protocol: 1, backups: 1, groupMax: maxGuests + 1, google: app.google, terms: termsVersion })
       }
       requireThat((route === 'v1' || web) && request.method === 'POST', 'missing', 404)
       const input = await body(request)

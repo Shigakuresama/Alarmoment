@@ -1,0 +1,153 @@
+package app.bridgealarm
+
+import android.app.NotificationManager
+import android.view.KeyEvent
+import androidx.compose.ui.test.*
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Real controls on disposable English phones. No changes to the user's Android settings. */
+open class ToolFlow : PhoneFlow() {
+    @org.junit.Before
+    fun openHomeIfFresh() {
+        if (
+            !engine.prefs.getBoolean(SETUP_DONE, false) &&
+                engine.data.value.openingPage() == OpeningPage.WELCOME
+        ) {
+            ready("Skip for now")
+            choose("Skip for now")
+        }
+        ready("Tools")
+    }
+
+    fun reveal(matcher: SemanticsMatcher) {
+        ui.waitForIdle()
+        if (ui.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())
+            ui.onNode(hasScrollToIndexAction()).performScrollToNode(matcher)
+        ui.onNode(matcher).performScrollTo()
+    }
+
+    fun openTool(name: String) {
+        ready("Tools")
+        tap("Tools")
+        ready("Alarm assistant")
+        reveal(hasText(name))
+        tap(name)
+        ui.waitUntil(7000) {
+            ui.onAllNodesWithContentDescription("Back to Tools").fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.waitForIdle()
+    }
+
+    fun skipGuide() {
+        if (ui.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) choose("Skip")
+    }
+}
+
+class StudioTest : ToolFlow() {
+    @Test
+    fun firstGuideCanBeSkippedCompletedAndReplayed() {
+        engine.prefs.edit().remove("guide.v1.BUBBLES").apply()
+        openTool("Bubble reminder")
+        ready("Quick guide  ·  1 / 3")
+        tap("Next")
+        ready("Quick guide  ·  2 / 3")
+        shot("tool-tip")
+        tap("Skip")
+        ui.onNodeWithText("Skip").assertDoesNotExist()
+        ui.activityRule.scenario.recreate()
+        ready("Bubble reminder")
+        ui.onNodeWithText("Skip").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Back to Tools").performClick()
+        ready("Alarm assistant")
+        skipGuide()
+        shot("toolbox")
+        reveal(hasText("Tutorials"))
+        tap("Tutorials")
+        val replay = hasContentDescription("Replay Bubble reminder")
+        ready("Replay a guide, then try the feature.")
+        reveal(replay)
+        ui.onNode(replay).performClick()
+        ready("Quick guide  ·  1 / 3")
+        choose("Next")
+        choose("Next")
+        ready("Got it")
+        shot("tool-replay")
+        choose("Got it")
+        ui.onNodeWithText("Got it").assertDoesNotExist()
+        ui.onNode(replay).performScrollTo().performClick()
+        ready("Quick guide  ·  1 / 3")
+        choose("Open Bubble reminder")
+        ready("Bubble reminder")
+        ui.onNodeWithText("Skip").assertDoesNotExist()
+    }
+
+    @Test
+    fun searchForAChallengeAndStartSilentPractice() {
+        engine.prefs.edit().remove(Task.MEMORY.lesson().key).apply()
+        openTool("Tutorials")
+        val before = engine.data.value.alarms.map { it.id }
+        fill("Search tutorials", "memory")
+        val replay = hasContentDescription("Replay Memory")
+        reveal(replay)
+        ui.onNode(replay).performClick()
+        choose("Next")
+        ready("Got it")
+        shot("tutorial-search")
+        choose("Open Memory")
+        ready("Match the pairs")
+        ui.onNodeWithText("Skip").assertDoesNotExist()
+        choose("Exit practice")
+        ready("Search tutorials")
+        assertEquals(before, engine.data.value.alarms.map { it.id })
+    }
+
+    @Test
+    fun deviceDefaultSpanishOverrideAndReturn() {
+        assertEquals("", AppLocale.selected(ui.activity))
+        ready("Tools")
+        tap("Tools")
+        ready("Alarm assistant")
+        reveal(hasText("Español"))
+        tap("Español")
+        ready("Idioma")
+        assertEquals("es", AppLocale.selected(ui.activity))
+        tab("Alarmas")
+        ready("Herramientas")
+        shot("spanish-alarmoment")
+        tap("Herramientas")
+        ready("Asistente de alarmas")
+        ui.activityRule.scenario.recreate()
+        ready("Asistente de alarmas")
+        shot("spanish-utilities")
+        reveal(hasText("Dispositivo"))
+        tap("Dispositivo")
+        ready("Language")
+        assertEquals("", AppLocale.selected(ui.activity))
+        tab("Alarms")
+        ready("Tools")
+    }
+
+    @Test
+    fun setupOpensSystemSoundControlsAndPreservesMode() {
+        val screen = ui.activity
+        val manager = screen.getSystemService(NotificationManager::class.java)
+        val before = manager.currentInterruptionFilter
+        openTool("Alarm setup")
+        ready("Do Not Disturb")
+        skipGuide()
+        reveal(hasText("Open Do Not Disturb"))
+        shot("do-not-disturb")
+        tap("Open Do Not Disturb")
+        val i = InstrumentationRegistry.getInstrumentation()
+        app.bridgealarm.waitFor {
+            i.uiAutomation.rootInActiveWindow?.packageName?.toString() == "com.android.settings"
+        }
+        i.uiAutomation.waitForIdle(500, 6000)
+        captureScreen("system-sounds")
+        i.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        ready("Do Not Disturb")
+        assertEquals(before, manager.currentInterruptionFilter)
+    }
+}

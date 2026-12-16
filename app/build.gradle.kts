@@ -29,13 +29,15 @@ android {
         buildConfigField("boolean", "EXTERNAL_BUBBLES", "false")
         minSdk = 28
         targetSdk = 36
-        versionCode = 10
+        versionCode = 12
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.5.0"
+        versionName = "0.5.1"
         buildConfigField("String", "PLAY_KEY", "\"\"")
         buildConfigField("boolean", "CHECKOUT", "false")
         buildConfigField("boolean", "PRO_PREVIEW", "false")
     }
+    // The in-app switch and direct-boot alarms must work in both languages offline.
+    bundle { language { enableSplit = false } }
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -99,6 +101,11 @@ tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.12.01"))
     implementation("androidx.compose.material3:material3")
+    val camera = "1.5.3"
+    implementation("androidx.camera:camera-camera2:$camera")
+    implementation("androidx.camera:camera-view:$camera")
+    implementation("androidx.camera:camera-lifecycle:$camera")
+    implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("androidx.activity:activity-compose:1.12.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")

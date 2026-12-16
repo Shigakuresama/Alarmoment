@@ -1,0 +1,437 @@
+{
+  "invited": {
+    "protocol": 1,
+    "now": 1797350400000,
+    "name": "river",
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Trail friends",
+        "grants": 0,
+        "joined": false,
+        "invited": 1797350400000,
+        "alarms": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "by": "alex",
+            "title": "Meet at the trail",
+            "at": 1797352800000,
+            "zone": "America/Los_Angeles",
+            "days": 0,
+            "others": 0,
+            "revision": 2,
+            "skipped": []
+          }
+        ],
+        "feeds": [],
+        "checks": [],
+        "history": [
+          {
+            "by": "alex",
+            "kind": "add",
+            "at": 1797350400000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000004",
+        "owner": "alex",
+        "guest": "river",
+        "rev": 2,
+        "events": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005/once",
+            "at": 1797352800000,
+            "date": "once",
+            "title": "Meet at the trail",
+            "alarm": "00000000-0000-4000-8000-000000000005",
+            "revision": 2,
+            "lead": 0
+          }
+        ],
+        "receipts": [],
+        "expires": 1797955200000,
+        "zones": {},
+        "team": true
+      }
+    ],
+    "notices": []
+  },
+  "partial": {
+    "protocol": 1,
+    "now": 1797350400000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Trail friends",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "by": "alex",
+            "title": "Meet at the trail",
+            "at": 1797352800000,
+            "zone": "America/Los_Angeles",
+            "days": 0,
+            "others": 0,
+            "revision": 2,
+            "skipped": []
+          }
+        ],
+        "feeds": [],
+        "checks": [],
+        "history": [
+          {
+            "by": "alex",
+            "kind": "add",
+            "at": 1797350400000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "robin",
+        "rev": 10,
+        "events": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005/once",
+            "at": 1797352800000,
+            "date": "once",
+            "title": "Meet at the trail",
+            "alarm": "00000000-0000-4000-8000-000000000005",
+            "revision": 2,
+            "lead": 0
+          }
+        ],
+        "receipts": [
+          {
+            "name": "alex",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 2,
+            "at": 1797352800000,
+            "state": "armed",
+            "seen": 1797350400000
+          },
+          {
+            "name": "robin",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 2,
+            "at": 1797352800000,
+            "state": "armed",
+            "seen": 1797350400000
+          }
+        ],
+        "expires": null,
+        "zones": {
+          "alex": "America/Los_Angeles",
+          "robin": "America/New_York"
+        },
+        "team": true,
+        "members": [
+          {
+            "name": "river",
+            "joined": false,
+            "expires": 1797955200000
+          },
+          {
+            "name": "robin",
+            "joined": true,
+            "expires": null
+          }
+        ]
+      }
+    ],
+    "notices": []
+  },
+  "full": {
+    "protocol": 1,
+    "now": 1797350400000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Trail friends",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "by": "alex",
+            "title": "Meet at the trail",
+            "at": 1797352800000,
+            "zone": "America/Los_Angeles",
+            "days": 0,
+            "others": 0,
+            "revision": 2,
+            "skipped": []
+          }
+        ],
+        "feeds": [],
+        "checks": [],
+        "history": [
+          {
+            "by": "alex",
+            "kind": "add",
+            "at": 1797350400000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "river",
+        "rev": 11,
+        "events": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005/once",
+            "at": 1797352800000,
+            "date": "once",
+            "title": "Meet at the trail",
+            "alarm": "00000000-0000-4000-8000-000000000005",
+            "revision": 2,
+            "lead": 0
+          }
+        ],
+        "receipts": [
+          {
+            "name": "alex",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 2,
+            "at": 1797352800000,
+            "state": "armed",
+            "seen": 1797350400000
+          },
+          {
+            "name": "river",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 2,
+            "at": 1797352800000,
+            "state": "armed",
+            "seen": 1797350400000
+          },
+          {
+            "name": "robin",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 2,
+            "at": 1797352800000,
+            "state": "armed",
+            "seen": 1797350400000
+          }
+        ],
+        "expires": null,
+        "zones": {
+          "alex": "America/Los_Angeles",
+          "river": "Europe/Madrid",
+          "robin": "America/New_York"
+        },
+        "team": true,
+        "members": [
+          {
+            "name": "river",
+            "joined": true,
+            "expires": null
+          },
+          {
+            "name": "robin",
+            "joined": true,
+            "expires": null
+          }
+        ]
+      }
+    ],
+    "notices": []
+  },
+  "guest": {
+    "protocol": 1,
+    "now": 1797350400000,
+    "name": "river",
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Trail friends",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "by": "alex",
+            "title": "Meet at the trail",
+            "at": 1797352800000,
+            "zone": "America/Los_Angeles",
+            "days": 0,
+            "others": 0,
+            "revision": 2,
+            "skipped": []
+          }
+        ],
+        "feeds": [],
+        "checks": [],
+        "history": [
+          {
+            "by": "alex",
+            "kind": "add",
+            "at": 1797350400000
+          },
+          {
+            "by": "river",
+            "kind": "join",
+            "at": 1797350400000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000004",
+        "owner": "alex",
+        "guest": "river",
+        "rev": 4,
+        "events": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005/once",
+            "at": 1797352800000,
+            "date": "once",
+            "title": "Meet at the trail",
+            "alarm": "00000000-0000-4000-8000-000000000005",
+            "revision": 2,
+            "lead": 0
+          }
+        ],
+        "receipts": [
+          {
+            "name": "alex",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 2,
+            "at": 1797352800000,
+            "state": "armed",
+            "seen": 1797350400000
+          },
+          {
+            "name": "river",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 2,
+            "at": 1797352800000,
+            "state": "armed",
+            "seen": 1797350400000
+          }
+        ],
+        "expires": null,
+        "zones": {
+          "alex": "America/Los_Angeles",
+          "river": "Europe/Madrid"
+        },
+        "team": true
+      }
+    ],
+    "notices": []
+  },
+  "remaining": {
+    "protocol": 1,
+    "now": 1797350400000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "expires": 1805126400000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Trail friends",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "by": "alex",
+            "title": "Meet at the trail",
+            "at": 1797352800000,
+            "zone": "America/Los_Angeles",
+            "days": 0,
+            "others": 0,
+            "revision": 2,
+            "skipped": []
+          }
+        ],
+        "feeds": [],
+        "checks": [],
+        "history": [
+          {
+            "by": "alex",
+            "kind": "add",
+            "at": 1797350400000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "river",
+        "rev": 12,
+        "events": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005/once",
+            "at": 1797352800000,
+            "date": "once",
+            "title": "Meet at the trail",
+            "alarm": "00000000-0000-4000-8000-000000000005",
+            "revision": 2,
+            "lead": 0
+          }
+        ],
+        "receipts": [
+          {
+            "name": "alex",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 2,
+            "at": 1797352800000,
+            "state": "armed",
+            "seen": 1797350400000
+          },
+          {
+            "name": "river",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 2,
+            "at": 1797352800000,
+            "state": "armed",
+            "seen": 1797350400000
+          }
+        ],
+        "expires": null,
+        "zones": {
+          "alex": "America/Los_Angeles",
+          "river": "Europe/Madrid"
+        },
+        "team": true,
+        "members": [
+          {
+            "name": "river",
+            "joined": true,
+            "expires": null
+          }
+        ]
+      }
+    ],
+    "notices": []
+  }
+}

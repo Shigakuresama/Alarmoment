@@ -428,6 +428,7 @@ private fun SetupCheck(
                 }
             }
         }
+        QuietHours(a)
         VolumeWarning(a, status)
         if (status.exact || data.alarms.any { it.soundTest }) SoundTest(a, data, status)
         if (origin == Destination.GROUPS)

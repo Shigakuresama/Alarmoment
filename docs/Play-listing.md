@@ -1,78 +1,86 @@
-# Alarmoment · Google Play listing draft
+# Alarmoment · Google Play listing
 
-Use **Alarmoment** in both languages, under **Tools**. These descriptions are for the connected Android build. Verify the service, adult gate and reviewer access before rollout.
+Use **Alarmoment** in both languages under **Tools**. The descriptions below are for the connected Android build. Supply private reviewer access in Play Console only.
 
 ## English (United States)
 
 ### Short description
 
-Set personal or calendar alarms and solve a quick challenge when they ring.
+Set alarms from your calendars and wake up with math, photos or memory cards.
 
 ### Full description
 
-Set a wake-up time or turn an event on your calendar into an alarm. When it rings, type a phrase, copy a short code or solve a math problem to turn it off.
+Set a time, pick a date or turn a calendar event into an alarm. When it rings, match capybaras and red pandas, solve a math problem, type a phrase, take a picture or scan a QR code. Try each challenge silently before waking up to it.
 
-**Start with one alarm**
+Plan your week
 
-The setup guide explains the Android permissions that help an alarm ring on time and appear on your lock screen. Run a two-minute sound check or try a challenge silently. You can revisit the guide in Settings.
+Ask the offline alarm assistant for “Weekdays at 7 am for school.” Review the suggested time, repeat days and challenge, then choose whether to save. Skip a single date without changing the rest of your week.
 
-**Plan your week**
+Choose which calendars to use
 
-Set an alarm for one day, every day or the days you choose. Skip one occurrence without changing the repeat schedule. See the next time Android has scheduled and which alarms need attention.
+Connect several calendars that sync to your Android phone. Filter events by title, choose individual events or set an early alert. Review the actual alarm times before saving. Hide a calendar from Agenda and keep its alarms, or disconnect it to stop them.
 
-**Use your calendar if you want to**
+Make it yours
 
-Connect a Google calendar that already syncs to your phone. Choose timed events, match a title prefix or pick individual events. Review the actual alarm times before saving. For example, a 15-minute reminder for an 8 AM event rings at 7:45 AM if the event arrives in time.
+Choose a full-screen picture. Give each in-app reminder bubble its own message, timing, color, size and text effect. Open Tools to replay a tutorial whenever you need it. Alarmoment follows the phone’s language in English or Spanish, and you can change it in the app.
 
-**Keep personal alarms on your phone**
+Check the sound
 
-Personal alarms need no account. Once scheduled, they work offline. Calendar updates depend on your phone’s sync settings. Check alarm volume, Do Not Disturb and power settings before relying on an alarm. A powered-off or force-stopped phone cannot ring.
+The setup guide takes you through Android’s alarm and notification settings, including Do Not Disturb. Lock your phone for a two-minute sound test. Personal alarms work offline after scheduling. Calendar updates depend on your phone’s sync settings. A powered-off or force-stopped phone cannot ring.
 
-**Optional sharing for adults**
+Optional accounts for adults
 
-Children, teens and anyone who skips the age question can use personal alarms without signing in. Adults can invite someone they trust to a shared alarm. Each phone confirms its own time. For a friend check-in, only your alarm rings and your helper can send a one-use code. You both need accounts, internet access and separate phones. Changes can arrive late if a phone is offline.
+Anyone can use personal alarms without signing in. Children, teens and people who skip the age question stay in personal mode.
+
+Adults can sign in with Google or an Alarmoment username and password. Invite up to nine adults you know to a group alarm. Each person accepts separately and controls their own snooze and stop. The organizer can check which phones have scheduled the alarm. Two-person groups can also share calendar reminders or use a one-time friend code. Each person needs a separate phone, an account and an internet connection for updates. Changes may arrive late while offline.
+
+Save an encrypted copy of personal alarms and reminders to your account or a folder you choose. Keep the backup passphrase. It cannot be recovered. Restored alarms start paused.
 
 ## Español
 
 ### Descripción breve
 
-Crea alarmas personales o de calendario y resuelve un reto para apagarlas.
+Crea alarmas de calendario y despierta con retos de memoria, fotos o cálculo.
 
 ### Descripción completa
 
-Elige a qué hora despertarte o convierte una cita del calendario en una alarma. Cuando suene, escribe una frase, copia un código corto o resuelve una operación matemática para apagarla.
+Elige una hora, una fecha o una cita del calendario. Al sonar la alarma, encuentra parejas de capibaras y pandas rojos, resuelve una operación, escribe una frase, toma una foto o escanea un código QR. Practica en silencio antes de elegir tu reto.
 
-**Empieza con una alarma**
+Organiza tu semana
 
-La guía explica qué permisos de Android ayudan a que la alarma suene a tiempo y aparezca en la pantalla bloqueada. Programa una prueba para dentro de dos minutos o practica un reto en silencio. Puedes repetir la guía desde Ajustes.
+Pídele al asistente sin conexión «De lunes a viernes a las 7 para la escuela». Revisa la hora, los días y el reto sugerido. Tú decides si guardas la alarma. Puedes omitir una fecha sin cambiar las demás.
 
-**Organiza tu semana**
+Elige tus calendarios
 
-Programa una alarma para una sola vez, todos los días o los días que tú elijas. Omite una fecha sin cambiar la repetición. Consulta la próxima alarma que Android confirmó y revisa las que necesitan atención.
+Conecta varios calendarios sincronizados con tu teléfono Android. Filtra las citas por título, elige eventos individuales o programa un aviso anticipado. Antes de guardar, revisa cuándo sonará cada alarma. Oculta un calendario de la agenda sin perder sus alarmas o desconéctalo para detenerlas.
 
-**Usa tu calendario si quieres**
+Dale tu estilo
 
-Conecta un calendario de Google que ya se sincronice con tu teléfono. Elige citas con hora, filtra por el inicio del título o selecciona citas individuales. Antes de guardar, revisa cuándo sonará cada alarma. Por ejemplo, si eliges un aviso de 15 minutos para una cita a las 8, la alarma sonará a las 7:45 si la cita llega a tiempo.
+Elige una imagen de pantalla completa. Personaliza el mensaje, la frecuencia, el color, el tamaño y el efecto de texto de cada burbuja de recordatorio dentro de la app. Abre Herramientas para repetir cualquier tutorial. Alarmoment usa el idioma del teléfono, en español o inglés. También puedes cambiarlo en la app.
 
-**Tus alarmas personales se quedan en el teléfono**
+Comprueba el sonido
 
-Puedes crear alarmas personales sin cuenta. Una vez programadas, funcionan sin internet. Los cambios del calendario dependen de la sincronización del teléfono. Revisa el volumen de las alarmas, el modo No molestar y el ahorro de batería. Si apagas el teléfono o fuerzas la detención de la app, las alarmas no sonarán.
+La guía inicial te lleva a los ajustes de alarmas y notificaciones de Android, incluido el modo No molestar. Bloquea la pantalla para hacer una prueba de sonido de dos minutos. Las alarmas personales ya programadas funcionan sin internet. Los cambios del calendario dependen de la sincronización del teléfono. Si apagas el teléfono o fuerzas la detención de la app, las alarmas no sonarán.
 
-**Uso compartido opcional para adultos**
+Cuentas opcionales para adultos
 
-Los menores de edad y quienes omitan la pregunta sobre su edad pueden usar alarmas personales sin iniciar sesión. Los adultos pueden invitar a alguien de confianza a compartir una alarma. Cada teléfono confirma su horario. En un reto con amigo, solo suena tu alarma y la otra persona puede enviarte un código de un solo uso. Ambos necesitan una cuenta, acceso a internet y teléfonos distintos. Si un teléfono está sin conexión, los cambios pueden llegar tarde.
+Cualquiera puede usar alarmas personales sin iniciar sesión. Los menores de edad y quienes omitan la pregunta sobre su edad permanecen en modo personal.
+
+Los adultos pueden entrar con Google o con su usuario y contraseña de Alarmoment. Invita hasta a nueve adultos conocidos a una alarma de grupo. Cada persona acepta por separado y decide cuándo posponer o parar su alarma. Quien organiza puede comprobar qué teléfonos la programaron. En grupos de dos también puedes compartir avisos de calendario o pedir un código de un solo uso a un amigo. Cada persona necesita su propio teléfono, una cuenta y conexión a internet para recibir cambios. Sin conexión, los cambios pueden llegar tarde.
+
+Guarda una copia cifrada de tus alarmas personales y recordatorios en tu cuenta o en una carpeta. Conserva la contraseña de la copia. No podemos recuperarla. Las alarmas restauradas empiezan en pausa.
 
 ## Artwork and captions
 
-Use the [512 px icon](artwork/icon.png) and [1024 × 500 feature graphic](artwork/feature.png). Use current phone captures in the matching language. These suggested descriptions are accessibility text, separate from the image pixels.
+Use the [512 px icon](artwork/icon.png) and [1024 × 500 feature graphic](artwork/feature.png). Match the language of the phone captures to the listing. Use synthetic events and accounts only.
 
 | Screen | English | Español |
 | --- | --- | --- |
-| Scheduled | A daily 7 AM walk is scheduled. Edit, practice or skip the next date. | Paseo diario a las 7. Puedes editar, practicar u omitir la próxima fecha. |
-| Practice | Try typing a phrase in silence before using it as a challenge. | Practica en silencio cómo escribir una frase antes de usarla como reto. |
-| Setup | Check exact alarms, notifications and lock screen access, then test the sound. | Revisa alarmas exactas, notificaciones y pantalla bloqueada. Después, prueba el sonido. |
-| Challenges | Choose a default challenge or practice a different one. | Elige un reto predeterminado o practica otro. |
-| Calendar | Read what calendar access does before deciding whether to allow it. | Consulta para qué se usa el calendario antes de decidir si das permiso. |
-| Welcome | Begin the animated setup or skip it and return from Settings. | Inicia la guía animada u omítela y vuelve desde Ajustes. |
+| Scheduled | Check when the next alarm will ring. | Consulta cuándo sonará la próxima alarma. |
+| Tools | Try the alarm assistant, bubbles or a tutorial. | Prueba el asistente, las burbujas o un tutorial. |
+| Memory | Match the red pandas and capybaras. | Encuentra parejas de pandas rojos y capibaras. |
+| Calendar | Choose which calendars appear in Agenda. | Elige qué calendarios aparecen en la agenda. |
+| Reminders | Give each reminder its own style and timing. | Dale su estilo y frecuencia a cada recordatorio. |
+| Setup | Check Do Not Disturb and test the sound. | Revisa No molestar y prueba el sonido. |
 
-Check [Google Play’s store listing requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) for current dimensions, text limits and preview guidance.
+Check [Google Play’s store listing requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) for the current text and image limits.

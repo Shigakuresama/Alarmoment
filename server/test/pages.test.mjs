@@ -36,7 +36,7 @@ test('only public pages and static assets are copied to the web directory', asyn
   const out = await mkdtemp(join(tmpdir(),'alarmoment-pages-'))
   t.after(() => rm(out,{recursive:true,force:true}))
   await build(out, {})
-  const html = ['delete-account.html','index.html','privacy.html','terms.html']
-  assert.deepEqual((await readdir(out)).sort(),[...html,'es','style.css','icon.svg','sunrise.png','deletion.js'].sort())
+  const html = ['delete-account.html','index.html','privacy.html','sound-check.html','terms.html']
+  assert.deepEqual((await readdir(out)).sort(),[...html,'es','style.css','sound-check.mp4','icon.svg','sunrise.png','deletion.js'].sort())
   assert.deepEqual((await readdir(join(out,'es'))).sort(),html)
 })

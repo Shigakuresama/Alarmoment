@@ -38,6 +38,10 @@ internal enum class Destination(val en: String, val es: String, val icon: ImageV
     FACE("Alarm screen", "Pantalla de alarma", Icons.Outlined.Wallpaper),
     CHALLENGES("Challenge library", "Biblioteca de retos", Icons.Outlined.Extension),
     BUBBLES("Bubble reminder", "Recordatorio flotante", Icons.Outlined.Forum),
+    TOOLS("Tools", "Herramientas", Icons.Outlined.Widgets),
+    ASSISTANT("Alarm assistant", "Asistente de alarmas", Icons.Outlined.AutoAwesome),
+    BACKUP("Cloud backup", "Copia en la nube", Icons.Outlined.CloudUpload),
+    GUIDES("Tutorials", "Tutoriales", Icons.Outlined.School),
     ABOUT("About & privacy", "Información y privacidad", Icons.Outlined.PrivacyTip);
 
     val label
@@ -130,14 +134,12 @@ private fun TabButton(
                     Badge { Text(invitations.toString(), fontSize = 11.sp) }
             },
         ) {
-            Icon(
-                item.icon,
-                null,
-                Modifier.size(23.dp).graphicsLayer {
+            Illustration(
+                item.art,
+                Modifier.size(30.dp).graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                 },
-                tint = ink,
             )
         }
     }

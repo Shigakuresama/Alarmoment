@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import android.app.Activity
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -11,9 +12,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 
 val Ink = Color(0xFF201F4C)
 val Lavender = Color(0xFFD4CBFF)
@@ -23,6 +27,26 @@ val colors
     @Composable get() = MaterialTheme.colorScheme
 val type
     @Composable get() = MaterialTheme.typography
+
+/** Full-screen dialogs own a separate window. Restore its icon colors when leaving. */
+@Composable
+internal fun MatchSystemBars() {
+    val view = LocalView.current
+    val darkIcons = colors.background.luminance() > .5f
+    DisposableEffect(view, darkIcons) {
+        val window =
+            (view.parent as? DialogWindowProvider)?.window ?: (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val oldStatus = controller?.isAppearanceLightStatusBars
+        val oldBar = controller?.isAppearanceLightNavigationBars
+        controller?.isAppearanceLightStatusBars = darkIcons
+        controller?.isAppearanceLightNavigationBars = darkIcons
+        onDispose {
+            if (oldStatus != null) controller.isAppearanceLightStatusBars = oldStatus
+            if (oldBar != null) controller.isAppearanceLightNavigationBars = oldBar
+        }
+    }
+}
 
 @Composable
 fun BridgeTheme(content: @Composable () -> Unit) {
@@ -139,12 +163,13 @@ fun Badge(icon: ImageVector, warm: Boolean = false) {
 }
 
 @Composable
-fun Info(
+internal fun Info(
     icon: ImageVector,
     title: String,
     description: String,
     warm: Boolean = false,
     category: Category? = null,
+    art: Artwork? = null,
     end: @Composable () -> Unit = {},
 ) {
     Row(
@@ -152,7 +177,11 @@ fun Info(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (category != null) CategoryBadge(category) else Badge(icon, warm)
+        when {
+            art != null -> Illustration(art, Modifier.size(54.dp))
+            category != null -> CategoryBadge(category)
+            else -> Badge(icon, warm)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold)
             Hint(description)

@@ -55,7 +55,7 @@ class SharedPlanTest {
     fun aReceiptMustBeCurrentSameInstantAndActual() {
         val a = PhoneReceipt("alex", item.id, 2, item.at, "armed", now)
         val b = a.copy(name = "sam")
-        fun both(r: PhoneReceipt) = group.copy(receipts = listOf(a, r)).both(item, now)
+        fun both(r: PhoneReceipt) = group.copy(receipts = listOf(a, r)).allScheduled(item, now)
         assertTrue(both(b))
         assertFalse(both(b.copy(revision = 1)))
         assertFalse(both(b.copy(at = b.at + 1)))
@@ -166,7 +166,7 @@ class SharedPlanTest {
         assertEquals(State.MISSED, r.state)
         val a = PhoneReceipt("alex", e.id, 2, e.requested, "armed", now - 600000)
         val b = a.copy(name = "sam", at = e.at, seen = now)
-        assertFalse(group.copy(receipts = listOf(a, b)).both(e, now))
+        assertFalse(group.copy(receipts = listOf(a, b)).allScheduled(e, now))
     }
 
     @Test

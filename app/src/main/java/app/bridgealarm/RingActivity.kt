@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class RingActivity : ComponentActivity() {
+    override fun attachBaseContext(base: android.content.Context) =
+        super.attachBaseContext(AppLocale.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Keep the startup window legible until AlarmBars applies the user's selected face.
@@ -116,29 +119,63 @@ fun Challenge(
     quietSeconds: Int = 30,
     footer: @Composable () -> Unit = {},
     exit: () -> Unit = {},
+    practiceGuide: @Composable () -> Unit = {},
     onSolved: () -> Unit,
 ) {
     val stages = rememberSaveable(task) { ArrayList(task.stages()) }
     var stage by rememberSaveable(task) { mutableIntStateOf(0) }
     key(stage) {
-        Solve(
-            stages[stage],
-            phrase,
-            time,
-            count,
-            stage,
-            stages.size,
-            shared,
-            exit,
-            typing,
-            wrongAnswer,
-            quiet,
-            face,
-            quietSeconds,
-            footer,
-        ) {
+        val current = stages[stage]
+        var fallback by rememberSaveable(current) { mutableStateOf(false) }
+        var complete by remember { mutableStateOf(false) }
+        fun finishStep() {
+            if (complete) return
+            complete = true
             if (stage + 1 < stages.size) stage++ else onSolved()
         }
+        if (!fallback && current !in Task.basics) {
+            AlarmScene(face, time, count) {
+                if (count == 0) practiceGuide()
+                Panel {
+                    RingStatus(count, shared)
+                    when (current) {
+                        Task.MEMORY -> MemoryGame(typing, wrongAnswer, ::finishStep)
+                        Task.PHOTO,
+                        Task.QR -> CameraPuzzle(current, typing, ::finishStep)
+                        else -> error("Unexpected nested challenge")
+                    }
+                    if (quiet)
+                        Hint(
+                            tr(
+                                "Quiet while solving · up to $quietSeconds seconds",
+                                "Silencio durante el reto · hasta $quietSeconds segundos",
+                            ),
+                        )
+                    OutlinedButton({ fallback = true }, Modifier.fillMaxWidth()) {
+                        Text(tr("Use math instead", "Cambiar a cálculo"))
+                    }
+                }
+                ChallengeFooter(count, exit, footer)
+            }
+        } else
+            Solve(
+                if (fallback) Task.MATH else current,
+                phrase,
+                time,
+                count,
+                stage,
+                stages.size,
+                shared,
+                exit,
+                typing,
+                wrongAnswer,
+                quiet,
+                face,
+                quietSeconds,
+                footer,
+                if (fallback) ({}) else practiceGuide,
+                ::finishStep,
+            )
     }
 }
 
@@ -158,6 +195,7 @@ private fun Solve(
     face: AlarmFace,
     quietSeconds: Int,
     footer: @Composable () -> Unit,
+    practiceGuide: @Composable () -> Unit,
     onSolved: () -> Unit,
 ) {
     val puzzle =
@@ -196,41 +234,28 @@ private fun Solve(
         }
     }
     AlarmScene(face, time, count) {
+        if (count == 0 && stage == 0) practiceGuide()
         Panel {
-            if (count > 0) {
-                val failed by
-                    LocalContext.current.engine().delivery.failed.collectAsStateWithLifecycle()
-                if (failed)
-                    Text(
-                        tr(
-                            "Alarm audio couldn’t start. Check your backup sound in Settings.",
-                            "Falló el audio de la alarma. Revisa el respaldo en Ajustes.",
-                        ),
-                        color = colors.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-            }
-            if (shared)
-                Hint(
-                    tr(
-                        "Group alarm · Only this phone will stop",
-                        "Alarma de grupo · Solo se detendrá este teléfono",
-                    ),
-                )
+            RingStatus(count, shared)
             if (total > 1)
                 Text(
                     tr("Step ", "Paso ") + (stage + 1) + " / " + total,
                     color = colors.primary,
                 )
-            Hint(
-                when (task) {
-                    Task.COMBO,
-                    Task.RANDOM -> error("Unexpected nested challenge")
-                    Task.PHRASE -> tr("Type this phrase exactly", "Escribe esta frase tal cual")
-                    Task.CODE -> tr("Copy this code", "Copia este código")
-                    Task.MATH -> tr("Solve the sum", "Resuelve la suma")
-                },
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Illustration(task.art, Modifier.size(54.dp))
+                Hint(
+                    when (task) {
+                        Task.PHRASE -> tr("Type this phrase exactly", "Escribe esta frase tal cual")
+                        Task.CODE -> tr("Copy this code", "Copia este código")
+                        Task.MATH -> tr("Solve the calculation", "Resuelve la operación")
+                        else -> error("Expected a text challenge")
+                    },
+                )
+            }
             Text(
                 puzzle.question,
                 style = type.headlineMedium,
@@ -312,10 +337,38 @@ private fun Solve(
         ) {
             check()
         }
-        footer()
-        if (count == 0)
-            TextButton(exit, Modifier.fillMaxWidth()) {
-                Text(tr("Exit practice", "Salir de la práctica"))
-            }
+        ChallengeFooter(count, exit, footer)
     }
+}
+
+@Composable
+private fun RingStatus(count: Int, shared: Boolean) {
+    if (count > 0) {
+        val failed by LocalContext.current.engine().delivery.failed.collectAsStateWithLifecycle()
+        if (failed)
+            Text(
+                tr(
+                    "Alarm audio couldn’t start. Check your backup sound in Settings.",
+                    "Falló el audio de la alarma. Revisa el respaldo en Ajustes.",
+                ),
+                color = colors.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+    }
+    if (shared)
+        Hint(
+            tr(
+                "Group alarm · Only this phone will stop",
+                "Alarma de grupo · Solo se detendrá este teléfono",
+            ),
+        )
+}
+
+@Composable
+private fun ChallengeFooter(count: Int, exit: () -> Unit, footer: @Composable () -> Unit) {
+    footer()
+    if (count == 0)
+        TextButton(exit, Modifier.fillMaxWidth()) {
+            Text(tr("Exit practice", "Salir de la práctica"))
+        }
 }
