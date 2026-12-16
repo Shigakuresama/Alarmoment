@@ -99,6 +99,7 @@ internal fun LazyListScope.preferences(
             }
         }
     }
+    item(key = "opening-tips") { TipSetting(a.tips) }
 }
 
 @Composable

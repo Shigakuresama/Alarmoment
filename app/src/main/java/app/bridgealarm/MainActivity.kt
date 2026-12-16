@@ -27,7 +27,15 @@ class MainActivity : ComponentActivity() {
     internal var destination by mutableStateOf<Destination?>(null)
     var receipt by mutableStateOf<List<String>>(emptyList())
 
+    internal val tips by lazy { TipStore(engine().prefs) }
+    internal var tipLaunch by mutableStateOf(false)
+
     private fun route(intent: Intent) {
+        tipLaunch =
+            intent.action == Intent.ACTION_MAIN &&
+                intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
+                intent.data == null &&
+                intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
         when (intent.action) {
             Notices.OPEN_RECEIPT -> {
                 receipt =
@@ -254,6 +262,25 @@ fun App(a: MainActivity) {
     LaunchedEffect(success) {
         if (success > 0) snackbar.showSnackbar(tr("Challenge solved", "Reto superado"))
     }
+    val device =
+        remember(a, a.tick, a.powerRevision, a.alarmLevel.level.muted) { a.readDeviceStatus() }
+    OpeningTips(
+        a,
+        view,
+        device,
+        homeVisible =
+            page == Destination.ALARMS &&
+                !startPending &&
+                guide == null &&
+                practice == null &&
+                rehearsal == null &&
+                !showAdd &&
+                eventSource == null &&
+                a.receipt.isEmpty() &&
+                a.destination == null &&
+                snackbar.currentSnackbarData == null,
+        open = ::navigate,
+    )
     if (view.ringing.isNotEmpty()) {
         // Reopening from the launcher resumes the existing singleTask instead of a second puzzle.
         LaunchedEffect(view.ringing.first().id, a.tick) {
@@ -317,8 +344,6 @@ fun App(a: MainActivity) {
         OpeningPage.READ_ERROR -> SideEffect { startPending = false }
         null -> Unit
     }
-    val device =
-        remember(a, a.tick, a.powerRevision, a.alarmLevel.level.muted) { a.readDeviceStatus() }
     val currentGuide = if (opening == OpeningPage.WELCOME) SetupStep.WELCOME else guide
     currentGuide?.let { start ->
         retained.SaveableStateProvider("setup") {
