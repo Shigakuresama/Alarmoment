@@ -138,8 +138,9 @@ fun AlarmTime(
         style =
             TextStyle(
                 color = color,
+                fontFamily = AlarmomentFont,
                 fontWeight = weight,
-                letterSpacing = (-.04).em,
+                letterSpacing = (-.045).em,
                 textAlign = align,
                 fontFeatureSettings = "tnum",
             ),

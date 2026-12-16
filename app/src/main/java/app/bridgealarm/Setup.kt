@@ -162,6 +162,7 @@ internal fun Setup(
 @Composable
 private fun Welcome(a: MainActivity, start: () -> Unit, skip: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val separateLinks = maxWidth.value / LocalDensity.current.fontScale < 280f
         val height = maxHeight
         val compact = LocalDensity.current.fontScale > 1.35f || height < 570.dp
         Column(
@@ -218,12 +219,16 @@ private fun Welcome(a: MainActivity, start: () -> Unit, skip: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 GuideAction(tr("Set up alarms", "Configurar alarmas"), start)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { GuideLink(tr("Skip for now", "Ahora no"), skip) }
-                    Box(Modifier.weight(1f)) {
-                        Privacy(a) { label, show -> GuideLink(label, show) }
+                if (separateLinks) {
+                    GuideLink(tr("Skip for now", "Ahora no"), skip)
+                    Privacy(a) { label, show -> GuideLink(label, show) }
+                } else
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { GuideLink(tr("Skip for now", "Ahora no"), skip) }
+                        Box(Modifier.weight(1f)) {
+                            Privacy(a) { label, show -> GuideLink(label, show) }
+                        }
                     }
-                }
             }
         }
     }
@@ -381,7 +386,13 @@ private fun GuideAction(label: String, click: () -> Unit) {
 @Composable
 private fun GuideLink(label: String, click: () -> Unit) {
     TextButton(click, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-        Text(label, color = Lavender, style = type.titleSmall)
+        Text(
+            label,
+            Modifier.fillMaxWidth(),
+            color = Lavender,
+            style = type.titleSmall,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

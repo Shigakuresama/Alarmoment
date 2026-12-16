@@ -7,8 +7,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -18,10 +16,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
@@ -50,61 +46,6 @@ internal fun homeSchedule(rows: List<Alarm>): HomeSchedule {
         confirmed.drop(1),
         confirmed.nextPerSeries().drop(1),
     )
-}
-
-@Composable
-internal fun BrandHeader(a: MainActivity, tools: () -> Unit, add: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Image(
-            painterResource(R.drawable.alarmoment),
-            null,
-            Modifier.size(40.dp).background(Ink, RoundedCornerShape(13.dp)).padding(3.dp),
-        )
-        Privacy(a) { label, show ->
-            Column(
-                Modifier.weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = label, onClick = show),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                BasicText(
-                    "Alarmoment",
-                    Modifier.fillMaxWidth().semantics { heading() },
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(15.sp, 27.sp, .5.sp),
-                    style =
-                        type.headlineLarge.copy(
-                            color = colors.onBackground,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-.045).em,
-                        ),
-                )
-                Text(
-                    label,
-                    style = type.labelMedium,
-                    color = colors.primary,
-                    textDecoration = TextDecoration.Underline,
-                )
-            }
-        }
-        Surface(tools, shape = RoundedCornerShape(16.dp), color = colors.secondaryContainer) {
-            Column(
-                Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .padding(horizontal = 6.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Illustration(Artwork.PUZZLE, Modifier.size(25.dp))
-                Text(Destination.TOOLS.label, style = type.labelSmall, fontWeight = FontWeight.Bold)
-            }
-        }
-        FilledIconButton(onClick = add, Modifier.size(50.dp), shape = CircleShape) {
-            Icon(Icons.Outlined.Add, tr("Add alarm", "Añadir alarma"), Modifier.size(29.dp))
-        }
-    }
 }
 
 @Composable

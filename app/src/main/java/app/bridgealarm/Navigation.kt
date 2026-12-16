@@ -1,7 +1,8 @@
 package app.bridgealarm
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -20,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -123,7 +123,6 @@ private fun TabButton(
             tween(190),
             label = "Tab color",
         )
-    val scale by animateFloatAsState(if (selected) 1.05f else .94f, tween(180), label = "Tab icon")
     val ink = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
 
     @Composable
@@ -134,13 +133,7 @@ private fun TabButton(
                     Badge { Text(invitations.toString(), fontSize = 11.sp) }
             },
         ) {
-            Illustration(
-                item.art,
-                Modifier.size(30.dp).graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-            )
+            DestinationGlyph(item, selected, Modifier.size(if (horizontal) 25.dp else 28.dp))
         }
     }
     @Composable
@@ -189,6 +182,7 @@ private fun TabButton(
 @Composable
 internal fun AlarmScaffold(
     page: Destination,
+    backwards: Boolean,
     snackbar: SnackbarHostState,
     count: Int,
     navigate: (Destination) -> Unit,
@@ -229,14 +223,15 @@ internal fun AlarmScaffold(
                     Modifier.weight(1f),
                     label = "Destination",
                     transitionSpec = {
-                        val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                        (fadeIn(tween(190, 35)) +
-                            slideInHorizontally(tween(270)) {
-                                direction * it / 12
+                        // Follow the back stack rather than the declaration order of tools.
+                        val direction = if (backwards) -1 else 1
+                        (fadeIn(tween(185, 40)) +
+                            slideInHorizontally(tween(315, easing = LinearOutSlowInEasing)) {
+                                direction * it / 9
                             }) togetherWith
-                            (fadeOut(tween(110)) +
-                                slideOutHorizontally(tween(150)) {
-                                    -direction * it / 22
+                            (fadeOut(tween(105)) +
+                                slideOutHorizontally(tween(145, easing = FastOutLinearInEasing)) {
+                                    -direction * it / 24
                                 })
                     },
                 ) { p ->

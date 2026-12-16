@@ -1,0 +1,131 @@
+package app.bridgealarm
+
+import android.content.ClipboardManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import org.junit.Assert.*
+import org.junit.Test
+
+internal fun PhoneFlow.fits(value: String, lines: Int) {
+    val results = mutableListOf<TextLayoutResult>()
+    ui.onNodeWithText(value, useUnmergedTree = true).performSemanticsAction(
+        SemanticsActions.GetTextLayoutResult,
+    ) {
+        it(results)
+    }
+    val text = results.single()
+    // Compose may allocate a paragraph as wide as the parent while the label wraps its
+    // content. Check each drawn line, including the final glyph, against the measured box.
+    assertTrue("$value used too many lines", text.lineCount in 1..lines)
+    assertEquals(value.length, text.getLineEnd(text.lineCount - 1))
+    for (line in 0 until text.lineCount) {
+        val right = text.getLineRight(line)
+        val bottom = text.getLineBottom(line)
+        assertFalse(text.isLineEllipsized(line))
+        assertTrue(text.getLineLeft(line) >= -1f)
+        assertTrue(
+            "$value extends to $right x $bottom in ${text.size}",
+            right <= text.size.width + 1f && bottom <= text.size.height + 1f,
+        )
+    }
+}
+
+class InterfaceTest : ToolFlow() {
+    private fun switchLocale(code: String) {
+        val before = ui.activity
+        ui.runOnUiThread { AppLocale.apply(before, code) }
+        // Avoid waiting for a Compose frame on the window Android just detached.
+        // Find the replacement activity through the platform first, with a timeout.
+        waitFor {
+            ui.runOnUiThread {
+                ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>()
+                    .any {
+                        it !== before &&
+                            it.hasWindowFocus() &&
+                            it.window.decorView.isLaidOut &&
+                            AppLocale.selected(it) == code
+                    }
+            }
+        }
+    }
+
+    @Test
+    fun spanishLayoutKeepsTheContactAndControlsReachable() {
+        switchLocale("es")
+        ready("Herramientas")
+        if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
+        ui.onNodeWithText("Política de privacidad").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Añadir alarma").assertIsDisplayed()
+        shot("spa-home")
+        fits("Alarmoment", 1)
+        fits("Herramientas", 1)
+        fits("Política de privacidad", 2)
+        tap("Herramientas")
+        ready("Asistente de alarmas")
+        if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
+        shot("spa-more")
+        tab("Ajustes")
+        ready("Configurar alarmas")
+        reveal(hasText("Información y privacidad"))
+        tap("Información y privacidad")
+        ui.waitForIdle()
+        ui.waitUntil(7000) {
+            ui.onAllNodesWithContentDescription("Volver a ajustes")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
+        reveal(hasText("Desarrollador"))
+        reveal(hasText("alarmomentapp@gmail.com"))
+        ui.onNodeWithContentDescription("Copiar correo").assertIsDisplayed()
+        shot("spa-author")
+        switchLocale("")
+        ready("Developer")
+        assertEquals("", AppLocale.selected(ui.activity))
+    }
+
+    @Test
+    fun developerAddressCanBeCopiedAndPoliciesOpenOffline() {
+        tab("Settings")
+        ready("Alarm setup")
+        skipGuide()
+        reveal(hasText("About & privacy"))
+        tap("About & privacy")
+        ready("Developer")
+        skipGuide()
+        val email = "alarmomentapp@gmail.com"
+        ui.onNodeWithText("Sergio Correa Martinengo").assertIsDisplayed()
+        ui.onNodeWithText(email).assertIsDisplayed()
+        shot("about-author")
+        val copy = hasContentDescription("Copy email")
+        ui.onNode(copy).performScrollTo().performClick()
+        waitFor {
+            ui.onAllNodesWithContentDescription("Email copied").fetchSemanticsNodes().isNotEmpty()
+        }
+        val clipboard = ui.activity.getSystemService(ClipboardManager::class.java)
+        assertEquals(email, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        shot("about-contact")
+        reveal(hasText("Privacy policy"))
+        tap("Privacy policy")
+        ready("Close")
+        tap("Close")
+        reveal(hasText("Group terms"))
+        tap("Group terms")
+        ready("Close")
+        tap("Close")
+        reveal(hasText("Font licenses"))
+        tap("Font licenses")
+        ready("Manrope")
+        choose("Google Sans")
+        ready("Close")
+        tap("Close")
+        ui.activityRule.scenario.recreate()
+        ready("Developer")
+        ui.onNodeWithContentDescription("Copy email").assertExists()
+    }
+}

@@ -27,7 +27,7 @@ Wait for the first successful local read before deciding whether to show Welcome
 | Alarms | View the earliest confirmed time, create and edit personal alarms, expand upcoming entries | Show earlier unconfirmed alarms with reasons, practice a saved challenge, cancel a running test or answer its hearing question |
 | Calendars | Connect each synced calendar, preview changes and confirm its rule. Manage calendars hides selected calendars from this list and Agenda while keeping their alarms | Check an event against the selected calendar and title rule, verify Android's acceptance, handle late sync and choose events manually |
 | Groups | Use a neutral age screen. Keep sharing offline for anyone under 18 or skipping. After an adult accepts the safety notice, check the hosted service before showing account entry. Manage invitations, shared times and friend check-ins. | Reveal a count on the Groups tab and rail. Review an uncertain save against the service before sending it again. Offer blocking, reporting and account deletion |
-| Settings | Reopen setup, change sound, snooze, language and privacy controls | Tools on Alarms opens a grid in this section. A shortcut returns to its grid. The four main destinations remain in place. |
+| Settings | Reopen setup, change sound, snooze, language and privacy controls | Tools on Alarms opens a menu in this section. Back returns to the menu that opened the feature. The four main destinations remain in place. |
 
 ### Tools and quick guides
 
@@ -39,6 +39,28 @@ The app follows the device language on first launch, using Spanish for Spanish d
 - Adults can save a manual encrypted copy to a file or to their account. Restore previews the personal items and starts them paused. No group, account session or calendar permission transfers with this backup.
 
 Keep the four names beside their icons. At widths of at least 720 dp use a navigation rail, even with large text. On narrower screens arrange the destinations in two rows if width is below 340 dp or text scale exceeds 145%. Otherwise use one row. Welcome shows a rising sun when at least 420 dp of height is available. Below that, keep the mark and both actions and omit the landscape. English and Spanish follow the same paths. A heading, status text and an action accompany meaningful icons. The animations are finite and follow the system motion scale.
+
+### What informed the layout
+
+| Source | Interaction studied | Decision in Alarmoment |
+| --- | --- | --- |
+| [Google Clock](https://support.google.com/clock/answer/2840926?hl=en) | The alarm itself exposes its edit and repeat controls. | After a daily alarm rings, show its next time on the same editable entry. Keep the optional reuse action for finished one-time alarms separate. |
+| [Samsung Clock](https://www.samsung.com/in/support/mobile-devices/how-to-create-alarm-group-in-galaxy-devices/) | Organize several related alarms under a name. | Give personal alarms and calendars a shared category filter. Keep “Groups” for invited people. Changing a filter never pauses an alarm. |
+| [Alarmy](https://alarmy-android.zendesk.com/hc/en-us/articles/900000759543--Wake-Up-Check-How-does-the-Wake-Up-Check-feature-work) | A follow-up check is separate from the initial wake-up task. | Keep practice separate from ringing. A future opt-in wake-up check would need a visible deadline and its own cancellation control. It is not enabled in this build. |
+
+[Tools](screenshots/tools.png) puts the alarm assistant and reminders first, followed by wake-up choices and setup help. The current tab changes its icon and label together. Back travels in the reverse direction. The [Spanish layout](screenshots/tools-es.png) has the same order.
+
+### Occasional tips
+
+After setup and the Alarms guide, the fourth eligible launcher opening may show a [quick tip](screenshots/opening-tip.png). Visits must be at least three hours apart. Wait at least seven days between tips. Keep the counter, two timestamps and next topic on this device. Skip notification links, history restores, blocked alerts, muted alarms, sound tests, snoozes and alarms due within 20 minutes. The tip yields to a live alarm immediately.
+
+The action opens a local feature. It never requests a permission, signs in or saves an alarm. Choose Not now to close the tip or Turn off tips to stop future ones. Settings → Occasional tips turns them back on. Test the dialog after rotation and at large text sizes.
+
+### Type and contact
+
+[Manrope](https://fonts.google.com/specimen/Manrope) is bundled in the APK with its [SIL Open Font License](../app/src/main/assets/manrope-license.txt). The variable font supplies every weight we use on the first launch offline. Alarm times request tabular figures. Codes keep a monospace face and expose individual characters for screen readers. The Google button retains Google Sans.
+
+The home header switches to two rows when text or available width would crowd the privacy link. About & privacy shows the developer, a copy action for the public support address, and offline policies and font licenses. Check English and Spanish on a narrow screen, with dark mode and large text.
 
 ## State and boundaries
 

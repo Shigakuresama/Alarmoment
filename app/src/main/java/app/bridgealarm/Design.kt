@@ -90,7 +90,7 @@ fun BridgeTheme(content: @Composable () -> Unit) {
                 onTertiaryContainer = Color(0xff763613),
                 outline = Color(0xff77738E),
             )
-    MaterialTheme(colorScheme = palette, content = content)
+    MaterialTheme(colorScheme = palette, typography = AlarmomentTypography, content = content)
 }
 
 @Composable
@@ -109,10 +109,7 @@ fun Heading(title: String, subtitle: String? = null) {
         Text(
             title,
             modifier = Modifier.semantics { heading() },
-            fontSize = 31.sp,
-            lineHeight = 37.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-1).sp,
+            style = type.headlineLarge,
         )
         if (subtitle != null) Hint(subtitle)
     }

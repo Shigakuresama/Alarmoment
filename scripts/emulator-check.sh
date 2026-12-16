@@ -219,6 +219,12 @@ access allow
 adb shell cmd locale set-app-locales "$app" --user 0 --locales ""
 run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed searchForAChallengeAndStartSilentPractice deviceDefaultSpanishOverrideAndReturn setupOpensSystemSoundControlsAndPreservesMode
 screens toolbox tool-tip tool-replay tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
+run_cases InterfaceTest spanishLayoutKeepsTheContactAndControlsReachable
+screens spa-home spa-more spa-author
+run_cases InterfaceTest developerAddressCanBeCopiedAndPoliciesOpenOffline
+screens about-author about-contact
+run_cases OpeningTipsTest spacedTipsSurviveRotationAndCanBeTurnedOff
+screens opening-tip
 run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel
 screens daily-again recent-reuse
 run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds
