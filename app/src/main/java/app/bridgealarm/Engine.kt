@@ -676,8 +676,7 @@ class Engine internal constructor(private val app: Context) {
 
     private fun schedule() {
         val now = System.currentTimeMillis()
-        dao.prune(now - 86400000L)
-        dao.forgetCompletions(now - 86400000L)
+        dao.expireHistory(now)
         val active =
             dao.alarms()
                 .filter { it.active }

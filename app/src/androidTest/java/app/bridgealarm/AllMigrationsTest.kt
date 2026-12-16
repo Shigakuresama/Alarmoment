@@ -2,6 +2,8 @@ package app.bridgealarm
 
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -39,6 +41,62 @@ class AllMigrationsTest {
             }
         } finally {
             device.deleteDatabase(name)
+        }
+    }
+
+    @Test fun completedTodayOnALongSunday() = keepAnswersFrom("2026-11-01")
+
+    @Test fun anAlarmAnsweredAfterMidnightBelongsToTheNewDay() = keepAnswersFrom("2026-07-22")
+
+    private fun keepAnswersFrom(day: String) {
+        val zone = ZoneId.of("America/Los_Angeles")
+        val today = LocalDate.parse(day)
+        val midnight = today.atStartOfDay(zone)
+        val tomorrow = today.plusDays(1).atStartOfDay(zone)
+        val answered = midnight.plusMinutes(5).toInstant().toEpochMilli()
+        val now = tomorrow.minusMinutes(1).toInstant().toEpochMilli()
+        val next = tomorrow.plusMinutes(5).toInstant().toEpochMilli()
+        val once =
+            Alarm(
+                "once",
+                "Read",
+                midnight.minusMinutes(2).toInstant().toEpochMilli(),
+                Task.MATH,
+                state = State.DONE,
+                completedAt = answered,
+            )
+        val daily =
+            Alarm(
+                "daily",
+                "Run",
+                next,
+                Task.MATH,
+                clock = "00:05",
+                days = 127,
+                daily = true,
+                state = State.ARMED,
+                completedAt = answered,
+            )
+        val dbName = "bridge-history-${UUID.randomUUID()}.db"
+        try {
+            val db = Store.open(device, dbName)
+            try {
+                val alarms = db.records()
+                alarms.put(once)
+                alarms.put(daily)
+                alarms.put(once.copy(id = "older", completedAt = 0L))
+                alarms.expireHistory(now, zone)
+                assertEquals("Daily completion lost on $day", daily, alarms.get(daily.id))
+                assertEquals("Midnight answer lost on $day", once, alarms.get(once.id))
+                assertNull(alarms.get("older"))
+                alarms.expireHistory(next + 1, zone)
+                assertEquals(daily.copy(completedAt = 0L), alarms.get(daily.id))
+                assertNull(alarms.get(once.id))
+            } finally {
+                db.close()
+            }
+        } finally {
+            device.deleteDatabase(dbName)
         }
     }
 
