@@ -28,6 +28,7 @@ internal fun SceneGallery(
     val revision by PersonalScene.revision.collectAsStateWithLifecycle()
     val hasImage = remember(owner, revision) { PersonalScene.exists(a, owner) }
     val settings = a.engine().options
+    val clipId = remember(owner, revision) { settings.gifId(owner) }
     var gif by remember(owner, revision) { mutableStateOf(settings.gifPlayback(owner)) }
     val apply by rememberUpdatedState(select)
     val picker =
@@ -104,9 +105,9 @@ internal fun SceneGallery(
                 )
             }
         }
-    if (hasImage && gif != null && selected == AlarmFace.PHOTO && !busy) {
+    if (hasImage && clipId != null && selected == AlarmFace.PHOTO && !busy) {
         Toggle(tr("Play this GIF", "Animar este GIF"), gif == true) {
-            settings.setGifPlayback(owner, it)
+            settings.setGifPlayback(owner, clipId, it)
             gif = it
         }
         Hint(

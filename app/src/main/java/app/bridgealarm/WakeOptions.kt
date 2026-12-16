@@ -145,15 +145,27 @@ class OptionStore(private val prefs: SharedPreferences) {
         prefs.edit { if (face == null) remove(key) else putString(key, face.name) }
     }
 
-    // Missing means the scope has no animated import. A new GIF starts paused.
-    internal fun gifPlayback(owner: String): Boolean? {
-        val key = "screen.gif." + digest(owner)
-        return if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+    // One token for the current import, another only for an explicit opt-in.
+    internal fun gifId(owner: String): String? =
+        prefs.getString("screen.clip." + digest(owner), null)
+
+    internal fun approvedGif(owner: String): String? =
+        prefs.getString("screen.play." + digest(owner), null)
+
+    internal fun gifPlayback(owner: String): Boolean? =
+        gifId(owner)?.let { it == approvedGif(owner) }
+
+    internal fun replaceGif(owner: String, id: String?) {
+        val key = digest(owner)
+        prefs.edit {
+            putString("screen.clip." + key, id)
+            remove("screen.play." + key)
+        }
     }
 
-    internal fun setGifPlayback(owner: String, enabled: Boolean?) {
-        val key = "screen.gif." + digest(owner)
-        prefs.edit { if (enabled == null) remove(key) else putBoolean(key, enabled) }
+    internal fun setGifPlayback(owner: String, id: String, enabled: Boolean) {
+        if (gifId(owner) == id)
+            prefs.edit { putString("screen.play." + digest(owner), if (enabled) id else null) }
     }
 
     internal fun scene(categoryId: String = "", fallback: AlarmFace = read().face): RingScene {

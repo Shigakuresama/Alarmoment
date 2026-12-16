@@ -44,6 +44,12 @@ emulator_child_running() {
   return 1
 }
 cleanup() {
+  local result=$?
+  if (( result != 0 )) && [[ -s "$dir/emulator.log" ]]; then
+    echo "Last graphics and emulator diagnostics for the isolated device:" >&2
+    grep -Ei 'Android emulator version|graphics backend|vulkan_mode|failed to initialize|fatal|segmentation fault' \
+      "$dir/emulator.log" | tail -12 >&2 || true
+  fi
   # Only stop the emulator this shell launched. ADB may be unresponsive at exit.
   if [[ -n "$pid" ]] && emulator_child_running; then
     echo "Stopping the disposable emulator."
@@ -71,7 +77,7 @@ cleanup() {
 trap cleanup EXIT
 avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
 emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim \
-  -no-metrics -memory 2688 -cores 2 -gpu swiftshader_indirect -camera-back "$camera" > "$dir/emulator.log" 2>&1 &
+  -no-metrics -memory 2688 -cores 2 -gpu software -camera-back "$camera" > "$dir/emulator.log" 2>&1 &
 pid=$!
 for _ in {1..150}; do
   if ! kill -0 "$pid" 2>/dev/null; then tail -15 "$dir/emulator.log"; exit 1; fi
@@ -247,6 +253,7 @@ run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved
 screens dawn-scene scene-choices photo-scene
 run_cases AnimatedSceneTest bothLandscapesMovePauseAndRespectAStoredOptOut androidRemoveAnimationsPausesAnOpenScene
 screens aurora coast motion
+run_cases ScenePauseTest shortWindowsAlwaysOfferPause switchingToMathKeepsAnExplicitPause completingTheCodeKeepsAnExplicitPause
 run_cases GifSceneTest nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata newClipsStartStillAndPlaybackFollowsTheCategory
 screens gif-settings gif-live
 run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterCorrectingOneCharacter \
