@@ -63,6 +63,20 @@ class MainActivity : ComponentActivity() {
     var wallTime by mutableLongStateOf(System.currentTimeMillis())
         private set
 
+    // A minute tick can miss a draft that rings partway through the minute. Refresh only
+    // while the editor is on screen. This callback never schedules an Android alarm.
+    @Composable
+    internal fun RefreshDraftAt(at: Long) {
+        val observed = wallTime
+        if (at <= observed) return
+        DisposableEffect(at, observed) {
+            val view = window.decorView
+            val refresh = Runnable { wallTime = System.currentTimeMillis() }
+            view.postDelayed(refresh, (at - System.currentTimeMillis()).coerceAtLeast(0L))
+            onDispose { view.removeCallbacks(refresh) }
+        }
+    }
+
     internal val alarmLevel by lazy { VisibleAlarmLevel(applicationContext) }
     private val changes by lazy { VisibleCalendarChanges(applicationContext) }
     private val permission =
