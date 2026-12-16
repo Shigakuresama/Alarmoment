@@ -172,7 +172,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
     LaunchedEffect(item?.state) {
         if (item?.state == "confirmed" && !finished) {
             finished = true
-            engine.audio.solved()
+            engine.audio.solved(row.id)
             engine.complete(row.id)
         }
     }
@@ -189,6 +189,8 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
     AlarmScene(a.engine().options.scene(fallback = options.face), a.time(row.fire), count) {
         Panel {
             val failed by engine.delivery.failed.collectAsStateWithLifecycle()
+            val pause by engine.audio.pause.collectAsStateWithLifecycle()
+            if (options.quiet && !failed) SoundStatus(pause?.alarmId == row.id)
             if (failed)
                 Text(
                     tr(
@@ -281,8 +283,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                     code,
                     { next ->
                         if (next.length <= 6 && next.all { it in '0'..'9' }) {
-                            if (code.isEmpty() && next.isNotEmpty() && options.quiet)
-                                engine.audio.typing(row.id, options.quietSeconds)
+                            if (code != next && options.quiet) engine.audio.interact(row.id)
                             code = next
                             wrong = false
                         }
@@ -320,7 +321,6 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                                 if (ok && remaining != null && remaining < previous) {
                                     wrong = true
                                     code = ""
-                                    engine.audio.resume()
                                 }
                             }
                         }
@@ -354,7 +354,9 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                 OutlinedTextField(
                     answer,
                     {
-                        answer = it.take(100)
+                        val next = it.take(100)
+                        if (answer != next && options.quiet) engine.audio.interact(row.id)
+                        answer = next
                         wrong = false
                     },
                     Modifier.fillMaxWidth(),
@@ -366,7 +368,6 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                     if (Puzzle(row.phrase, row.phrase).matches(answer)) exit("backup")
                     else {
                         wrong = true
-                        engine.audio.resume()
                     }
                 }
                 TextButton({

@@ -28,7 +28,7 @@ class LiveChallengesTest : AlarmPhone() {
                 engine.options.setFaceOverride(scene.id, AlarmFace.PHOTO)
             }
             check(dao.alarms().none { it.active || it.state == State.RINGING })
-            engine.options.save(saved.copy(quiet = task == Task.PHOTO, quietSeconds = 15))
+            engine.options.save(saved.copy(quiet = task != Task.MATH))
             sleepBeforeScheduling()
             val at = System.currentTimeMillis() + 7000L
             dao.put(
@@ -134,11 +134,49 @@ class LiveChallengesTest : AlarmPhone() {
         return face
     }
 
-    @Test fun livePhrase() = ring(Task.PHRASE, ::solveText)
+    /** Check the service and Android's playback list, not just the label on the button. */
+    private fun staysQuiet(millis: Long) {
+        val until = android.os.SystemClock.elapsedRealtime() + millis
+        do {
+            assertTrue("The alarm must still be pending", row()?.state == State.RINGING)
+            assertTrue("Sound returned before the answer was finished", engine.audio.pausedFor(id))
+            assertEquals(0, players())
+            Thread.sleep(200)
+        } while (android.os.SystemClock.elapsedRealtime() < until)
+    }
+
+    @Test
+    fun livePhrase() =
+        ring(Task.PHRASE) {
+            waitFor { liveNode { it.isEditable } != null }
+            enterAnswer("Cloud")
+            waitFor { engine.audio.pausedFor(id) && players() == 0 }
+            waitFor { liveNode { it.text?.toString() == "Sound paused while answering" } != null }
+            instrumentation.waitForIdleSync()
+            captureScreen("answer-start")
+            staysQuiet(33000)
+            enterAnswer("Clowds")
+            press("Stop alarm")
+            waitFor { liveNode { it.text?.startsWith("Check the letter") == true } != null }
+            staysQuiet(1200)
+            enterAnswer("Clouds above the")
+            staysQuiet(30000)
+            captureScreen("answer-after-minute")
+            enterAnswer(phrase)
+        }
 
     @Test fun liveCode() = ring(Task.CODE, ::solveText)
 
-    @Test fun liveMath() = ring(Task.MATH, ::solveText)
+    @Test
+    fun liveMath() =
+        ring(Task.MATH) {
+            waitFor { shownEquation() != null && liveNode { it.isEditable } != null }
+            enterAnswer("0")
+            waitFor { liveNode { it.isEditable && it.text?.contains("0") == true } != null }
+            assertFalse("The off setting must leave the alarm audible", engine.audio.pausedFor(id))
+            assertEquals(1, players())
+            solveText()
+        }
 
     @Test fun liveRandom() = ring(Task.RANDOM, ::solveText)
 
@@ -148,8 +186,8 @@ class LiveChallengesTest : AlarmPhone() {
             waitFor { displayedCode() != null }
             enterAnswer(checkNotNull(displayedCode()))
             waitFor { shownEquation() != null }
-            assertEquals(State.RINGING, row()?.state)
-            assertEquals(1, players())
+            waitFor { players() == 0 }
+            staysQuiet(1300)
             enterAnswer(solveEquation(checkNotNull(shownEquation())))
         }
 
@@ -158,34 +196,19 @@ class LiveChallengesTest : AlarmPhone() {
         ring(Task.PHOTO) {
             openCamera()
             val shutter = "Take photo"
-            val waiting = "Sound paused · up to 15 s"
-            val active = "Alarm active"
-            // A fixed-size label can keep the same accessibility node across both states.
-            fun status(): String? {
-                val node = liveNode {
-                    it.text?.toString() == waiting || it.text?.toString() == active
-                }
-                return if (node?.refresh() == true) node.text?.toString() else null
-            }
-            fun readings() =
-                "quiet=${engine.audio.quiet.value}, players=${players()}, status=${status()}, shutter=${button(shutter) != null}"
-            waitFor(14000, ::readings) {
-                engine.audio.quiet.value &&
+            val label = "Sound paused while answering"
+            waitFor(14000) {
+                engine.audio.pausedFor(id) &&
                     players() == 0 &&
-                    status() == waiting &&
+                    liveNode { it.text?.toString() == label } != null &&
                     button(shutter) != null
             }
             val paused = Rect().also(checkNotNull(button(shutter))::getBoundsInScreen)
             captureScreen("shutter-paused")
-            waitFor(20000, ::readings) {
-                !engine.audio.quiet.value &&
-                    players() == 1 &&
-                    status() == active &&
-                    button(shutter) != null
-            }
-            captureScreen("shutter-resumed")
-            val resumed = Rect().also(checkNotNull(button(shutter))::getBoundsInScreen)
-            assertEquals("Keep the shutter under the user's finger", paused, resumed)
+            staysQuiet(16500)
+            val later = Rect().also(checkNotNull(button(shutter))::getBoundsInScreen)
+            assertEquals("Keep the shutter under the user's finger", paused, later)
+            captureScreen("shutter-still-paused")
             press(shutter)
         }
 
@@ -195,12 +218,15 @@ class LiveChallengesTest : AlarmPhone() {
     fun liveMemory() =
         ring(Task.MEMORY) {
             matchVisiblePairs(::turn, { press("Card $it · Face down") }) { first, matched, _ ->
-                if (!matched)
+                if (!matched) {
                     waitFor {
                         card(first)?.let {
                             it.isEnabled && it.contentDescription.toString().endsWith("Face down")
                         } == true
                     }
+                    assertTrue("A missed pair is still an attempt", engine.audio.pausedFor(id))
+                    assertEquals(0, players())
+                }
             }
         }
 }

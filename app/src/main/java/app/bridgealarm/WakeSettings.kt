@@ -47,13 +47,10 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
             update(o.copy(quiet = it))
         }
         if (o.quiet) {
-            Choices(listOf(15, 30, 45, 60), o.quietSeconds, { "$it s" }) {
-                update(o.copy(quietSeconds = it))
-            }
             Hint(
                 tr(
-                    "One pause per alarm. Sound returns when time runs out, you leave the challenge or you make a mistake.",
-                    "Una pausa por alarma. El sonido vuelve al terminar el tiempo, si sales del reto o si te equivocas.",
+                    "Sound pauses when you start answering, even if you take a break or make a mistake. It returns if you leave the challenge or turn off the screen.",
+                    "El sonido se pausa al empezar a resolver el reto, aunque tardes o te equivoques. Vuelve si sales del reto o apagas la pantalla.",
                 ),
             )
         }

@@ -88,7 +88,7 @@ class RingActivity : ComponentActivity() {
                     key(a.id) {
                         val engine = engine()
                         val options = engine.options.read()
-                        val quiet by engine.audio.quiet.collectAsStateWithLifecycle()
+                        val pause by engine.audio.pause.collectAsStateWithLifecycle()
                         if (a.friend) FriendRing(this@RingActivity, a, view.ringing.size)
                         else
                             Challenge(
@@ -97,21 +97,16 @@ class RingActivity : ComponentActivity() {
                                 time(a.fire),
                                 view.ringing.size,
                                 shared = a.shared,
-                                typing = {
-                                    if (options.quiet)
-                                        engine.audio.typing(a.id, options.quietSeconds)
-                                },
-                                wrongAnswer = { engine.audio.resume() },
-                                quiet = quiet,
+                                interact = { if (options.quiet) engine.audio.interact(a.id) },
+                                quiet = (pause?.alarmId == a.id).takeIf { options.quiet },
                                 scene =
                                     engine.options.scene(
                                         view.category(a)?.id.orEmpty(),
                                         options.face,
                                     ),
-                                quietSeconds = if (options.quiet) options.quietSeconds else 0,
                                 footer = { SnoozeAction(a, options) },
                             ) {
-                                engine.audio.solved()
+                                engine.audio.solved(a.id)
                                 engine.complete(a.id)
                             }
                     }
@@ -134,11 +129,9 @@ internal fun Challenge(
     time: String,
     count: Int = 0,
     shared: Boolean = false,
-    typing: () -> Unit = {},
-    wrongAnswer: () -> Unit = {},
-    quiet: Boolean = false,
+    interact: () -> Unit = {},
+    quiet: Boolean? = null,
     scene: RingScene = LocalContext.current.engine().options.scene(),
-    quietSeconds: Int = 30,
     footer: @Composable () -> Unit = {},
     exit: () -> Unit = {},
     practiceGuide: @Composable () -> Unit = {},
@@ -163,12 +156,12 @@ internal fun Challenge(
                 Panel {
                     RingStatus(count, shared)
                     when (current) {
-                        Task.MEMORY -> MemoryGame(typing, wrongAnswer, ::finishStep)
+                        Task.MEMORY -> MemoryGame(interact, ::finishStep)
                         Task.PHOTO,
-                        Task.QR -> CameraPuzzle(current, typing, ::finishStep)
+                        Task.QR -> CameraPuzzle(current, interact, ::finishStep)
                         else -> error("Unexpected nested challenge")
                     }
-                    if (count > 0 && quietSeconds > 0) SoundStatus(quiet, quietSeconds)
+                    if (count > 0 && quiet != null) SoundStatus(quiet)
                     OutlinedButton({ fallback = true }, Modifier.fillMaxWidth()) {
                         Text(tr("Use math instead", "Cambiar a cálculo"))
                     }
@@ -185,12 +178,10 @@ internal fun Challenge(
                 stages.size,
                 shared,
                 exit,
-                typing,
-                wrongAnswer,
+                interact,
                 quiet,
                 scene,
                 pause,
-                quietSeconds,
                 footer,
                 if (fallback) ({}) else practiceGuide,
                 ::finishStep,
@@ -208,12 +199,10 @@ private fun Solve(
     total: Int,
     shared: Boolean,
     exit: () -> Unit,
-    typing: () -> Unit,
-    wrongAnswer: () -> Unit,
-    quiet: Boolean,
+    interact: () -> Unit,
+    quiet: Boolean?,
     scene: RingScene,
     pause: MutableState<Boolean>,
-    quietSeconds: Int,
     footer: @Composable () -> Unit,
     practiceGuide: @Composable () -> Unit,
     onSolved: () -> Unit,
@@ -244,7 +233,6 @@ private fun Solve(
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             onSolved()
         } else {
-            wrongAnswer()
             haptic.performHapticFeedback(HapticFeedbackType.Reject)
             if (task == Task.PHRASE) {
                 answer = TextFieldValue(value, TextRange(firstDifference(value, puzzle.answer)))
@@ -299,8 +287,10 @@ private fun Solve(
                 answer,
                 { next ->
                     if (next.text.length <= maxOf(100, puzzle.answer.length + 10)) {
-                        if (next.text.isNotEmpty() && input.isEmpty()) typing()
-                        if (next.text != input) wrong = false
+                        if (next.text != input && !answered) {
+                            interact()
+                            wrong = false
+                        }
                         answer = next
                         if (puzzle.matches(next.text)) check(next.text)
                     }
@@ -330,7 +320,7 @@ private fun Solve(
                     ),
                 keyboardActions = KeyboardActions(onDone = { check() }),
             )
-            if (count > 0 && quietSeconds > 0) SoundStatus(quiet && !answered, quietSeconds)
+            if (count > 0 && quiet != null) SoundStatus(quiet)
             AnimatedVisibility(wrong) {
                 Text(
                     if (task == Task.PHRASE)
@@ -362,9 +352,9 @@ private fun Solve(
 }
 
 @Composable
-private fun SoundStatus(paused: Boolean, seconds: Int) {
+internal fun SoundStatus(paused: Boolean) {
     val activeLabel = tr("Alarm active", "Alarma activa")
-    val pauseLabel = tr("Sound paused · up to $seconds s", "Sonido en pausa · hasta $seconds s")
+    val pauseLabel = tr("Sound paused while answering", "Sonido en pausa durante el reto")
     val tint by
         animateColorAsState(
             if (paused) colors.primary else colors.onSurfaceVariant,

@@ -1,8 +1,8 @@
 package app.bridgealarm
 
 import android.os.*
-import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 interface AlarmAudio {
     fun ring(elapsedMillis: Long)
@@ -10,81 +10,83 @@ interface AlarmAudio {
     fun stop()
 }
 
-/** Only the active foreground service owns audio. Activity recreation can't extend the pause. */
+/** The foreground service owns the player. A pause always belongs to just one alarm. */
 class AudioSession {
+    internal data class Pause(val alarmId: String, val saving: Boolean)
+
     private val main = Handler(Looper.getMainLooper())
     private var output: AlarmAudio? = null
     private var current: String? = null
-    private var pausedForInput = false
     private var started = 0L
     private var wake: PowerManager.WakeLock? = null
-    private val used = mutableSetOf<String>()
-    val quiet = MutableStateFlow(false)
-    private val timeout = Runnable { resume() }
+    private val completionTimeout = Runnable { resume() }
+    private val paused = MutableStateFlow<Pause?>(null)
+    internal val pause = paused.asStateFlow()
+
+    internal fun pausedFor(id: String) = paused.value?.alarmId == id
+
+    private fun accepts(id: String) = (current ?: paused.value?.alarmId ?: id) == id
 
     fun attach(chime: AlarmAudio, power: PowerManager, id: String) {
         if (output === chime && current == id) return
         output = chime
         if (wake == null)
-            wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BridgeAlarm:quiet")
+            wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Alarmoment:completion")
         advance(id)
     }
 
     fun advance(id: String) {
-        main.removeCallbacks(timeout)
         current = id
-        pausedForInput = false
-        quiet.value = false
-        wake?.apply { if (isHeld) release() }
         started = SystemClock.elapsedRealtime()
+        // An edit or even the final answer can reach us before the service attaches.
+        if (pausedFor(id)) {
+            output?.stop()
+            return
+        }
+        clearPause()
         output?.ring(0L)
     }
 
-    fun typing(id: String, seconds: Int = 30) {
-        if (output == null || current != id || !used.add(id)) return
-        pausedForInput = true
-        hush(seconds.coerceIn(15, 60) * 1000L)
-    }
-
-    fun solved() {
-        pausedForInput = false
-        if (output != null) hush(5000)
+    /** Keep a visible attempt quiet without a countdown or a wake lock. */
+    fun interact(id: String) {
+        if (!accepts(id) || pausedFor(id)) return
+        paused.value = Pause(id, saving = false)
+        output?.stop()
     }
 
     fun leftChallenge() {
-        if (pausedForInput) resume()
+        if (paused.value?.saving == false) resume()
     }
 
-    private fun hush(ms: Long) {
-        main.removeCallbacks(timeout)
-        wake?.apply {
-            if (isHeld) release()
-            acquire(ms + 3000)
-        }
+    fun solved(id: String) {
+        val completion = Pause(id, saving = true)
+        if (!accepts(id) || paused.value == completion) return
+        // Only a completed answer gets a short guard while the database records it.
+        // If saving fails and the service is still active, the alarm must not remain silent.
+        paused.value = completion
         output?.stop()
-        quiet.value = true
-        main.postDelayed(timeout, ms)
-        Log.i("Alarmoment", "audio paused ms=" + ms)
+        wake?.acquire(8000L)
+        main.postDelayed(completionTimeout, 5000L)
     }
 
-    fun resume() {
-        pausedForInput = false
-        main.removeCallbacks(timeout)
-        // The original rise continues across a typing pause or failed answer.
-        if (quiet.value) output?.ring(SystemClock.elapsedRealtime() - started)
-        quiet.value = false
+    private fun resume() {
+        val id = paused.value?.alarmId ?: return
+        clearPause()
+        // Keep the original gradual-volume timeline when leaving an unfinished challenge.
+        if (id == current) output?.ring(SystemClock.elapsedRealtime() - started)
+    }
+
+    private fun clearPause() {
+        main.removeCallbacks(completionTimeout)
         wake?.apply { if (isHeld) release() }
+        paused.value = null
     }
 
     fun detach() {
-        main.removeCallbacks(timeout)
+        clearPause()
         output?.stop()
         output = null
         current = null
-        pausedForInput = false
-        used.clear()
-        quiet.value = false
-        wake?.apply { if (isHeld) release() }
         wake = null
     }
 }
