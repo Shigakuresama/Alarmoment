@@ -15,6 +15,7 @@ class AudioSession {
     private val main = Handler(Looper.getMainLooper())
     private var output: AlarmAudio? = null
     private var current: String? = null
+    private var pausedForInput = false
     private var wake: PowerManager.WakeLock? = null
     private val used = mutableSetOf<String>()
     val quiet = MutableStateFlow(false)
@@ -31,18 +32,25 @@ class AudioSession {
     fun advance(id: String) {
         main.removeCallbacks(timeout)
         current = id
+        pausedForInput = false
         quiet.value = false
         wake?.apply { if (isHeld) release() }
         output?.start(true)
     }
 
     fun typing(id: String, seconds: Int = 30) {
-        if (output == null || !used.add(id)) return
+        if (output == null || current != id || !used.add(id)) return
+        pausedForInput = true
         hush(seconds.coerceIn(15, 60) * 1000L)
     }
 
     fun solved() {
+        pausedForInput = false
         if (output != null) hush(5000)
+    }
+
+    fun leftChallenge() {
+        if (pausedForInput) resume()
     }
 
     private fun hush(ms: Long) {
@@ -58,6 +66,7 @@ class AudioSession {
     }
 
     fun resume() {
+        pausedForInput = false
         main.removeCallbacks(timeout)
         if (quiet.value) output?.start(true)
         quiet.value = false
@@ -69,6 +78,7 @@ class AudioSession {
         output?.stop()
         output = null
         current = null
+        pausedForInput = false
         used.clear()
         quiet.value = false
         wake?.apply { if (isHeld) release() }

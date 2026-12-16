@@ -1,6 +1,8 @@
 package app.bridgealarm
 
 import android.os.Bundle
+import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
 import androidx.activity.*
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
@@ -21,15 +23,52 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class RingActivity : ComponentActivity() {
     override fun attachBaseContext(base: android.content.Context) =
         super.attachBaseContext(AppLocale.wrap(base))
 
+    override fun onPostResume() {
+        super.onPostResume()
+        // A swipe always restores the system controls. Leave them visible for touch exploration.
+        if (!getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) {
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    override fun onStop() {
+        // Home, screen off or a different app should never extend a typing pause.
+        if (!isChangingConfigurations) engine().audio.leftChallenge()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Keep the startup window legible until AlarmBars applies the user's selected face.
+        // Only the live alarm consumes Back. Silent practice and preview remain dismissible.
+        onBackPressedDispatcher.addCallback(this) {
+            if (engine().data.value.ringing.isEmpty() && engine().data.value.ready) {
+                finishAndRemoveTask()
+            } else {
+                Toast.makeText(
+                        this@RingActivity,
+                        tr(
+                            "Solve the challenge to stop the alarm",
+                            "Resuelve el reto para apagar la alarma",
+                        ),
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+        }
+        // Keep the startup window legible until the selected face is ready.
         val startup = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = startup, navigationBarStyle = startup)
         setShowWhenLocked(true)

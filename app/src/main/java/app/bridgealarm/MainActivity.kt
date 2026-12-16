@@ -240,10 +240,16 @@ fun App(a: MainActivity) {
         if (success > 0) snackbar.showSnackbar(tr("Challenge solved", "Reto superado"))
     }
     if (view.ringing.isNotEmpty()) {
-        LaunchedEffect(Unit) {
+        // Reopening from the launcher resumes the existing singleTask instead of a second puzzle.
+        LaunchedEffect(view.ringing.first().id, a.tick) {
             rehearsal = null
             practice = null
-            a.startActivity(Intent(a, RingActivity::class.java))
+            if (
+                a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                    e.data.value.ringing.isNotEmpty()
+            ) {
+                a.startActivity(Intent(a, RingActivity::class.java))
+            }
         }
         Box(Modifier.fillMaxSize().background(Ink), Alignment.Center) {
             Button({ a.startActivity(Intent(a, RingActivity::class.java)) }) {

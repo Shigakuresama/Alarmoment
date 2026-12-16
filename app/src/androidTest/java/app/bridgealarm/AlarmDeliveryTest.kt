@@ -8,8 +8,12 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Before
@@ -99,6 +103,162 @@ class AlarmDeliveryTest {
             tones.forEach { it.release() }
         }
         waitFor { players() == 0 }
+    }
+
+    private fun liveNode(where: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (where(node)) return node
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                find(child)?.let {
+                    return it
+                }
+            }
+            return null
+        }
+        return instrumentation.uiAutomation.rootInActiveWindow?.let(::find)
+    }
+
+    private fun shownEquation() = liveNode {
+        equation.matches(it.text?.toString().orEmpty())
+    }
+        ?.text
+        ?.toString()
+
+    private fun enterAnswer(answer: String) {
+        val field = checkNotNull(liveNode { it.isEditable })
+        assertTrue(
+            field.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                Bundle().apply {
+                    putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                        answer,
+                    )
+                },
+            ),
+        )
+    }
+
+    private fun challengeVisible(): Boolean {
+        var visible = false
+        instrumentation.runOnMainSync {
+            visible =
+                ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)
+                    .any { it is RingActivity && !it.isFinishing && it.hasWindowFocus() }
+        }
+        return visible
+    }
+
+    /** A fresh Android 16 emulator shows its swipe tutorial the first time bars are hidden. */
+    private fun waitForImmersiveWindow() {
+        var stable = 0
+        var focus = ""
+        waitFor(12000, { "Last focus $focus" }) {
+            focus =
+                shell("dumpsys window displays")
+                    .lineSequence()
+                    .firstOrNull { "mCurrentFocus" in it }
+                    .orEmpty()
+            if ("ImmersiveModeConfirmation" in focus) {
+                val root = instrumentation.uiAutomation.rootInActiveWindow
+                val button =
+                    root?.findAccessibilityNodeInfosByText("Got it")?.firstOrNull { it.isClickable }
+                button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            stable = if ("RingActivity" in focus && challengeVisible()) stable + 1 else 0
+            stable >= 9
+        }
+    }
+
+    @Test
+    fun silentRingerBackAndHomeKeepOneLiveChallenge() {
+        // Isolated API 36 AVD only. Never touch a real phone or its alarm volume.
+        check(app.full() && manager.areNotificationsEnabled())
+        check(audio.ringerMode == AudioManager.RINGER_MODE_NORMAL)
+        val level = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        check(level > 0)
+        val original = engine.options.read()
+        val db = Store.open(app.createDeviceProtectedStorageContext())
+        val dao = db.records()
+        fun ringing() = row()?.state == State.RINGING && players() == 1
+        fun foreground() = manager.activeNotifications.singleOrNull { it.id == 78 }?.notification
+        try {
+            check(
+                dao.alarms().none {
+                    it.state == State.RINGING ||
+                        it.active && it.fire < System.currentTimeMillis() + 60_000
+                },
+            )
+            shell("cmd audio set-ringer-mode SILENT")
+            waitFor { audio.ringerMode == AudioManager.RINGER_MODE_SILENT }
+            assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+            engine.options.save(original.copy(fadeSeconds = 15, quiet = true))
+            val at = System.currentTimeMillis() + 8000L
+            dao.put(Alarm(id, "Studio alarm", at, Task.MATH, clock = "08:00"))
+            engine.refresh()
+            waitFor(6500) { row()?.state == State.ARMED }
+            shell("input keyevent 223")
+            waitFor(3000) { "mWakefulness=Asleep" in shell("dumpsys power") }
+            waitFor(17000, { "locked, state=${row()?.state}, streams=${players()}" }) {
+                ringing() && challengeVisible()
+            }
+            assertEquals(AudioManager.RINGER_MODE_SILENT, audio.ringerMode)
+            assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+            val note = checkNotNull(foreground())
+            assertEquals(Notification.CATEGORY_ALARM, note.category)
+            assertNotNull(note.contentIntent)
+            assertNotNull(note.fullScreenIntent)
+            assertTrue(note.flags and Notification.FLAG_ONGOING_EVENT != 0)
+            assertTrue(backup().isEmpty())
+            waitForImmersiveWindow()
+            waitFor { shownEquation() != null }
+            val question = checkNotNull(shownEquation())
+            captureScreen("silent-locked")
+            shell("wm dismiss-keyguard")
+            waitForImmersiveWindow()
+            shell("input keyevent 4")
+            instrumentation.waitForIdleSync()
+            Thread.sleep(600)
+            assertTrue("Back must keep the live challenge in front", challengeVisible())
+            assertTrue(ringing())
+            enterAnswer("0")
+            waitFor { engine.audio.quiet.value && players() == 0 }
+            shell("input keyevent 3")
+            waitFor(5000) { !challengeVisible() }
+            waitFor(5000, { "Leaving should end the typing pause" }) {
+                !engine.audio.quiet.value && ringing()
+            }
+            assertNotNull(foreground())
+            shell(
+                "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n app.bridgealarm.dev/app.bridgealarm.MainActivity",
+            )
+            waitFor(8000) { ringing() && challengeVisible() }
+            assertEquals(1, engine.data.value.ringing.size)
+            waitForImmersiveWindow()
+            waitFor {
+                shownEquation() == question &&
+                    liveNode { it.isEditable && it.text?.toString()?.contains("0") == true } != null
+            }
+            captureScreen("silent-resumed")
+            assertEquals(AudioManager.RINGER_MODE_SILENT, audio.ringerMode)
+            assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+            enterAnswer(solveEquation(question))
+            waitFor { row()?.state == State.DONE && players() == 0 && foreground() == null }
+            waitFor { !challengeVisible() }
+        } finally {
+            if (row()?.state == State.RINGING) engine.complete(id)
+            if (row()?.active == true) engine.enabled(id, false)
+            engine.options.save(original)
+            shell("cmd audio set-ringer-mode NORMAL")
+            shell("input keyevent 224")
+            shell("wm dismiss-keyguard")
+            waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
+            dao.get(id)?.let(dao::remove)
+            engine.load()
+            db.close()
+        }
     }
 
     @Test fun independentAlertRecoversOnce() = failure(recover = true)

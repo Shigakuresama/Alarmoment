@@ -177,6 +177,8 @@ adb shell cmd uimode night no
 adb shell cmd locale set-app-locales "$app" --user 0 --locales en
 adb shell cmd connectivity airplane-mode enable
 run_cases AlarmDeliveryTest detectsOverlappingAlarmPlayers
+run_cases AlarmDeliveryTest silentRingerBackAndHomeKeepOneLiveChallenge
+screens silent-locked silent-resumed
 for check in independentAlertRecoversOnce independentAlertClearsOnSnooze independentAlertClearsOnStop blockedNotificationsDoNotClaimBackupSound; do
   if [[ "$check" == blocked* ]]; then adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS; fi
   run_cases AlarmDeliveryTest "$check"
