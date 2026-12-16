@@ -168,6 +168,10 @@ internal fun LazyListScope.home(
             }
         else Hero(a, next, nextSource, openSource, edit, rehearse, wide)
     }
+    if (next != null && (device.totalSilence || device.muted))
+        item(key = "sound-warning") {
+            if (device.totalSilence) QuietHours(a) else VolumeWarning(a, device)
+        }
     if ((!wide || !model.featured) && hasTools) item(key = "home-tools") { tools() }
     if (model.noMatches && options.filtered && schedule.attention.isEmpty())
         item(key = "empty-filter") {

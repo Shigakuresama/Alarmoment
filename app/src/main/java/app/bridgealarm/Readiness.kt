@@ -26,6 +26,7 @@ data class DeviceStatus(
     val zone: String,
     val background: BackgroundAccess,
     val backup: Boolean = true,
+    val totalSilence: Boolean = false,
 )
 
 fun MainActivity.readDeviceStatus() =
@@ -35,7 +36,7 @@ fun MainActivity.readDeviceStatus() =
         channelOff(),
         exact(),
         full(),
-        getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) == 0,
+        getSystemService(AudioManager::class.java).alarmMuted(),
         Settings.Global.getInt(contentResolver, Settings.Global.AUTO_TIME_ZONE, 0) == 1,
         java.time.ZoneId.systemDefault().id,
         BackgroundAccess(
@@ -46,6 +47,9 @@ fun MainActivity.readDeviceStatus() =
                     .isIgnoringBatteryOptimizations(packageName),
         ),
         backup = BackupAlert.enabled(this),
+        totalSilence =
+            getSystemService(NotificationManager::class.java).currentInterruptionFilter ==
+                NotificationManager.INTERRUPTION_FILTER_NONE,
     )
 
 private fun MainActivity.channelOff() =

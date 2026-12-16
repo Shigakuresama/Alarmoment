@@ -18,18 +18,20 @@ class Chime(private val c: Context) : AlarmAudio {
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
     private var player: MediaPlayer? = null
+    private var shaper: VolumeShaper? = null
     private var fallback: Ringtone? = null
     private var vibrating = false
     private var finished: ((Boolean) -> Unit)? = null
 
-    override fun start(loop: Boolean) {
+    override fun ring(elapsedMillis: Long) {
         stop()
         val engine = c.engine()
         val requested =
             engine.data.value.ringing.firstOrNull()?.sound.orEmpty().ifBlank { library.defaultId }
         val options = engine.options.read()
-        if (loop && options.vibrate) vibrate()
-        prepare(library.sound(requested), loop, if (loop) options.fadeSeconds else 0)
+        if (options.vibrate) vibrate()
+        val ramp = AlarmRamp.from(options.fadeSeconds, options.fadeStartPercent, elapsedMillis)
+        prepare(library.sound(requested), true, ramp)
     }
 
     fun preview(sound: Sound, completed: (Boolean) -> Unit) {
@@ -39,23 +41,24 @@ class Chime(private val c: Context) : AlarmAudio {
             return
         }
         finished = completed
-        prepare(sound, false, 0)
+        prepare(sound, false, null)
     }
 
-    private fun prepare(sound: Sound, loop: Boolean, fadeSeconds: Int) {
+    private fun prepare(sound: Sound, loop: Boolean, ramp: AlarmRamp?) {
         val media = runCatching { MediaPlayer() }.getOrNull()
         if (media == null) {
             if (loop) useSystemAlarm() else endPreview(false)
             return
         }
         player = media
+        var played = false
         fun failed() {
             if (player !== media) return
             releaseMedia()
             if (!loop) endPreview(false)
             else if (sound.id != DEFAULT_SOUND) {
                 Log.w("Alarmoment", "Sound unavailable · using bundled fallback")
-                prepare(library.sound(DEFAULT_SOUND), true, 0)
+                prepare(library.sound(DEFAULT_SOUND), true, if (played) null else ramp)
             } else useSystemAlarm()
         }
         val watchdog = Runnable { failed() }
@@ -89,19 +92,12 @@ class Chime(private val c: Context) : AlarmAudio {
                     return@setOnPreparedListener
                 }
                 try {
-                    if (fadeSeconds > 0)
-                        runCatching {
-                            val ramp =
-                                VolumeShaper.Configuration.Builder()
-                                    .setDuration(fadeSeconds.coerceIn(1, 90) * 1000L)
-                                    .setCurve(
-                                        floatArrayOf(0f, .45f, 1f),
-                                        floatArrayOf(.20f, .55f, 1f),
-                                    )
-                                    .build()
-                            media.createVolumeShaper(ramp).apply(VolumeShaper.Operation.PLAY)
-                        }
+                    if (ramp != null) {
+                        // A player that cannot shape volume must still ring.
+                        shaper = runCatching { ramp.attach(media) }.getOrNull()
+                    }
                     media.start()
+                    played = true
                     Log.i(
                         "Alarmoment",
                         "playback active=" +
@@ -160,6 +156,8 @@ class Chime(private val c: Context) : AlarmAudio {
         player = null
         main.removeCallbacksAndMessages(null)
         runCatching { current?.release() }
+        runCatching { shaper?.close() }
+        shaper = null
     }
 
     override fun stop() {
@@ -169,5 +167,24 @@ class Chime(private val c: Context) : AlarmAudio {
         fallback = null
         if (vibrating) runCatching { vibrator.cancel() }
         vibrating = false
+    }
+}
+
+/** Android evaluates the curve even with the screen off. Hold the returned handle until stop. */
+internal fun AlarmRamp.attach(player: MediaPlayer): VolumeShaper {
+    val points = FloatArray(9) { it / 8f }
+    val config =
+        VolumeShaper.Configuration.Builder()
+            .setDuration(remainingMillis)
+            .setInterpolatorType(VolumeShaper.Configuration.INTERPOLATOR_TYPE_CUBIC_MONOTONIC)
+            .setCurve(points, FloatArray(points.size) { gain(points[it]) })
+            .build()
+    val handle = player.createVolumeShaper(config)
+    return try {
+        handle.apply(VolumeShaper.Operation.PLAY)
+        handle
+    } catch (e: RuntimeException) {
+        handle.close()
+        throw e
     }
 }

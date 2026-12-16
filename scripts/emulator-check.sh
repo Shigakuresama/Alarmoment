@@ -177,6 +177,7 @@ adb shell cmd uimode night no
 adb shell cmd locale set-app-locales "$app" --user 0 --locales en
 adb shell cmd connectivity airplane-mode enable
 run_cases AlarmDeliveryTest detectsOverlappingAlarmPlayers
+run_cases AlarmDeliveryTest gradualVolumeReachesFullPlayerGainWithoutChangingTheAlarmStream
 run_cases AlarmDeliveryTest silentRingerBackAndHomeKeepOneLiveChallenge
 screens silent-locked silent-resumed
 for check in independentAlertRecoversOnce independentAlertClearsOnSnooze independentAlertClearsOnStop blockedNotificationsDoNotClaimBackupSound; do
@@ -197,6 +198,8 @@ run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFini
 screens daily-again recent-reuse
 run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds
 screens advance-picker advance-editor advance-home
+run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel onlyWarnForAnActiveAlarmWhenAndroidIsMuted
+screens gradual-volume alarm-muted
 run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation
 screens personal-category home-compact home-categories home-filter home-filtered home-events
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls

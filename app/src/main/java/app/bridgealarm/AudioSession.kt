@@ -5,7 +5,7 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 
 interface AlarmAudio {
-    fun start(loop: Boolean)
+    fun ring(elapsedMillis: Long)
 
     fun stop()
 }
@@ -16,6 +16,7 @@ class AudioSession {
     private var output: AlarmAudio? = null
     private var current: String? = null
     private var pausedForInput = false
+    private var started = 0L
     private var wake: PowerManager.WakeLock? = null
     private val used = mutableSetOf<String>()
     val quiet = MutableStateFlow(false)
@@ -35,7 +36,8 @@ class AudioSession {
         pausedForInput = false
         quiet.value = false
         wake?.apply { if (isHeld) release() }
-        output?.start(true)
+        started = SystemClock.elapsedRealtime()
+        output?.ring(0L)
     }
 
     fun typing(id: String, seconds: Int = 30) {
@@ -68,7 +70,8 @@ class AudioSession {
     fun resume() {
         pausedForInput = false
         main.removeCallbacks(timeout)
-        if (quiet.value) output?.start(true)
+        // The original rise continues across a typing pause or failed answer.
+        if (quiet.value) output?.ring(SystemClock.elapsedRealtime() - started)
         quiet.value = false
         wake?.apply { if (isHeld) release() }
     }

@@ -23,6 +23,7 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
         return
     }
     SoundPanel(a)
+    AlarmVolume(a, o, ::update)
     Panel {
         Info(
             Icons.Outlined.Snooze,
@@ -51,28 +52,12 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
             }
             Hint(
                 tr(
-                    "Once per ring. A wrong answer restarts the sound. A correct answer stops it immediately.",
-                    "Una vez por timbre. Una respuesta incorrecta reactiva el sonido. Acertar lo detiene al instante.",
+                    "Once per ring. Leaving the challenge or entering a wrong answer brings the sound back.",
+                    "Una vez por alarma. El sonido vuelve si sales del reto o te equivocas.",
                 ),
             )
         }
         Toggle(tr("Vibrate", "Vibrar"), o.vibrate) { update(o.copy(vibrate = it)) }
-        Text(tr("Gradual volume", "Volumen gradual"), style = type.titleMedium)
-        Choices(
-            listOf(0, 15, 30, 60, 90),
-            o.fadeSeconds,
-            {
-                if (it == 0) tr("Off", "No") else "$it s"
-            },
-        ) {
-            update(o.copy(fadeSeconds = it))
-        }
-        Hint(
-            tr(
-                "Rises from 20% to your alarm volume.",
-                "Sube desde el 20 % hasta tu volumen de alarma.",
-            ),
-        )
     }
 }
 

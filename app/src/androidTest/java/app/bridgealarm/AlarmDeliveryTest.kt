@@ -78,6 +78,39 @@ class AlarmDeliveryTest {
     }
 
     @Test
+    fun gradualVolumeReachesFullPlayerGainWithoutChangingTheAlarmStream() {
+        val level = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+        val media =
+            checkNotNull(
+                MediaPlayer.create(app, R.raw.chime, attrs, AudioManager.AUDIO_SESSION_ID_GENERATE),
+            )
+        try {
+            media.isLooping = true
+            val fade = checkNotNull(AlarmRamp.from(3, 1))
+            val shaper = fade.attach(media)
+            try {
+                media.start()
+                val start = shaper.volume
+                assertTrue("Initial player gain $start", start in .005f..0.03f)
+                waitFor(4500, { "Player gain ${shaper.volume}" }) { shaper.volume in .06f..0.8f }
+                val middle = shaper.volume
+                assertTrue(middle > start)
+                waitFor(6000, { "Player gain ${shaper.volume}" }) { shaper.volume >= .99f }
+                assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+                assertEquals(1, players())
+                assertTrue(media.isPlaying)
+                media.stop()
+            } finally {
+                shaper.close()
+            }
+        } finally {
+            media.release()
+        }
+        waitFor { players() == 0 }
+    }
+
+    @Test
     fun detectsOverlappingAlarmPlayers() {
         val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
         val tones = mutableListOf<MediaPlayer>()

@@ -145,6 +145,7 @@ class MainActivity : ComponentActivity() {
                 addAction(Intent.ACTION_DATE_CHANGED)
                 addAction(Intent.ACTION_TIME_TICK)
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
             },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )

@@ -26,11 +26,17 @@ internal fun LazyListScope.preferences(
         val missing = SetupStep.outstanding(status)
         Panel(Modifier.clickable(role = Role.Button) { open(Destination.SETUP) }) {
             Info(
-                if (missing.isEmpty() && !status.muted) Icons.Outlined.CheckCircle
+                if (missing.isEmpty() && !status.muted && !status.totalSilence)
+                    Icons.Outlined.CheckCircle
                 else Icons.Outlined.Tune,
                 Destination.SETUP.label,
                 when {
                     !status.exact -> tr("Exact alarms are off", "Alarmas exactas desactivadas")
+                    status.totalSilence ->
+                        tr(
+                            "Total silence can mute alarms",
+                            "El silencio total puede silenciar alarmas",
+                        )
                     status.muted -> tr("Alarm volume is off", "Volumen de alarma apagado")
                     missing.isNotEmpty() ->
                         tr(
@@ -39,7 +45,7 @@ internal fun LazyListScope.preferences(
                         )
                     else -> tr("Permissions and sound check", "Permisos y prueba de sonido")
                 },
-                warm = missing.isNotEmpty() || status.muted,
+                warm = missing.isNotEmpty() || status.muted || status.totalSilence,
             ) {
                 Icon(Icons.Outlined.ChevronRight, null)
             }
@@ -197,7 +203,11 @@ internal fun LazyListScope.settingsPage(
             item {
                 Panel {
                     Info(Icons.Outlined.Info, "Alarmoment", BuildConfig.VERSION_NAME)
-                    Info(Icons.Outlined.Person, tr("Developer", "Desarrollador"), "Sergio Correa Martinengo")
+                    Info(
+                        Icons.Outlined.Person,
+                        tr("Developer", "Desarrollador"),
+                        "Sergio Correa Martinengo",
+                    )
                     androidx.compose.foundation.text.selection.SelectionContainer {
                         Info(
                             Icons.Outlined.Email,
