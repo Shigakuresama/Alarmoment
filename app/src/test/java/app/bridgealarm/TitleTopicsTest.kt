@@ -166,7 +166,7 @@ class TitleTopicsTest {
         assertFalse(CalendarPhrases.forAppointments("Doctorado en música"))
     }
 
-    private val medical = Source("linked", Mode.TIMED, 30, Task.PHRASE, PhraseStyle.SMART)
+    private val medical = Source("linked", Mode.TIMED, 30 * 60, Task.PHRASE, PhraseStyle.SMART)
     private val old =
         Alarm(
             id = "retained",
@@ -175,7 +175,7 @@ class TitleTopicsTest {
             task = Task.PHRASE,
             source = medical.id,
             event = "stable",
-            lead = 30,
+            leadSeconds = 30 * 60,
             state = State.ARMED,
             detected = 7,
             armed = 12,
@@ -195,7 +195,13 @@ class TitleTopicsTest {
         for (task in listOf(Task.PHRASE, Task.RANDOM)) {
             for (state in listOf(State.ERROR, State.DETECTED, State.ARMED, State.QUEUED)) {
                 val alarm =
-                    old.copy(state = state, task = task, custom = true, lead = 10, sound = "bell")
+                    old.copy(
+                        state = state,
+                        task = task,
+                        custom = true,
+                        leadSeconds = 10 * 60,
+                        sound = "bell",
+                    )
                 val new = StoredPrompt.repair(alarm, medical, 123, false, model)
                 assertEquals(alarm.copy(phrase = "I am seeing my psychiatrist Charlie Black"), new)
                 assertSame(new, StoredPrompt.repair(new, medical, 123, false, model))

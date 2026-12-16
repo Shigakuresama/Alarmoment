@@ -136,12 +136,12 @@ data class SharedPlan(
                             same &&
                             (row.state == State.MISSED ||
                                 (row.active &&
-                                    row.lead == e.lead &&
+                                    row.leadSeconds == e.lead * 60 &&
                                     (row.state == State.ARMED || row.fire > now))) ->
                             row.copy(title = name, slot = e.revision)
                         else -> {
                             val missed = e.at <= now
-                            val fire = CalendarTiming.alertAt(e.at, e.lead, now)
+                            val fire = CalendarTiming.alertAt(e.at, e.lead * 60, now)
                             Alarm(
                                 id = id,
                                 title = name,
@@ -150,7 +150,7 @@ data class SharedPlan(
                                 source = source,
                                 event = e.id,
                                 slot = e.revision,
-                                lead = e.lead,
+                                leadSeconds = e.lead * 60,
                                 fire = fire,
                                 state = if (missed) State.MISSED else State.DETECTED,
                                 phrase =

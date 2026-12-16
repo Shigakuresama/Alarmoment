@@ -31,12 +31,17 @@ internal fun ConnectCalendarEditor(
         }
     var selected by rememberSaveable { mutableStateOf(available.firstOrNull()?.id) }
     val s = available.firstOrNull { it.id == selected }
+    var sharedMinutes by
+        rememberSaveable(s?.id, s?.leadSeconds) {
+            mutableStateOf(s?.sharedMinutePreset())
+        }
     val grant =
-        remember(g.id, s, data.alarms) {
-            s?.let {
-                if (replace == null) CalendarGrant.create(g.id, it, data.alarms)
-                else CalendarGrant.create(g.id, it, data.alarms, replace.id)
-            }
+        remember(g.id, s, data.alarms, sharedMinutes, replace?.id) {
+            val minutes = sharedMinutes
+            if (s == null || minutes == null) null
+            else if (replace == null)
+                CalendarGrant.create(g.id, s, data.alarms, sharedMinutes = minutes)
+            else CalendarGrant.create(g.id, s, data.alarms, replace.id, minutes)
         }
     val entries = grant?.preview(data, System.currentTimeMillis())
     val name = data.choices.find { it.id == selected }?.name.orEmpty()
@@ -55,8 +60,11 @@ internal fun ConnectCalendarEditor(
             else -> s.mode.label()
         }
     val offset =
-        if (s != null && s.lead > 0) tr("${s.lead} min early", "${s.lead} min antes")
-        else tr("At event time", "Al empezar")
+        when (val minutes = sharedMinutes) {
+            null -> tr("Choose a group time", "Elige la hora del grupo")
+            0 -> tr("At event time", "Al empezar")
+            else -> earlyLabel(minutes * 60)
+        }
     FormSheet(
         previewTitle,
         tr("Review", "Revisar"),
@@ -82,7 +90,7 @@ internal fun ConnectCalendarEditor(
                                 me,
                                 CalendarTiming.alertAt(
                                     entry.at,
-                                    grant.lead,
+                                    grant.lead * 60,
                                     System.currentTimeMillis(),
                                 ),
                             ),
@@ -132,6 +140,18 @@ internal fun ConnectCalendarEditor(
             }
             if (s != null) {
                 Text(description + " · " + offset, style = type.titleMedium)
+                if (s.sharedMinutePreset() == null) {
+                    Hint(
+                        tr(
+                            "Your phone keeps its own advance of ${advanceLabel(s.leadSeconds)}. Choose how many minutes early other members should hear the alarm.",
+                            "Tu teléfono conserva el aviso de ${advanceLabel(s.leadSeconds)}. Elige con cuántos minutos de antelación sonará para los demás.",
+                        ),
+                    )
+                    Choices(sharedLeadMinutes, sharedMinutes ?: -1, { "$it min" }) {
+                        sharedMinutes = it
+                    }
+                }
+                if (sharedMinutes == null) return@FormSheet
                 if (data.alarms.any { it.source == s.id && it.active && it.missingSince > 0L })
                     Hint(
                         tr(
@@ -160,7 +180,7 @@ internal fun ConnectCalendarEditor(
                                 a.stamp(
                                     CalendarTiming.alertAt(
                                         item.at,
-                                        s.lead,
+                                        checkNotNull(grant).lead * 60,
                                         System.currentTimeMillis(),
                                     ),
                                 ),

@@ -16,10 +16,19 @@ internal fun selectPhoneAlarms(rows: List<Alarm>, now: Long): PhoneQueue {
     return PhoneQueue(eligible.take(MAX_PHONE_ALARMS), eligible.drop(MAX_PHONE_ALARMS))
 }
 
+/** A finished alarm is a draft only when the user opens that specific occurrence from Recent. */
+internal val Alarm.reusable: Boolean
+    get() =
+        manual && !soundTest && clock.isNotBlank() && (state == State.DONE || state == State.MISSED)
+
+internal fun Alarm.editableFor(reuseFire: Long?): Boolean =
+    if (reuseFire != null) reusable && fire == reuseFire
+    else manual && !soundTest && (active || state == State.PAUSED)
+
 internal data class ManualTiming(val at: Long, val skippedDay: Long, val snoozes: Int) {
     fun applyTo(row: Alarm, paused: Boolean) =
         row.copy(
-            start = if (snoozes > 0) row.start else at,
+            start = if (snoozes > 0) row.start else at + row.advanceMillis,
             fire = at,
             skippedDay = skippedDay,
             snoozes = snoozes,
@@ -36,7 +45,9 @@ internal fun manualTiming(
     now: Long,
     zone: ZoneId = ZoneId.systemDefault(),
     scheduledDay: Long = if (days == 0) previous?.scheduledDay ?: 0L else 0L,
+    leadSeconds: Int = previous?.leadSeconds ?: 0,
 ): ManualTiming {
+    require(leadSeconds in 0..MAX_ADVANCE_SECONDS)
     val same =
         previous != null &&
             previous.clock == clock &&
@@ -44,9 +55,17 @@ internal fun manualTiming(
             previous.scheduledDay == scheduledDay &&
             previous.daily == (days > 0)
     if (previous != null && same) {
-        if (previous.snoozes > 0 && previous.active && previous.fire > now)
+        if (
+            previous.snoozes > 0 &&
+                previous.active &&
+                previous.fire > now &&
+                previous.leadSeconds == leadSeconds
+        )
             return ManualTiming(previous.fire, previous.skippedDay, previous.snoozes)
-        return ManualTiming(previous.nextLocal(now, zone), previous.skippedDay, 0)
+        val next = previous.copy(leadSeconds = leadSeconds).nextLocal(now, zone)
+        return ManualTiming(next, previous.skippedDay, 0)
     }
-    return ManualTiming(datedOrNext(days, clock, scheduledDay, now, zone), 0, 0)
+    val advance = leadSeconds * 1_000L
+    val target = datedOrNext(days, clock, scheduledDay, now + advance, zone)
+    return ManualTiming(target - advance, 0, 0)
 }

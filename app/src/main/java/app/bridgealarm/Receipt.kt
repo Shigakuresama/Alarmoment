@@ -45,7 +45,7 @@ internal fun ScheduleReceipt(
                             a.stamp(row.fire) + " · " + row.statusText(),
                             color = if (row.state == State.ERROR) colors.error else colors.primary,
                         )
-                        if (!row.manual && row.lead > 0) Hint(row.leadSummary(a))
+                        if (row.leadSeconds > 0 && row.snoozes == 0) Hint(row.leadSummary(a))
                     }
                 }
             }

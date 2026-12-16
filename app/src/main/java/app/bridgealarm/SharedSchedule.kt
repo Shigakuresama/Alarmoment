@@ -21,7 +21,7 @@ internal fun AlarmGroup.upcoming(me: String, now: Long): List<UpcomingAlert> {
                     receipt?.revision == event.revision &&
                         receipt.state in setOf("armed", "personal") -> receipt.at
                     event.at <= now -> return@mapNotNull null
-                    else -> CalendarTiming.alertAt(event.at, event.lead, now)
+                    else -> CalendarTiming.alertAt(event.at, event.lead * 60, now)
                 }
             if (fire > now) UpcomingAlert(event, fire) else null
         }

@@ -5,7 +5,7 @@ import org.junit.Test
 
 class SharedFeedsTest {
     private val now = 1736000000000L
-    private val source = Source("Private id", Mode.PREFIX, 10, Task.PHRASE, prefix = "Focus")
+    private val source = Source("Private id", Mode.PREFIX, 10 * 60, Task.PHRASE, prefix = "Focus")
     private val g = AlarmGroup("g", "Team", "alex", "sam", 1, 3, true)
     private val grant = CalendarGrant.create(g.id, source, emptyList())
     private val event = Occurrence("id-secret", 0, "Focus: confidential", now + 120000)
@@ -51,8 +51,26 @@ class SharedFeedsTest {
     }
 
     @Test
+    fun aCustomOffsetRequiresAnExplicitSupportedGroupTimeAndPreservesThePhoneTime() {
+        val own = source.copy(leadSeconds = 3930)
+        val custom = data.copy(sources = listOf(own))
+        assertNull(own.sharedMinutePreset())
+        assertTrue(runCatching { CalendarGrant.create(g.id, own, emptyList()) }.isFailure)
+        val shared = CalendarGrant.create(g.id, own, emptyList(), sharedMinutes = 15)
+        val reviewed = checkNotNull(shared.preview(custom, now))
+        assertTrue(shared.stillMatches(custom, reviewed, now))
+        assertFalse(shared.stillMatches(data, reviewed, now))
+        val request = shared.connect(g, reviewed, false)
+        assertEquals(15, request.getInt("lead"))
+        assertFalse(request.has("personalLeadSeconds"))
+        assertEquals(shared, CalendarGrant.parse(shared.encode()))
+        val old = grant.encode().apply { remove("personalLeadSeconds") }
+        assertEquals(grant, CalendarGrant.parse(old))
+    }
+
+    @Test
     fun changingAPersonalPrefixCannotBroadenAnExistingAgreement() {
-        val wider = source.copy(mode = Mode.TIMED, lead = 0)
+        val wider = source.copy(mode = Mode.TIMED, leadSeconds = 0)
         assertTrue(grant.differs(wider, emptyList()))
         assertEquals(1, grant.preview(data.copy(sources = listOf(wider)), now)!!.size)
         assertEquals(
@@ -72,7 +90,11 @@ class SharedFeedsTest {
             grant.stillMatches(data.copy(reports = mapOf(source.id to moved)), reviewed, now),
         )
         assertFalse(
-            grant.stillMatches(data.copy(sources = listOf(source.copy(lead = 5))), reviewed, now),
+            grant.stillMatches(
+                data.copy(sources = listOf(source.copy(leadSeconds = 5 * 60))),
+                reviewed,
+                now,
+            ),
         )
         assertFalse(grant.stillMatches(data.copy(sources = emptyList()), reviewed, now))
         assertFalse(grant.stillMatches(data, reviewed, now + 121000))

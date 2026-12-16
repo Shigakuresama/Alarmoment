@@ -181,6 +181,11 @@ fun App(a: MainActivity) {
     val e = a.engine()
     val view by e.data.collectAsStateWithLifecycle()
     var showRepeats by rememberSaveable { mutableStateOf(false) }
+    var options by rememberHomeOptions(e.prefs, view)
+    val home =
+        remember(view, options, showRepeats, a.wallTime / 60_000L, BridgeLanguage.locale) {
+            presentHome(view, options, showRepeats, a.wallTime, BridgeLanguage.locale)
+        }
     var hiddenCalendars by remember {
         mutableStateOf(e.prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty().toSet())
     }
@@ -225,6 +230,7 @@ fun App(a: MainActivity) {
     var suggestion by rememberSaveable { mutableStateOf<AlarmIdea?>(null) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
+    var reuseFire by rememberSaveable { mutableStateOf<Long?>(null) }
     // A fold moves the calendar card to another column or off screen. The event
     // browser belongs to the destination, not to a transient lazy-list item.
     var eventSource by rememberSaveable { mutableStateOf<String?>(null) }
@@ -330,7 +336,7 @@ fun App(a: MainActivity) {
     if (showAdd && view.ready) {
         val edit =
             view.alarms.find {
-                it.id == editId && it.manual && (it.active || it.state == State.PAUSED)
+                it.id == editId && it.editableFor(reuseFire)
             }
         if (editId == null || edit != null) {
             retained.SaveableStateProvider("manual") {
@@ -338,7 +344,10 @@ fun App(a: MainActivity) {
                     a,
                     edit,
                     suggestion,
-                    onSaved = { if (suggestion != null) navigate(Destination.ALARMS) },
+                    onSaved = {
+                        options = options.clearFilter()
+                        if (suggestion != null) navigate(Destination.ALARMS)
+                    },
                 ) {
                     suggestion = null
                     retained.removeState("manual")
@@ -375,6 +384,7 @@ fun App(a: MainActivity) {
                         { alarm ->
                             showAdd = true
                             editId = alarm?.id
+                            reuseFire = alarm?.takeIf { it.reusable }?.fire
                         },
                         {
                             agenda = false
@@ -383,6 +393,9 @@ fun App(a: MainActivity) {
                         browse,
                         { practice = e.defaultTask },
                         { rehearsal = it },
+                        home,
+                        options,
+                        { options = it },
                         showRepeats,
                         { showRepeats = !showRepeats },
                         { navigate(Destination.TOOLS) },

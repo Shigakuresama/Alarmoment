@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.DayOfWeek
 
 internal fun Alarm.repeatLabel(): String =
@@ -33,6 +34,8 @@ internal fun NextActions(
     practice: () -> Unit,
 ) {
     var why by rememberSaveable(alarm.id) { mutableStateOf(false) }
+    val view by a.engine().data.collectAsStateWithLifecycle()
+    val category = view.category(alarm)
     val undo = alarm.manual && alarm.canUndoSkip(a.wallTime)
     val canSkip = alarm.manual && alarm.daily && alarm.snoozes == 0
     Panel {
@@ -41,17 +44,21 @@ internal fun NextActions(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(
-                when {
-                    !alarm.manual -> Icons.Outlined.DateRange
-                    alarm.daily -> Icons.Outlined.Repeat
-                    else -> Icons.Outlined.Alarm
-                },
-                null,
-                tint = colors.primary,
-            )
+            if (category != null) CategoryBadge(category)
+            else
+                Icon(
+                    when {
+                        !alarm.manual -> Icons.Outlined.DateRange
+                        alarm.daily -> Icons.Outlined.Repeat
+                        else -> Icons.Outlined.Alarm
+                    },
+                    null,
+                    tint = colors.primary,
+                )
             Text(
-                if (alarm.manual) alarm.repeatLabel() else source ?: tr("Calendar", "Calendario"),
+                if (alarm.manual)
+                    listOfNotNull(alarm.repeatLabel(), category?.name).joinToString(" · ")
+                else source ?: tr("Calendar", "Calendario"),
                 Modifier.weight(1f),
                 fontWeight = FontWeight.SemiBold,
                 style = type.titleMedium,
@@ -68,6 +75,7 @@ internal fun NextActions(
                     Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp))
                 }
         }
+        CompletionNote(a, alarm)
         AnimatedVisibility(undo) {
             Text(
                 tr("Next occurrence skipped", "Omitida la próxima repetición"),

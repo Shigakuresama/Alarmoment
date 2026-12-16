@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CalendarPreviewTest {
-    private val source = Source("studio", Mode.TIMED, 15, Task.PHRASE)
+    private val source = Source("studio", Mode.TIMED, 15 * 60, Task.PHRASE)
     private val atEight = 8 * 3_600_000L
     private val early = atEight - 15 * 60_000L
     private val event = Occurrence("lesson", 0L, "Studio class", atEight)
@@ -16,7 +16,7 @@ class CalendarPreviewTest {
             Task.PHRASE,
             source.id,
             event.event,
-            lead = 15,
+            leadSeconds = 15 * 60,
             state = State.ARMED,
         )
     private val report = CalendarReport(listOf(event), allDay = 1, declined = 2)
@@ -28,7 +28,7 @@ class CalendarPreviewTest {
         assertEquals(1, plan.allDay)
         assertEquals(2, plan.declined)
         assertTrue(plan.times.none { it.fallback })
-        val edited = ruleImpact(source.copy(lead = 30), report, listOf(row), 0)
+        val edited = ruleImpact(source.copy(leadSeconds = 30 * 60), report, listOf(row), 0)
         assertEquals(early, edited.revised.single().previous)
         assertEquals(atEight - 1_800_000, edited.revised.single().fire)
         val late = ruleImpact(source, report, emptyList(), early + 1)
@@ -42,7 +42,7 @@ class CalendarPreviewTest {
     fun oneTimeOverridesAndSnoozesStayPutInPreview() {
         val manual = source.copy(mode = Mode.SELECT)
         assertEquals(0, ruleImpact(manual, report, emptyList(), 0).total)
-        val personal = row.copy(custom = true, lead = 0, fire = atEight)
+        val personal = row.copy(custom = true, leadSeconds = 0, fire = atEight)
         assertEquals(atEight, ruleImpact(manual, report, listOf(personal), 0).times.single().fire)
         val snoozed = row.copy(snoozes = 1, fire = early + 10_000)
         assertEquals(

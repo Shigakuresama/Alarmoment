@@ -56,6 +56,10 @@ class AllMigrationsTest {
 
     @Test fun schema7() = upgrade(7)
 
+    @Test fun schema8() = upgrade(8)
+
+    @Test fun schema9() = upgrade(9)
+
     private fun upgrade(version: Int) {
         // The first exported schema is v2. Its only addition over v1 was the armed timestamp.
         val file = "app.bridgealarm.Store/${maxOf(2,version)}.json"
@@ -89,6 +93,11 @@ class AllMigrationsTest {
                         "VALUES('early','Walk',?,'PHRASE','','',0,0,?,'ARMED',0,1,'08:10',1,?)",
                     arrayOf<Any>(whenDue, whenDue, preserved),
                 )
+                db.execSQL(
+                    "INSERT INTO Alarm (id,title,start,task,source,event,slot,lead,fire,state,custom,daily,clock,detected,phrase) " +
+                        "VALUES('appointment','Meeting',?,'CODE','work','sample',0,15,?,'ARMED',1,0,'',1,'Ready')",
+                    arrayOf<Any>(whenDue, whenDue - 900_000L),
+                )
                 if (version >= 4) db.execSQL("UPDATE Alarm SET days=127,snoozes=1")
                 if (version >= 6) db.execSQL("UPDATE Alarm SET sound='bell',skippedDay=221")
                 db.version = version
@@ -100,6 +109,8 @@ class AllMigrationsTest {
                 assertEquals(State.ARMED, row.state)
                 assertEquals(whenDue, row.fire)
                 assertEquals(0L, row.scheduledDay)
+                assertEquals("", row.categoryId)
+                assertEquals(0L, row.completedAt)
                 assertEquals(127, row.days)
                 assertEquals("08:10", row.clock)
                 assertEquals(ManualPhrase.FIXED, row.phraseMode)
@@ -111,6 +122,11 @@ class AllMigrationsTest {
                 }
                 val feed = records.sources().single()
                 assertEquals(Mode.PREFIX, feed.mode)
+                assertEquals(600, feed.leadSeconds)
+                val appointment = checkNotNull(records.get("appointment"))
+                assertEquals(900, appointment.leadSeconds)
+                assertEquals(whenDue - 900_000L, appointment.fire)
+                assertEquals(0, row.leadSeconds)
                 assertNull(feed.prefix)
                 assertTrue(feed.acceptsTitle("Bridge Alarm: Call"))
                 assertTrue(feed.acceptsTitle("Alarma Reto: Trabajo"))

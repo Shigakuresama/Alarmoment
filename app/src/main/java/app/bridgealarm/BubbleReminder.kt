@@ -383,7 +383,7 @@ private fun DriftingBubble(rule: BubbleRule, sample: Boolean, pause: () -> Unit,
         val h = with(LocalDensity.current) { maxHeight.toPx() }
         val w = with(LocalDensity.current) { maxWidth.toPx() }
         Surface(
-            color = rule.color.tint(phase).copy(alpha = rule.opacity / 100f),
+            color = rule.surfaceTint(phase),
             contentColor = Color.White,
             shape = RoundedCornerShape(27.dp),
             border = BorderStroke(1.dp, Color.White.copy(alpha = .36f)),

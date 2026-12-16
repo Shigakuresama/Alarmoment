@@ -71,7 +71,7 @@ class ScheduleTest {
 
     @Test
     fun pickedEventsDoNotReactivateWhenReplayed() {
-        val s = Source("a", Mode.SELECT, 5, Task.RANDOM)
+        val s = Source("a", Mode.SELECT, 5 * 60, Task.RANDOM)
         val event = Occurrence("b", 0, "Talk", monday)
         val excluded = Rules.merge(s, event, null, 1, "hi")!!
         assertEquals(State.SKIP, excluded.state)

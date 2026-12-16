@@ -134,7 +134,18 @@ class AlarmJourneyTest : PhoneFlow() {
             ready("Manual alarm")
             fill("Label", renamed)
             saveAlarm()
-            waitFor { current()?.title == renamed && current()?.state == State.ARMED }
+            try {
+                waitFor { current()?.title == renamed && current()?.state == State.ARMED }
+            } catch (failure: Throwable) {
+                shot("rename-failed")
+                val result = engine.manualSave.value
+                val save = ui.onAllNodes(hasText("Save") and isEnabled()).fetchSemanticsNodes().size
+                throw AssertionError(
+                    "row=${current()?.state}, renamed=${current()?.title == renamed}, " +
+                        "saving=${result?.pending}, stored=${result?.stored}, enabled=$save",
+                    failure,
+                )
+            }
             ready("Undo skip")
             assertEquals(skipped.fire, current()?.fire)
             assertEquals(skipped.skippedDay, current()?.skippedDay)
@@ -220,6 +231,18 @@ class AlarmJourneyTest : PhoneFlow() {
         tab("Calendars")
         ready("Edit rules")
         choose("Edit rules")
+        choose("Ring early")
+        ready("Apply")
+        ui.onNodeWithContentDescription("Seconds").performTextReplacement("45")
+        tap("Apply")
+        ready("45 s early")
+        choose("Save rules")
+        ready("Change · 2")
+        val precise = ui.activity.time(before.minOf { it.start } - 45_000L)
+        ui.onNodeWithText("→ $precise", substring = true).assertExists()
+        shot("advance-calendar")
+        tap("Cancel")
+        assertEquals(0, engine.data.value.sources.single { it.id == source.id }.leadSeconds)
         choose("15")
         choose("Save rules")
         ready("Change · 2")
@@ -229,7 +252,7 @@ class AlarmJourneyTest : PhoneFlow() {
         ui.onNodeWithText("→ $at", substring = true).assertExists()
         shot("lead-review")
         tap("Cancel")
-        assertEquals(0, engine.data.value.sources.single { it.id == source.id }.lead)
+        assertEquals(0, engine.data.value.sources.single { it.id == source.id }.leadSeconds)
         assertEquals(
             before.map { it.fire },
             engine.data.value.alarms.filter { it.source == source.id && it.active }.map { it.fire },

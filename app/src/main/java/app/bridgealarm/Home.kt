@@ -48,7 +48,7 @@ fun State.label() =
         State.RINGING -> tr("Ringing", "Sonando")
     }
 
-fun LazyListScope.home(
+internal fun LazyListScope.home(
     a: MainActivity,
     view: ViewData,
     wide: Boolean,
@@ -58,22 +58,20 @@ fun LazyListScope.home(
     browse: (String) -> Unit,
     practice: () -> Unit,
     rehearse: (String) -> Unit,
+    model: HomePresentation,
+    options: HomeOptions,
+    update: (HomeOptions) -> Unit,
     showRepeats: Boolean,
     toggleRepeats: () -> Unit,
     tools: () -> Unit,
 ) {
-    val schedule = homeSchedule(view.alarms)
-    val displayed = if (showRepeats) schedule.later else schedule.summary
+    val schedule = model.schedule
     val next = schedule.next
     val names =
         view.choices.associate {
             it.id to (view.category(it.id)?.name?.plus(" · ").orEmpty() + it.name)
         }
     val nextSource = names[next?.source]
-    val hidden =
-        view.alarms.filter {
-            it.state == State.SKIP && it.custom && it.start > System.currentTimeMillis()
-        }
     item(key = "brand") { BrandHeader(a, tools) { edit(null) } }
     if (view.ready) guideItem(a, Destination.ALARMS)
     // Never tell a returning user their alarms disappeared while Room is opening.
@@ -153,29 +151,49 @@ fun LazyListScope.home(
                 }
         }
     }
+    if (
+        options.filtered ||
+            view.alarms.any {
+                !it.soundTest && (it.active || it.reusable || it.state == State.PAUSED)
+            }
+    )
+        item(key = "home-views") { HomeControls(a, view, options, update) }
     item(key = "hero") {
-        if (wide && hasTools)
+        if (!model.featured && next != null)
+            NextStrip(a, next, model.nextOutside) { update(options.clearFilter()) }
+        else if (wide && hasTools)
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Box(Modifier.weight(1f)) { Hero(a, next, nextSource, openSource, edit, rehearse) }
                 Box(Modifier.weight(1f)) { tools() }
             }
         else Hero(a, next, nextSource, openSource, edit, rehearse, wide)
     }
-    if (!wide && hasTools) item(key = "home-tools") { tools() }
-    if (schedule.later.isNotEmpty() || (schedule.empty && view.sources.isNotEmpty())) {
-        if (displayed.isNotEmpty())
-            item {
+    if ((!wide || !model.featured) && hasTools) item(key = "home-tools") { tools() }
+    if (model.noMatches && options.filtered && schedule.attention.isEmpty())
+        item(key = "empty-filter") {
+            Panel {
+                Text(
+                    tr("No matching alarms", "No hay alarmas con estos filtros"),
+                    style = type.titleMedium,
+                )
+                TextButton({ update(options.clearFilter()) }) {
+                    Text(tr("Show all", "Ver todas"))
+                }
+            }
+        }
+    if (
+        model.upcomingCount > 0 ||
+            model.hiddenDates > 0 ||
+            (schedule.empty && view.sources.isNotEmpty() && !options.filtered)
+    ) {
+        if (model.upcomingCount > 0 && options.layout == AlarmLayout.CARDS)
+            item(key = "upcoming-heading") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { Section(tr("Coming up", "Próximas")) }
                     Text(
-                        displayed.size.toString(),
+                        model.upcomingCount.toString(),
                         style = type.titleMedium,
                         color = colors.primary,
-                        modifier =
-                            Modifier.clearAndSetSemantics {
-                                contentDescription =
-                                    tr("${displayed.size} upcoming", "${displayed.size} próximas")
-                            },
                     )
                 }
             }
@@ -193,65 +211,99 @@ fun LazyListScope.home(
                     }
                 }
             }
-        if (schedule.hiddenDates > 0)
+        if (model.hiddenDates > 0)
             item(key = "series-overview") {
                 TextButton(onClick = toggleRepeats) {
                     Text(
                         if (showRepeats) tr("Show next date only", "Ver solo la próxima fecha")
                         else tr("Show all repeat dates", "Ver todas las repeticiones"),
                     )
-                    if (!showRepeats) Text("  +${schedule.hiddenDates}")
+                    if (!showRepeats) Text("  +${model.hiddenDates}")
                     Icon(
                         if (showRepeats) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                         null,
                     )
                 }
             }
-        items(displayed, key = { it.id }) {
-            AlarmRow(a, it, names[it.source], edit, rehearse)
-        }
-    }
-    if (hidden.isNotEmpty()) {
-        item { Section(tr("Excluded events", "Eventos excluidos")) }
-        items(hidden, key = { it.id }) { AlarmRow(a, it, names[it.source], edit) }
-    }
-    val paused = view.alarms.filter { it.state == State.PAUSED }
-    if (paused.isNotEmpty()) {
-        item { Section(tr("Paused", "En pausa")) }
-        items(paused, key = { it.id }) { AlarmRow(a, it, names[it.source], edit) }
-    }
-    val history =
-        view.alarms.filter { it.state in listOf(State.MISSED, State.DONE) }.takeLast(5).reversed()
-    if (history.isNotEmpty())
-        item {
-            Section(tr("Recent", "Recientes"))
-            Spacer(Modifier.height(12.dp))
-            Panel {
-                history.forEach {
-                    Hint(a.time(it.fire) + " · " + it.title + " · " + it.state.label())
+        for (section in model.upcoming) {
+            if (options.layout == AlarmLayout.CATEGORY || options.layout == AlarmLayout.EVENT)
+                item(key = "group:" + (section.eventDay ?: section.category?.id ?: "none")) {
+                    HomeSectionHeading(section)
                 }
-            }
+            homeRows(a, section.rows, options, view, names, edit, rehearse, next?.id)
         }
+    }
+    if (model.excluded.isNotEmpty()) {
+        item(key = "excluded-heading") { Section(tr("Excluded events", "Eventos excluidos")) }
+        homeRows(a, model.excluded, options, view, names, edit)
+    }
+    if (model.paused.isNotEmpty()) {
+        item(key = "paused-heading") { Section(tr("Paused", "En pausa")) }
+        homeRows(a, model.paused, options, view, names, edit)
+    }
+    recentAlarms(a, model.recent, edit)
+}
+
+/** A busy calendar must not push a personal alarm out of the editable list. */
+internal fun List<Alarm>.recentAlarms(): List<Alarm> {
+    val finished = filter {
+        it.state == State.DONE || it.state == State.MISSED
+    }
+        .filterNot { it.soundTest }
+        .sortedByDescending { it.fire }
+    val others = finished.filterNot { it.manual }.take(5).mapTo(mutableSetOf()) { it.id }
+    return finished.filter { it.manual || it.id in others }
+}
+
+private fun LazyListScope.recentAlarms(
+    a: MainActivity,
+    recent: List<Alarm>,
+    edit: (Alarm?) -> Unit,
+) {
+    if (recent.isEmpty()) return
+    item(key = "recent-heading") { Section(tr("Recent", "Recientes")) }
+    items(recent, key = { "recent:" + it.id }) { alarm ->
+        Panel {
+            Info(
+                if (alarm.state == State.DONE) Icons.Outlined.CheckCircle
+                else Icons.Outlined.History,
+                alarm.title,
+                day(alarm.fire) + " · " + a.time(alarm.fire) + " · " + alarm.state.label(),
+            )
+            if (alarm.reusable)
+                FilledTonalButton({ edit(alarm) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Edit & reuse", "Editar y reutilizar"))
+                }
+        }
+    }
 }
 
 internal fun Alarm.challengeLabel() =
     if (friend) tr("Friend code", "Código de amigo") else challenge().label()
 
 fun Alarm.leadSummary(a: android.content.Context): String {
-    val event = tr("Event at ", "Evento a las ") + a.time(start)
+    val target =
+        if (fire.localDay() == start.localDay()) a.time(start)
+        else day(start) + " · " + a.time(start)
+    val event =
+        if (manual) tr("Target ", "Hora elegida ") + target
+        else tr("Event at ", "Evento a las ") + target
+    val amount = advanceLabel(leadSeconds)
     return when {
         atStartInsteadOfLead ->
             tr(
-                "At start · The $lead min reminder had passed",
-                "Al empezar · Pasó el aviso de $lead min",
+                "At start · The $amount reminder had passed",
+                "Al empezar · Pasó el aviso de $amount",
             )
-        lead > 0 -> event + tr("  ·  $lead min early", "  ·  $lead min antes")
+        leadSeconds > 0 -> event + "  ·  " + earlyLabel(leadSeconds)
         else -> event
     }
 }
 
 @Composable
-private fun AlarmRow(
+internal fun AlarmRow(
     a: MainActivity,
     alarm: Alarm,
     source: String?,
@@ -274,18 +326,29 @@ private fun AlarmRow(
                 alarm.challengeLabel() +
                 " · " +
                 alarm.statusText() +
-                source?.let { "  ·  " + it }.orEmpty(),
+                (if (alarm.manual) catalog.category(alarm)?.name else source)
+                    ?.let { "  ·  " + it }
+                    .orEmpty(),
             alarm.manual,
-            category = catalog.category(alarm.source),
+            category = catalog.category(alarm),
         ) {
+            if (alarm.editableFor(null))
+                IconButton({ edit(alarm) }) {
+                    Icon(
+                        Icons.Outlined.Edit,
+                        tr("Edit ${alarm.title}", "Editar ${alarm.title}"),
+                        tint = colors.primary,
+                    )
+                }
             Icon(
                 if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 tr("Options", "Opciones"),
             )
         }
+        CompletionNote(a, alarm)
         if (alarm.manual && alarm.canUndoSkip(a.wallTime))
             Hint(tr("Next occurrence skipped", "Omitida la próxima repetición"))
-        if (!alarm.manual && alarm.active && alarm.lead > 0 && alarm.snoozes == 0) {
+        if (alarm.active && alarm.leadSeconds > 0 && alarm.snoozes == 0) {
             Text(alarm.leadSummary(a), color = colors.primary, style = type.labelLarge)
         }
         AnimatedVisibility(open) { Options(a, alarm, edit, rehearse) }
@@ -302,7 +365,7 @@ internal fun Options(
     val e = a.engine()
     val access by e.access.collectAsStateWithLifecycle()
     var task by remember(alarm) { mutableStateOf(alarm.task) }
-    var lead by remember(alarm) { mutableIntStateOf(alarm.lead) }
+    var leadSeconds by remember(alarm) { mutableIntStateOf(alarm.leadSeconds) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalDivider()
         if (!alarm.manual && alarm.armed >= alarm.detected && alarm.state == State.ARMED) {
@@ -416,14 +479,17 @@ internal fun Options(
                 Text(tr("Edit alarm", "Editar alarma"))
             }
         } else {
-            if (!alarm.active || alarm.lead == 0 || alarm.snoozes > 0) Hint(alarm.leadSummary(a))
+            if (!alarm.active || alarm.leadSeconds == 0 || alarm.snoozes > 0)
+                Hint(alarm.leadSummary(a))
             if (Policy.allows(access, Feature.EVENT_RULE)) {
                 Text(tr("Challenge for this event", "Reto de esta cita"), style = type.labelLarge)
                 TaskPicker(availableTasks(access), task) { task = it }
-                Text(tr("Minutes before", "Minutos antes"), style = type.labelLarge)
-                Choices(listOf(0, 5, 10, 15, 30, 60), lead, { "$it min" }) { lead = it }
+                CalendarAdvance(leadSeconds, compact = true) { leadSeconds = it }
+                val planned =
+                    CalendarTiming.alertAt(alarm.start, leadSeconds, System.currentTimeMillis())
+                Hint(tr("Rings at ", "Sonará a las ") + a.stamp(planned))
                 Action(tr("Apply to this event", "Aplicar al evento")) {
-                    e.modify(alarm.id, false, lead, task)
+                    e.modify(alarm.id, false, leadSeconds, task)
                 }
             }
         }
@@ -442,6 +508,7 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val at = a.stamp(alarm.fire)
         val event = a.time(alarm.start)
+        val advance = advanceLabel(alarm.leadSeconds)
         val whyText =
             when {
                 alarm.snoozes > 0 ->
@@ -450,20 +517,20 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
                         "Pospuesta en este teléfono. Próxima alarma · $at",
                     )
                 alarm.manual -> alarm.pattern().label() + " · $at · " + ZoneId.systemDefault().id
-                alarm.shared && alarm.lead == 0 ->
+                alarm.shared && alarm.leadSeconds == 0 ->
                     tr(
                         "Group time in your time zone · $at",
                         "Hora del grupo en tu zona horaria · $at",
                     )
                 alarm.atStartInsteadOfLead ->
                     tr(
-                        "The ${alarm.lead}-minute reminder had already passed when this phone checked. Ringing at the event start, $event.",
-                        "El aviso de ${alarm.lead} minutos ya había pasado. Sonará al comenzar la cita, $event.",
+                        "The $advance reminder had already passed when this phone checked. Ringing at the event start, $event.",
+                        "El aviso de $advance ya había pasado. Sonará al comenzar la cita, $event.",
                     )
-                alarm.lead > 0 ->
+                alarm.leadSeconds > 0 ->
                     tr(
-                        "The event starts at $event. Your rule sets the alarm ${alarm.lead} min earlier.",
-                        "Tu regla programa la alarma ${alarm.lead} min antes de la cita de las $event.",
+                        "The event starts at $event. Your rule sets the alarm $advance earlier.",
+                        "Tu regla programa la alarma $advance antes de la cita de las $event.",
                     )
                 else ->
                     tr(

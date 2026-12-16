@@ -79,7 +79,7 @@ class TitleDetailsTest {
 
     @Test
     fun simpleSpecificChangeKeepsAlarmIdentity() {
-        val source = Source("medical", Mode.TIMED, 30, Task.PHRASE, PhraseStyle.SMART)
+        val source = Source("medical", Mode.TIMED, 30 * 60, Task.PHRASE, PhraseStyle.SMART)
         fun update(title: String, existing: Alarm? = null): List<Alarm> {
             val item = Occurrence("one", 0, title, 4_000_000)
             val read =
@@ -102,7 +102,7 @@ class TitleDetailsTest {
 
     @Test
     fun switchingToPrivateReplacesUpcomingTextOnly() {
-        val privateSource = Source("A", Mode.TIMED, 15, Task.PHRASE, PhraseStyle.PRIVATE)
+        val privateSource = Source("A", Mode.TIMED, 15 * 60, Task.PHRASE, PhraseStyle.PRIVATE)
         val tagged =
             Alarm(
                 "one",
@@ -110,7 +110,7 @@ class TitleDetailsTest {
                 9_900_000,
                 Task.PHRASE,
                 source = "A",
-                lead = 15,
+                leadSeconds = 15 * 60,
                 state = State.ARMED,
                 phrase = smart("Charlie Black Psychiatrist"),
             )
@@ -130,7 +130,7 @@ class TitleDetailsTest {
     @Test
     fun personalPhrasesAreNeverInferred() {
         val source =
-            Source("A", Mode.TIMED, 15, Task.PHRASE, PhraseStyle.CUSTOM, "I made this choice")
+            Source("A", Mode.TIMED, 15 * 60, Task.PHRASE, PhraseStyle.CUSTOM, "I made this choice")
         val item = Occurrence("x", 0, "Orbit Blue", 5_000_000)
         val read =
             ReadCalendar(

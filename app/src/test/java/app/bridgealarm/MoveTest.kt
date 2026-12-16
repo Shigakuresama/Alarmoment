@@ -7,7 +7,7 @@ class MoveTest {
     private val t = 12_000_000L
     private val item = Occurrence("uid", 0, "Walk", t, rowId = 11, transfer = "ical")
     private val source = Source("source", Mode.TIMED, 0, Task.PHRASE)
-    private val target = Source("target", Mode.TIMED, 15, Task.RANDOM)
+    private val target = Source("target", Mode.TIMED, 15 * 60, Task.RANDOM)
     private val initial =
         Rules.merge(source, item, null, 1, "My old phrase")!!.copy(state = State.ARMED, armed = 2)
     private val fitness = CalendarChoice(target.id, 2, "Fitness", "sample", true, false)

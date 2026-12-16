@@ -21,6 +21,33 @@ class AlarmHomeTest {
     }
 
     @Test
+    fun aBusyCalendarNeverHidesAReusableAlarmOrOffersTheSoundTestForEditing() {
+        val personal = seven.copy(state = State.DONE, clock = "07:00")
+        val test = personal.copy(id = TEST_ALARM_ID)
+        val entries =
+            (1..9).map {
+                personal.copy(id = "event $it", source = "calendar", fire = seven.fire + it)
+            }
+        val recent = (entries + test + personal).recentAlarms()
+        assertEquals(entries.takeLast(5).reversed() + personal, recent)
+        assertEquals(listOf(personal), recent.filter { it.reusable })
+        assertFalse(test.editableFor(test.fire))
+    }
+
+    @Test
+    fun onlyTheOccurrenceExplicitlySelectedInRecentCanBeScheduledAgain() {
+        val ended = seven.copy(state = State.MISSED, clock = "07:00")
+        assertFalse(ended.editableFor(null))
+        assertFalse(ended.editableFor(ended.fire + 1))
+        assertTrue(ended.editableFor(ended.fire))
+        for (state in State.entries - State.DONE - State.MISSED) {
+            assertFalse(ended.copy(state = state).editableFor(ended.fire))
+        }
+        assertFalse(ended.copy(source = "group:example").editableFor(ended.fire))
+        assertFalse(ended.copy(source = "calendar").editableFor(ended.fire))
+    }
+
+    @Test
     fun featuredTimeAppearsOnceAndLaterDatesStayCollapsed() {
         val first = seven.copy(source = "group:friends", event = "early/2026-12-17")
         val later =

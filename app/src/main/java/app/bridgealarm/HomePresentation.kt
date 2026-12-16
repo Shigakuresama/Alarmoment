@@ -1,0 +1,163 @@
+package app.bridgealarm
+
+import java.text.Collator
+import java.time.ZoneId
+import java.util.Locale
+
+internal enum class AlarmLayout {
+    CARDS,
+    COMPACT,
+    CATEGORY,
+    EVENT;
+
+    fun label() =
+        when (this) {
+            CARDS -> tr("Cards", "Tarjetas")
+            COMPACT -> tr("Compact", "Compacta")
+            CATEGORY -> tr("By category", "Por categoría")
+            EVENT -> tr("By event", "Por evento")
+        }
+}
+
+internal enum class AlarmOrigin {
+    ALL,
+    PERSONAL,
+    CALENDAR,
+    SHARED;
+
+    fun label() =
+        when (this) {
+            ALL -> tr("All alarms", "Todas")
+            PERSONAL -> tr("Personal", "Personales")
+            CALENDAR -> tr("Calendar", "Calendario")
+            SHARED -> tr("Shared", "Compartidas")
+        }
+
+    fun accepts(row: Alarm) =
+        when (this) {
+            ALL -> true
+            PERSONAL -> row.manual
+            CALENDAR -> !row.manual && !row.shared && !row.soundTest
+            SHARED -> row.shared
+        }
+}
+
+/** Null includes all categories. An empty ID asks for ungrouped alarms. */
+internal data class HomeOptions(
+    val layout: AlarmLayout = AlarmLayout.CARDS,
+    val byName: Boolean = false,
+    val origin: AlarmOrigin = AlarmOrigin.ALL,
+    val category: String? = null,
+) {
+    val filtered
+        get() = category != null || origin != AlarmOrigin.ALL
+
+    fun clearFilter() = copy(origin = AlarmOrigin.ALL, category = null)
+
+    fun forCatalog(categories: List<Category>) =
+        if (!category.isNullOrEmpty() && categories.none { it.id == category })
+            copy(category = null)
+        else this
+}
+
+internal data class AlarmSection(
+    val rows: List<Alarm>,
+    val category: Category? = null,
+    val eventDay: Long? = null,
+)
+
+internal data class HomePresentation(
+    val schedule: HomeSchedule,
+    val upcoming: List<AlarmSection>,
+    val paused: List<Alarm>,
+    val excluded: List<Alarm>,
+    val recent: List<Alarm>,
+    val hiddenDates: Int,
+    val featured: Boolean,
+    val nextOutside: Boolean,
+) {
+    val upcomingCount = upcoming.sumOf { it.rows.size }
+    val noMatches
+        get() =
+            (nextOutside || schedule.next == null) &&
+                upcomingCount == 0 &&
+                paused.isEmpty() &&
+                excluded.isEmpty() &&
+                recent.isEmpty()
+}
+
+/** Sorting never changes the real next alarm, pending alerts or the Android schedule. */
+internal fun presentHome(
+    view: ViewData,
+    options: HomeOptions,
+    showRepeats: Boolean,
+    now: Long,
+    locale: Locale = Locale.getDefault(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): HomePresentation {
+    val prefs = options.forCatalog(view.categories)
+    val categories = view.categories.associateBy { it.id }
+    fun categoryOf(row: Alarm): Category? =
+        categories[if (row.manual) row.categoryId else view.links[row.source]]
+
+    fun accepts(row: Alarm): Boolean =
+        prefs.origin.accepts(row) &&
+            (prefs.category == null || categoryOf(row)?.id.orEmpty() == prefs.category)
+
+    val schedule = homeSchedule(view.alarms)
+    val next = schedule.next
+    val outside = next != null && !accepts(next)
+    val featured = next == null || (prefs.layout == AlarmLayout.CARDS && !outside)
+    val matching = schedule.later.filter(::accepts)
+    val collapsed = schedule.summary.filter(::accepts)
+    val later = if (showRepeats) matching else collapsed
+    val visible = if (next != null && !outside && !featured) listOf(next) + later else later
+
+    val alpha = Collator.getInstance(locale).apply { strength = Collator.SECONDARY }
+    val chronological = compareBy(Alarm::fire, Alarm::id)
+    val eventOrder = compareBy(Alarm::start, Alarm::fire, Alarm::id)
+    val order =
+        if (prefs.byName) compareBy<Alarm, String>(alpha) { it.title }.then(chronological)
+        else if (prefs.layout == AlarmLayout.EVENT) eventOrder else chronological
+
+    val sorted = visible.sortedWith(order)
+    val sections =
+        when (prefs.layout) {
+            AlarmLayout.CATEGORY ->
+                sorted
+                    .groupBy(::categoryOf)
+                    .entries
+                    .sortedWith { left, right ->
+                        val a = left.key
+                        val b = right.key
+                        when {
+                            a == b -> 0
+                            a == null -> 1
+                            b == null -> -1
+                            else -> alpha.compare(a.name, b.name)
+                        }
+                    }
+                    .map { AlarmSection(it.value, category = it.key) }
+            AlarmLayout.EVENT ->
+                sorted
+                    .groupBy { it.start.localDay(zone) }
+                    .toSortedMap()
+                    .map { (date, rows) -> AlarmSection(rows, eventDay = date) }
+            else -> if (sorted.isEmpty()) emptyList() else listOf(AlarmSection(sorted))
+        }
+    return HomePresentation(
+        schedule = schedule,
+        upcoming = sections,
+        paused = view.alarms.filter { it.state == State.PAUSED && accepts(it) }.sortedWith(order),
+        excluded =
+            view.alarms
+                .filter {
+                    it.state == State.SKIP && it.custom && it.start > now && accepts(it)
+                }
+                .sortedWith(order),
+        recent = view.alarms.filter(::accepts).recentAlarms(),
+        hiddenDates = matching.size - collapsed.size,
+        featured = featured,
+        nextOutside = outside,
+    )
+}

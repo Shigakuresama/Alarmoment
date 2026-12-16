@@ -61,37 +61,33 @@ internal fun Alarm.expiredDate(now: Long) = scheduledDay != 0L && !daily && next
 
 fun Alarm.nextLocal(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
     val mask = if (!daily) 0 else days.takeIf { it in 1..127 } ?: 127
-    val candidate = datedOrNext(mask, clock, scheduledDay, now, zone)
-    return if (daily && skippedDay != 0L && candidate.localDay(zone) == skippedDay)
-        nextForDays(mask, clock, candidate, zone)
-    else candidate
+    // Search by the target's local date, then subtract elapsed time. This also covers
+    // daylight-saving changes and a Monday event with a Sunday-night alert.
+    val candidate = datedOrNext(mask, clock, scheduledDay, now + advanceMillis, zone)
+    val target =
+        if (daily && skippedDay != 0L && candidate.localDay(zone) == skippedDay)
+            nextForDays(mask, clock, candidate, zone)
+        else candidate
+    return target - advanceMillis
 }
 
 fun Alarm.canUndoSkip(now: Long, zone: ZoneId = ZoneId.systemDefault()) =
     daily &&
         active &&
         skippedDay != 0L &&
-        nextForDays(days, clock, now, zone).localDay(zone) == skippedDay
+        nextForDays(days, clock, now + advanceMillis, zone).localDay(zone) == skippedDay
 
 fun Alarm.skipOnce(now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm? {
     if (!manual || !active || !daily || snoozes != 0 || fire <= now) return null
-    val skip = if (canUndoSkip(now, zone)) 0L else fire.localDay(zone)
+    val skip = if (canUndoSkip(now, zone)) 0L else start.localDay(zone)
     val edited = copy(skippedDay = skip)
     val at = edited.nextLocal(now, zone)
-    return edited.copy(start = at, fire = at, state = State.DETECTED, armed = 0, detected = now)
+    return edited.rearmedAt(at).copy(detected = now)
 }
 
 fun Alarm.resumed(now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm {
     check(manual && state == State.PAUSED)
-    val next = nextLocal(now, zone)
-    return copy(
-        start = next,
-        fire = next,
-        state = State.DETECTED,
-        armed = 0,
-        detected = now,
-        snoozes = 0,
-    )
+    return rearmedAt(nextLocal(now, zone)).copy(detected = now)
 }
 
 fun Alarm.pattern() =

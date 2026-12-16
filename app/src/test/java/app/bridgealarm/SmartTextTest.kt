@@ -6,7 +6,7 @@ import org.junit.Test
 
 class SmartTextTest {
     private val model = SmartText { File("src/main/assets", it).inputStream() }
-    private val source = Source("secondary", Mode.TIMED, 30, Task.PHRASE, PhraseStyle.SMART)
+    private val source = Source("secondary", Mode.TIMED, 30 * 60, Task.PHRASE, PhraseStyle.SMART)
     private val cal = CalendarChoice(source.id, 3, "Appointments", "test", true, false)
     private val event = Occurrence("a", 0, "Team standup", 1_200_000)
     private val read = ReadCalendar(source, cal, CalendarScan(listOf(event)))

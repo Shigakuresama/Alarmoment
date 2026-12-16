@@ -4,6 +4,10 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal val sharedLeadMinutes = listOf(0, 5, 10, 15, 30, 60)
+
+internal fun Source.sharedMinutePreset() = sharedLeadMinutes.firstOrNull { it * 60 == leadSeconds }
+
 // Scope fingerprints to this group. Titles, matches, account names and personal phrases stay here.
 fun sharedSource(group: String, source: String) = digest("source\u0000$group\u0000$source")
 
@@ -28,6 +32,8 @@ data class CalendarGrant(
     val prefix: String?,
     val lead: Int,
     val selected: Set<String>,
+    // Group protocol 1 has minute presets. Keep the reviewed personal preference separate.
+    val personalLeadSeconds: Int = lead * 60,
 ) {
     fun encode() =
         payload(
@@ -37,6 +43,7 @@ data class CalendarGrant(
                 "rule" to rule,
                 "mode" to mode.name,
                 "lead" to lead,
+                "personalLeadSeconds" to personalLeadSeconds,
                 "selected" to JSONArray(selected.toList()),
             )
             .apply {
@@ -45,7 +52,7 @@ data class CalendarGrant(
 
     fun differs(now: Source, alarms: List<Alarm>): Boolean =
         now.mode != mode ||
-            now.lead != lead ||
+            now.leadSeconds != personalLeadSeconds ||
             (mode == Mode.PREFIX && now.prefix != prefix) ||
             (mode == Mode.SELECT && pick(group, now, alarms) != selected)
 
@@ -101,7 +108,7 @@ data class CalendarGrant(
     }
 
     fun connect(g: AlarmGroup, entries: List<SharedEntry>, replace: Boolean): JSONObject {
-        require(group == g.id && entries.size <= 60)
+        require(group == g.id && entries.size <= 60 && lead in sharedLeadMinutes)
         return g.action(
             if (replace) "changeFeed" else "connect",
             "feed" to feed,
@@ -142,17 +149,21 @@ data class CalendarGrant(
             s: Source,
             alarms: List<Alarm>,
             feed: String = UUID.randomUUID().toString(),
-        ) =
-            CalendarGrant(
+            sharedMinutes: Int = requireNotNull(s.sharedMinutePreset()),
+        ): CalendarGrant {
+            require(sharedMinutes in sharedLeadMinutes)
+            return CalendarGrant(
                 group,
                 feed,
                 s.id,
                 digest(UUID.randomUUID().toString()),
                 s.mode,
                 s.prefix.takeIf { s.mode == Mode.PREFIX },
-                s.lead,
+                sharedMinutes,
                 if (s.mode == Mode.SELECT) pick(group, s, alarms) else emptySet(),
+                s.leadSeconds,
             )
+        }
 
         fun parse(o: JSONObject): CalendarGrant {
             val keys = o.getJSONArray("selected")
@@ -165,6 +176,7 @@ data class CalendarGrant(
                 if (o.has("prefix")) o.getString("prefix") else null,
                 o.getInt("lead"),
                 List(keys.length()) { keys.getString(it) }.toSet(),
+                o.optInt("personalLeadSeconds", o.getInt("lead") * 60),
             )
         }
     }

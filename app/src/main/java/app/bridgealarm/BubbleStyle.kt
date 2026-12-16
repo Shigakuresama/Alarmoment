@@ -16,6 +16,10 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -75,36 +79,74 @@ internal fun BubbleText(rule: BubbleRule, phase: Float, modifier: Modifier = Mod
                 Offset(stripe + 285f, 80f),
             )
         else null
-    Text(
-        rule.text,
+    val letters =
+        type.bodyLarge.copy(
+            fontFamily = rule.font.family(),
+            fontWeight = FontWeight.Bold,
+            fontSize = rule.size.sp.sp,
+            lineHeight = (rule.size.sp + 6).sp,
+        )
+    Box(
         modifier.graphicsLayer {
-            if (rule.effect == BubbleEffect.PULSE) {
+            if (rule.effect == BubbleEffect.PULSE && ValueAnimator.areAnimatorsEnabled()) {
                 scaleX = pulseScale(phase)
                 scaleY = scaleX
             }
         },
-        fontFamily = rule.font.family(),
-        fontWeight = FontWeight.Bold,
-        fontSize = rule.size.sp.sp,
-        lineHeight = (rule.size.sp + 6).sp,
-        style =
-            type.bodyLarge.copy(
-                brush = brush ?: SolidColor(if (glow) Color(0xffFFF3B5) else Color.White),
-                shadow =
-                    if (glow) Shadow(Color(0xffFF8C52), blurRadius = 15f)
-                    else Shadow(Color.Black, blurRadius = 5f),
-            ),
-    )
+    ) {
+        // Only the surface fades. Outline the lettering over light wallpaper or pale app screens.
+        if (rule.opacity < 85) {
+            val width = with(LocalDensity.current) { 2.5.dp.toPx() }
+            Text(
+                rule.text,
+                Modifier.clearAndSetSemantics {},
+                style =
+                    letters.copy(
+                        color = Color(0xff171631),
+                        drawStyle = Stroke(width, join = StrokeJoin.Round),
+                    ),
+            )
+        }
+        Text(
+            rule.text,
+            style =
+                letters.copy(
+                    brush = brush ?: SolidColor(if (glow) Color(0xffFFF3B5) else Color.White),
+                    shadow =
+                        if (glow) Shadow(Color(0xffFF8C52), blurRadius = 15f)
+                        else Shadow(Color.Black, blurRadius = 5f),
+                ),
+        )
+    }
 }
+
+internal fun BubbleRule.surfaceTint(phase: Float) =
+    color.tint(phase).copy(alpha = opacity.coerceIn(25, 100) / 100f)
 
 @Composable
 internal fun BubbleSwatch(rule: BubbleRule, animated: Boolean = false) {
     val phase = bubblePhase(rule, animated)
-    Surface(
-        color = rule.color.tint(phase).copy(alpha = rule.opacity / 100f),
-        shape = RoundedCornerShape(24.dp),
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Ink),
+        contentAlignment = Alignment.Center,
     ) {
-        BubbleText(rule, phase, Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
+        // The patterned background makes changes in opacity visible in either system theme.
+        Image(
+            painterResource(R.drawable.sunrise),
+            null,
+            Modifier.matchParentSize(),
+            contentScale = ContentScale.Crop,
+        )
+        Box(Modifier.matchParentSize().background(Ink.copy(alpha = .22f)))
+        Surface(
+            modifier =
+                Modifier.padding(horizontal = 14.dp, vertical = if (animated) 24.dp else 12.dp),
+            color = rule.surfaceTint(phase),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = .36f)),
+        ) {
+            BubbleText(rule, phase, Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
+        }
     }
 }
 

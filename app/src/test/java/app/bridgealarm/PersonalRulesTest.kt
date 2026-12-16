@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalRulesTest {
-    private val source = Source("work", Mode.PREFIX, 10, Task.PHRASE, prefix = "Focus")
+    private val source = Source("work", Mode.PREFIX, 10 * 60, Task.PHRASE, prefix = "Focus")
     private val timed = Occurrence("one", 0, "Focus: Morning run", 1200000L)
     private val old =
         Alarm(

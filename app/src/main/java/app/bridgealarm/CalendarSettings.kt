@@ -30,7 +30,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     var mode by rememberSaveable(current) { mutableStateOf(current?.mode ?: c.suggestedMode()) }
     var prefix by rememberSaveable(current) { mutableStateOf(current?.prefix) }
     var review by rememberSaveable(current) { mutableStateOf(false) }
-    var lead by rememberSaveable(current) { mutableIntStateOf(current?.lead ?: 0) }
+    var leadSeconds by rememberSaveable(current) { mutableIntStateOf(current?.leadSeconds ?: 0) }
     var task by rememberSaveable(current) { mutableStateOf(current?.task ?: e.defaultTask) }
     var style by
         rememberSaveable(current) { mutableStateOf(current?.phraseStyle ?: PhraseStyle.CALENDAR) }
@@ -43,7 +43,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
         Source(
             c.id,
             mode,
-            lead,
+            leadSeconds,
             task,
             style,
             custom.trim(),
@@ -90,7 +90,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     val scheduleChanges =
         current == null ||
             current.mode != updated.mode ||
-            current.lead != updated.lead ||
+            current.leadSeconds != updated.leadSeconds ||
             (updated.mode == Mode.PREFIX && updated.prefix != current.prefix)
     if (review) ReviewCalendarRule(a, c, updated, impact, { review = false }, save)
     if (confirmPrimary)
@@ -164,8 +164,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 val offset =
-                    if (current.lead > 0)
-                        tr("${current.lead} min early", "${current.lead} min antes")
+                    if (current.leadSeconds > 0) earlyLabel(current.leadSeconds)
                     else tr("At event time", "A la hora de la cita")
                 val rule =
                     if (current.task == Task.PHRASE && current.phraseStyle == PhraseStyle.SMART)
@@ -239,9 +238,8 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                     )
                             },
                         )
-                    Text(tr("Minutes before", "Minutos antes"), fontWeight = FontWeight.Medium)
-                    Choices(listOf(0, 5, 10, 15, 30, 60), lead, { it.toString() }) { lead = it }
-                    if (lead > 0)
+                    CalendarAdvance(leadSeconds) { leadSeconds = it }
+                    if (leadSeconds > 0)
                         Hint(
                             tr(
                                 "If an event arrives too late for advance notice, the alarm will ring at its start.",

@@ -1,0 +1,103 @@
+package app.bridgealarm
+
+import androidx.compose.ui.test.*
+import java.time.LocalTime
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Seed only this disposable phone. Exercise the same writer as the ringing activity. */
+class FinishedAlarmTest : ToolFlow() {
+    private val id = "test-studio-morning"
+    private val label = "Morning walk"
+
+    private fun current() = engine.data.value.alarms.singleOrNull { it.id == id }
+
+    private fun readyToSave(text: String) {
+        val action = hasText(text) and isEnabled()
+        waitFor { ui.onAllNodes(action).fetchSemanticsNodes().size == 1 }
+        ui.onNode(action).performClick()
+    }
+
+    private fun stopped(daily: Boolean, action: (Alarm) -> Unit) {
+        check(current() == null)
+        skipGuide()
+        val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
+        val dao = db.records()
+        val clock = LocalTime.now().withSecond(0).withNano(0).toString()
+        val now = System.currentTimeMillis()
+        val original =
+            Alarm(
+                id,
+                label,
+                now,
+                Task.MATH,
+                state = State.RINGING,
+                daily = daily,
+                clock = clock,
+                days = if (daily) 127 else 0,
+                phrase = "Ready for my walk",
+            )
+        try {
+            dao.put(original)
+            engine.complete(id)
+            waitFor { current()?.state == if (daily) State.ARMED else State.DONE }
+            action(original)
+        } finally {
+            if (current()?.active == true) {
+                engine.modify(id, true)
+                waitFor { current() == null }
+            } else {
+                dao.remove(original)
+                engine.refresh()
+                waitFor { current() == null }
+            }
+            db.close()
+        }
+    }
+
+    @Test
+    fun aCompletedDailyAlarmStaysEditableAtItsNextTime() =
+        stopped(true) { original ->
+            val next = checkNotNull(current())
+            assertEquals(original.nextLocal(original.fire), next.fire)
+            assertEquals(original.id, next.id)
+            assertEquals(127, next.days)
+            assertTrue(next.completedAt >= original.fire)
+            ready("Completed today at " + ui.activity.time(next.completedAt))
+            reveal(hasText("Edit"))
+            shot("daily-again")
+            tap("Edit")
+            ready("Manual alarm")
+            fill("Label", "Early walk")
+            readyToSave("Save")
+            waitFor { current()?.title == "Early walk" && current()?.state == State.ARMED }
+            assertEquals(next.fire, current()?.fire)
+            assertEquals(1, engine.data.value.alarms.count { it.id == original.id })
+        }
+
+    @Test
+    fun aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel() =
+        stopped(false) { original ->
+            reveal(hasText("Recent"))
+            shot("recent-reuse")
+            reveal(hasText("Edit & reuse"))
+            tap("Edit & reuse")
+            ready("Manual alarm")
+            tap("Cancel")
+            assertEquals(State.DONE, current()?.state)
+            reveal(hasText("Edit & reuse"))
+            tap("Edit & reuse")
+            ready("Manual alarm")
+            choose("Daily")
+            readyToSave("Schedule again")
+            waitFor { current()?.state == State.ARMED }
+            val saved = checkNotNull(current())
+            assertEquals(original.id, saved.id)
+            assertEquals(original.phrase, saved.phrase)
+            assertEquals(original.task, saved.task)
+            assertEquals(127, saved.days)
+            assertTrue(saved.daily)
+            assertTrue(saved.fire > original.fire)
+            assertEquals(1, engine.data.value.alarms.count { it.id == original.id })
+        }
+}
