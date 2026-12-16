@@ -49,7 +49,7 @@ class SoundLibraryTest {
         assertEquals(DEFAULT_SOUND, sounds.first().id)
         assertEquals(8, sounds.map { it.id }.toSet().size)
         for (s in sounds) assertTrue(
-            File("src/main/res/raw/" + if (s.id == DEFAULT_SOUND) "chime.wav" else s.id + ".ogg")
+            File("src/main/res/raw/" + if (s.id == DEFAULT_SOUND) "chime.flac" else s.id + ".ogg")
                 .length() > 8000,
         )
     }
