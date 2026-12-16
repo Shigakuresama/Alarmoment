@@ -104,6 +104,83 @@ class AlarmInterpreterTest {
         assertEquals(today.plusDays(2).toEpochDay(), es.scheduledDay)
         assertEquals(es.clock, en.clock)
         assertNull(parse("30 min before my next event"))
+        val short = "5 minutes before my next meeting"
+        assertNull(AlarmInterpreter.choices(short))
+        assertEquals("10:55", AlarmInterpreter.parse(short, now, false, nextEvent = event)!!.clock)
+        assertNull(AlarmInterpreter.parse(short, now, false))
+    }
+
+    @Test
+    fun enteringJustANewClockKeepsTheDateRepeatLabelAndChallenge() {
+        val tomorrow = parse("Tomorrow at 8 am for work with math")!!
+        val night = parse("8:15 pm", tomorrow)!!
+        assertEquals(tomorrow.copy(clock = "20:15"), night)
+        val weekly = parse("Weekdays at 07:30 for school with math")!!
+        assertEquals(
+            weekly.copy(clock = "08:45", task = Task.MEMORY),
+            parse("A las 08:45 con memoria", weekly),
+        )
+        assertEquals(
+            weekly.copy(clock = "08:45", days = 96),
+            parse("Weekends at 08:45", weekly),
+        )
+        assertNull(parse("7 pm or 8 pm", tomorrow))
+    }
+
+    @Test
+    fun mixedDurationsAreOneRequestInEitherLanguage() {
+        assertEquals("20:25", parse("in 1 hour and 20 minutes")!!.clock)
+        assertEquals("20:35", parse("en una hora y media")!!.clock)
+        assertEquals("20:35", parse("In an hour and a half with math")!!.clock)
+        assertEquals("19:35", parse("en media hora")!!.clock)
+        assertEquals("19:35", parse("in half an hour")!!.clock)
+        val midnight = parse("dentro de 4 horas y 55 minutos")!!
+        assertEquals("00:00", midnight.clock)
+        assertEquals(today.plusDays(1).toEpochDay(), midnight.scheduledDay)
+        val changed = parse("an hour later", midnight)!!
+        assertEquals("01:00", changed.clock)
+        assertEquals(midnight, parse("una hora antes", changed))
+        val event = now.plusHours(4).toInstant().toEpochMilli()
+        val next =
+            AlarmInterpreter.parse(
+                "An hour before my next meeting",
+                now,
+                false,
+                nextEvent = event,
+            )!!
+        assertEquals("22:05", next.clock)
+        assertTrue(next.fromEvent)
+        for (bad in
+            listOf(
+                "in 1h 70 minutes",
+                "en 2 horas a las 9 am",
+                "in 1 hour plus 8 hours",
+                "in 0 hours",
+                "in 8 days",
+                "in 1 hour or in 1 hour",
+                "in 170 hours",
+                "in 20 minutes at noon",
+            )) {
+            assertNull(bad, parse(bad))
+        }
+    }
+
+    @Test
+    fun scheduleWordsDoNotBecomeLabelsOrLoseTheMiddleOfTheWeek() {
+        assertEquals("Wake up", parse("Wake me up for tomorrow at 7 AM")!!.title)
+        assertEquals(
+            "Despertar",
+            AlarmInterpreter.parse("Despiértame para mañana a las 7 am", now, true)!!.title,
+        )
+        assertEquals(
+            "gardening",
+            parse("Set an alarm for December 20 at 06:30 for gardening")!!.title,
+        )
+        assertEquals("yoga", parse("For tomorrow at 6 am for yoga")!!.title)
+        assertEquals("el trabajo", parse("Mañana a las 07:15 para el trabajo")!!.title)
+        assertEquals(31, parse("Monday-Friday at 7:30 AM")!!.days)
+        assertEquals(14, parse("Tuesday–Thursday at 7:30 AM")!!.days)
+        assertEquals(31, parse("Lunes a viernes a las 7:30")!!.days)
     }
 
     @Test

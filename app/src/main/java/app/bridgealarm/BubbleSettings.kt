@@ -260,6 +260,7 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
         properties =
             DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        MatchSystemBars()
         val focus = LocalFocusManager.current
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             Column(

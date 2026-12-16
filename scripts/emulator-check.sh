@@ -194,7 +194,7 @@ screens toolbox tool-tip tool-replay tutorial-search spanish-alarmoment spanish-
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
 screens group-create group-invite-review group-delivery group-members
 run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
-screens bubbles-list bubbles-style
+screens bubbles-list bubbles-style bubble-preview
 run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
 screens smart-draft review-date scheduled-smart-alarm
 run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved

@@ -284,6 +284,7 @@ internal fun BubblePreview(rule: BubbleRule, close: () -> Unit) {
                 decorFitsSystemWindows = false,
             ),
     ) {
+        MatchSystemBars()
         Column(
             Modifier.fillMaxSize()
                 .background(colors.background)

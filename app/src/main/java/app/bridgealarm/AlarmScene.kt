@@ -1,6 +1,5 @@
 package app.bridgealarm
 
-import android.app.Activity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
@@ -19,8 +18,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 
 enum class AlarmFace {
     HORIZON,
@@ -96,25 +93,6 @@ private fun scenePalette(face: AlarmFace): ColorScheme =
                 error = Color(0xff8b160e),
             )
     }
-
-@Composable
-private fun AlarmBars() {
-    val view = LocalView.current
-    val darkIcons = colors.background.luminance() > .5f
-    DisposableEffect(view, darkIcons) {
-        val window =
-            (view.parent as? DialogWindowProvider)?.window ?: (view.context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val oldStatus = controller?.isAppearanceLightStatusBars
-        val oldBar = controller?.isAppearanceLightNavigationBars
-        controller?.isAppearanceLightStatusBars = darkIcons
-        controller?.isAppearanceLightNavigationBars = darkIcons
-        onDispose {
-            if (oldStatus != null) controller.isAppearanceLightStatusBars = oldStatus
-            if (oldBar != null) controller.isAppearanceLightNavigationBars = oldBar
-        }
-    }
-}
 
 // No running animation. The sky and dial are static drawing commands.
 @Composable
@@ -246,7 +224,7 @@ fun AlarmScene(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     MaterialTheme(colorScheme = scenePalette(face)) {
-        AlarmBars()
+        MatchSystemBars()
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             if (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
                 SceneImage(face, Modifier.fillMaxSize())

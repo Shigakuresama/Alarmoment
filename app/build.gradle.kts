@@ -29,7 +29,7 @@ android {
         buildConfigField("boolean", "EXTERNAL_BUBBLES", "false")
         minSdk = 28
         targetSdk = 36
-        versionCode = 11
+        versionCode = 12
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionName = "0.5.1"
         buildConfigField("String", "PLAY_KEY", "\"\"")
