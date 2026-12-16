@@ -30,7 +30,11 @@ internal object AssistantClock {
 
     // Keep the original string for follow-up questions. A time inside a title is not a
     // clock, date, challenge or lead time. Spaces keep each code-unit offset intact.
-    data class Wording(val text: String, val spoken: Boolean) {
+    data class Wording(
+        val text: String,
+        val spoken: Boolean,
+        val quarterToTwelve: Boolean = false,
+    ) {
         val title = quoted.find(text)?.groupValues?.get(1)
         val command = quoted.replace(text) { " ".repeat(it.value.length) }
     }
@@ -68,6 +72,6 @@ internal object AssistantClock {
                 else -> ""
             }
         val replaced = input.replaceRange(match.range, groups[1] + " " + at + minutes)
-        return Wording(replaced, true)
+        return Wording(replaced, true, quarterToTwelve = before && hour == 12)
     }
 }

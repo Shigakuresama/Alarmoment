@@ -127,7 +127,7 @@ internal object AlarmInterpreter {
         return set("am") to set("pm")
     }
 
-    private fun clock(text: String): LocalTime? {
+    private fun clock(text: String, quarterToTwelve: Boolean): LocalTime? {
         val special = namedTime.find(text)
         val times = clockToken.findAll(text).toList()
         if (special != null) {
@@ -139,7 +139,16 @@ internal object AlarmInterpreter {
         var h = match.groupValues[1].toInt()
         val m = match.groupValues[2].toIntOrNull() ?: 0
         if (h > 23 || m > 59) return null
-        val period = match.groupValues[3].firstOrNull()
+        // In “quarter to twelve pm” the suffix describes noon, not 11:45.
+        // Phrases such as “in the morning” already describe the requested time.
+        val suffix = match.groupValues[3].firstOrNull()
+        val period =
+            when {
+                !quarterToTwelve -> suffix
+                suffix == 'p' -> 'a'
+                suffix == 'a' -> 'p'
+                else -> null
+            }
         val night = Regex("""\b(at night|de la noche|esta noche|tonight)\b""").containsMatchIn(text)
         val pm =
             period == 'p' ||
@@ -348,7 +357,7 @@ internal object AlarmInterpreter {
                     target.toLocalTime()
                 }
                 else -> {
-                    val at = clock(text)
+                    val at = clock(text, wording.quarterToTwelve)
                     if (
                         at == null &&
                             (clockToken.containsMatchIn(text) ||

@@ -10,6 +10,44 @@ class AssistantClockTest {
     private fun parse(text: String) = AlarmInterpreter.parse(text, now, true)
 
     @Test
+    fun quarterToTwelvePreservesNoonMidnightAndTheQuotedLabel() {
+        val dinner =
+            checkNotNull(parse("Tomorrow at quarter to twelve pm called \"Dinner at eight\""))
+        assertEquals("11:45", dinner.clock)
+        assertEquals("Dinner at eight", dinner.title)
+        assertEquals("23:45", parse("Tomorrow at a quarter to 12 a.m.")?.clock)
+        assertEquals("11:45", parse("A las doce menos cuarto p. m. con memoria")?.clock)
+        assertEquals("23:45", parse("A las doce menos cuarto de la noche")?.clock)
+        assertEquals("11:45", parse("At quarter to twelve in the morning")?.clock)
+        assertEquals("12:45", parse("At quarter to one pm")?.clock)
+        assertEquals("00:45", parse("A la una menos cuarto am")?.clock)
+        assertEquals("23:45", parse("At eleven forty-five pm")?.clock)
+        val choices = checkNotNull(AlarmInterpreter.choices("At quarter to twelve"))
+        assertEquals("11:45", parse(choices.first)?.clock)
+        assertEquals("23:45", parse(choices.second)?.clock)
+    }
+
+    @Test
+    fun anArticleCannotHideAnUnfinishedAmount() {
+        for (text in
+            listOf(
+                "Tomorrow at seven and a half in the morning",
+                "At seven and a quarter am",
+                "Mañana a las siete y un cuarto de la mañana",
+                "At seven plus an hour",
+                "A las siete y una media de la mañana",
+                "In ten minutes and a half",
+            )) {
+            assertNull(text, parse(text))
+            assertNull(text, AlarmInterpreter.choices(text))
+        }
+        assertEquals("07:00", parse("Tomorrow at seven a. m. for a meeting")?.clock)
+        assertEquals(900, parse("Every day at 7 am with a quarter hour early")?.leadSeconds)
+        assertEquals("07:15", parse("A las siete y cuarto de la mañana")?.clock)
+        assertEquals("20:35", parse("In an hour and a half")?.clock)
+    }
+
+    @Test
     fun everydayClockPhrasesUseTheSpokenPartOfTheDay() {
         val cases =
             mapOf(
