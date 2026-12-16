@@ -22,6 +22,8 @@ class AudioSession {
     private val completionTimeout = Runnable { resume() }
     private val paused = MutableStateFlow<Pause?>(null)
     internal val pause = paused.asStateFlow()
+    internal val holdingCompletionLock
+        get() = wake?.isHeld == true
 
     internal fun pausedFor(id: String) = paused.value?.alarmId == id
 
@@ -40,6 +42,7 @@ class AudioSession {
         started = SystemClock.elapsedRealtime()
         // An edit or even the final answer can reach us before the service attaches.
         if (pausedFor(id)) {
+            if (paused.value?.saving == true) protectCompletion()
             output?.stop()
             return
         }
@@ -65,8 +68,13 @@ class AudioSession {
         // If saving fails and the service is still active, the alarm must not remain silent.
         paused.value = completion
         output?.stop()
-        wake?.acquire(8000L)
+        protectCompletion()
         main.postDelayed(completionTimeout, 5000L)
+    }
+
+    /** The service can attach after the answer, or reattach before the write finishes. */
+    private fun protectCompletion() {
+        if (!holdingCompletionLock) wake?.acquire(8000L)
     }
 
     private fun resume() {

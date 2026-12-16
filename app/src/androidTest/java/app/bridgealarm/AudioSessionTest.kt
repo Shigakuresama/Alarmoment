@@ -33,6 +33,7 @@ class AudioSessionTest {
         session.attach(player, power, "first")
         session.attach(player, power, "first")
         assertTrue(session.pausedFor("first"))
+        assertFalse(session.holdingCompletionLock)
         assertTrue(player.starts.isEmpty())
         session.leftChallenge()
         assertEquals(1, player.starts.size)
@@ -44,6 +45,10 @@ class AudioSessionTest {
         assertNull(session.pause.value)
         session.attach(player, power, "first")
         assertEquals(2, player.starts.size)
+        session.solved("first")
+        assertTrue(session.holdingCompletionLock)
+        session.detach()
+        assertFalse(session.holdingCompletionLock)
     }
 
     @Test
@@ -52,8 +57,10 @@ class AudioSessionTest {
         session.interact("first")
         session.solved("first")
         session.leftChallenge()
+        assertTrue(session.holdingCompletionLock)
         assertEquals(1, player.starts.size)
         session.advance("second")
+        assertFalse(session.holdingCompletionLock)
         session.solved("first")
         session.interact("first")
         assertNull(session.pause.value)
@@ -69,12 +76,19 @@ class AudioSessionTest {
     fun pendingSaveHasItsOwnShortGuard() {
         instrumentation.runOnMainSync {
             session.solved("first")
+            assertFalse(session.holdingCompletionLock)
+            session.attach(player, power, "first")
+            assertTrue("Late attachment must protect a pending save", session.holdingCompletionLock)
+            session.attach(RecordingPlayer(), power, "first")
             session.attach(player, power, "first")
             session.leftChallenge()
             assertTrue(session.pausedFor("first"))
             assertTrue(player.starts.isEmpty())
         }
         waitFor(9000) { !session.pausedFor("first") }
-        instrumentation.runOnMainSync { assertEquals(1, player.starts.size) }
+        instrumentation.runOnMainSync {
+            assertFalse(session.holdingCompletionLock)
+            assertEquals(1, player.starts.size)
+        }
     }
 }
