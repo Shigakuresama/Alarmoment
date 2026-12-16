@@ -19,7 +19,9 @@ class HomeViewsTest : ToolFlow() {
             ready("Manual alarm")
             fill("Label", label)
             choose("Category")
-            tap("New category")
+            // DropdownMenu appears in a separate Android window.
+            ready("New category")
+            ui.onNodeWithText("New category").assertIsDisplayed().performClick()
             fill("Category name", category)
             ui.onNodeWithContentDescription("Leaf").performScrollTo().performClick()
             ui.onNodeWithContentDescription("Mint").performScrollTo().performClick()
