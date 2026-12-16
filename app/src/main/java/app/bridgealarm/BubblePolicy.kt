@@ -114,7 +114,24 @@ data class BubbleRule(
     val color: BubbleColor = BubbleColor.NIGHT,
     val size: BubbleSize = BubbleSize.MEDIUM,
     val effect: BubbleEffect = BubbleEffect.PLAIN,
+    val textOpacity: Int = 100,
+    val speedPercent: Int = 100,
 ) {
+    companion object {
+        val textOpacityRange = 20..100
+        val speedRange = 50..200
+    }
+
+    // Scale the old nine-second trip and the color/text animation together.
+    val travelMillis
+        get() = 9_000 * 100 / speedPercent.coerceIn(speedRange)
+
+    val cycleMillis
+        get() = 7_200 * 100 / speedPercent.coerceIn(speedRange)
+
+    val textAlpha
+        get() = textOpacity.coerceIn(textOpacityRange) / 100f
+
     val validTiming
         get() =
             when (frequency) {
@@ -128,6 +145,8 @@ data class BubbleRule(
                 from in 0..1439 &&
                 until in 0..1439 &&
                 opacity in 25..100 &&
+                textOpacity in textOpacityRange &&
+                speedPercent in speedRange &&
                 validTiming
 
     fun cadence() =

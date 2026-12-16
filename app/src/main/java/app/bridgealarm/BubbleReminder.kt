@@ -359,15 +359,20 @@ internal fun BubblePreview(rule: BubbleRule, close: () -> Unit) {
 }
 
 @Composable
-private fun DriftingBubble(rule: BubbleRule, sample: Boolean, pause: () -> Unit, done: () -> Unit) {
+internal fun DriftingBubble(
+    rule: BubbleRule,
+    sample: Boolean,
+    pause: () -> Unit,
+    done: () -> Unit,
+) {
     val motion = remember(rule) { rule.direction.pick(!ValueAnimator.areAnimatorsEnabled()) }
     val progress = remember(rule) { Animatable(0f) }
     val finish by rememberUpdatedState(done)
     val phase = bubblePhase(rule, true)
     LaunchedEffect(rule) {
-        if (motion == BubbleDirection.STILL) delay(9000)
+        if (motion == BubbleDirection.STILL) delay(rule.travelMillis.toLong())
         else {
-            progress.animateTo(1f, tween(9000, easing = LinearEasing))
+            progress.animateTo(1f, tween(rule.travelMillis, easing = LinearEasing))
             if (!sample) delay(650)
         }
         if (!sample) finish()
@@ -389,13 +394,7 @@ private fun DriftingBubble(rule: BubbleRule, sample: Boolean, pause: () -> Unit,
             border = BorderStroke(1.dp, Color.White.copy(alpha = .36f)),
             modifier =
                 Modifier.widthIn(max = 350.dp).graphicsLayer {
-                    val position =
-                        when {
-                            motion == BubbleDirection.STILL -> 0f
-                            sample && progress.value > .82f -> (1f - progress.value) / .36f
-                            sample -> progress.value / .82f - .5f
-                            else -> progress.value - .5f
-                        }
+                    val position = progress.value - .5f
                     translationY =
                         when (motion) {
                             BubbleDirection.UP -> -position * (h - size.height).coerceAtLeast(0f)

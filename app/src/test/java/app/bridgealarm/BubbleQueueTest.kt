@@ -51,7 +51,15 @@ class BubbleQueueTest {
     @Test
     fun stylingDoesNotResetTheOtherReminderOrThisOne() {
         val updated =
-            a.updated(rule.copy(color = BubbleColor.FOREST, effect = BubbleEffect.PULSE), now - 500)
+            a.updated(
+                rule.copy(
+                    color = BubbleColor.FOREST,
+                    effect = BubbleEffect.PULSE,
+                    textOpacity = 45,
+                    speedPercent = 175,
+                ),
+                now - 500,
+            )
         assertEquals(a.history, updated.history)
         val paused = b.updated(b.rule.copy(enabled = false), now - 500)
         val result = run(listOf(updated, paused), now)
@@ -66,6 +74,61 @@ class BubbleQueueTest {
         assertEquals(items, BubbleCodec.read(BubbleCodec.write(items)))
         val backup = BubbleCodec.decode(BubbleCodec.encode(rule))
         assertEquals(rule.copy(enabled = false), backup)
+    }
+
+    @Test
+    fun aSlowReminderLeavesRoomForBothSimultaneousAndApproachingReminders() {
+        val slow = b.copy(rule = b.rule.copy(speedPercent = 50))
+        val later = c.copy(history = BubbleHistory(now + 3000))
+        val first = run(listOf(slow, a, later), now)
+        assertEquals(slow, first.show)
+        assertNull(run(first.entries, now + 12_000).show)
+        val second = run(first.entries, now + 21_000)
+        assertEquals("a", second.show?.id)
+        assertEquals("c", run(second.entries, now + 33_000).show?.id)
+        assertNull(run(first.entries, now + 21_000, false).show)
+        assertNull(run(first.entries, now + 28_000).show)
+    }
+
+    @Test
+    fun anUpcomingReminderCannotBePushedIntoQuietHours() {
+        val start = now - 15_000
+        val slow = b.copy(rule = b.rule.copy(speedPercent = 50), history = BubbleHistory(start))
+        val near =
+            c.copy(
+                rule = c.rule.copy(from = 8 * 60, until = 9 * 60),
+                history = BubbleHistory(start + 2_000),
+            )
+        val first = run(listOf(slow, near), start)
+        assertEquals(slow, first.show)
+        assertTrue(first.entries.last().history.next > now + 20 * 60 * 60 * 1000)
+    }
+
+    @Test
+    fun newVisualSettingsSurviveIndependentlyAndOldRemindersKeepTheirAppearance() {
+        val fast = rule.copy(textOpacity = 20, speedPercent = 200)
+        val slow = rule.copy(opacity = 25, textOpacity = 80, speedPercent = 50)
+        assertEquals(4500, fast.travelMillis)
+        assertEquals(18000, slow.travelMillis)
+        assertEquals(3600, fast.cycleMillis)
+        assertEquals(14400, slow.cycleMillis)
+        assertEquals(.2f, fast.textAlpha, .001f)
+        assertEquals(.8f, slow.textAlpha, .001f)
+        assertEquals(25, slow.opacity)
+        val items = listOf(a.copy(rule = fast), b.copy(rule = slow))
+        assertEquals(items, BubbleCodec.read(BubbleCodec.write(items)))
+        val old =
+            BubbleCodec.encode(rule).apply {
+                remove("textOpacity")
+                remove("speedPercent")
+            }
+        assertEquals(rule, BubbleCodec.decode(old, enabled = true))
+        assertEquals(9000, rule.travelMillis)
+        assertEquals(1f, rule.textAlpha, .001f)
+        val invalid = old.put("speedPercent", 0).put("textOpacity", 150)
+        assertEquals(rule, BubbleCodec.decode(invalid, enabled = true))
+        assertFalse(rule.copy(speedPercent = 0).valid)
+        assertFalse(rule.copy(textOpacity = 0).valid)
     }
 
     @Test

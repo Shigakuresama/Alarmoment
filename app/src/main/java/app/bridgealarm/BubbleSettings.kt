@@ -141,6 +141,9 @@ private fun ReminderCard(
     Panel {
         BubbleSwatch(rule)
         Hint(rule.cadence() + " · " + a.windowLabel(rule.from, rule.until))
+        if (rule.textOpacity != 100 || rule.speedPercent != 100) {
+            Hint(tr("Text ", "Texto ") + "${rule.textOpacity}%  ·  " + rule.speedLabel())
+        }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
                 rule.enabled,
@@ -220,6 +223,8 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
     var size by rememberSaveable { mutableStateOf(rule.size) }
     var effect by rememberSaveable { mutableStateOf(rule.effect) }
     var opacity by rememberSaveable { mutableIntStateOf(rule.opacity) }
+    var textOpacity by rememberSaveable { mutableIntStateOf(rule.textOpacity) }
+    var speedPercent by rememberSaveable { mutableIntStateOf(rule.speedPercent) }
     var direction by rememberSaveable { mutableStateOf(rule.direction) }
     var frequency by rememberSaveable { mutableStateOf(rule.frequency) }
     var every by rememberSaveable { mutableStateOf(rule.every.toString()) }
@@ -237,6 +242,8 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
             color = color,
             effect = effect,
             opacity = opacity,
+            textOpacity = textOpacity,
+            speedPercent = speedPercent,
             direction = direction,
             frequency = frequency,
             every = every.toIntOrNull() ?: 0,
@@ -291,10 +298,7 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                         Text(tr("Test", "Probar"))
                     }
                 }
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+                BubbleEditorFields(draft.withSample(), Modifier.weight(1f)) { pinned ->
                     Panel {
                         OutlinedTextField(
                             text,
@@ -303,7 +307,9 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                             label = { Text(tr("Reminder phrase", "Frase de aviso")) },
-                            placeholder = { Text(tr("Take a stretch", "Estírate un poco")) },
+                            placeholder = {
+                                Text(tr("Take a stretch", "Estírate un poco"))
+                            },
                         )
                         if (text.isNotBlank() && !validText(text.trim(), 80))
                             Text(
@@ -313,7 +319,6 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                                 ),
                                 color = colors.error,
                             )
-                        BubbleSwatch(draft.withSample(), animated = true)
                     }
                     Panel {
                         Text(tr("Frequency", "Frecuencia"), style = type.titleMedium)
@@ -347,7 +352,10 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                         if (!draft.validTiming)
                             Text(
                                 if (fixed)
-                                    tr("Choose 1–1440 minutes.", "Elige de 1 a 1440 minutos.")
+                                    tr(
+                                        "Choose 1–1440 minutes.",
+                                        "Elige de 1 a 1440 minutos.",
+                                    )
                                 else
                                     tr(
                                         "Use 1–1440 minutes. Maximum must be greater than minimum.",
@@ -416,45 +424,24 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                         }
                         Text(tr("Size", "Tamaño"), style = type.titleMedium)
                         Choices(BubbleSize.entries, size, { it.label() }) { size = it }
-                        Text(tr("Text effect", "Efecto del texto"), style = type.titleMedium)
-                        Choices(BubbleEffect.entries, effect, { it.label() }) { effect = it }
-                        Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
-                        Choices(BubbleFont.entries, font, { it.label() }) { font = it }
-                        BubbleSwatch(draft.withSample(), animated = true)
                         Text(
-                            tr("Background opacity", "Opacidad del fondo") + " · $opacity%",
+                            tr("Text effect", "Efecto del texto"),
                             style = type.titleMedium,
                         )
-                        Slider(
-                            opacity.toFloat(),
-                            {
-                                focus.clearFocus()
-                                opacity = kotlin.math.round(it).toInt()
-                            },
-                            valueRange = 25f..100f,
-                            steps = 14,
-                            modifier =
-                                Modifier.semantics {
-                                    contentDescription =
-                                        tr("Bubble opacity", "Opacidad de la burbuja")
-                                },
-                        )
-                        if (
-                            BuildConfig.EXTERNAL_BUBBLES &&
-                                android.os.Build.VERSION.SDK_INT >= 30 &&
-                                opacity > 80
-                        )
-                            Hint(
-                                tr(
-                                    "Over other apps, opacity stops at 80% so taps pass through.",
-                                    "Sobre otras apps, la opacidad máxima es del 80 % para dejar pasar los toques.",
-                                ),
-                            )
-                        Text(tr("Direction", "Dirección"), style = type.titleMedium)
-                        Choices(BubbleDirection.entries, direction, { it.label() }) {
-                            direction = it
+                        Choices(BubbleEffect.entries, effect, { it.label() }) {
+                            effect = it
                         }
+                        Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
+                        Choices(BubbleFont.entries, font, { it.label() }) { font = it }
                     }
+                    if (!pinned) BubbleSwatch(draft.withSample(), animated = true, compact = true)
+                    BubbleControls(
+                        draft,
+                        background = { opacity = it },
+                        letters = { textOpacity = it },
+                        speed = { speedPercent = it },
+                        direction = { direction = it },
+                    )
                 }
                 Button(
                     {
@@ -473,5 +460,27 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
             }
         }
         if (test) BubblePreview(draft.withSample()) { test = false }
+    }
+}
+
+// Keep the styled example in sight while scrolling. A short window needs the room for inputs.
+@Composable
+private fun BubbleEditorFields(
+    example: BubbleRule,
+    modifier: Modifier,
+    fields: @Composable (pinned: Boolean) -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val pinned = maxHeight >= 225.dp
+        val compact = maxHeight < 410.dp
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (pinned) BubbleSwatch(example, animated = true, compact = compact)
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                fields(pinned)
+            }
+        }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlin.math.PI
 import kotlin.math.sin
@@ -60,14 +61,19 @@ internal fun bubblePhase(rule: BubbleRule, animated: Boolean): Float {
         .animateFloat(
             0f,
             1f,
-            infiniteRepeatable(tween(7200, easing = LinearEasing)),
+            infiniteRepeatable(tween(rule.cycleMillis, easing = LinearEasing)),
             label = "Reminder phase",
         )
         .value
 }
 
 @Composable
-internal fun BubbleText(rule: BubbleRule, phase: Float, modifier: Modifier = Modifier) {
+internal fun BubbleText(
+    rule: BubbleRule,
+    phase: Float,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+) {
     val glow = rule.effect == BubbleEffect.GLOW
     val shimmer = rule.effect == BubbleEffect.SHIMMER
     val stripe = (phase * 2f % 1f) * 1300f - 350f
@@ -88,18 +94,23 @@ internal fun BubbleText(rule: BubbleRule, phase: Float, modifier: Modifier = Mod
         )
     Box(
         modifier.graphicsLayer {
+            // Composite the outline, shadow and fill together. The surface and controls stay
+            // independent.
+            alpha = rule.textAlpha
             if (rule.effect == BubbleEffect.PULSE && ValueAnimator.areAnimatorsEnabled()) {
                 scaleX = pulseScale(phase)
                 scaleY = scaleX
             }
         },
     ) {
-        // Only the surface fades. Outline the lettering over light wallpaper or pale app screens.
+        // Keep the edges distinct over light wallpaper and transparent backgrounds.
         if (rule.opacity < 85) {
             val width = with(LocalDensity.current) { 2.5.dp.toPx() }
             Text(
                 rule.text,
                 Modifier.clearAndSetSemantics {},
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
                 style =
                     letters.copy(
                         color = Color(0xff171631),
@@ -109,6 +120,8 @@ internal fun BubbleText(rule: BubbleRule, phase: Float, modifier: Modifier = Mod
         }
         Text(
             rule.text,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
             style =
                 letters.copy(
                     brush = brush ?: SolidColor(if (glow) Color(0xffFFF3B5) else Color.White),
@@ -124,7 +137,7 @@ internal fun BubbleRule.surfaceTint(phase: Float) =
     color.tint(phase).copy(alpha = opacity.coerceIn(25, 100) / 100f)
 
 @Composable
-internal fun BubbleSwatch(rule: BubbleRule, animated: Boolean = false) {
+internal fun BubbleSwatch(rule: BubbleRule, animated: Boolean = false, compact: Boolean = false) {
     val phase = bubblePhase(rule, animated)
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Ink),
@@ -140,12 +153,25 @@ internal fun BubbleSwatch(rule: BubbleRule, animated: Boolean = false) {
         Box(Modifier.matchParentSize().background(Ink.copy(alpha = .22f)))
         Surface(
             modifier =
-                Modifier.padding(horizontal = 14.dp, vertical = if (animated) 24.dp else 12.dp),
+                Modifier.padding(
+                    horizontal = 14.dp,
+                    vertical = if (animated && !compact) 20.dp else 10.dp,
+                ),
             color = rule.surfaceTint(phase),
             shape = RoundedCornerShape(24.dp),
             border = BorderStroke(1.dp, Color.White.copy(alpha = .36f)),
         ) {
-            BubbleText(rule, phase, Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
+            BubbleText(
+                rule,
+                phase,
+                Modifier.padding(horizontal = 18.dp, vertical = if (compact) 8.dp else 12.dp),
+                maxLines =
+                    when {
+                        !animated -> Int.MAX_VALUE
+                        compact || LocalDensity.current.fontScale > 1.3f -> 1
+                        else -> 2
+                    },
+            )
         }
     }
 }
