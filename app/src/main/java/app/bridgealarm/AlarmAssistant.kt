@@ -8,19 +8,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import java.time.DayOfWeek
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? {
@@ -33,28 +29,6 @@ internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? 
         }
         .minOfOrNull { it.start }
 }
-
-private fun AlarmIdea.reason() =
-    when {
-        explicitTask -> tr("Your choice", "Tu elección")
-        task == Task.MEMORY ->
-            tr(
-                "A quick way to get moving without typing.",
-                "Para activarte sin tener que escribir.",
-            )
-        task == Task.MATH ->
-            tr(
-                "A short calculation to focus before you start.",
-                "Un cálculo corto para concentrarte antes de empezar.",
-            )
-        task == Task.PHRASE ->
-            tr("A quieter pace for your routine.", "Un ritmo más tranquilo para tu rutina.")
-        else ->
-            tr(
-                "A brief check that you’re paying attention.",
-                "Un ejercicio breve para activar tu atención.",
-            )
-    }
 
 @Composable
 internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea) -> Unit) {
@@ -136,54 +110,7 @@ internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea)
                     )
                 }
             }
-        proposal
-            ?.takeUnless { clarification }
-            ?.let { idea ->
-                val at =
-                    datedOrNext(
-                        idea.days,
-                        idea.clock,
-                        idea.scheduledDay,
-                        System.currentTimeMillis(),
-                        ZoneId.systemDefault(),
-                    )
-                val repeat =
-                    Pattern.entries.firstOrNull { it.days == idea.days }?.label()
-                        ?: DayOfWeek.entries
-                            .filter { (idea.days and it.bit()) != 0 }
-                            .joinToString(" · ") { it.shortName() }
-                Panel(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Text(
-                        tr("Draft · not scheduled", "Borrador · sin programar"),
-                        style = type.labelLarge,
-                        color = colors.primary,
-                    )
-                    Text(idea.title, style = type.titleLarge)
-                    Text(a.time(at), style = type.headlineLarge, fontWeight = FontWeight.Bold)
-                    Text(day(at) + " · " + repeat, style = type.titleMedium)
-                    if (idea.fromEvent)
-                        Hint(
-                            tr(
-                                "Based on your next visible calendar alarm. This copy won’t follow event changes.",
-                                "Basado en la próxima alarma visible de calendario. Esta copia no seguirá los cambios del evento.",
-                            ),
-                        )
-                    HorizontalDivider()
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Illustration(idea.task.art, Modifier.size(58.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(idea.task.label(), style = type.titleMedium)
-                            Hint(idea.reason())
-                        }
-                    }
-                    Action(tr("Review alarm", "Revisar alarma"), Icons.Outlined.EditCalendar) {
-                        review(idea)
-                    }
-                }
-            }
+        if (!clarification) proposal?.let { AssistantPreview(a, it, view.alarms, review) }
         OutlinedTextField(
             value = input,
             onValueChange = { input = it.take(240) },
@@ -209,8 +136,11 @@ internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea)
             if (proposal != null && !clarification)
                 listOf(
                     tr("15 minutes earlier", "15 minutos antes"),
+                    if (proposal?.leadSeconds == 0) tr("45 seconds early", "45 segundos antes")
+                    else tr("On time", "Sin anticipación"),
                     tr("Use memory", "Usar memoria"),
                     tr("Use math", "Usar cálculo"),
+                    tr("Use code + math", "Usar código y cálculo"),
                 )
             else
                 listOfNotNull(
@@ -219,7 +149,10 @@ internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea)
                         "De lunes a viernes a las 7:15 para trabajar",
                     ),
                     tr("In 20 minutes with math", "En 20 minutos con cálculo"),
-                    tr("Tomorrow at 8:30 am with memory", "Mañana a las 8:30 con memoria"),
+                    tr(
+                        "Tomorrow at half past eight with memory",
+                        "Mañana a las ocho y media con memoria",
+                    ),
                     if (next != null)
                         tr("15 min before my next event", "15 min antes de mi próximo evento")
                     else null,

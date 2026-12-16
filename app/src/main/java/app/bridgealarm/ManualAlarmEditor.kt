@@ -56,7 +56,9 @@ fun ManualAlarmEditor(
     var task by rememberSaveable {
         mutableStateOf(alarm?.task ?: idea?.task ?: a.engine().defaultTask)
     }
-    var leadSeconds by rememberSaveable { mutableIntStateOf(alarm?.leadSeconds ?: 0) }
+    var leadSeconds by rememberSaveable {
+        mutableIntStateOf(alarm?.leadSeconds ?: idea?.leadSeconds ?: 0)
+    }
     val timing =
         manualTiming(
             alarm,
@@ -153,6 +155,7 @@ fun ManualAlarmEditor(
                             style = type.titleSmall,
                             color = if (passed) colors.error else colors.primary,
                         )
+                        if (!passed) PersonalOverlapNote(catalog.alarms, timing.at, alarm?.id)
                         if (
                             alarm != null &&
                                 alarm.skippedDay > 0 &&

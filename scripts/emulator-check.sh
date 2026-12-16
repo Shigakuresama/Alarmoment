@@ -11,7 +11,11 @@ case "${1:-}" in
   --qr-only|--challenges) camera="imagefile:$PWD/scripts/testdata/qr-camera.png" ;;
   *) echo 'Usage: emulator-check.sh [--qr-only|--challenges]'; exit 2 ;;
 esac
-port=${ALARMOMENT_TEST_PORT_ANDROID:-5580}
+# ADB can briefly keep the first serial marked offline after the emulator exits.
+# Start the separate camera fixture on its own port and retain the busy-port guard.
+default_port=5580
+if [[ "$camera" == imagefile:* ]]; then default_port=5584; fi
+port=${ALARMOMENT_TEST_PORT_ANDROID:-$default_port}
 [[ "$port" =~ ^55[5-8][02468]$ ]] || exit 2
 export ANDROID_SERIAL=emulator-$port
 abi=arm64-v8a
@@ -247,8 +251,12 @@ run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
 screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubble-preview
 run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
 screens smart-draft review-date scheduled-smart-alarm
+run_cases SmartDraftTest spokenTimeWarnsOfAnOverlapAndKeepsItsExactAdvanceThroughSave
+screens smart-overlap smart-early smart-saved
+run_cases SmartDraftTest previewMovesToTomorrowWhenTheAdvanceExpiresWithoutSaving
 run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved
 screens dawn-scene scene-choices photo-scene
+run_cases LandscapePacingTest slowLandscapeLeavesRoomForInput
 run_cases AnimatedSceneTest bothLandscapesMovePauseAndRespectAStoredOptOut androidRemoveAnimationsPausesAnOpenScene
 screens aurora coast motion
 run_cases ScenePauseTest shortWindowsAlwaysOfferPause switchingToMathKeepsAnExplicitPause completingTheCodeKeepsAnExplicitPause

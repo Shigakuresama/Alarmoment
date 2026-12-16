@@ -165,8 +165,12 @@ private fun Destination.steps(): List<String> =
                     "Describe una alarma con hora y días, como «De lunes a viernes a las 7 para trabajar».",
                 ),
                 tr(
-                    "Review the suggested challenge and time. Nothing rings until you save the alarm.",
-                    "Revisa el reto sugerido y la hora. Nada sonará hasta que guardes la alarma.",
+                    "Try “45 seconds early” to keep your target time and ring ahead of it. You can also choose a different challenge.",
+                    "Prueba «45 segundos antes» para adelantar el aviso y mantener la hora elegida. También puedes cambiar el reto.",
+                ),
+                tr(
+                    "Check for another alarm at the same time. Review the draft and tap Save to schedule it.",
+                    "Comprueba si ya hay otra alarma a esa hora. Revisa el borrador y pulsa Guardar para programarla.",
                 ),
             )
         Destination.BACKUP ->
