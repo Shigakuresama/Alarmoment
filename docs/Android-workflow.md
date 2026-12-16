@@ -41,6 +41,7 @@ The app follows the device language on first launch, using Spanish for Spanish d
 
 - The assistant parses an English or Spanish request on the phone. It suggests a time, days and a challenge. Only a reviewed save schedules an alarm.
 - Each bubble has its own interval, schedule, effect and pause control. In the Play app, bubbles appear while using Alarmoment.
+- In **Tools → Challenge library**, tap a card to play and its star to set the default for new alarms and calendars. The card stays in place. **My phrases** separates the personal draft from each calendar's phrase. Practice a draft, return, edit and save it. Choose **Fixed phrase** on a new alarm to use those words. Existing alarms keep their text.
 - Practice uses the selected alarm background without scheduling or playing sound. The photo and QR challenges offer a calculation if the user declines camera access. Practice text and guide actions must remain legible over a dark alarm scene.
 - Adults can save a manual encrypted copy to a file or to their account. Restore previews the personal items and starts them paused. No group, account session or calendar permission transfers with this backup.
 
