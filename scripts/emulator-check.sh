@@ -329,5 +329,5 @@ adb shell pm clear "$app"
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 access allow
 run_cases GroupReminderFlowTest oneGuestChangesAndRestoresOnlyThisPhonesNextAlert
-screens group-local-time group-local-saved
+screens group-local-time group-local-saved group-expired
 echo "Android journeys passed on the disposable API 36 emulator."
