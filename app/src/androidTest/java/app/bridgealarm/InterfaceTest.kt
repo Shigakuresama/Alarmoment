@@ -4,6 +4,8 @@ import android.content.ClipboardManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -32,10 +34,29 @@ internal fun PhoneFlow.fits(value: String, lines: Int) {
 }
 
 class InterfaceTest : ToolFlow() {
+    private fun switchLocale(code: String) {
+        val before = ui.activity
+        ui.runOnUiThread { AppLocale.apply(before, code) }
+        // Avoid waiting for a Compose frame on the window Android just detached.
+        // Find the replacement activity through the platform first, with a timeout.
+        waitFor {
+            ui.runOnUiThread {
+                ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>()
+                    .any {
+                        it !== before &&
+                            it.hasWindowFocus() &&
+                            it.window.decorView.isLaidOut &&
+                            AppLocale.selected(it) == code
+                    }
+            }
+        }
+    }
+
     @Test
     fun spanishLayoutKeepsTheContactAndControlsReachable() {
-        val activity = ui.activity
-        ui.runOnUiThread { AppLocale.apply(activity, "es") }
+        switchLocale("es")
         ready("Herramientas")
         if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
         ui.onNodeWithText("Política de privacidad").assertIsDisplayed()
@@ -63,8 +84,7 @@ class InterfaceTest : ToolFlow() {
         reveal(hasText("alarmomentapp@gmail.com"))
         ui.onNodeWithContentDescription("Copiar correo").assertIsDisplayed()
         shot("spa-author")
-        val current = ui.activity
-        ui.runOnUiThread { AppLocale.apply(current, "") }
+        switchLocale("")
         ready("Developer")
         assertEquals("", AppLocale.selected(ui.activity))
     }
