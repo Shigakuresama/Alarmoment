@@ -3,7 +3,6 @@ package app.bridgealarm
 import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.*
-import android.media.AudioManager
 import android.os.*
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
@@ -36,7 +35,7 @@ fun MainActivity.readDeviceStatus() =
         channelOff(),
         exact(),
         full(),
-        getSystemService(AudioManager::class.java).alarmMuted(),
+        alarmLevel.level.muted,
         Settings.Global.getInt(contentResolver, Settings.Global.AUTO_TIME_ZONE, 0) == 1,
         java.time.ZoneId.systemDefault().id,
         BackgroundAccess(

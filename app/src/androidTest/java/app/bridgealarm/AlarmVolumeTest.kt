@@ -52,22 +52,56 @@ class AlarmVolumeTest : ToolFlow() {
         }
     }
 
-    @Test
-    fun onlyWarnForAnActiveAlarmWhenAndroidIsMuted() {
+    private fun requireCleanEmulator() {
         check(
             shell("getprop ro.kernel.qemu").trim() == "1" &&
                 shell("dumpsys account").contains("Accounts: 0") &&
                 ui.activity.packageName == "app.bridgealarm.dev",
         )
+        check(shell("settings get global zen_mode").trim() == "0")
+    }
+
+    @Test
+    fun theVisibleSliderTracksAndroidWithoutReopeningSettings() {
+        requireCleanEmulator()
+        val before = stream
+        val maximum = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        val changed = if (before > 1) before - 1 else 2
+        check(before > 0 && changed <= maximum)
+        val activity = ui.activity
+        fun readout(value: Int) = "Android alarm volume · $value of $maximum"
+        fun set(value: Int) {
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, value, 0)
+            waitFor { stream == value }
+        }
+        tab("Settings")
+        reveal(hasText("Sound & snooze"))
+        tap("Sound & snooze")
+        ready("Gradual volume")
+        skipGuide()
+        ready(readout(before))
+        try {
+            set(changed)
+            ready(readout(changed), 4000)
+            assertSame(activity, ui.activity)
+        } finally {
+            set(before)
+        }
+        ready(readout(before), 4000)
+        assertSame(activity, ui.activity)
+    }
+
+    @Test
+    fun onlyWarnForAnActiveAlarmWhenAndroidIsMuted() {
+        requireCleanEmulator()
         val before = stream
         check(before > 0 && engine.data.value.alarms.none { it.active })
-        check(shell("settings get global zen_mode").trim() == "0")
+        val activity = ui.activity
         try {
             // API 36 enforces a nonzero minimum alarm slider. Total Silence actually mutes it.
             shell("cmd notification set_dnd none")
             waitFor { stream == 0 && shell("settings get global zen_mode").trim() == "2" }
-            ui.activityRule.scenario.recreate()
-            ready("Tools")
+            waitFor { activity.alarmLevel.level.muted }
             ui.onNodeWithText("Total silence can mute alarms").assertDoesNotExist()
             engine.startSoundTest()
             waitFor { engine.data.value.alarms.any { it.soundTest && it.state == State.ARMED } }
@@ -75,6 +109,15 @@ class AlarmVolumeTest : ToolFlow() {
             ui.onNodeWithText("Open Do Not Disturb").assertExists()
             shot("alarm-muted")
             assertEquals(0, stream)
+            shell("cmd notification set_dnd off")
+            waitFor { !activity.alarmLevel.level.muted }
+            waitFor {
+                ui.onAllNodesWithText("Total silence can mute alarms")
+                    .fetchSemanticsNodes()
+                    .isEmpty()
+            }
+            assertSame(activity, ui.activity)
+            assertTrue(engine.data.value.alarms.any { it.soundTest && it.state == State.ARMED })
         } finally {
             shell("cmd notification set_dnd off")
             engine.cancelSoundTest()
