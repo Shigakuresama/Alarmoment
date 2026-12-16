@@ -206,7 +206,7 @@ adb shell cmd uimode night yes
 adb shell cmd locale set-app-locales "$app" --user 0 --locales es
 sleep 1
 run_cases DisplayTest spanishDarkAndLargeType
-screens es-home es-calendars es-groups es-settings es-welcome es-summary
+screens es-home es-calendars es-groups es-settings es-welcome es-welcome-end es-summary
 adb shell wm size reset
 adb shell settings put system font_scale 1.0
 adb shell cmd uimode night no
@@ -267,11 +267,12 @@ screens advance-picker advance-editor advance-home
 run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
 screens gradual-volume alarm-muted challenge-pause
 run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation
-screens personal-category home-compact home-categories home-filter home-filtered home-events
+screens category-icons personal-category home-compact home-categories home-filter home-filtered home-events
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
 screens group-create group-invite-review group-delivery group-members
 run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
-screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubble-preview
+screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubbles-faded-text bubbles-speed bubble-preview
+run_cases BubbleMotionTest liveAndPreviewCrossTheSameFractionAtEachSpeed textOpacityFadesOutlineAndLettersTogether
 run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
 screens smart-draft review-date scheduled-smart-alarm
 run_cases SmartDraftTest spokenTimeWarnsOfAnOverlapAndKeepsItsExactAdvanceThroughSave
@@ -336,4 +337,13 @@ adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 access allow
 run_cases GroupReminderFlowTest oneGuestChangesAndRestoresOnlyThisPhonesNextAlert
 screens group-local-time group-local-saved group-expired
+# Verify Spanish first launch with no app grants, then honor the system's reduced motion setting.
+is_ours || exit 1
+adb shell pm clear "$app"
+adb shell cmd locale set-app-locales "$app" --user 0 --locales es
+run_cases SpanishWelcomeTest skipTheIntroductionAndCreateASilentReminder
+screens welcome-es bubble-controls-es bubble-preview-es
+adb shell cmd locale set-app-locales "$app" --user 0 --locales en
+adb shell settings put global animator_duration_scale 0
+run_cases ReducedBubbleTest reducedMotionKeepsTheReminderVisibleWithoutDriftingOrPulsing
 echo "Android journeys passed on the disposable API 36 emulator."

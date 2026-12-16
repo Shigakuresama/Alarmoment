@@ -6,8 +6,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -163,58 +161,20 @@ internal fun Setup(
 private fun Welcome(a: MainActivity, start: () -> Unit, skip: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val separateLinks = maxWidth.value / LocalDensity.current.fontScale < 280f
+        // Keep setup and skip in view. On a short landscape screen the full page scrolls.
         val height = maxHeight
-        val compact = LocalDensity.current.fontScale > 1.35f || height < 570.dp
+        val short = height < 420.dp
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = height),
+            if (short) Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            else Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.weight(.33f))
-            WelcomeMark(
-                Modifier.size(if (compact) 90.dp else (height * .205f).coerceIn(105.dp, 178.dp)),
-            )
-            BasicText(
-                "Alarmoment",
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp).semantics { heading() },
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(23.sp, 47.sp, .5.sp),
-                style =
-                    type.displayMedium.copy(
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-.047).em,
-                        textAlign = TextAlign.Center,
-                    ),
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                if (compact)
-                    tr(
-                        "Solve a quick challenge to stop your alarm.",
-                        "Resuelve un reto para apagar la alarma.",
-                    )
-                else
-                    tr(
-                        "Set an alarm or follow your calendar. Solve a quick challenge to turn it off.",
-                        "Crea una alarma o sigue tu calendario. Resuelve un reto breve para apagarla.",
-                    ),
-                Modifier.padding(horizontal = if (compact) 20.dp else 38.dp),
-                textAlign = TextAlign.Center,
-                style = type.titleMedium,
-                fontWeight = FontWeight.Normal,
-                color = Lavender,
-            )
-            Spacer(Modifier.heightIn(min = 20.dp).weight(1f))
-            if (height >= 420.dp)
-                SunriseReveal(
-                    Modifier.fillMaxWidth()
-                        .height(
-                            if (compact) (height * .17f).coerceIn(85.dp, 126.dp)
-                            else (height * .29f).coerceIn(130.dp, 260.dp),
-                        ),
-                )
+            WelcomeStory(if (short) Modifier.fillMaxWidth() else Modifier.weight(1f))
+            val actions =
+                if (short) Modifier
+                else Modifier.heightIn(max = height * .57f).verticalScroll(rememberScrollState())
             Column(
-                Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                actions.padding(horizontal = 24.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

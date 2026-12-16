@@ -14,6 +14,17 @@ class SetupJourneyTest : PhoneFlow() {
         assertFalse(ui.activity.exact())
         assertFalse(ui.activity.full())
         assertFalse(ui.activity.has(Manifest.permission.POST_NOTIFICATIONS))
+        for (feature in
+            listOf(
+                "Alarms that follow your plans",
+                "Stay ahead of your calendar",
+                "Wake up with a challenge",
+                "Try a quieter reminder",
+            )) {
+            ui.onNodeWithText(feature).assertExists()
+        }
+        ui.onNodeWithText("Skip for now").assertIsDisplayed()
+        ui.onNodeWithText("Privacy policy").assertIsDisplayed()
         shot("welcome")
         choose("Set up alarms")
         ready("Ring on time")
@@ -62,6 +73,7 @@ class SetupJourneyTest : PhoneFlow() {
         choose("Alarm setup")
         choose("Run setup guide")
         ready("Set up alarms")
+        ui.onNodeWithText("Wake up with a challenge").assertExists()
         choose("Set up alarms")
         ready("Ring on time")
         ui.onNodeWithContentDescription("Back").performClick()
