@@ -3,10 +3,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/../server"
 unset DATABASE_URL POSTGRES_URL GOOGLE_CLIENT_ID VERCEL
+# Shared runners can exhaust Docker Hub's quota. Use the same official PostgreSQL 17
+# image on either registry, and never retry a failed database startup as a download.
+image="postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428"
+if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull "$image" >&2; then
+  image="public.ecr.aws/docker/library/$image"
+fi
 POSTGRES_PASSWORD=$(node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))")
 export POSTGRES_PASSWORD
 id=$(docker run -d --rm --tmpfs /var/lib/postgresql/data:rw -e POSTGRES_PASSWORD \
-  -e POSTGRES_DB=alarmoment_test -p 127.0.0.1::5432 postgres:17-alpine)
+  -e POSTGRES_DB=alarmoment_test -p 127.0.0.1::5432 "$image")
 cleanup() { docker stop -t 1 "$id" >/dev/null; }
 trap cleanup EXIT
 for _ in {1..60}; do
