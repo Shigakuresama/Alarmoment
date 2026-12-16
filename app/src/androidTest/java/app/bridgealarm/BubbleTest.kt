@@ -5,7 +5,7 @@ import androidx.lifecycle.Lifecycle
 import org.junit.Assert.*
 import org.junit.Test
 
-class BubbleTest : PhoneFlow() {
+class BubbleTest : ToolFlow() {
     private val example = "isolated-bubble"
     private val BubbleStore.history
         get() = current(example)?.history ?: BubbleHistory()
@@ -38,14 +38,6 @@ class BubbleTest : PhoneFlow() {
             ui.runOnIdle {
                 store.delete(example)
                 if (outside) store.setOutside(true)
-            }
-        }
-    }
-
-    private fun awaitMainWindow(activity: MainActivity) {
-        ui.waitUntil("Reminder activity is visible and focused", 20000L) {
-            ui.runOnUiThread {
-                activity.hasWindowFocus() && activity.window.decorView.isShown
             }
         }
     }
