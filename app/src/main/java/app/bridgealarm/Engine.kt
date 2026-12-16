@@ -681,7 +681,7 @@ class Engine internal constructor(private val app: Context) {
         if (app.unlocked()) app.groups().refresh()
     }
 
-    private fun schedule() {
+    private fun schedule(returningReceipts: Boolean = false) {
         val now = System.currentTimeMillis()
         dao.expireHistory(now)
         val active =
@@ -728,7 +728,7 @@ class Engine internal constructor(private val app: Context) {
         if (confirmed.isNotEmpty()) Notices.confirm(app, confirmed)
         // A personal alarm can displace a shared alarm or free its slot. Never block on sync.
         if (receiptsChanged && app.unlocked() && app.groups().state.value.view != null)
-            app.groups().refresh()
+            app.groups().refresh(scheduleChanged = !returningReceipts)
     }
 
     fun fire(id: String?, revision: Long?, done: () -> Unit) =
@@ -803,7 +803,8 @@ class Engine internal constructor(private val app: Context) {
                     if (old != null && old.active && (old.fire != row.fire || !row.active))
                         cancel(old)
                 }
-                schedule()
+                // The ongoing sync reads its own receipts immediately below.
+                schedule(returningReceipts = true)
                 publish()
             }
             result.complete(plan.receipts(dao.alarms(), System.currentTimeMillis(), app.exact()))

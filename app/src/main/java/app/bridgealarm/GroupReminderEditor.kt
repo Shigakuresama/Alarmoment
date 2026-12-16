@@ -21,6 +21,7 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
     if (!mode.connected) return
     val view = state.view ?: return
     val event = view.groupOccurrence(row, a.wallTime) ?: return
+    a.RefreshDraftAt(row.fire)
     val group = view.group(row.source.removePrefix("group:")) ?: return
     var saved by remember(row.id) { mutableStateOf<Boolean?>(null) }
     var busy by remember(row.id) { mutableStateOf(false) }
