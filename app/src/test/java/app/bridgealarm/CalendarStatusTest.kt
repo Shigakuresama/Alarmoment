@@ -6,7 +6,7 @@ import org.junit.Test
 class CalendarStatusTest {
     private val choice =
         CalendarChoice("active-id", 17L, "Appointments", "lab@example.test", true, false)
-    private val source = Source(choice.id, Mode.TIMED, 15, Task.PHRASE)
+    private val source = Source(choice.id, Mode.TIMED, 15 * 60, Task.PHRASE)
     private val event = Occurrence("private-identifier", 0, "Confidential note", 1999123456000L)
     private val alarm =
         Alarm(

@@ -38,7 +38,14 @@ fun Context.full() =
     Build.VERSION.SDK_INT < 34 ||
         getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
-fun Context.time(at: Long) = android.text.format.DateFormat.getTimeFormat(this).format(Date(at))
+fun Context.time(at: Long): String {
+    if (at / 1000L % 60L == 0L)
+        return android.text.format.DateFormat.getTimeFormat(this).format(Date(at))
+    val locale = BridgeLanguage.locale
+    val skeleton = if (android.text.format.DateFormat.is24HourFormat(this)) "Hms" else "hms"
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
+    return java.text.SimpleDateFormat(pattern, locale).format(Date(at))
+}
 
 fun Context.unlocked() = getSystemService(UserManager::class.java).isUserUnlocked
 
@@ -186,7 +193,7 @@ class Engine internal constructor(private val app: Context) {
                             a.clock.isNotEmpty()
                     ) {
                         val at = a.nextLocal(now)
-                        save(a.copy(start = at, fire = at, state = State.DETECTED))
+                        save(a.rearmedAt(at))
                     } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
                     else if (reset && a.state == State.RINGING) {
                         // Re-enter via an exact alarm, never start media playback directly at boot.
@@ -348,6 +355,7 @@ class Engine internal constructor(private val app: Context) {
     }
 
     fun connect(s: Source) = work {
+        if (s.leadSeconds !in 0..MAX_ADVANCE_SECONDS) return@work
         val existing = dao.sources().firstOrNull { it.id == s.id }
         if (!Policy.canConfigure(access.value, s, existing)) return@work
         // Switching to Private also updates saved alarms if Google Calendar
@@ -405,6 +413,7 @@ class Engine internal constructor(private val app: Context) {
         scheduledDay: Long = 0,
         reuseFire: Long? = null,
         categoryId: String = "",
+        leadSeconds: Int = 0,
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -425,14 +434,25 @@ class Engine internal constructor(private val app: Context) {
                 return@work
             val now = System.currentTimeMillis()
             if (scheduledDay != 0L && days != 0) return@work
-            val timing = manualTiming(existing, time, days, now, scheduledDay = scheduledDay)
+            if (leadSeconds !in 0..MAX_ADVANCE_SECONDS) return@work
+            val timing =
+                manualTiming(
+                    existing,
+                    time,
+                    days,
+                    now,
+                    scheduledDay = scheduledDay,
+                    leadSeconds = leadSeconds,
+                )
             if (timing.at <= now) return@work
             val draft =
                 Alarm(
                     id ?: request,
                     title.trim().ifEmpty { "Alarmoment" },
-                    if (timing.snoozes > 0) checkNotNull(existing).start else timing.at,
+                    if (timing.snoozes > 0) checkNotNull(existing).start
+                    else timing.at + leadSeconds * 1_000L,
                     task,
+                    leadSeconds = leadSeconds,
                     daily = days > 0,
                     days = days,
                     clock = time,
@@ -533,7 +553,7 @@ class Engine internal constructor(private val app: Context) {
         schedule()
     }
 
-    fun modify(id: String, skip: Boolean, lead: Int = 0, task: Task? = null) = work {
+    fun modify(id: String, skip: Boolean, leadSeconds: Int = 0, task: Task? = null) = work {
         val a =
             dao.alarms().find {
                 it.id == id && (it.active || it.state == State.SKIP || it.state == State.PAUSED)
@@ -545,13 +565,14 @@ class Engine internal constructor(private val app: Context) {
         } else {
             if (!skip && task != null && !Policy.allows(access.value, Feature.EVENT_RULE))
                 return@work
-            val minutes = if (task == null) a.lead else lead
-            val fire = CalendarTiming.alertAt(a.start, minutes, System.currentTimeMillis())
+            val advance = if (task == null) a.leadSeconds else leadSeconds
+            if (advance !in 0..MAX_ADVANCE_SECONDS) return@work
+            val fire = CalendarTiming.alertAt(a.start, advance, System.currentTimeMillis())
             save(
                 a.copy(
                     custom = true,
                     snoozes = 0,
-                    lead = minutes,
+                    leadSeconds = advance,
                     task = task ?: a.task,
                     fire = fire,
                     armed = 0,
@@ -642,8 +663,7 @@ class Engine internal constructor(private val app: Context) {
                         return@mapNotNull null
                     }
                     val at = row.nextLocal(now)
-                    row.copy(start = at, fire = at, snoozes = 0, state = State.DETECTED, armed = 0)
-                        .also { save(it) }
+                    row.rearmedAt(at).also { save(it) }
                 }
         val queue = selectPhoneAlarms(active, now)
         val confirmed = mutableListOf<Alarm>()
@@ -706,16 +726,7 @@ class Engine internal constructor(private val app: Context) {
         if (a.daily) {
             val now = System.currentTimeMillis()
             val t = a.nextLocal(maxOf(now, a.fire))
-            dao.put(
-                a.copy(
-                    start = t,
-                    fire = t,
-                    completedAt = now,
-                    snoozes = 0,
-                    state = State.DETECTED,
-                    armed = 0,
-                ),
-            )
+            dao.put(a.rearmedAt(t).copy(completedAt = now))
         } else dao.put(a.copy(state = State.DONE))
         advancePlayback()
         schedule()

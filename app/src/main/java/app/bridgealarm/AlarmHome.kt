@@ -65,7 +65,8 @@ internal fun BrandHeader(a: MainActivity, tools: () -> Unit, add: () -> Unit) {
         )
         Privacy(a) { label, show ->
             Column(
-                Modifier.weight(1f).heightIn(min = 48.dp)
+                Modifier.weight(1f)
+                    .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClickLabel = label, onClick = show),
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -262,7 +263,7 @@ internal fun Hero(
                     val now =
                         remember(next.id, next.fire, a.wallTime) { System.currentTimeMillis() }
                     Text(
-                        if (!next.manual && next.lead > 0 && next.snoozes == 0) next.leadSummary(a)
+                        if (next.leadSeconds > 0 && next.snoozes == 0) next.leadSummary(a)
                         else
                             (if (next.snoozes > 0) tr("Snoozed", "Pospuesta")
                             else next.challengeLabel()) +
@@ -290,8 +291,7 @@ internal fun Hero(
                 if (expanded)
                     Panel {
                         Text(next.title, style = type.titleMedium)
-                        if (!next.manual && next.lead > 0 && next.snoozes == 0)
-                            Hint(next.leadSummary(a))
+                        if (next.leadSeconds > 0 && next.snoozes == 0) Hint(next.leadSummary(a))
                         Options(a, next, edit, rehearse)
                     }
                 else if (hasActions) {

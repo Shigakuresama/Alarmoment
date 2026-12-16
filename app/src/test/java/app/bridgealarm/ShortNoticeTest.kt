@@ -7,7 +7,7 @@ class ShortNoticeTest {
     private val now = 100_000_000L
     private val min = 60_000L
     private val cal = CalendarChoice("a", 1, "Appointments", "lab", true, false)
-    private val rule = Source(cal.id, Mode.TIMED, 30, Task.PHRASE)
+    private val rule = Source(cal.id, Mode.TIMED, 30 * 60, Task.PHRASE)
     private val item = Occurrence("event", 0, "Team standup", now + 19 * min)
 
     private fun merge(
@@ -27,7 +27,7 @@ class ShortNoticeTest {
             fallback.copy(state = state).startSuffix(),
         )
         assertEquals("", fallback.copy(snoozes = 1).startSuffix())
-        assertEquals("", fallback.copy(lead = 0).startSuffix())
+        assertEquals("", fallback.copy(leadSeconds = 0).startSuffix())
         assertEquals("", fallback.copy(fire = item.start - 30 * min).startSuffix())
     }
 
@@ -35,7 +35,7 @@ class ShortNoticeTest {
     fun lateLeadAtStartKeepsRequestedLeadAndIsIdempotent() {
         assertTrue(fallback.atStartInsteadOfLead)
         assertEquals(item.start, fallback.fire)
-        assertEquals(30, fallback.lead)
+        assertEquals(30 * 60, fallback.leadSeconds)
         assertEquals(fallback, merge(old = fallback, time = now + 10 * min))
         assertEquals(fallback, merge(old = fallback, time = item.start))
         assertEquals(fallback, merge(old = fallback, time = item.start + 1000))
@@ -122,7 +122,7 @@ class ShortNoticeTest {
                 .next
         assertTrue(selected.custom)
         assertEquals(item.start, selected.fire)
-        assertEquals(30, selected.lead)
+        assertEquals(30 * 60, selected.leadSeconds)
     }
 
     @Test

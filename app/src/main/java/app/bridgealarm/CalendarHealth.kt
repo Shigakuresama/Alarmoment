@@ -331,7 +331,8 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
         }
         if (scheduled && alarm.atStartInsteadOfLead) Hint(alarm.leadSummary(a))
         if (unscheduled) {
-            val fire = CalendarTiming.alertAt(item.start, source.lead, System.currentTimeMillis())
+            val fire =
+                CalendarTiming.alertAt(item.start, source.leadSeconds, System.currentTimeMillis())
             val whenText = if (fire <= System.currentTimeMillis()) time else a.time(fire)
             OutlinedButton({ e.include(source.id, item) }, Modifier.fillMaxWidth()) {
                 Text(tr("Set alarm for $whenText", "Activar alarma a las $whenText"))

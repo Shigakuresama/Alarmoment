@@ -220,7 +220,9 @@ private fun EventPicker(a: MainActivity, source: Source, view: ViewData, exact: 
         }
     else if (check.canInclude) {
         val at =
-            a.time(CalendarTiming.alertAt(event.start, source.lead, System.currentTimeMillis()))
+            a.time(
+                CalendarTiming.alertAt(event.start, source.leadSeconds, System.currentTimeMillis()),
+            )
         Action(tr("Set just this alarm for $at", "Activar solo esta alarma a las $at")) {
             a.engine().include(source.id, event)
         }

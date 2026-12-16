@@ -18,8 +18,7 @@ interface Records {
 
     @Query("DELETE FROM Category WHERE id=:id") fun deleteCategory(id: String)
 
-    @Query("UPDATE Alarm SET categoryId = '' WHERE categoryId = :id")
-    fun ungroupAlarms(id: String)
+    @Query("UPDATE Alarm SET categoryId = '' WHERE categoryId = :id") fun ungroupAlarms(id: String)
 
     @Query("UPDATE Alarm SET completedAt = 0 WHERE completedAt > 0 AND completedAt < :before")
     fun forgetCompletions(before: Long)
@@ -50,7 +49,7 @@ interface Records {
 
 @Database(
     entities = [Alarm::class, Source::class, Category::class, CategoryLink::class],
-    version = 9,
+    version = 10,
 )
 abstract class Store : RoomDatabase() {
     abstract fun records(): Records
@@ -133,7 +132,19 @@ abstract class Store : RoomDatabase() {
             object : Migration(8, 9) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE Alarm ADD COLUMN categoryId TEXT NOT NULL DEFAULT ''")
-                    db.execSQL("ALTER TABLE Alarm ADD COLUMN completedAt INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL(
+                        "ALTER TABLE Alarm ADD COLUMN completedAt INTEGER NOT NULL DEFAULT 0",
+                    )
+                }
+            }
+
+        // Keep the legacy column name for Android 9 SQLite. The migration runs just once.
+        // The absolute event, alarm and snooze instants remain unchanged.
+        private val preciseAlarms =
+            object : Migration(9, 10) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("UPDATE Source SET lead = lead * 60")
+                    db.execSQL("UPDATE Alarm SET lead = lead * 60")
                 }
             }
 
@@ -166,6 +177,7 @@ abstract class Store : RoomDatabase() {
                     personal,
                     datedAlarms,
                     personalCategories,
+                    preciseAlarms,
                 )
                 .build()
     }

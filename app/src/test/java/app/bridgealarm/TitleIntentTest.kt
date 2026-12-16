@@ -150,7 +150,7 @@ class TitleIntentTest {
                 state = State.ARMED,
                 phrase = "Tengo cita con mi psiquiatra",
             )
-        val source = Source("A", Mode.TIMED, 30, Task.PHRASE, PhraseStyle.SMART)
+        val source = Source("A", Mode.TIMED, 30 * 60, Task.PHRASE, PhraseStyle.SMART)
         val fixed = StoredPrompt.repair(alarm, source, 100, true, model)
         assertEquals(alarm.copy(phrase = phrase(task, true)), fixed)
         assertNotEquals(alarm.phrase, fixed.phrase)

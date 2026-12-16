@@ -284,14 +284,20 @@ internal fun Alarm.challengeLabel() =
     if (friend) tr("Friend code", "Código de amigo") else challenge().label()
 
 fun Alarm.leadSummary(a: android.content.Context): String {
-    val event = tr("Event at ", "Evento a las ") + a.time(start)
+    val target =
+        if (fire.localDay() == start.localDay()) a.time(start)
+        else day(start) + " · " + a.time(start)
+    val event =
+        if (manual) tr("Target ", "Hora elegida ") + target
+        else tr("Event at ", "Evento a las ") + target
+    val amount = advanceLabel(leadSeconds)
     return when {
         atStartInsteadOfLead ->
             tr(
-                "At start · The $lead min reminder had passed",
-                "Al empezar · Pasó el aviso de $lead min",
+                "At start · The $amount reminder had passed",
+                "Al empezar · Pasó el aviso de $amount",
             )
-        lead > 0 -> event + tr("  ·  $lead min early", "  ·  $lead min antes")
+        leadSeconds > 0 -> event + "  ·  " + earlyLabel(leadSeconds)
         else -> event
     }
 }
@@ -342,7 +348,7 @@ internal fun AlarmRow(
         CompletionNote(a, alarm)
         if (alarm.manual && alarm.canUndoSkip(a.wallTime))
             Hint(tr("Next occurrence skipped", "Omitida la próxima repetición"))
-        if (!alarm.manual && alarm.active && alarm.lead > 0 && alarm.snoozes == 0) {
+        if (alarm.active && alarm.leadSeconds > 0 && alarm.snoozes == 0) {
             Text(alarm.leadSummary(a), color = colors.primary, style = type.labelLarge)
         }
         AnimatedVisibility(open) { Options(a, alarm, edit, rehearse) }
@@ -359,7 +365,7 @@ internal fun Options(
     val e = a.engine()
     val access by e.access.collectAsStateWithLifecycle()
     var task by remember(alarm) { mutableStateOf(alarm.task) }
-    var lead by remember(alarm) { mutableIntStateOf(alarm.lead) }
+    var leadSeconds by remember(alarm) { mutableIntStateOf(alarm.leadSeconds) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalDivider()
         if (!alarm.manual && alarm.armed >= alarm.detected && alarm.state == State.ARMED) {
@@ -473,14 +479,17 @@ internal fun Options(
                 Text(tr("Edit alarm", "Editar alarma"))
             }
         } else {
-            if (!alarm.active || alarm.lead == 0 || alarm.snoozes > 0) Hint(alarm.leadSummary(a))
+            if (!alarm.active || alarm.leadSeconds == 0 || alarm.snoozes > 0)
+                Hint(alarm.leadSummary(a))
             if (Policy.allows(access, Feature.EVENT_RULE)) {
                 Text(tr("Challenge for this event", "Reto de esta cita"), style = type.labelLarge)
                 TaskPicker(availableTasks(access), task) { task = it }
-                Text(tr("Minutes before", "Minutos antes"), style = type.labelLarge)
-                Choices(listOf(0, 5, 10, 15, 30, 60), lead, { "$it min" }) { lead = it }
+                CalendarAdvance(leadSeconds, compact = true) { leadSeconds = it }
+                val planned =
+                    CalendarTiming.alertAt(alarm.start, leadSeconds, System.currentTimeMillis())
+                Hint(tr("Rings at ", "Sonará a las ") + a.stamp(planned))
                 Action(tr("Apply to this event", "Aplicar al evento")) {
-                    e.modify(alarm.id, false, lead, task)
+                    e.modify(alarm.id, false, leadSeconds, task)
                 }
             }
         }
@@ -499,6 +508,7 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val at = a.stamp(alarm.fire)
         val event = a.time(alarm.start)
+        val advance = advanceLabel(alarm.leadSeconds)
         val whyText =
             when {
                 alarm.snoozes > 0 ->
@@ -507,20 +517,20 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
                         "Pospuesta en este teléfono. Próxima alarma · $at",
                     )
                 alarm.manual -> alarm.pattern().label() + " · $at · " + ZoneId.systemDefault().id
-                alarm.shared && alarm.lead == 0 ->
+                alarm.shared && alarm.leadSeconds == 0 ->
                     tr(
                         "Group time in your time zone · $at",
                         "Hora del grupo en tu zona horaria · $at",
                     )
                 alarm.atStartInsteadOfLead ->
                     tr(
-                        "The ${alarm.lead}-minute reminder had already passed when this phone checked. Ringing at the event start, $event.",
-                        "El aviso de ${alarm.lead} minutos ya había pasado. Sonará al comenzar la cita, $event.",
+                        "The $advance reminder had already passed when this phone checked. Ringing at the event start, $event.",
+                        "El aviso de $advance ya había pasado. Sonará al comenzar la cita, $event.",
                     )
-                alarm.lead > 0 ->
+                alarm.leadSeconds > 0 ->
                     tr(
-                        "The event starts at $event. Your rule sets the alarm ${alarm.lead} min earlier.",
-                        "Tu regla programa la alarma ${alarm.lead} min antes de la cita de las $event.",
+                        "The event starts at $event. Your rule sets the alarm $advance earlier.",
+                        "Tu regla programa la alarma $advance antes de la cita de las $event.",
                     )
                 else ->
                     tr(

@@ -169,7 +169,7 @@ enum class State {
 data class Source(
     @PrimaryKey val id: String,
     val mode: Mode,
-    val lead: Int,
+    @ColumnInfo(name = "lead") val leadSeconds: Int,
     val task: Task,
     @ColumnInfo(defaultValue = "'CALENDAR'") val phraseStyle: PhraseStyle = PhraseStyle.CALENDAR,
     @ColumnInfo(defaultValue = "''") val customPhrase: String = "",
@@ -197,8 +197,8 @@ data class Alarm(
     val source: String = "",
     val event: String = "",
     val slot: Long = 0,
-    val lead: Int = 0,
-    val fire: Long = start - lead * 60000L,
+    @ColumnInfo(name = "lead") val leadSeconds: Int = 0,
+    val fire: Long = start - leadSeconds * 1_000L,
     val state: State = State.DETECTED,
     val custom: Boolean = false,
     val daily: Boolean = false,
@@ -297,9 +297,9 @@ object Rules {
             return old?.copy(state = State.CANCELLED)
         }
         val useRule = old?.custom == true
-        val lead = if (useRule) old.lead else src.lead
+        val leadSeconds = if (useRule) old.leadSeconds else src.leadSeconds
         val task = if (useRule) old.task else src.task
-        val at = CalendarTiming.alertAt(item.start, lead, now, old)
+        val at = CalendarTiming.alertAt(item.start, leadSeconds, now, old)
         val same = old?.fire == at && old.start == item.start
         val state =
             when {
@@ -318,7 +318,7 @@ object Rules {
             src.id,
             item.event,
             item.slot,
-            lead,
+            leadSeconds,
             at,
             state,
             useRule,

@@ -53,7 +53,16 @@ fun ManualAlarmEditor(
     var task by rememberSaveable {
         mutableStateOf(alarm?.task ?: idea?.task ?: a.engine().defaultTask)
     }
-    val timing = manualTiming(alarm, clock, days, a.wallTime, scheduledDay = scheduledDay)
+    var leadSeconds by rememberSaveable { mutableIntStateOf(alarm?.leadSeconds ?: 0) }
+    val timing =
+        manualTiming(
+            alarm,
+            clock,
+            days,
+            a.wallTime,
+            scheduledDay = scheduledDay,
+            leadSeconds = leadSeconds,
+        )
     val passed = scheduledDay != 0L && timing.at <= a.wallTime
     var sound by rememberSaveable { mutableStateOf(alarm?.sound.orEmpty()) }
     var mode by rememberSaveable { mutableStateOf(alarm?.phraseMode ?: ManualPhrase.SMART) }
@@ -92,7 +101,7 @@ fun ManualAlarmEditor(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(title.ifBlank { "Alarmoment" })
                     Text(
-                        a.time(nextDayTime(clock, System.currentTimeMillis())),
+                        a.time(timing.at),
                         style = type.titleLarge,
                     )
                     LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -130,7 +139,12 @@ fun ManualAlarmEditor(
                                 tr("Off · If resumed", "En pausa · Si se reactiva")
                             else tr("Next", "Próxima")
                         Text(
-                            if (passed)
+                            if (passed && leadSeconds > 0)
+                                tr(
+                                    "The early alarm is in the past. Shorten the advance or choose a later time.",
+                                    "El aviso previo ya pasó. Redúcelo o elige una hora posterior.",
+                                )
+                            else if (passed)
                                 tr("Choose a future time or date", "Elige una hora o fecha futura")
                             else "$prefix · " + day(timing.at) + " · " + a.time(timing.at),
                             style = type.titleSmall,
@@ -150,6 +164,7 @@ fun ManualAlarmEditor(
                                 else tr("Skipped date kept", "Se conserva la fecha omitida"),
                             )
                     }
+                    AdvancePicker(leadSeconds) { leadSeconds = it }
                     OutlinedTextField(
                         title,
                         { title = it.take(70) },
@@ -162,7 +177,8 @@ fun ManualAlarmEditor(
                     Choices(Pattern.entries, repeat, { it.label() }) { repeat = it }
                     if (repeat == Pattern.ONCE) {
                         val date =
-                            if (selectedDay == 0L) LocalDate.ofEpochDay(timing.at.localDay())
+                            if (selectedDay == 0L)
+                                LocalDate.ofEpochDay((timing.at + leadSeconds * 1_000L).localDay())
                             else LocalDate.ofEpochDay(selectedDay)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton({
@@ -254,6 +270,7 @@ fun ManualAlarmEditor(
                             scheduledDay,
                             reuseFire = reuseFire,
                             categoryId = categoryId,
+                            leadSeconds = leadSeconds,
                         )
                 },
                 enabled =

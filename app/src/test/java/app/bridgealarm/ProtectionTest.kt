@@ -37,7 +37,7 @@ class ProtectionTest {
 
     @Test
     fun editedOccurrenceKeepsIdentityAndLead() {
-        val custom = scheduled.copy(lead = 2, custom = true)
+        val custom = scheduled.copy(leadSeconds = 2 * 60, custom = true)
         val moved = Rules.merge(source, first.copy(start = 600000), custom, 30, "Hello")!!
         assertEquals(custom.id, moved.id)
         assertEquals(480000L, moved.fire)

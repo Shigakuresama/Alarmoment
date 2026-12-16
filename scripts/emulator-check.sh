@@ -126,7 +126,7 @@ else
 fi
 
 run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
-run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 saveAlarmResponsesDurably
+run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 saveAlarmResponsesDurably
 access deny
 run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
 screens welcome timing notifications lock-screen clean-home
@@ -159,7 +159,7 @@ adb shell wm size 1080x1780
 run_cases AlarmJourneyTest aSectionRetainsScrollAndReselectingItReturnsToTheTop
 adb shell wm size reset
 if [[ -z "$previous" ]]; then run_cases SetupJourneyTest upgradeWithHistoryDoesNotCoverExistingAlarms; fi
-screens category prefix confirm calendars agenda smart fixed personal-home defaults-confirm lead-review gemini-verified calendar-home current-status
+screens category prefix confirm calendars agenda smart fixed personal-home defaults-confirm lead-review advance-calendar gemini-verified calendar-home current-status
 access deny
 run_cases AlarmJourneyTest accessDeniedNeverShowsAnArmedTime
 screens needs-access pending-alarms why-calendar
@@ -193,6 +193,8 @@ run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed searchForAChalle
 screens toolbox tool-tip tool-replay tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
 run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel
 screens daily-again recent-reuse
+run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds
+screens advance-picker advance-editor advance-home
 run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation
 screens personal-category home-compact home-categories home-filter home-filtered home-events
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls

@@ -360,7 +360,7 @@ fun LazyListScope.calendarAgenda(a: MainActivity, v: ViewData, browse: (String) 
                     source + " · " + alarm.statusText(),
                     category = category,
                 )
-                if (alarm.lead > 0) Hint(alarm.leadSummary(a))
+                if (alarm.leadSeconds > 0) Hint(alarm.leadSummary(a))
             }
         }
     }

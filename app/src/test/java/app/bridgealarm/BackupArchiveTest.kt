@@ -67,6 +67,29 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun preciseAdvanceRestoresPausedAndOlderBackupsDefaultToTheChosenTime() {
+        val selected = alarm.copy(leadSeconds = 3930)
+        val encoded = BackupArchive.encode(RestoreSet(listOf(selected), emptyList()))
+        val restored = BackupArchive.decode(encoded, 123000L).alarms.single()
+        assertEquals(3930, restored.leadSeconds)
+        assertEquals(restored.start - 3930_000L, restored.fire)
+        assertEquals(State.PAUSED, restored.state)
+        val json = org.json.JSONObject(String(encoded))
+        val row = json.getJSONArray("alarms").getJSONObject(0)
+        row.remove("leadSeconds")
+        val legacy = BackupArchive.decode(json.toString().toByteArray(), 123000L).alarms.single()
+        assertEquals(0, legacy.leadSeconds)
+        assertEquals(legacy.start, legacy.fire)
+        for (bad in listOf(-1L, 86400L, 4294967300L)) {
+            row.put("leadSeconds", bad)
+            assertTrue(
+                runCatching { BackupArchive.decode(json.toString().toByteArray(), 123000L) }
+                    .isFailure,
+            )
+        }
+    }
+
+    @Test
     fun aValidPassphraseIsRequiredAndEditsAreDetected() {
         val pass = "fictional archive test".toCharArray()
         val a = BackupArchive.lock(input, pass)

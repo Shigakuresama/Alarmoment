@@ -68,7 +68,9 @@ class RulesTest {
         val sources = (1..15).map { Source("calendar-$it", Mode.TIMED, 0, Task.MATH) }
         for (access in Access.entries) {
             assertTrue(sources.all { Policy.canConfigure(access, it, null) })
-            assertTrue(sources.all { Policy.canConfigure(access, it.copy(lead = 15), it) })
+            assertTrue(
+                sources.all { Policy.canConfigure(access, it.copy(leadSeconds = 15 * 60), it) },
+            )
         }
         assertFalse(Policy.canConfigure(Access.FREE, sources[1], sources[0]))
     }

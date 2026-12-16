@@ -90,6 +90,7 @@ internal object BackupArchive {
                     "id" to archiveId(a.id),
                     "title" to a.title,
                     "clock" to a.clock,
+                    "leadSeconds" to a.leadSeconds,
                     "days" to if (a.daily) a.days.takeIf { it in 1..127 } ?: 127 else 0,
                     "date" to if (a.daily) 0 else a.scheduledDay,
                     "task" to a.task.name,
@@ -147,6 +148,8 @@ internal object BackupArchive {
                 val clock = row.getString("clock")
                 val days = row.getInt("days")
                 val date = row.getLong("date")
+                val advance = if (row.has("leadSeconds")) row.getLong("leadSeconds") else 0L
+                require(advance in 0L..MAX_ADVANCE_SECONDS.toLong())
                 require(stable.matches(id) && validText(title, 120))
                 require(clock.length == 5 && LocalTime.parse(clock).toString() == clock)
                 require(
@@ -159,8 +162,9 @@ internal object BackupArchive {
                 Alarm(
                     id,
                     title,
-                    datedOrNext(days, clock, date, now, ZoneId.systemDefault()),
+                    datedOrNext(days, clock, date, now + advance * 1000L, ZoneId.systemDefault()),
                     task,
+                    leadSeconds = advance.toInt(),
                     daily = days > 0,
                     days = days,
                     clock = clock,
