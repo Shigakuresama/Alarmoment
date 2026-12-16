@@ -338,6 +338,7 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
                 Text(tr("Set alarm for $whenText", "Activar alarma a las $whenText"))
             }
         } else if (scheduled) {
+            EventAlarmEditor(a, alarm)
             TextButton({ e.modify(alarm.id, true) }, Modifier.fillMaxWidth()) {
                 Text(tr("Exclude this event", "Excluir este evento"))
             }

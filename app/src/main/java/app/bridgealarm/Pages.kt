@@ -191,10 +191,9 @@ internal fun LazyListScope.challenges(a: MainActivity, practice: (Task) -> Unit)
             }
     }
     item {
-        val access by e.access.collectAsStateWithLifecycle()
-        var default by remember(access) { mutableStateOf(e.defaultTask) }
+        var default by remember(e) { mutableStateOf(e.defaultTask) }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            availableTasks(access).forEach { task ->
+            Task.entries.forEach { task ->
                 Panel {
                     ChallengeInfo(task, e.phrase)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -34,7 +34,6 @@ fun ManualAlarmEditor(
     onSaved: () -> Unit = {},
     close: () -> Unit,
 ) {
-    val access by a.engine().access.collectAsStateWithLifecycle()
     val catalog by a.engine().data.collectAsStateWithLifecycle()
     var categoryId by rememberSaveable { mutableStateOf(alarm?.categoryId.orEmpty()) }
     var title by rememberSaveable { mutableStateOf(alarm?.title ?: idea?.title.orEmpty()) }
@@ -230,7 +229,7 @@ fun ManualAlarmEditor(
                         }
                     }
                     Text(tr("Challenge", "Reto"), fontWeight = FontWeight.Medium)
-                    TaskPicker(availableTasks(access), task) { task = it }
+                    TaskPicker(task) { task = it }
                     AnimatedVisibility(usesPhrase) {
                         ManualPhraseEditor(
                             mode,

@@ -77,14 +77,14 @@ internal fun ChallengeInfo(task: Task, phrase: String) {
 }
 
 @Composable
-internal fun TaskPicker(tasks: List<Task>, selected: Task, choose: (Task) -> Unit) {
+internal fun TaskPicker(selected: Task, choose: (Task) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         FlowRow(
             Modifier.fillMaxWidth().selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            for (task in tasks) {
+            for (task in Task.entries) {
                 val active = selected == task
                 val fill by
                     animateColorAsState(

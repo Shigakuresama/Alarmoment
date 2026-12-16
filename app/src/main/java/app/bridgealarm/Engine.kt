@@ -123,11 +123,11 @@ class Engine internal constructor(private val app: Context) {
     val phrase
         get() = prefs.getString("phrase", null) ?: tr("I am awake", "Estoy despierto")
 
-    val defaultTask
-        get() =
-            Task.valueOf(prefs.getString("task", null) ?: Task.PHRASE.name).takeIf {
-                it in availableTasks(access.value)
-            } ?: Task.PHRASE
+    val defaultTask: Task
+        get() {
+            val saved = prefs.getString("task", null)
+            return Task.entries.firstOrNull { it.name == saved } ?: Task.PHRASE
+        }
 
     private var error = ""
     private var choices = emptyList<CalendarChoice>()
@@ -428,7 +428,6 @@ class Engine internal constructor(private val app: Context) {
             // A stale editor must never re-arm an alarm that just rang or was removed.
             if (id != null && existing?.editableFor(reuseFire) != true) return@work
             if (id == null && reuseFire != null) return@work
-            if (task !in availableTasks(access.value) && existing?.task != task) return@work
             val text = answer.trim()
             if (!validText(text, 60) && !(text == existing?.phrase && text.isNotBlank()))
                 return@work
@@ -553,7 +552,20 @@ class Engine internal constructor(private val app: Context) {
         schedule()
     }
 
-    fun modify(id: String, skip: Boolean, leadSeconds: Int = 0, task: Task? = null) = work {
+    fun editEvent(expected: Alarm, leadSeconds: Int, task: Task, finished: (Boolean) -> Unit) {
+        var saved = false
+        work(done = { Handler(Looper.getMainLooper()).post { finished(saved) } }) {
+            val change =
+                dao.get(expected.id)
+                    ?.editEventRule(expected, leadSeconds, task, System.currentTimeMillis())
+                    ?: return@work
+            save(change)
+            schedule()
+            saved = true
+        }
+    }
+
+    fun modify(id: String, skip: Boolean) = work {
         val a =
             dao.alarms().find {
                 it.id == id && (it.active || it.state == State.SKIP || it.state == State.PAUSED)
@@ -563,17 +575,11 @@ class Engine internal constructor(private val app: Context) {
             dao.remove(a)
             cancel(a)
         } else {
-            if (!skip && task != null && !Policy.allows(access.value, Feature.EVENT_RULE))
-                return@work
-            val advance = if (task == null) a.leadSeconds else leadSeconds
-            if (advance !in 0..MAX_ADVANCE_SECONDS) return@work
-            val fire = CalendarTiming.alertAt(a.start, advance, System.currentTimeMillis())
+            val fire = CalendarTiming.alertAt(a.start, a.leadSeconds, System.currentTimeMillis())
             save(
                 a.copy(
                     custom = true,
                     snoozes = 0,
-                    leadSeconds = advance,
-                    task = task ?: a.task,
                     fire = fire,
                     armed = 0,
                     detected = System.currentTimeMillis(),

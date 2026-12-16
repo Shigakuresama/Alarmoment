@@ -250,7 +250,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         tr("Challenge for this calendar", "Reto del calendario"),
                         fontWeight = FontWeight.Medium,
                     )
-                    TaskPicker(availableTasks(access), task) { task = it }
+                    TaskPicker(task) { task = it }
                     AnimatedVisibility(task == Task.PHRASE || task == Task.RANDOM) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(

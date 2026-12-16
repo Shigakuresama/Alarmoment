@@ -53,3 +53,29 @@ fun remainingText(at: Long, now: Long): String {
         }
     }
 }
+
+internal fun Alarm.canEditEvent(now: Long) =
+    !manual && !shared && active && snoozes == 0 && fire > now && start > now
+
+/** Compare the visible rule, not sync timestamps that can change during a harmless refresh. */
+internal fun Alarm.editEventRule(expected: Alarm, early: Int, challenge: Task, now: Long): Alarm? {
+    if (!canEditEvent(now) || early !in 0..MAX_ADVANCE_SECONDS) return null
+    if (
+        id != expected.id ||
+            source != expected.source ||
+            start != expected.start ||
+            fire != expected.fire ||
+            leadSeconds != expected.leadSeconds ||
+            task != expected.task
+    )
+        return null
+    return copy(
+        custom = true,
+        leadSeconds = early,
+        task = challenge,
+        fire = CalendarTiming.alertAt(start, early, now),
+        detected = now,
+        armed = 0,
+        state = State.DETECTED,
+    )
+}

@@ -69,5 +69,36 @@ class StudioCalendarsTest : ToolFlow() {
         reveal(hasText("Forest hike", substring = true))
         assertEquals(before, upcoming().associate { it.id to it.fire })
         shot("combined-agenda")
+        val river = upcoming().single { it.source == choices.first().id }
+        val unchanged = upcoming().single { it.id != river.id }
+        val sources = engine.data.value.sources.associateBy { it.id }
+        ui.onNodeWithText("River hike", substring = true).performScrollTo().performClick()
+        ready("Edit this alarm")
+        choose("Edit this alarm")
+        choose("Code + math")
+        choose("Ring early")
+        ready("Apply")
+        ui.onNodeWithContentDescription("Hours").performTextReplacement("0")
+        ui.onNodeWithContentDescription("Minutes").performTextReplacement("0")
+        ui.onNodeWithContentDescription("Seconds").performTextReplacement("45")
+        tap("Apply")
+        ready("45 s early")
+        ui.onNodeWithText("Apply to this event").performScrollTo()
+        shot("single-event-edit")
+        tap("Apply to this event")
+        ready("Saved for this event only.")
+        shot("single-event-saved")
+        val refreshed = java.util.concurrent.atomic.AtomicBoolean()
+        engine.refresh { refreshed.set(true) }
+        waitFor { refreshed.get() }
+        val updated = upcoming().single { it.id == river.id }
+        assertTrue(updated.custom)
+        assertEquals(State.ARMED, updated.state)
+        assertEquals(river.start, updated.start)
+        assertEquals(river.start - 45000L, updated.fire)
+        assertEquals(45, updated.leadSeconds)
+        assertEquals(Task.COMBO, updated.task)
+        assertEquals(unchanged.fire, upcoming().single { it.id == unchanged.id }.fire)
+        assertEquals(sources, engine.data.value.sources.associateBy { it.id })
     }
 }

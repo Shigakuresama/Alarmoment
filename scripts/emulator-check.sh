@@ -234,7 +234,7 @@ for label in River Forest; do
 done
 adb shell pm grant "$app" android.permission.READ_CALENDAR
 run_cases StudioCalendarsTest multipleCalendarsHideAndReopenWithoutLosingAlarms
-screens connected-calendars hide-calendar filtered-agenda combined-agenda
+screens connected-calendars hide-calendar filtered-agenda combined-agenda single-event-edit single-event-saved
 run_cases StudioBackupTest encryptedFileRequiresAdultChoiceAndRestoresPausedOnlyOnce
 screens backup-tools
 echo "Android journeys passed on the disposable API 36 emulator."
