@@ -569,6 +569,21 @@ class Engine internal constructor(private val app: Context) {
         }
     }
 
+    internal fun editGroupReminder(expected: Alarm, seconds: Int?, finished: (Boolean) -> Unit) {
+        var saved = false
+        work(done = { Handler(Looper.getMainLooper()).post { finished(saved) } }) {
+            val service = app.groups()
+            if (!app.unlocked() || !service.access.allowed) return@work
+            val view = service.state.value.view ?: return@work
+            val now = System.currentTimeMillis()
+            val change =
+                dao.get(expected.id)?.withGroupReminder(expected, view, seconds, now) ?: return@work
+            save(change)
+            schedule()
+            saved = true
+        }
+    }
+
     fun modify(id: String, skip: Boolean) = work {
         val a =
             dao.alarms().find {

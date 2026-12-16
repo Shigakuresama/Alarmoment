@@ -62,6 +62,12 @@ The picker grants access to one image. A local copy stays in private storage on 
 
 Still images use a copy up to 1,800 px on the long side. Animated GIFs keep the local frame data without comments, text or application extensions. The importer limits files to 8 MiB, 1,440 px per side, 1.5 megapixels per frame, 180 frames and 108 million total canvas pixels. Frame durations range from 50 ms to 10 seconds. A rejected file keeps the previous selection intact.
 
+### A personal time for one group alarm
+
+In Alarms, expand an upcoming group alarm and choose [Adjust on this phone](screenshots/group-local-time.png). Preview the group time next to the local alert and press Apply on this phone. A new occurrence follows the group again. A change of start time for the same occurrence keeps the advance. Use group time or Use group reminder returns the occurrence to the shared setting.
+
+The [local alert](screenshots/group-local-saved.png) works with the current server and older phones. The scheduled time appears as Personal time in the existing receipt after synchronization. The organizer sees each guest’s status. Guests see the organizer’s status and their own. A shared calendar keeps its original minute presets for the group. This phone can choose a different time down to the second. If a personal calendar already provides the same alert, adjust the original calendar occurrence to avoid a duplicate. Friend check-ins, snoozes and alarms already ringing stay coordinated with their existing flows.
+
 ### Alarm assistant
 
 The assistant runs on the phone. Try “Mañana a las siete y media con 45 segundos de anticipación para trabajar” or “Tomorrow at half past seven with 45 seconds early for work”. It asks for AM or PM on an ambiguous spoken hour. A [draft](screenshots/smart-early.png) shows the ring time above the target. A follow-up such as “15 minutes earlier” moves the target and retains the advance. “On time” or “Sin anticipación” removes the advance. A change of purpose can change a suggested challenge. Choosing a challenge explicitly keeps that choice.

@@ -292,8 +292,11 @@ fun Alarm.leadSummary(a: android.content.Context): String {
         if (fire.localDay() == start.localDay()) a.time(start)
         else day(start) + " · " + a.time(start)
     val event =
-        if (manual) tr("Target ", "Hora elegida ") + target
-        else tr("Event at ", "Evento a las ") + target
+        when {
+            manual -> tr("Target ", "Hora elegida ") + target
+            shared -> tr("Group time ", "Hora del grupo ") + target
+            else -> tr("Event at ", "Evento a las ") + target
+        }
     val amount = advanceLabel(leadSeconds)
     return when {
         atStartInsteadOfLead ->
@@ -437,6 +440,7 @@ internal fun Options(
             }
         }
         if (alarm.shared) {
+            GroupReminderEditor(a, alarm)
             Hint(
                 tr(
                     "This alarm comes from Groups. Snooze and stop affect this phone only.",
@@ -508,6 +512,11 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
                         "Pospuesta en este teléfono. Próxima alarma · $at",
                     )
                 alarm.manual -> alarm.pattern().label() + " · $at · " + ZoneId.systemDefault().id
+                alarm.shared && alarm.custom && !alarm.atStartInsteadOfLead ->
+                    tr(
+                        "This phone rings at $at. The group time is $event.",
+                        "Este teléfono sonará a las $at. La hora del grupo es $event.",
+                    )
                 alarm.shared && alarm.leadSeconds == 0 ->
                     tr(
                         "Group time in your time zone · $at",

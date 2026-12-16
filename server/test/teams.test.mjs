@@ -90,6 +90,35 @@ test('one organizer schedule, independent acceptance and private delivery receip
   for (const phone of [a,b,c]) assert.equal((await phone.group()).events.length,0)
 })
 
+test('a guest can report a personal second without moving the group or telling other guests', async t => {
+  const {a,b,c,alarm} = await phones(t)
+  await a.send({action:'inviteMany', confirm:true, op:randomUUID(), ...invite()})
+  await a.act('add', { ...alarm, days:0, at:alarm.at + 120 * minute })
+  await b.act('join', { phoneZone:'Europe/Madrid' })
+  await c.act('join', { phoneZone:'Asia/Tokyo' })
+  const original = await a.group()
+  const [event] = original.events
+  const early = event.at - 3_930_000
+  await a.sync(acknowledge(original))
+  await c.sync(acknowledge(await c.group()))
+  const [choice] = acknowledge(await b.group(), 'personal')
+  await b.sync([{ ...choice, at:early }])
+  const current = await a.group()
+  assert.deepEqual(current.events, original.events)
+  const by = person => current.receipts.find(r => r.name === person.name)
+  assert.equal(by(b).state, 'personal')
+  assert.equal(by(b).at, early)
+  assert.equal(by(a).at, event.at)
+  assert.equal(by(c).at, event.at)
+  const other = await c.group()
+  assert.deepEqual(other.events, original.events)
+  assert.ok(other.receipts.every(r => r.name !== b.name && r.at === event.at))
+  await b.sync(acknowledge(await b.group()))
+  const reset = (await a.group()).receipts.find(r => r.name === b.name)
+  assert.equal(reset.state, 'armed')
+  assert.equal(reset.at, event.at)
+})
+
 test('all nine guests can join together and register one alarm on ten phones', async t => {
   const { a, b, c, d, person, alarm, tick } = await phones(t)
   const guests = [b, c, d]

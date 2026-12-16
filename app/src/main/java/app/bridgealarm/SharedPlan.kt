@@ -40,8 +40,8 @@ data class SharedPlan(
                     row.start != e.at -> "unavailable"
                     row.state == State.ARMED &&
                         row.fire > now &&
-                        row.fire != e.at &&
-                        row.fire != e.requested -> "personal"
+                        (row.hasPersonalGroupTime(e) ||
+                            (row.fire != e.at && row.fire != e.requested)) -> "personal"
                     row.state == State.ARMED && row.fire > now -> "armed"
                     else -> "unavailable"
                 }
@@ -124,6 +124,15 @@ data class SharedPlan(
                     if (check) tr("Friend check-in", "Reto con amigo")
                     else g.name + " · " + e.caption()
                 val same = row != null && row.start == e.at
+                // The row ID includes the member, group and occurrence. Never transfer
+                // a phone's preference to another member or the next day in a series.
+                val personal = row?.takeIf {
+                    !check &&
+                        it.custom &&
+                        it.series == me.uid &&
+                        it.leadSeconds in 0..MAX_ADVANCE_SECONDS
+                }
+                val advance = personal?.leadSeconds ?: (e.lead * 60)
                 val next =
                     when {
                         row != null && row.state == State.RINGING -> row
@@ -136,26 +145,27 @@ data class SharedPlan(
                             same &&
                             (row.state == State.MISSED ||
                                 (row.active &&
-                                    row.leadSeconds == e.lead * 60 &&
+                                    row.leadSeconds == advance &&
                                     (row.state == State.ARMED || row.fire > now))) ->
                             row.copy(title = name, slot = e.revision)
                         else -> {
                             val missed = e.at <= now
-                            val fire = CalendarTiming.alertAt(e.at, e.lead * 60, now)
+                            val fire = CalendarTiming.alertAt(e.at, advance, now)
                             Alarm(
                                 id = id,
                                 title = name,
                                 start = e.at,
-                                task = if (check) Task.PHRASE else task,
+                                task = if (check) Task.PHRASE else personal?.task ?: task,
                                 source = source,
                                 event = e.id,
                                 slot = e.revision,
-                                leadSeconds = e.lead * 60,
+                                custom = personal != null,
+                                leadSeconds = advance,
                                 fire = fire,
                                 state = if (missed) State.MISSED else State.DETECTED,
                                 phrase =
                                     if (check) tr("I am awake and ready", "Estoy despierto y listo")
-                                    else phrase,
+                                    else personal?.phrase ?: phrase,
                                 detected = now,
                                 series = me.uid,
                             )

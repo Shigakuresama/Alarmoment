@@ -282,4 +282,10 @@ run_cases StudioCalendarsTest multipleCalendarsHideAndReopenWithoutLosingAlarms
 screens connected-calendars hide-calendar filtered-agenda combined-agenda single-event-edit single-event-saved
 run_cases StudioBackupTest encryptedFileRequiresAdultChoiceAndRestoresPausedOnlyOnce
 screens backup-tools
+# The local membership fixture requires a fresh app and an offline APK.
+adb shell pm clear "$app"
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+access allow
+run_cases GroupReminderFlowTest oneGuestChangesAndRestoresOnlyThisPhonesNextAlert
+screens group-local-time group-local-saved
 echo "Android journeys passed on the disposable API 36 emulator."
