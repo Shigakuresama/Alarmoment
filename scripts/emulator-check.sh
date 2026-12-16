@@ -253,7 +253,7 @@ adb shell settings put secure show_ime_with_hard_keyboard 0
 adb shell settings put system font_scale 1.0
 adb shell wm size reset
 adb shell cmd uimode night no
-run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds
+run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds dailyPreviewMovesOnWhenItsSecondPassesWithoutScheduling
 screens advance-picker advance-editor advance-home
 run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
 screens gradual-volume alarm-muted

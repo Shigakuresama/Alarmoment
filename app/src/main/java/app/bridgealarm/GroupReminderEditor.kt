@@ -30,7 +30,13 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
         val shared = event.lead * 60
         val following = seconds == shared
         val calculated = event.at - seconds * 1000L
-        val past = !following && calculated <= a.wallTime
+        fun tooLate(advance: Int) = advance != shared && event.at - advance * 1000L <= a.wallTime
+        val past = tooLate(seconds)
+        val lateMessage =
+            tr(
+                "That alert time has passed. Choose a shorter advance.",
+                "Ya pasó esa hora. Elige un aviso con menos anticipación.",
+            )
         val next = CalendarTiming.alertAt(event.at, seconds, a.wallTime)
         OutlinedButton(
             {
@@ -49,20 +55,19 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
             )
         }
         AnimatedVisibility(expanded) {
+            a.RefreshDraftAt(calculated)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("This occurrence only", "Solo esta vez"), style = type.titleMedium)
                 Hint(tr("Group time · ", "Hora del grupo · ") + a.stamp(event.at))
                 if (shared > 0)
                     Hint(tr("Group reminder · ", "Aviso del grupo · ") + earlyLabel(shared))
-                AdvancePicker(seconds) { seconds = it }
-                if (past)
-                    Text(
-                        tr(
-                            "That alert time has passed. Choose a shorter advance.",
-                            "Ya pasó esa hora. Elige un aviso con menos anticipación.",
-                        ),
-                        color = colors.error,
-                    )
+                AdvancePicker(
+                    seconds,
+                    preview = { if (tooLate(it)) lateMessage else a.eventPreview(event.at, it) },
+                ) {
+                    seconds = it
+                }
+                if (past) Text(lateMessage, color = colors.error)
                 else
                     Text(
                         tr("This phone · ", "Este teléfono · ") + a.stamp(next),

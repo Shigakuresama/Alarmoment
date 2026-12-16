@@ -48,16 +48,19 @@ fun ManualAlarmEditor(
     var leadSeconds by rememberSaveable {
         mutableIntStateOf(alarm?.leadSeconds ?: idea?.leadSeconds ?: 0)
     }
-    val timing =
+    fun timingFor(advance: Int) =
         manualTiming(
             alarm,
             clock,
             days,
             a.wallTime,
             scheduledDay = scheduledDay,
-            leadSeconds = leadSeconds,
+            leadSeconds = advance,
         )
-    val passed = scheduledDay != 0L && timing.at <= a.wallTime
+    val timing = timingFor(leadSeconds)
+    a.RefreshDraftAt(timing.at)
+    fun isPast(at: Long) = scheduledDay != 0L && at <= a.wallTime
+    val passed = isPast(timing.at)
     var sound by rememberSaveable { mutableStateOf(alarm?.sound.orEmpty()) }
     var mode by rememberSaveable { mutableStateOf(alarm?.phraseMode ?: ManualPhrase.SMART) }
     var fixed by rememberSaveable { mutableStateOf(alarm?.phrase ?: a.engine().phrase) }
@@ -89,17 +92,18 @@ fun ManualAlarmEditor(
     val prefix =
         if (alarm?.state == State.PAUSED) tr("Off · If resumed", "En pausa · Si se reactiva")
         else tr("Next", "Próxima")
-    val next =
+    fun timingLabel(label: String, at: Long, advance: Int) =
         when {
             needsDays -> tr("Select at least one day.", "Elige al menos un día.")
-            passed && leadSeconds > 0 ->
+            isPast(at) && advance > 0 ->
                 tr(
                     "The early alarm is in the past. Shorten the advance or choose a later time.",
                     "El aviso previo ya pasó. Redúcelo o elige una hora posterior.",
                 )
-            passed -> tr("Choose a future time or date", "Elige una hora o fecha futura")
-            else -> "$prefix · " + day(timing.at) + " · " + a.time(timing.at)
+            isPast(at) -> tr("Choose a future time or date", "Elige una hora o fecha futura")
+            else -> "$label · " + a.stamp(at)
         }
+    val next = timingLabel(prefix, timing.at, leadSeconds)
     AlarmEditorLayout(
         saving = saving,
         valid = !passed && !needsDays && answer != null,
@@ -171,7 +175,16 @@ fun ManualAlarmEditor(
                     selectCustom = { custom = it },
                     selectDay = { selectedDay = it },
                 )
-                AdvancePicker(leadSeconds) { leadSeconds = it }
+                AdvancePicker(
+                    leadSeconds,
+                    preview = { advance ->
+                        val at = timingFor(advance).at
+                        a.RefreshDraftAt(at)
+                        timingLabel(tr("Preview", "Vista previa"), at, advance)
+                    },
+                ) {
+                    leadSeconds = it
+                }
             }
             Panel {
                 EditorSection(tr("Details", "Detalles"))

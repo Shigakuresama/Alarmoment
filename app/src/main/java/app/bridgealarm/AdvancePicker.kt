@@ -13,7 +13,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -21,7 +23,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun CalendarAdvance(seconds: Int, compact: Boolean = false, change: (Int) -> Unit) {
+internal fun CalendarAdvance(
+    seconds: Int,
+    compact: Boolean = false,
+    preview: (@Composable (Int) -> String)? = null,
+    change: (Int) -> Unit,
+) {
     Text(tr("Minutes before", "Minutos antes"), style = type.labelLarge)
     Choices(
         sharedLeadMinutes,
@@ -30,11 +37,25 @@ internal fun CalendarAdvance(seconds: Int, compact: Boolean = false, change: (In
     ) {
         change(it * 60)
     }
-    AdvancePicker(seconds, change)
+    AdvancePicker(seconds, preview, change)
 }
 
 @Composable
-internal fun AdvancePicker(seconds: Int, change: (Int) -> Unit) {
+internal fun MainActivity.eventPreview(start: Long, seconds: Int): String {
+    val at = CalendarTiming.alertAt(start, seconds, wallTime)
+    RefreshDraftAt(at)
+    val label =
+        if (seconds > 0 && at == start) tr("At start", "Al empezar")
+        else tr("Preview", "Vista previa")
+    return "$label · " + stamp(at)
+}
+
+@Composable
+internal fun AdvancePicker(
+    seconds: Int,
+    preview: (@Composable (Int) -> String)? = null,
+    change: (Int) -> Unit,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     OutlinedButton(
         { open = true },
@@ -53,7 +74,7 @@ internal fun AdvancePicker(seconds: Int, change: (Int) -> Unit) {
         Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp))
     }
     if (open)
-        AdvanceDialog(seconds, { open = false }) {
+        AdvanceDialog(seconds, preview, { open = false }) {
             change(it)
             open = false
         }
@@ -62,6 +83,7 @@ internal fun AdvancePicker(seconds: Int, change: (Int) -> Unit) {
 @Composable
 private fun AdvanceDialog(
     initial: Int,
+    preview: (@Composable (Int) -> String)?,
     close: () -> Unit,
     choose: (Int) -> Unit,
 ) {
@@ -80,12 +102,20 @@ private fun AdvanceDialog(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(
-                    tr(
-                        "Choose how early to ring. You’ll hear one alarm.",
-                        "Elige cuánto adelantar la alarma. Sonará una sola vez.",
-                    ),
-                )
+                if (preview != null && value != null)
+                    Text(
+                        preview(value),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = type.titleMedium,
+                        color = colors.primary,
+                    )
+                else
+                    Text(
+                        tr(
+                            "Move the alarm earlier and keep its repeat schedule.",
+                            "Adelanta la alarma sin cambiar la repetición.",
+                        ),
+                    )
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val stacked = maxWidth < 230.dp || LocalDensity.current.fontScale > 1.15f
                     val field = Modifier.width(if (stacked) maxWidth else (maxWidth - 18.dp) / 3)

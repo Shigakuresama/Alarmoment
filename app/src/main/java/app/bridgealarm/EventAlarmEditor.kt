@@ -44,8 +44,15 @@ internal fun EventAlarmEditor(a: MainActivity, alarm: Alarm) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Challenge for this event", "Reto de esta cita"), style = type.labelLarge)
                 TaskPicker(task) { task = it }
-                CalendarAdvance(early, compact = true) { early = it }
-                val planned = CalendarTiming.alertAt(alarm.start, early, System.currentTimeMillis())
+                CalendarAdvance(
+                    early,
+                    compact = true,
+                    preview = { a.eventPreview(alarm.start, it) },
+                ) {
+                    early = it
+                }
+                val planned = CalendarTiming.alertAt(alarm.start, early, a.wallTime)
+                a.RefreshDraftAt(planned)
                 Hint(tr("Rings at ", "Sonará a las ") + a.stamp(planned))
                 if (early > 0 && planned == alarm.start) {
                     Hint(

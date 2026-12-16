@@ -81,6 +81,8 @@ class StudioCalendarsTest : ToolFlow() {
         ui.onNodeWithContentDescription("Hours").performTextReplacement("0")
         ui.onNodeWithContentDescription("Minutes").performTextReplacement("0")
         ui.onNodeWithContentDescription("Seconds").performTextReplacement("45")
+        ready("Preview · " + ui.activity.stamp(river.start - 45_000))
+        assertEquals(before, upcoming().associate { it.id to it.fire })
         tap("Apply")
         ready("45 s early")
         ui.onNodeWithText("Apply to this event").performScrollTo()

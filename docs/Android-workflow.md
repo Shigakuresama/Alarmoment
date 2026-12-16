@@ -84,6 +84,10 @@ If another alarm rings first, the [next time on this phone](screenshots/find-com
 
 Tap **+** in Alarms, or open a personal alarm and tap **Edit**. [Change time](screenshots/editor-clock.png) opens Android’s clock. The hands follow the selected time. **Next** shows the first actual ring after the repeat days, early alert and any skipped date are applied. Select **Custom** and one or more days to choose your own repeat schedule.
 
+Open [Ring early](screenshots/advance-picker.png) to see the date and exact ring time while editing hours, minutes and seconds. The preview follows the selected repeat days and any skipped occurrence. If the time passes with the dialog open, a repeating draft moves to its next occurrence. **Apply** updates the draft. **Save** schedules it. Closing the editor leaves the previous alarm intact.
+
+An individual calendar event and a group occurrence also preview the proposed time. A calendar event falls back to the event start if its early time has passed. A group member choosing a custom time sees a warning if it is already past.
+
 Below the time, set an optional name and category. Choose one of the [eight challenges](screenshots/editor-challenges.png) and a sound. A change only takes effect after **Save** succeeds. The draft survives rotation. A failed save keeps the edits on screen for a retry.
 
 On a narrow screen at [200% text](screenshots/editor-es-large.png), the dial gives way to the digital time and choices stack vertically. [The keyboard](screenshots/editor-keyboard-large.png) leaves the active input and both actions in view. **Done** closes the keyboard and returns to the draft.
