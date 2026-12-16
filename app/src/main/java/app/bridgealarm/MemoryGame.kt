@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -79,9 +81,20 @@ internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Un
     var turn by rememberSaveable(stateSaver = turnSaver) { mutableStateOf(MemoryTurn()) }
     val latestSolved by rememberUpdatedState(solved)
     val haptics = LocalHapticFeedback.current
+    val explore =
+        LocalContext.current
+            .getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+            .isTouchExplorationEnabled
+    val readingTime = if (explore) 4400L else 1250L
+    val timeout =
+        LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
+            originalTimeoutMillis = readingTime,
+            containsIcons = true,
+            containsText = true,
+        ) ?: readingTime
     LaunchedEffect(turn) {
         if (turn.busy) {
-            delay(1050)
+            delay(timeout.coerceIn(readingTime, 10000L))
             turn = turn.conceal()
         } else if (turn.solved) {
             delay(390)
@@ -95,9 +108,23 @@ internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Un
             style = type.titleMedium,
             fontWeight = FontWeight.Bold,
         )
+        val count = turn.pairs
+        val status =
+            when {
+                turn.busy -> {
+                    val face = cardName(deck[turn.second])
+                    tr("$face. Not a match.", "$face. No es pareja.")
+                }
+                turn.first != -1 -> cardName(deck[turn.first])
+                count == 0 -> tr("Find three pairs", "Encuentra tres parejas")
+                else -> tr("$count of 3 pairs found", "$count de 3 parejas encontradas")
+            }
         Text(
-            "${turn.pairs} / 3",
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            "$count / 3",
+            Modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = status
+            },
             style = type.titleMedium,
             color = colors.primary,
         )
@@ -113,6 +140,14 @@ internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Un
             val matched = turn.matched(i)
             val degrees by
                 animateFloatAsState(if (revealed) 180f else 0f, tween(240), label = "Turn card")
+            // Keep graphics on the render layer. Only swap the illustration at the half turn.
+            val front by remember { derivedStateOf { degrees >= 90f } }
+            val scale by
+                animateFloatAsState(
+                    if (matched) .965f else 1f,
+                    androidx.compose.animation.core.spring(dampingRatio = .52f, stiffness = 450f),
+                    label = "Settle pair",
+                )
             val name =
                 tr("Card ", "Carta ") +
                     (i + 1) +
@@ -124,7 +159,7 @@ internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Un
                     val next = turn.reveal(deck, i)
                     if (next != turn) {
                         if (turn.first == -1) interact()
-                        if (next.busy) miss()
+                        if (next.busy && !explore) miss()
                         if (next.pairs > turn.pairs)
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         turn = next
@@ -141,9 +176,11 @@ internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Un
                         .graphicsLayer {
                             rotationY = if (degrees <= 90f) degrees else degrees - 180f
                             cameraDistance = 12f * density
+                            scaleX = scale
+                            scaleY = scale
                         },
                 color =
-                    if (degrees < 90f) Ink
+                    if (!front) Ink
                     else if (matched) colors.secondaryContainer else colors.tertiaryContainer,
                 shape = RoundedCornerShape(18.dp),
                 border =
@@ -153,7 +190,7 @@ internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Un
                     ),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    if (degrees < 90f) Illustration(Artwork.STARS, Modifier.fillMaxSize(.52f))
+                    if (!front) Illustration(Artwork.STARS, Modifier.fillMaxSize(.52f))
                     else {
                         Illustration(
                             Artwork.entries.first { it.character && it.cell == face },

@@ -52,8 +52,8 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
             }
             Hint(
                 tr(
-                    "Once per ring. Leaving the challenge or entering a wrong answer brings the sound back.",
-                    "Una vez por alarma. El sonido vuelve si sales del reto o te equivocas.",
+                    "One pause per ring. The alarm resumes if you leave the challenge or submit an incorrect answer.",
+                    "Una pausa por alarma. El sonido vuelve si sales del reto o envías una respuesta incorrecta.",
                 ),
             )
         }

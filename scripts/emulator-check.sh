@@ -232,6 +232,8 @@ run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterC
   matchAllAnimalPairs
 screens challenge-phrase challenge-combo
 run_cases CameraPracticeTest photoCanSwitchToMathWithoutCameraAccess
+run_cases CameraPracticeTest denyingCameraKeepsMathAvailableWithoutAnotherPrompt
+screens camera-denied
 run_cases CameraPracticeTest practiceGuideActionsAreReadableOnAlarmBackground
 run_cases CameraPracticeTest matchingCardsStayRevealedOnRotation
 screens math-alternative camera-opt-in memory-guide memory-pairs

@@ -85,7 +85,6 @@ class RingActivity : ComponentActivity() {
                         val engine = engine()
                         val options = engine.options.read()
                         val quiet by engine.audio.quiet.collectAsStateWithLifecycle()
-                        var retry by remember { mutableStateOf(false) }
                         if (a.friend) FriendRing(this@RingActivity, a, view.ringing.size)
                         else
                             Challenge(
@@ -102,37 +101,7 @@ class RingActivity : ComponentActivity() {
                                 quiet = quiet,
                                 face = options.face,
                                 quietSeconds = options.quietSeconds,
-                                footer = {
-                                    if (
-                                        !a.soundTest &&
-                                            options.limit > a.snoozes &&
-                                            options.minutes > 0 &&
-                                            exact()
-                                    ) {
-                                        OutlinedButton(
-                                            { engine.snooze(a.id) { retry = true } },
-                                            Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                        ) {
-                                            Text(
-                                                (if (a.shared) tr("Snooze mine", "Posponer la mía")
-                                                else tr("Snooze", "Posponer")) +
-                                                    " · " +
-                                                    options.minutes +
-                                                    " min  (" +
-                                                    (options.limit - a.snoozes) +
-                                                    ")",
-                                            )
-                                        }
-                                    }
-                                    if (retry)
-                                        Text(
-                                            tr(
-                                                "Could not snooze. Solve to stop.",
-                                                "No se pudo posponer. Resuelve el reto.",
-                                            ),
-                                            color = colors.error,
-                                        )
-                                },
+                                footer = { SnoozeAction(a, options) },
                             ) {
                                 engine.audio.solved()
                                 engine.complete(a.id)
@@ -297,6 +266,12 @@ private fun Solve(
             }
             Text(
                 puzzle.question,
+                modifier =
+                    if (task == Task.CODE)
+                        Modifier.semantics {
+                            contentDescription = puzzle.question.toCharArray().joinToString(" ")
+                        }
+                    else Modifier,
                 style = type.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = if (task == Task.CODE) FontFamily.Monospace else FontFamily.SansSerif,
@@ -311,7 +286,7 @@ private fun Solve(
             OutlinedTextField(
                 answer,
                 { next ->
-                    if (next.text.length <= 100) {
+                    if (next.text.length <= maxOf(100, puzzle.answer.length + 10)) {
                         if (next.text.isNotEmpty() && input.isEmpty()) typing()
                         if (next.text != input) wrong = false
                         answer = next

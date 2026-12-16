@@ -1,9 +1,11 @@
 package app.bridgealarm
 
 import android.Manifest
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -34,11 +36,52 @@ class CameraPracticeTest : ToolFlow() {
     }
 
     @Test
+    fun denyingCameraKeepsMathAvailableWithoutAnotherPrompt() {
+        assertFalse(ui.activity.has(Manifest.permission.CAMERA))
+        practice(Task.PHOTO)
+        choose("Start camera")
+        val access = InstrumentationRegistry.getInstrumentation().uiAutomation
+        waitFor {
+            val root = access.rootInActiveWindow ?: return@waitFor false
+            val app = root.packageName?.toString() ?: return@waitFor false
+            if (!app.endsWith(".permissioncontroller")) return@waitFor false
+            root
+                .findAccessibilityNodeInfosByText("allow")
+                .firstOrNull {
+                    it.isClickable &&
+                        it.isVisibleToUser &&
+                        it.isEnabled &&
+                        it.text?.toString() in listOf("Don't allow", "Don’t allow")
+                }
+                ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+        ready("Camera access is off. You can finish with math.")
+        ui.onNodeWithText("Start camera").assertDoesNotExist()
+        ui.activityRule.scenario.recreate()
+        ready("Camera access is off. You can finish with math.")
+        shot("camera-denied")
+        choose("Use math instead")
+        ready("Your answer")
+        assertFalse(ui.activity.has(Manifest.permission.CAMERA))
+        ui.onNodeWithText("Check answer").assertExists()
+        choose("Exit practice")
+    }
+
+    @Test
     fun qrHelpAndFallbackAreAvailable() {
         practice(Task.QR)
         ready("Start camera")
         choose("Start camera")
         ready("Center a QR code inside the camera view.")
+        waitFor(18000) {
+            ui.onAllNodes(
+                    SemanticsMatcher.keyIsDefined(
+                        androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo,
+                    ),
+                )
+                .fetchSemanticsNodes()
+                .isEmpty()
+        }
         shot("qr-scanning")
         choose("Use math instead")
         ready("Check answer")
@@ -66,6 +109,15 @@ class CameraPracticeTest : ToolFlow() {
         val enabled = hasText("Take photo") and isEnabled()
         waitFor(18000) { ui.onAllNodes(enabled).fetchSemanticsNodes().isNotEmpty() }
         shot("photo-shutter")
+        if (ui.onAllNodesWithText("Turn on flashlight").fetchSemanticsNodes().isNotEmpty()) {
+            choose("Turn on flashlight")
+            val off = hasText("Turn off flashlight") and isEnabled()
+            waitFor { ui.onAllNodes(off).fetchSemanticsNodes().isNotEmpty() }
+            shot("photo-torch")
+            ui.onNode(off).performScrollTo().performClick()
+            val on = hasText("Turn on flashlight") and isEnabled()
+            waitFor { ui.onAllNodes(on).fetchSemanticsNodes().isNotEmpty() }
+        }
         ui.onNode(enabled).performScrollTo().performClick()
         ready("Challenge solved", 15000)
         assertEquals(before, engine.data.value.alarms.map { it.id }.toSet())
