@@ -125,11 +125,20 @@ abstract class AlarmPhone {
         return visible
     }
 
-    /** A fresh Android 16 emulator shows its swipe tutorial the first time bars are hidden. */
-    protected fun waitForImmersiveWindow() {
+    /**
+     * Android can show its first-use swipe tutorial before we observe the first focused frame.
+     * Handle that one system window inside the wait, then require stable focus and live audio.
+     */
+    protected fun waitForRingingWindow(timeout: Long = 12000) {
         var stable = 0
         var focus = ""
-        waitFor(12000, { "Last focus $focus" }) {
+        fun details() =
+            "focus=$focus, power=${wakefulness()}, state=${row()?.state}, streams=${players()}"
+        waitFor(timeout, ::details) {
+            if (row()?.state != State.RINGING || players() != 1) {
+                stable = 0
+                return@waitFor false
+            }
             focus =
                 shell("dumpsys window displays")
                     .lineSequence()
