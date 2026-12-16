@@ -24,6 +24,10 @@ internal object PersonalScene {
     private val changes = MutableStateFlow(0)
     val revision = changes.asStateFlow()
 
+    // A thumbnail can repair playback settings and refresh the UI without changing any file.
+    // Only a replacement or removal can invalidate a picker result. Access under this lock.
+    private var fileRevision = 0L
+
     private fun legacy(c: Context) = AtomicFile(File(c.noBackupFilesDir, "ring-scene.jpg"))
 
     private fun target(c: Context, owner: String): AtomicFile {
@@ -116,14 +120,14 @@ internal object PersonalScene {
 
     suspend fun choose(c: Context, uri: Uri, owner: String = ""): Boolean {
         if (!c.unlocked() || uri.scheme != "content") return false
-        val version = changes.value
+        val version = synchronized(this) { fileRevision }
         return withContext(Dispatchers.IO) {
             try {
                 val (bytes, clipId) = encode(c, uri)
                 ensureActive()
                 synchronized(this@PersonalScene) {
                     // Ignore a late picker result if its slot was removed or replaced.
-                    if (version != changes.value) return@synchronized false
+                    if (version != fileRevision) return@synchronized false
                     val file = target(c, owner)
                     val output = file.startWrite()
                     try {
@@ -137,6 +141,7 @@ internal object PersonalScene {
                         file.failWrite(output)
                         throw failure
                     }
+                    fileRevision++
                     if (owner.isEmpty()) legacy(c).delete()
                     c.engine().options.replaceGif(owner, clipId)
                     changes.value++
@@ -192,6 +197,7 @@ internal object PersonalScene {
 
     @Synchronized
     fun remove(c: Context, owner: String = "") {
+        fileRevision++
         if (c.unlocked()) {
             target(c, owner).delete()
             c.engine().options.replaceGif(owner, null)
