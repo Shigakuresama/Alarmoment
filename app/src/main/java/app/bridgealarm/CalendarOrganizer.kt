@@ -16,7 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
@@ -285,41 +284,7 @@ fun ToggleLine(
 fun CalendarHeading(agenda: Boolean, select: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Heading(tr("Calendars", "Calendarios"))
-        Row(
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.surfaceVariant)
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            listOf(tr("Categories", "Categorías"), tr("Agenda", "Agenda")).forEachIndexed { i, title
-                ->
-                val selected = (i == 1) == agenda
-                val bg by
-                    animateColorAsState(
-                        if (selected) colors.surface else Color.Transparent,
-                        tween(160),
-                        label = "View",
-                    )
-                Surface(
-                    onClick = { select(i == 1) },
-                    modifier = Modifier.weight(1f).semantics { this.selected = selected },
-                    color = Color.Transparent,
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Box(
-                        Modifier.drawBehind { drawRect(bg) }.heightIn(min = 48.dp).padding(6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            title,
-                            color = if (selected) colors.primary else colors.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-        }
+        ViewTabs(tr("Categories", "Categorías"), tr("Agenda", "Agenda"), agenda, select)
     }
 }
 

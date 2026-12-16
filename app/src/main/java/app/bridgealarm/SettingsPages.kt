@@ -191,7 +191,8 @@ internal fun LazyListScope.settingsPage(
                 )
             }
         }
-        Destination.CHALLENGES -> challenges(a, practice)
+        Destination.CHALLENGES ->
+            item(key = "challenge-library") { ChallengeLibrary(a, view, practice) }
         Destination.SOUNDS,
         Destination.FACE ->
             item(key = "wake-options") {

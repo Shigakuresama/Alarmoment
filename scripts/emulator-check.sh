@@ -256,6 +256,8 @@ adb shell cmd uimode night yes
 adb shell settings put secure show_ime_with_hard_keyboard 1
 run_cases FindAlarmTest spanishSearchCanBeClearedAndCancelled
 screens find-keyboard find-empty
+run_cases ChallengeLibraryTest spanishCardsAndDefaultsStayReachableWithLargeType
+screens library-spanish
 adb shell settings put secure show_ime_with_hard_keyboard 0
 adb shell settings put system font_scale 1.0
 adb shell wm size reset
@@ -323,6 +325,8 @@ for label in River Forest; do
 done
 run_cases CalendarNamesTest chooseOneOfTwoCalendarsWithTheSameName
 screens calendar-names names-in-agenda
+run_cases ChallengeLibraryTest practiceAndDefaultAreSeparateFromCalendarPhrases
+screens challenge-library calendar-phrases
 run_cases StudioBackupTest encryptedFileRequiresAdultChoiceAndRestoresPausedOnlyOnce
 screens backup-tools
 # The local membership fixture requires a fresh app and an offline APK.

@@ -3,13 +3,14 @@ package app.bridgealarm
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.core.content.edit
 
 @Composable
 fun PersonalPhraseSetting(a: MainActivity) {
     val e = a.engine()
-    var phrase by remember { mutableStateOf(e.phrase) }
+    var phrase by rememberSaveable { mutableStateOf(e.phrase) }
     OutlinedTextField(
         phrase,
         { phrase = it.take(60) },
