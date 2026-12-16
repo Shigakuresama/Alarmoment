@@ -1,17 +1,10 @@
 package app.bridgealarm
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -79,40 +72,9 @@ internal fun ChallengeInfo(task: Task, phrase: String) {
 @Composable
 internal fun TaskPicker(selected: Task, choose: (Task) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        FlowRow(
-            Modifier.fillMaxWidth().selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            for (task in Task.entries) {
-                val active = selected == task
-                val fill by
-                    animateColorAsState(
-                        if (active) colors.secondaryContainer else colors.surfaceContainer,
-                        label = "Challenge choice",
-                    )
-                val shape = RoundedCornerShape(17.dp)
-                Row(
-                    Modifier.clip(shape)
-                        .background(fill)
-                        .then(
-                            if (active) Modifier.border(1.5.dp, colors.primary, shape)
-                            else Modifier,
-                        )
-                        .selectable(active, role = Role.RadioButton) { choose(task) }
-                        .heightIn(min = 50.dp)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Illustration(task.art, Modifier.size(34.dp))
-                    Text(
-                        task.label(),
-                        style = type.labelLarge,
-                        color = if (active) colors.onSecondaryContainer else colors.onSurface,
-                    )
-                }
-            }
+        ChoiceRows(Task.entries, selected, choose) { item, _ ->
+            Illustration(item.art, Modifier.size(38.dp))
+            Text(item.label(), style = type.labelLarge)
         }
         Hint(selected.description())
     }

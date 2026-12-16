@@ -298,8 +298,16 @@ class AlarmJourneyTest : PhoneFlow() {
         val manager = ui.activity.getSystemService(NotificationManager::class.java)
         val receipt = manager.activeNotifications.first { it.notification.channelId == "schedule" }
         receipt.notification.contentIntent.send()
-        ready("Current alarm status")
-        ui.onNodeWithText(event.title).assertExists()
+        // Android may briefly detach every Compose root while delivering the notification.
+        // Allow an empty frame here only. The real dialog and event must still appear.
+        val title = "Current alarm status"
+        ui.waitUntil("Schedule notification opens the current alarm status", 10000) {
+            ui.onAllNodesWithText(title)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .isNotEmpty()
+        }
+        ui.onNodeWithText(title).assertIsDisplayed()
+        ui.onNodeWithText(event.title).assertIsDisplayed()
         shot("current-status")
         tap("Done")
     }
