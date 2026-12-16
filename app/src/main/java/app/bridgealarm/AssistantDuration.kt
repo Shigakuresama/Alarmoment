@@ -74,7 +74,7 @@ internal object AssistantDuration {
             """minutos?)"""
     private val trailingAmount =
         Regex(
-            """^\s+(?:(?:and|y|plus|m[aá]s|con)\s+)?(?:\d|$fragment\b)""",
+            """^\s+(?:(?:and|y|plus|m[aá]s|con|with)\s+)?(?:(?:a|an|un|una)\s+)?(?:\d|$fragment\b)""",
             RegexOption.IGNORE_CASE,
         )
     private val precedingAmount =
