@@ -1,10 +1,13 @@
 package app.bridgealarm
 
-import android.animation.ValueAnimator
-import android.view.animation.LinearInterpolator
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -29,12 +32,16 @@ internal fun SceneLandscape(
     moving: Boolean,
     thumbnail: Boolean,
 ) {
-    Spacer(modifier.graphicsLayer().then(LandscapeLayer(face, moving, thumbnail)))
+    val scale =
+        if (moving && !thumbnail)
+            rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        else 0f
+    Spacer(modifier.graphicsLayer().then(LandscapeLayer(face, scale, thumbnail)))
 }
 
 private data class LandscapeLayer(
     val face: AlarmFace,
-    val moving: Boolean,
+    val durationScale: Float,
     val thumbnail: Boolean,
 ) : ModifierNodeElement<LandscapeNode>() {
     override fun create() = LandscapeNode(this)
@@ -46,17 +53,30 @@ private class LandscapeNode(private var config: LandscapeLayer) :
     Modifier.Node(), DrawModifierNode {
     private var frame: LandscapeFrame? = null
     private var phase = 0f
-    private var clock: ValueAnimator? = null
+    private var lastFrame = 0L
+    private var pending = false
+    private val main = Handler(Looper.getMainLooper())
+    private val requestFrame = Runnable {
+        pending = false
+        if (isAttached) invalidateDraw()
+    }
 
-    override fun onAttach() = animate()
+    // Wait for this traversal (including other views and GPU submission) to return
+    // before asking for another draw. Even a slow renderer gets a quiet interval
+    // between frames. On a fast display aim for one frame every ~33 ms.
+    private val afterTraversal = Runnable {
+        val elapsed = SystemClock.uptimeMillis() - lastFrame
+        main.postDelayed(requestFrame, maxOf(16L, 31L - elapsed))
+    }
 
     fun configure(next: LandscapeLayer) {
+        if (next == config) return
+        stop()
         if (next.face != config.face || next.thumbnail != config.thumbnail) {
             frame = null
             phase = 0f
         }
         config = next
-        if (isAttached) animate()
     }
 
     override fun onDetach() {
@@ -65,36 +85,27 @@ private class LandscapeNode(private var config: LandscapeLayer) :
     }
 
     private fun stop() {
-        clock?.removeAllUpdateListeners()
-        clock?.cancel()
-        clock = null
+        main.removeCallbacks(afterTraversal)
+        main.removeCallbacks(requestFrame)
+        pending = false
+        lastFrame = 0L
     }
 
-    private fun animate() {
-        stop()
-        if (!config.moving || config.thumbnail) return
-        val offset = phase
-        var last = -100L
-        clock =
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 24_000
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = LinearInterpolator()
-                addUpdateListener {
-                    // Slow scenery needs at most 30 different frames per second.
-                    val now = it.currentPlayTime
-                    if (now - last >= 31L || now < last) {
-                        phase = (offset + it.animatedFraction) % 1f
-                        last = now
-                        invalidateDraw()
-                    }
-                }
-                start()
-            }
+    private fun advance() {
+        if (pending || config.durationScale <= 0f) return
+        val now = SystemClock.uptimeMillis()
+        if (lastFrame != 0L) {
+            val elapsed = now - lastFrame
+            phase = (phase + elapsed / (24_000f * config.durationScale)) % 1f
+        }
+        lastFrame = now
+        pending = true
+        main.post(afterTraversal)
     }
 
     override fun ContentDrawScope.draw() {
         if (size.minDimension < 1f) return
+        advance()
         val layer =
             frame?.takeIf { it.viewport == size }
                 ?: LandscapeFrame(size, config.face, config.thumbnail).also { frame = it }
