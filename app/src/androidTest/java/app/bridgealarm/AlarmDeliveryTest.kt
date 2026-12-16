@@ -1,50 +1,20 @@
 package app.bridgealarm
 
 import android.app.Notification
-import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.os.Bundle
-import android.os.ParcelFileDescriptor
-import android.view.accessibility.AccessibilityNodeInfo
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
-import java.util.UUID
 import org.junit.Assert.*
-import org.junit.Before
 import org.junit.Test
 
 /** Only the dedicated disposable emulator may exercise service failure with the screen off. */
-class AlarmDeliveryTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app = instrumentation.targetContext
-    private val engine = app.engine()
+class AlarmDeliveryTest : AlarmPhone() {
     private val service = ComponentName(app, SoundService::class.java)
-    private val manager = app.getSystemService(NotificationManager::class.java)
-    private val audio = app.getSystemService(AudioManager::class.java)
-    private val id = "lab-" + UUID.randomUUID()
-
-    private fun row() = engine.data.value.alarms.find { it.id == id }
 
     private fun backup() = manager.activeNotifications.filter { it.id == BackupAlert.ID }
-
-    private fun shell(cmd: String) =
-        ParcelFileDescriptor.AutoCloseInputStream(
-                instrumentation.uiAutomation.executeShellCommand(cmd),
-            )
-            .bufferedReader()
-            .use { it.readText() }
-
-    // A pending AudioHandler message can repeat a live player in dumpsys audio.
-    private fun players() =
-        audio.activePlaybackConfigurations.count {
-            it.audioAttributes.usage == AudioAttributes.USAGE_ALARM
-        }
 
     private fun awaitBackup() {
         var alerts = 0
@@ -63,18 +33,6 @@ class AlarmDeliveryTest {
 
     private fun configure(value: Int) {
         app.packageManager.setComponentEnabledSetting(service, value, PackageManager.DONT_KILL_APP)
-    }
-
-    @Before
-    fun isolated() {
-        check(InstrumentationRegistry.getArguments().getString("isolated") == "yes")
-        check(
-            shell("getprop ro.kernel.qemu").trim() == "1" &&
-                shell("dumpsys account").contains("Accounts: 0"),
-        )
-        check(app.packageName == "app.bridgealarm.dev" && app.exact())
-        check(shell("cmd connectivity airplane-mode").trim() == "enabled")
-        check(players() == 0)
     }
 
     @Test
@@ -136,73 +94,6 @@ class AlarmDeliveryTest {
             tones.forEach { it.release() }
         }
         waitFor { players() == 0 }
-    }
-
-    private fun liveNode(where: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            if (where(node)) return node
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i) ?: continue
-                find(child)?.let {
-                    return it
-                }
-            }
-            return null
-        }
-        return instrumentation.uiAutomation.rootInActiveWindow?.let(::find)
-    }
-
-    private fun shownEquation() = liveNode {
-        equation.matches(it.text?.toString().orEmpty())
-    }
-        ?.text
-        ?.toString()
-
-    private fun enterAnswer(answer: String) {
-        val field = checkNotNull(liveNode { it.isEditable })
-        assertTrue(
-            field.performAction(
-                AccessibilityNodeInfo.ACTION_SET_TEXT,
-                Bundle().apply {
-                    putCharSequence(
-                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                        answer,
-                    )
-                },
-            ),
-        )
-    }
-
-    private fun challengeVisible(): Boolean {
-        var visible = false
-        instrumentation.runOnMainSync {
-            visible =
-                ActivityLifecycleMonitorRegistry.getInstance()
-                    .getActivitiesInStage(Stage.RESUMED)
-                    .any { it is RingActivity && !it.isFinishing && it.hasWindowFocus() }
-        }
-        return visible
-    }
-
-    /** A fresh Android 16 emulator shows its swipe tutorial the first time bars are hidden. */
-    private fun waitForImmersiveWindow() {
-        var stable = 0
-        var focus = ""
-        waitFor(12000, { "Last focus $focus" }) {
-            focus =
-                shell("dumpsys window displays")
-                    .lineSequence()
-                    .firstOrNull { "mCurrentFocus" in it }
-                    .orEmpty()
-            if ("ImmersiveModeConfirmation" in focus) {
-                val root = instrumentation.uiAutomation.rootInActiveWindow
-                val button =
-                    root?.findAccessibilityNodeInfosByText("Got it")?.firstOrNull { it.isClickable }
-                button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            }
-            stable = if ("RingActivity" in focus && challengeVisible()) stable + 1 else 0
-            stable >= 9
-        }
     }
 
     @Test

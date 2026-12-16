@@ -1,0 +1,146 @@
+package app.bridgealarm
+
+import android.view.accessibility.AccessibilityNodeInfo
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Exercises the real AlarmManager, service, lock-screen challenge and completion writer. */
+class LiveChallengesTest : AlarmPhone() {
+    private val phrase = "Clouds above the lake"
+    private val code = Regex("[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}")
+
+    private fun ring(task: Task, solve: () -> Unit) {
+        check(app.full() && manager.areNotificationsEnabled())
+        val db = Store.open(app.createDeviceProtectedStorageContext())
+        val dao = db.records()
+        val saved = engine.options.read()
+        try {
+            check(dao.alarms().none { it.active || it.state == State.RINGING })
+            engine.options.save(saved.copy(quiet = false))
+            val at = System.currentTimeMillis() + 7000L
+            dao.put(Alarm(id, "Practice walk", at, task, clock = "08:00", phrase = phrase))
+            engine.refresh()
+            waitFor(5500) { row()?.state == State.ARMED }
+            shell("input keyevent 223")
+            waitFor(3000) { "mWakefulness=Asleep" in shell("dumpsys power") }
+            waitFor(19000, { "$task · ${row()?.state} · ${players()} streams" }) {
+                row()?.state == State.RINGING && players() == 1 && challengeVisible()
+            }
+            waitForImmersiveWindow()
+            captureScreen("live-" + task.name.lowercase())
+            assertEquals(1, players())
+            solve()
+            waitFor(16000, { "$task did not finish" }) {
+                row()?.state == State.DONE &&
+                    players() == 0 &&
+                    manager.activeNotifications.none { it.id == 78 } &&
+                    !challengeVisible()
+            }
+        } catch (e: Throwable) {
+            runCatching { captureScreen("failed-" + task.name.lowercase()) }
+            throw e
+        } finally {
+            if (row()?.state == State.RINGING) engine.complete(id)
+            if (row()?.active == true) engine.enabled(id, false)
+            engine.options.save(saved)
+            shell("input keyevent 224")
+            shell("wm dismiss-keyguard")
+            waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
+            dao.get(id)?.let(dao::remove)
+            engine.load()
+            db.close()
+        }
+    }
+
+    private fun press(label: String) {
+        waitFor(18000, { "Missing action $label" }) {
+            var node = liveNode {
+                it.text?.toString() == label || it.contentDescription?.toString() == label
+            }
+            while (node != null && !node.isClickable) node = node.parent
+            node != null && node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }
+    }
+
+    private fun displayedCode(): String? = liveNode {
+        code.matches(it.contentDescription?.toString().orEmpty().replace(" ", ""))
+    }
+        ?.contentDescription
+        ?.toString()
+        ?.replace(" ", "")
+
+    private fun solveText() {
+        var answer: String? = null
+        waitFor {
+            answer =
+                shownEquation()?.let(::solveEquation)
+                    ?: displayedCode()
+                    ?: liveNode { it.text?.toString() == phrase }?.text?.toString()
+            answer != null && liveNode { it.isEditable } != null
+        }
+        enterAnswer(checkNotNull(answer))
+    }
+
+    private fun openCamera() {
+        // The disposable device has no credentials. Use the unlock action only if Android requires
+        // it.
+        if (liveNode { it.text?.toString() == "Unlock for camera" } != null)
+            press("Unlock for camera")
+        press("Start camera")
+    }
+
+    private fun card(index: Int) = liveNode {
+        it.contentDescription?.toString()?.startsWith("Card $index · ") == true
+    }
+
+    private fun turn(index: Int): String {
+        press("Card $index · Face down")
+        var face = ""
+        waitFor(1900, { "Card $index not revealed" }) {
+            face = card(index)?.contentDescription?.toString()?.substringAfter(" · ").orEmpty()
+            face.isNotBlank() && face != "Face down"
+        }
+        return face
+    }
+
+    @Test fun livePhrase() = ring(Task.PHRASE, ::solveText)
+
+    @Test fun liveCode() = ring(Task.CODE, ::solveText)
+
+    @Test fun liveMath() = ring(Task.MATH, ::solveText)
+
+    @Test fun liveRandom() = ring(Task.RANDOM, ::solveText)
+
+    @Test
+    fun liveCombo() =
+        ring(Task.COMBO) {
+            waitFor { displayedCode() != null }
+            enterAnswer(checkNotNull(displayedCode()))
+            waitFor { shownEquation() != null }
+            assertEquals(State.RINGING, row()?.state)
+            assertEquals(1, players())
+            enterAnswer(solveEquation(checkNotNull(shownEquation())))
+        }
+
+    @Test
+    fun livePhoto() =
+        ring(Task.PHOTO) {
+            openCamera()
+            press("Take photo")
+        }
+
+    @Test fun liveQr() = ring(Task.QR, ::openCamera)
+
+    @Test
+    fun liveMemory() =
+        ring(Task.MEMORY) {
+            matchVisiblePairs(::turn, { press("Card $it · Face down") }) { first, matched, _ ->
+                if (!matched)
+                    waitFor {
+                        card(first)?.let {
+                            it.isEnabled && it.contentDescription.toString().endsWith("Face down")
+                        } == true
+                    }
+            }
+        }
+}

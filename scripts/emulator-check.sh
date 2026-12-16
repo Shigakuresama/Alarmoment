@@ -8,8 +8,8 @@ app=app.bridgealarm.dev
 # This fixture contains only https://example.invalid/alarmoment-test. Treat the QR as data.
 case "${1:-}" in
   "") camera=emulated ;;
-  --qr-only) camera="imagefile:$PWD/scripts/testdata/qr-camera.png" ;;
-  *) echo 'Usage: emulator-check.sh [--qr-only]'; exit 2 ;;
+  --qr-only|--challenges) camera="imagefile:$PWD/scripts/testdata/qr-camera.png" ;;
+  *) echo 'Usage: emulator-check.sh [--qr-only|--challenges]'; exit 2 ;;
 esac
 port=${ALARMOMENT_TEST_PORT_ANDROID:-5580}
 [[ "$port" =~ ^55[5-8][02468]$ ]] || exit 2
@@ -116,6 +116,12 @@ if [[ "$camera" == imagefile:* ]]; then
   run_cases CameraPracticeTest scannedCodeFinishesWithoutOpeningItsContents
   screens library-qr qr-solved
   echo "Read a QR code offline without following the encoded link."
+  if [[ "$1" == --challenges ]]; then
+    access allow
+    adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+    run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory
+    screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory
+  fi
   exit 0
 fi
 

@@ -96,34 +96,17 @@ class CompleteChallengeTest : ToolFlow() {
     fun matchAllAnimalPairs() =
         practice(Task.MEMORY) {
             ready("Match the pairs")
-            val faces = mutableMapOf<Int, String>()
-            val remaining = (1..6).toMutableList()
-            var moves = 0
-            while (remaining.isNotEmpty()) {
-                assertTrue("No progress matching cards", ++moves <= 8)
-                val first = remaining.find { it !in faces } ?: remaining.first()
-                faces[first] = turn(first)
-                val second =
-                    remaining.firstOrNull { it != first && faces[it] == faces[first] }
-                        ?: remaining.firstOrNull { it !in faces }
-                        ?: remaining.first { it != first }
-                if (remaining.size == 2) {
-                    ui.onNodeWithContentDescription("Card $second · Face down")
+            matchVisiblePairs(
+                ::turn,
+                { last ->
+                    ui.onNodeWithContentDescription("Card $last · Face down")
                         .performScrollTo()
                         .performClick()
-                    break
-                }
-                faces[second] = turn(second)
+                },
+            ) { first, matched, count ->
                 ui.mainClock.advanceTimeBy(1400)
-                if (faces[first] == faces[second]) {
-                    remaining.remove(first)
-                    remaining.remove(second)
-                    ready("${(6 - remaining.size) / 2} / 3")
-                } else {
-                    ui.onNodeWithContentDescription("Card $first · Face down").assertIsEnabled()
-                }
+                if (matched) ready("$count / 3")
+                else ui.onNodeWithContentDescription("Card $first · Face down").assertIsEnabled()
             }
-            assertTrue(faces.values.any { it.contains("capybara", ignoreCase = true) })
-            assertTrue(faces.values.any { it.contains("Red panda") })
         }
 }
