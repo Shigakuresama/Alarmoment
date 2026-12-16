@@ -7,31 +7,31 @@ import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.*
 import org.junit.Test
 
-class InterfaceTest : ToolFlow() {
-    private fun fits(value: String, lines: Int) {
-        val results = mutableListOf<TextLayoutResult>()
-        ui.onNodeWithText(value, useUnmergedTree = true).performSemanticsAction(
-            SemanticsActions.GetTextLayoutResult,
-        ) {
-            it(results)
-        }
-        val text = results.single()
-        // Compose may allocate a paragraph as wide as the parent while the label wraps its
-        // content. Check each drawn line, including the final glyph, against the measured box.
-        assertTrue("$value used too many lines", text.lineCount in 1..lines)
-        assertEquals(value.length, text.getLineEnd(text.lineCount - 1))
-        for (line in 0 until text.lineCount) {
-            val right = text.getLineRight(line)
-            val bottom = text.getLineBottom(line)
-            assertFalse(text.isLineEllipsized(line))
-            assertTrue(text.getLineLeft(line) >= -1f)
-            assertTrue(
-                "$value extends to $right x $bottom in ${text.size}",
-                right <= text.size.width + 1f && bottom <= text.size.height + 1f,
-            )
-        }
+internal fun PhoneFlow.fits(value: String, lines: Int) {
+    val results = mutableListOf<TextLayoutResult>()
+    ui.onNodeWithText(value, useUnmergedTree = true).performSemanticsAction(
+        SemanticsActions.GetTextLayoutResult,
+    ) {
+        it(results)
     }
+    val text = results.single()
+    // Compose may allocate a paragraph as wide as the parent while the label wraps its
+    // content. Check each drawn line, including the final glyph, against the measured box.
+    assertTrue("$value used too many lines", text.lineCount in 1..lines)
+    assertEquals(value.length, text.getLineEnd(text.lineCount - 1))
+    for (line in 0 until text.lineCount) {
+        val right = text.getLineRight(line)
+        val bottom = text.getLineBottom(line)
+        assertFalse(text.isLineEllipsized(line))
+        assertTrue(text.getLineLeft(line) >= -1f)
+        assertTrue(
+            "$value extends to $right x $bottom in ${text.size}",
+            right <= text.size.width + 1f && bottom <= text.size.height + 1f,
+        )
+    }
+}
 
+class InterfaceTest : ToolFlow() {
     @Test
     fun spanishLayoutKeepsTheContactAndControlsReachable() {
         val activity = ui.activity

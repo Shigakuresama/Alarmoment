@@ -24,6 +24,7 @@ internal fun BrandHeader(a: MainActivity, tools: () -> Unit, add: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Spanish actions and large accessibility text need their own line.
         val scale = LocalDensity.current.fontScale
+        val separate = maxWidth.value / scale < 172f || maxWidth < 255.dp
         val stacked = maxWidth < 325.dp || maxWidth.value / scale < 310f
         Privacy(a) { label, show ->
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -76,7 +77,22 @@ internal fun BrandHeader(a: MainActivity, tools: () -> Unit, add: () -> Unit) {
                         )
                     }
                 }
-                if (stacked) {
+                if (separate) {
+                    Surface(
+                        show,
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(17.dp),
+                        color = colors.surface,
+                    ) {
+                        Box(
+                            Modifier.heightIn(min = 48.dp).padding(6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PrivacyLabel(label)
+                        }
+                    }
+                    ToolShortcut(tools, Modifier.fillMaxWidth(), stacked = true)
+                } else if (stacked) {
                     Row(
                         Modifier.height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(9.dp),

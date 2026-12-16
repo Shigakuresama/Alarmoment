@@ -15,6 +15,14 @@ class DisplayTest : PhoneFlow() {
             .assertIsDisplayed()
     }
 
+    // At 200% even the introduction can fill the viewport. Scroll to the
+    // requested action and check the rendered control, including below the fold.
+    private fun reach(text: String) {
+        ui.waitForIdle()
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
+        ui.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun spanishDarkAndLargeType() {
         val current = ui.activity.resources.configuration
@@ -27,6 +35,9 @@ class DisplayTest : PhoneFlow() {
         labels()
         ui.onNodeWithContentDescription("Añadir alarma").assertIsDisplayed()
         shot("es-home")
+        fits("Alarmoment", 1)
+        fits("Herramientas", 1)
+        fits("Política de privacidad", 2)
         tab("Calendarios")
         labels()
         ui.onNode(hasScrollToIndexAction())
@@ -39,11 +50,15 @@ class DisplayTest : PhoneFlow() {
         ui.waitForIdle()
         tab("Grupos")
         labels()
-        ready("Cómo conectarse")
+        reach("Cómo conectarse")
+        tap("Cómo conectarse")
+        val firstStep = "1. Abre Grupos en cada teléfono. Inicia sesión o crea una cuenta."
+        ready(firstStep)
+        ui.onNodeWithText(firstStep).performScrollTo().assertIsDisplayed()
         shot("es-groups")
         tab("Ajustes")
         labels()
-        ready("Configurar alarmas")
+        reach("Configurar alarmas")
         shot("es-settings")
         choose("Configurar alarmas")
         choose("Abrir la guía")
@@ -51,6 +66,8 @@ class DisplayTest : PhoneFlow() {
         ui.onNodeWithText("Configurar alarmas").assertIsDisplayed()
         ui.onNodeWithText("Ahora no").assertIsDisplayed()
         shot("es-welcome")
+        fits("Política de privacidad", 2)
+        fits("Ahora no", 1)
         choose("Configurar alarmas")
         ready("Tu configuración")
         shot("es-summary")
