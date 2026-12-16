@@ -191,6 +191,8 @@ access allow
 adb shell cmd locale set-app-locales "$app" --user 0 --locales ""
 run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed searchForAChallengeAndStartSilentPractice deviceDefaultSpanishOverrideAndReturn setupOpensSystemSoundControlsAndPreservesMode
 screens toolbox tool-tip tool-replay tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
+run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel
+screens daily-again recent-reuse
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
 screens group-create group-invite-review group-delivery group-members
 run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval

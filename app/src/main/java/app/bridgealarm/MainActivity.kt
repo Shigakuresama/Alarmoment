@@ -225,6 +225,7 @@ fun App(a: MainActivity) {
     var suggestion by rememberSaveable { mutableStateOf<AlarmIdea?>(null) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
+    var reuseFire by rememberSaveable { mutableStateOf<Long?>(null) }
     // A fold moves the calendar card to another column or off screen. The event
     // browser belongs to the destination, not to a transient lazy-list item.
     var eventSource by rememberSaveable { mutableStateOf<String?>(null) }
@@ -330,7 +331,7 @@ fun App(a: MainActivity) {
     if (showAdd && view.ready) {
         val edit =
             view.alarms.find {
-                it.id == editId && it.manual && (it.active || it.state == State.PAUSED)
+                it.id == editId && it.editableFor(reuseFire)
             }
         if (editId == null || edit != null) {
             retained.SaveableStateProvider("manual") {
@@ -375,6 +376,7 @@ fun App(a: MainActivity) {
                         { alarm ->
                             showAdd = true
                             editId = alarm?.id
+                            reuseFire = alarm?.takeIf { it.reusable }?.fire
                         },
                         {
                             agenda = false

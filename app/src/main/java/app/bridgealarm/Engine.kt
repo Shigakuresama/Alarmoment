@@ -398,6 +398,7 @@ class Engine internal constructor(private val app: Context) {
         mode: ManualPhrase,
         answer: String,
         scheduledDay: Long = 0,
+        reuseFire: Long? = null,
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -409,13 +410,9 @@ class Engine internal constructor(private val app: Context) {
             },
         ) {
             val existing = id?.let { dao.get(it) }
-            if (
-                id != null &&
-                    (existing == null ||
-                        !existing.manual ||
-                        (!existing.active && existing.state != State.PAUSED))
-            )
-                return@work
+            // A stale editor must never re-arm an alarm that just rang or was removed.
+            if (id != null && existing?.editableFor(reuseFire) != true) return@work
+            if (id == null && reuseFire != null) return@work
             if (task !in availableTasks(access.value) && existing?.task != task) return@work
             val text = answer.trim()
             if (!validText(text, 60) && !(text == existing?.phrase && text.isNotBlank()))

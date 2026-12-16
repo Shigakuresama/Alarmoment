@@ -39,8 +39,9 @@ fun ManualAlarmEditor(
     var clock by rememberSaveable { mutableStateOf(alarm?.clock ?: idea?.clock ?: "07:00") }
     val plan = idea?.let { p -> Pattern.entries.find { it.days == p.days } ?: Pattern.CUSTOM }
     var repeat by rememberSaveable { mutableStateOf(alarm?.pattern() ?: plan ?: Pattern.ONCE) }
+    val reuseFire = alarm?.takeIf { it.reusable }?.fire
     var selectedDay by rememberSaveable {
-        mutableLongStateOf(alarm?.scheduledDay ?: idea?.scheduledDay ?: 0L)
+        mutableLongStateOf(if (reuseFire != null) 0L else alarm?.scheduledDay ?: idea?.scheduledDay ?: 0L)
     }
     val scheduledDay = if (repeat == Pattern.ONCE) selectedDay else 0L
     var custom by rememberSaveable { mutableIntStateOf(alarm?.days ?: idea?.days ?: 0) }
@@ -98,6 +99,13 @@ fun ManualAlarmEditor(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (alarm == null) GuideCard(a, manualLesson())
+                    if (reuseFire != null)
+                        Hint(
+                            tr(
+                                "Review the next time. This alarm stays off until you schedule it again.",
+                                "Revisa la próxima hora. La alarma seguirá apagada hasta que vuelvas a programarla.",
+                            ),
+                        )
                     Action(
                         a.time(nextDayTime(clock, System.currentTimeMillis())),
                         Icons.Outlined.Schedule,
@@ -239,13 +247,18 @@ fun ManualAlarmEditor(
                             if (usesPhrase) mode else alarm?.phraseMode ?: ManualPhrase.FIXED,
                             resolved,
                             scheduledDay,
+                            reuseFire = reuseFire,
                         )
                 },
                 enabled =
                     !saving && !passed && (repeat != Pattern.CUSTOM || days != 0) && answer != null,
             ) {
                 Text(
-                    if (saving) tr("Saving…", "Guardando…") else tr("Save", "Guardar"),
+                    when {
+                        saving -> tr("Saving…", "Guardando…")
+                        reuseFire != null -> tr("Schedule again", "Volver a programar")
+                        else -> tr("Save", "Guardar")
+                    },
                 )
             }
         },

@@ -16,6 +16,14 @@ internal fun selectPhoneAlarms(rows: List<Alarm>, now: Long): PhoneQueue {
     return PhoneQueue(eligible.take(MAX_PHONE_ALARMS), eligible.drop(MAX_PHONE_ALARMS))
 }
 
+/** A finished alarm is a draft only when the user opens that specific occurrence from Recent. */
+internal val Alarm.reusable: Boolean
+    get() = manual && !soundTest && clock.isNotBlank() && (state == State.DONE || state == State.MISSED)
+
+internal fun Alarm.editableFor(reuseFire: Long?): Boolean =
+    if (reuseFire != null) reusable && fire == reuseFire
+    else manual && !soundTest && (active || state == State.PAUSED)
+
 internal data class ManualTiming(val at: Long, val skippedDay: Long, val snoozes: Int) {
     fun applyTo(row: Alarm, paused: Boolean) =
         row.copy(

@@ -220,18 +220,37 @@ fun LazyListScope.home(
         item { Section(tr("Paused", "En pausa")) }
         items(paused, key = { it.id }) { AlarmRow(a, it, names[it.source], edit) }
     }
-    val history =
-        view.alarms.filter { it.state in listOf(State.MISSED, State.DONE) }.takeLast(5).reversed()
-    if (history.isNotEmpty())
-        item {
-            Section(tr("Recent", "Recientes"))
-            Spacer(Modifier.height(12.dp))
-            Panel {
-                history.forEach {
-                    Hint(a.time(it.fire) + " · " + it.title + " · " + it.state.label())
+    recentAlarms(a, view.alarms, edit)
+}
+
+/** A busy calendar must not push a personal alarm out of the editable list. */
+internal fun List<Alarm>.recentAlarms(): List<Alarm> {
+    val finished = filter { it.state == State.DONE || it.state == State.MISSED }
+        .filterNot { it.soundTest }
+        .sortedByDescending { it.fire }
+    val others = finished.filterNot { it.manual }.take(5).mapTo(mutableSetOf()) { it.id }
+    return finished.filter { it.manual || it.id in others }
+}
+
+private fun LazyListScope.recentAlarms(a: MainActivity, alarms: List<Alarm>, edit: (Alarm?) -> Unit) {
+    val recent = alarms.recentAlarms()
+    if (recent.isEmpty()) return
+    item(key = "recent-heading") { Section(tr("Recent", "Recientes")) }
+    items(recent, key = { "recent:" + it.id }) { alarm ->
+        Panel {
+            Info(
+                if (alarm.state == State.DONE) Icons.Outlined.CheckCircle else Icons.Outlined.History,
+                alarm.title,
+                day(alarm.fire) + " · " + a.time(alarm.fire) + " · " + alarm.state.label(),
+            )
+            if (alarm.reusable)
+                FilledTonalButton({ edit(alarm) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Edit & reuse", "Editar y reutilizar"))
                 }
-            }
         }
+    }
 }
 
 internal fun Alarm.challengeLabel() =
@@ -278,6 +297,14 @@ private fun AlarmRow(
             alarm.manual,
             category = catalog.category(alarm.source),
         ) {
+            if (alarm.editableFor(null))
+                IconButton({ edit(alarm) }) {
+                    Icon(
+                        Icons.Outlined.Edit,
+                        tr("Edit ${alarm.title}", "Editar ${alarm.title}"),
+                        tint = colors.primary,
+                    )
+                }
             Icon(
                 if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 tr("Options", "Opciones"),
