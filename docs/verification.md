@@ -28,6 +28,7 @@ The Node suite uses disposable PostgreSQL test storage. It covers independent fu
 
 | Journey | What to observe |
 | --- | --- |
+| Daily calendar edits | With a category closed, change just the time of a daily series. If Android returns only the first occurrence, check the new time on the heading and the other dates already scheduled. A partial read must keep sharing paused. Verify that a full read clears the warning, a shorter rule removes the extra dates and an explicit cancellation stays canceled. |
 | Fresh phone | Start immediately, skip, close and reopen. The first launch never opens an Android permission dialog without a tap. Home has no permission checklist. An optional tip can appear on later visits. The guide remains in Settings. |
 | Access | Run the guide again. Deny and revisit each grant, return from Android settings, rotate, and disable a notification channel. Android 9 skips the newer special-access screens. Use my calendar has its own disclosure. |
 | Alarm timing | Exercise once, daily, weekdays, custom days and time-zone changes. Rename a skipped repeat and a paused alarm. Check the real next date and paused state. Withdraw exact access. Pending entries cannot replace the confirmed headline. |

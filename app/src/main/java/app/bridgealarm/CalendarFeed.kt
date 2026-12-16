@@ -113,15 +113,20 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
         val parent: Long,
         val parentUid: String,
         val original: Long,
-        val recurring: Boolean,
+        val recurrence: CalendarSeries?,
         val title: String,
         val start: Long,
         val allDay: Boolean,
         val cancelled: Boolean,
         val declined: Boolean,
-        val series: String,
         val transfer: String,
     ) {
+        val recurring
+            get() = recurrence != null
+
+        val series
+            get() = recurrence?.signature.orEmpty()
+
         val excluded
             get() = allDay || cancelled || declined
     }
@@ -163,21 +168,18 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
             val expected = c.count
             while (c.moveToNext()) with(c) {
                 val id = num(E._ID)
-                val recurring = str(E.RRULE).isNotEmpty() || str(E.RDATE).isNotEmpty()
-                val signature =
-                    if (recurring)
-                        digest(
-                            listOf(
-                                    E.DTSTART,
-                                    E.RRULE,
-                                    E.RDATE,
-                                    E.EXDATE,
-                                    E.EXRULE,
-                                    E.EVENT_TIMEZONE,
-                                )
-                                .joinToString("|") { str(it) },
+                val start = num(E.DTSTART)
+                val recurrence =
+                    if (str(E.RRULE).isNotEmpty() || str(E.RDATE).isNotEmpty())
+                        CalendarSeries(
+                            start,
+                            str(E.RRULE),
+                            str(E.RDATE),
+                            str(E.EXDATE),
+                            str(E.EXRULE),
+                            str(E.EVENT_TIMEZONE),
                         )
-                    else ""
+                    else null
                 val remote = str(E._SYNC_ID)
                 val iCal = str(E.UID_2445)
                 rows[id] =
@@ -187,15 +189,14 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                         num(E.ORIGINAL_ID),
                         str(E.ORIGINAL_SYNC_ID),
                         num(E.ORIGINAL_INSTANCE_TIME),
-                        recurring,
+                        recurrence,
                         str(E.TITLE).take(160).ifBlank {
                             tr("Untitled event", "Evento sin título")
                         },
-                        num(E.DTSTART),
+                        start,
                         num(E.ALL_DAY) != 0L,
                         num(E.DELETED) != 0L || num(E.STATUS).toInt() == E.STATUS_CANCELED,
                         num(E.SELF_ATTENDEE_STATUS).toInt() == C.Attendees.ATTENDEE_STATUS_DECLINED,
-                        signature,
                         if (iCal.isBlank()) "" else digest(iCal),
                     )
             }
@@ -262,14 +263,38 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                         ),
                     )
                     .use { c ->
-                        while (c.moveToNext()) rows[c.num(I.EVENT_ID)]?.let {
-                            emit(it, c.num(I.BEGIN))
+                        val count = c.count
+                        var read = 0
+                        while (c.moveToNext()) {
+                            read++
+                            rows[c.num(I.EVENT_ID)]?.let { emit(it, c.num(I.BEGIN)) }
                         }
+                        check(read == count)
                     }
             } catch (e: RuntimeException) {
                 if (e is SecurityException) throw e
+                out.clear()
                 incomplete = true
             }
+        // Never promote reconstructed dates to a complete read for sharing or rule changes.
+        var keptDates = false
+        if (!incomplete && !reduced && known.isNotEmpty() && out.isNotEmpty()) {
+            val counts = out.values.groupingBy { it.event }.eachCount()
+            val exceptions = rows.values.filter { it.original != 0L }
+            val parentIds = exceptions.mapTo(hashSetOf()) { it.parent }
+            val parentUids = exceptions.mapTo(hashSetOf()) { it.parentUid }
+            for (master in byUid.values) {
+                val recurrence = master.recurrence ?: continue
+                if (master.excluded || master.local in parentIds || master.uid in parentUids)
+                    continue
+                val key = keys.getValue(master.local)
+                if (counts[key] != 1 || EventKey(key, master.start) !in out) continue
+                for (date in recurrence.confirmedDates(known[key].orEmpty(), now, end)) {
+                    emit(master, date)
+                    keptDates = true
+                }
+            }
+        }
         for (e in byUid.values) {
             val key = keys.getValue(e.local)
             if (e.recurring && e.excluded)
@@ -322,7 +347,7 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
             check(choices().any { it.id == calendar.id && it.sync && it.local == calendar.local })
         return CalendarScan(
             out.values.filter { it.start >= now || it.event in known },
-            incomplete,
+            incomplete || keptDates,
             reduced,
         )
     }
