@@ -115,4 +115,48 @@ class AssistantClockTest {
             )) assertNull(text, parse(text))
         assertEquals("20:35", parse("en una hora y media")?.clock)
     }
+
+    @Test
+    fun quotesProtectTitlesFromHoursDatesChallengesAndAdvances() {
+        val title = "Dinner at eight"
+        val dinner = checkNotNull(parse("Tomorrow at 7 am called \"$title\""))
+        assertEquals("07:00", dinner.clock)
+        assertEquals(title, dinner.title)
+        val spanish = "Mañana a las siete de la mañana «Encuentro a las ocho»"
+        assertEquals("Encuentro a las ocho", parse(spanish)?.title)
+        val before =
+            "“Friday at 9 with math 10 minutes early” tomorrow at half past six with memory"
+        val choices = checkNotNull(AlarmInterpreter.choices(before))
+        val morning = checkNotNull(parse(choices.first))
+        assertEquals("Friday at 9 with math 10 minutes early", morning.title)
+        assertEquals("06:30", morning.clock)
+        assertEquals(0, morning.leadSeconds)
+        assertEquals(Task.MEMORY, morning.task)
+        assertEquals(morning.copy(clock = "18:30"), parse(choices.second))
+        assertNull(parse("tomorrow at seven am and at eight pm called \"Dinner\""))
+    }
+
+    @Test
+    fun anUnfinishedTimeOrDurationNeverLosesItsLastNumber() {
+        assertEquals("07:02", parse("Mañana a las siete y dos de la mañana")?.clock)
+        assertEquals("19:09", parse("A las siete y nueve de la noche")?.clock)
+        assertEquals("07:02", parse("Wake me at seven oh two in the morning")?.clock)
+        for (phrase in
+            listOf(
+                "Mañana a las siete y dos y tres de la mañana",
+                "At seven oh two thirty in the morning",
+                "At seven and eleven am",
+                "At 7:00 am with two hours and forty",
+                "In two hours and twenty",
+                "In one hour and fifty",
+                "En dos horas y veinte",
+                "En dos horas y treinta y dos",
+            )) {
+            assertNull(phrase, parse(phrase))
+            assertNull(phrase, AlarmInterpreter.choices(phrase))
+        }
+        assertEquals("21:25", parse("In two hours and twenty minutes")?.clock)
+        assertEquals("21:20", parse("En dos horas y cuarto")?.clock)
+        assertEquals("07:15", parse("Mañana a las siete y cuarto de la mañana")?.clock)
+    }
 }

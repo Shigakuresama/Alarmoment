@@ -93,7 +93,7 @@ internal object AlarmInterpreter {
     fun choices(input: String): Pair<String, String>? {
         if (input.length > 240) return null
         val wording = AssistantClock.expand(input) ?: return null
-        val request = AssistantAdvance.read(wording.text) ?: return null
+        val request = AssistantAdvance.read(wording.command) ?: return null
         val text = normalize(request.text)
         if (
             relative.containsMatchIn(text) ||
@@ -155,8 +155,7 @@ internal object AlarmInterpreter {
         return LocalTime.of(h, m)
     }
 
-    private fun title(input: String): String? {
-        val quoted = Regex("""["“«]([^"”»]{1,70})["”»]""").find(input)?.groupValues?.get(1)
+    private fun title(input: String, quoted: String?): String? {
         if (quoted != null) return quoted.trim().takeIf { validText(it, 70) }
         // In “for tomorrow at 7 for school”, the second “for” introduces the label.
         val purpose = Regex("""(?i)\b(?:for|para|called|named|llamada?|etiqueta)\s+""")
@@ -214,7 +213,7 @@ internal object AlarmInterpreter {
         if (!validText(raw, 240)) return null
         if (choices(raw) != null) return null
         val wording = AssistantClock.expand(raw) ?: return null
-        val request = AssistantAdvance.read(wording.text) ?: return null
+        val request = AssistantAdvance.read(wording.command) ?: return null
         val content = request.text.trim().replace(Regex("""\s+"""), " ")
         val normalized = normalize(content)
         val dates = writtenDate.findAll(normalized).toList()
@@ -241,7 +240,7 @@ internal object AlarmInterpreter {
                 }
         if (tasks.size > 1) return null
         val chosen = tasks.singleOrNull()
-        val role = title(content)
+        val role = title(content, wording.title)
         val today = now.toLocalDate()
         val event = beforeEvent.find(text)
         val shift = if (event == null) adjustment.find(text) else null
@@ -281,10 +280,17 @@ internal object AlarmInterpreter {
         if ((todayOnly || tomorrow) && (mask != 0 || named.isNotEmpty())) return null
         if (listOfNotNull(event, shift, relativeTime).size > 1) return null
         val duration = event ?: shift ?: relativeTime
+        if (duration == null && AssistantDuration.leftoverUnits.containsMatchIn(text)) return null
         if (duration != null && request.seconds != null) return null
         val minutes =
             if (duration != null) {
                 if (dayChange) return null
+                if (AssistantDuration.hasTrailingAmount(text.substring(duration.range.last + 1)))
+                    return null
+                if (event != null || shift != null) {
+                    if (AssistantDuration.hasAmountPrefix(text.substring(0, duration.range.first)))
+                        return null
+                }
                 val rest = text.removeRange(duration.range)
                 if (
                     AssistantDuration.leftoverUnits.containsMatchIn(rest) ||

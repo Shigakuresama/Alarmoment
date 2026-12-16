@@ -42,6 +42,7 @@ internal fun AssistantPreview(
     review: (AlarmIdea) -> Unit,
 ) {
     val at = idea.ringAt(a.wallTime)
+    a.RefreshDraftAt(at)
     val repeat =
         Pattern.entries.firstOrNull { it.days == idea.days }?.label()
             ?: DayOfWeek.entries

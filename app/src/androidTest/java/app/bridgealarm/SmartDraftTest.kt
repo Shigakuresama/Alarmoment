@@ -96,4 +96,24 @@ class SmartDraftTest : ToolFlow() {
             db.close()
         }
     }
+
+    @Test
+    fun previewMovesToTomorrowWhenTheAdvanceExpiresWithoutSaving() {
+        openTool("Alarm assistant")
+        skipGuide()
+        val before = engine.data.value.alarms
+        val now = java.time.ZonedDateTime.now().withNano(0)
+        val first = now.plusSeconds(10)
+        val target = first.plusMinutes(1).withSecond(0)
+        val seconds = 60 - first.second
+        val time = target.toLocalTime().toString()
+        fill("Describe an alarm", "Every day at $time with $seconds seconds early")
+        ui.onNodeWithContentDescription("Send request").performClick()
+        val at = first.toInstant().toEpochMilli()
+        val initial = day(at) + " · " + earlyLabel(seconds)
+        val following = "Tomorrow · " + earlyLabel(seconds)
+        if (System.currentTimeMillis() + 1500 < at) ready(initial)
+        ready(following, 20000)
+        assertEquals(before, engine.data.value.alarms)
+    }
 }
