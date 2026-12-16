@@ -6,6 +6,7 @@ import { assets, pages, renderPage } from './build.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const types = {
+  'sound-check.mp4': 'video/mp4',
   'icon.svg': 'image/svg+xml',
   'sunrise.png': 'image/png',
   'style.css': 'text/css; charset=utf-8',

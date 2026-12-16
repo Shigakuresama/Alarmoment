@@ -13,7 +13,7 @@ test('the public site is bilingual, contains no drafts and works without waking 
   const pages = await publicContent({ support })
   const fn = makeFunction(pages, () => { throw Error('Offline') })
   for (const prefix of ['', '/es']) {
-    for (const page of ['/', '/privacy', '/terms', '/delete-account']) {
+    for (const page of ['/', '/privacy', '/terms', '/delete-account', '/sound-check']) {
       const response = await get(fn, prefix + page)
       assert.equal(response.status, 200)
       assert.match(response.headers.get('content-type'), /text\/html/)
@@ -22,6 +22,11 @@ test('the public site is bilingual, contains no drafts and works without waking 
       assert.ok(html.includes('mailto:' + support))
       assert.ok(html.includes(prefix ? 'lang="es"' : 'lang="en"'))
       assert.doesNotMatch(html, /Vercel|[Pp]ending contact|[Cc]ontacto público pendiente|Preview copy/)
+      if (page === '/sound-check') {
+        assert.match(html, /<video controls playsinline [^>]*src="\/sound-check\.mp4"/)
+        assert.doesNotMatch(html, /autoplay|<script/)
+        assert.match(html, /<details><summary>/)
+      }
       if (page === '/privacy') {
         assert.match(html, /Neon/)
         assert.match(html, /18/)
@@ -67,4 +72,28 @@ test('Neon uses the Android routes with a shared limit independent of forwarding
   assert.deepEqual(await deleted.json(), { signedOut: true })
   const rows = await store.all('SELECT bucket FROM rate_limits')
   assert.ok(rows.every(r => !r.bucket.includes('practice') && !r.bucket.includes('192.0.2.')))
+})
+
+test('the offline alarm recording supports seeking and playback without accounts or a database', async () => {
+  const fn = makeFunction(await publicContent({ support }), () => { throw Error('Offline') })
+  const path = '/sound-check.mp4'
+  const head = await get(fn, path, 'HEAD')
+  assert.equal(head.headers.get('content-type'), 'video/mp4')
+  assert.equal(head.headers.get('accept-ranges'), 'bytes')
+  assert.equal(head.body, null)
+  const all = Buffer.from(await (await get(fn, path)).arrayBuffer())
+  assert.equal(Number(head.headers.get('content-length')), all.length)
+  assert.equal(all.subarray(4, 8).toString(), 'ftyp')
+  const partial = range => fn.fetch(new Request(origin + path, { headers: { range } }))
+  const last = all.length - 1
+  for (const [spec, start, end] of [['0-1', 0, 1], ['9-21', 9, 21], ['-40', last - 39, last],
+    [last + '-', last, last], [last + '-' + (last + 200), last, last]]) {
+    const r = await partial('bytes=' + spec)
+    assert.equal(r.status, 206)
+    assert.equal(r.headers.get('content-range'), 'bytes ' + start + '-' + end + '/' + all.length)
+    assert.deepEqual(Buffer.from(await r.arrayBuffer()), all.subarray(start, end + 1))
+  }
+  assert.equal((await partial('bytes=43-22')).status, 416)
+  assert.equal((await partial('bytes=' + all.length + '-')).status, 416)
+  assert.equal((await partial('bytes=0-2,4-5')).status, 200)
 })

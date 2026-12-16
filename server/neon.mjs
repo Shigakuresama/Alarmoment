@@ -19,6 +19,28 @@ const headers = {
   ].join('; ')
 }
 
+// A single byte range lets mobile browsers seek without downloading the whole recording.
+function video(request, bytes) {
+  const size = bytes.byteLength
+  const common = {
+    ...headers, 'content-type': 'video/mp4', 'accept-ranges': 'bytes',
+    'cache-control': 'public, max-age=900'
+  }
+  const range = request.method === 'GET' && /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '')
+  if (!range || !(range[1] || range[2])) {
+    return new Response(request.method === 'HEAD' ? null : bytes,
+      { headers: { ...common, 'content-length': String(size) } })
+  }
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+  const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1
+  if (start > end) {
+    return new Response(null, { status: 416, headers: { ...common, 'content-range': 'bytes */' + size } })
+  }
+  return new Response(bytes.subarray(start, end + 1), { status: 206, headers: {
+    ...common, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1)
+  } })
+}
+
 function connect() {
   const { connection, clientId } = hostedOptions(process.env)
   return { store: database(connection), clientId }
@@ -43,6 +65,7 @@ export function makeFunction(content, initialize = connect) {
         if (!['GET', 'HEAD'].includes(request.method))
           return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
         const body = file.encoding ? Buffer.from(file.data, file.encoding) : file.data
+        if (file.type === 'video/mp4') return video(request, body)
         return new Response(request.method === 'HEAD' ? null : body, { headers: {
           ...headers, 'content-type': file.type,
           'cache-control': file.type.startsWith('text/html') ? 'no-cache' : 'public, max-age=900'

@@ -49,6 +49,15 @@ The offline emulator tests count active alarm players through [Android's playbac
 
 On a new install, open Groups. No date should be preselected. Skip the question, restart, then reopen Groups. Confirm that only personal tools are available. On a fresh instance repeat for a child and for someone turning 18 tomorrow. The date must stay on the phone and disappear after submission. With a secure device lock, reset the choice in Settings and complete the adult path. Check that Back from the safety notice stays offline. Disable Groups, cancel the device credential prompt and verify that the choice remains locked. An unlocked, reset phone must ask the neutral question again. Test a signed-in handover with no pending personal alarm on a disposable phone first.
 
+## Tools and larger groups
+
+- Follow the initial guide to the phone’s Do Not Disturb controls, return, skip a guide, switch the app language, and reopen the same guide from Tutorials. Check both English and Spanish.
+- Connect two independent synthetic calendars. Give one a 15-minute lead, hide the other and reopen Agenda. Confirm the hidden calendar’s alarm still appears at its original time in Alarms. Show it again and compare both times. A failed read must preserve existing rows.
+- Create two reminders with different intervals, sizes, colors and text effects. Pause or delete one, restart and check the other. Try a full-screen picture and restore the default. Try every challenge silently. Decline the camera, try the fallback, then capture a photo and scan a test QR on a camera-capable device. No image or decoded link should leave the phone.
+- Ask the assistant for a weekday alarm, change the lead, switch languages and choose a memory challenge. Verify a draft creates no Android alarm until the user reviews and saves. Try an ambiguous time and an unavailable calendar.
+- Use three separate adult test accounts on an isolated service. Have the organizer add two guests. Accept separately, decline and re-invite one guest. Check only the organizer sees the complete roster. Schedule one alarm and verify three confirmations for the same occurrence, time and revision. Ring all three, snooze one, solve another and check the third is still ringing. Leave from one guest and make sure the other two retain the schedule. Use a separate pair for check-ins and shared calendars.
+- Back up personal alarms and reminders to a file and an account. Verify the wrong passphrase changes nothing. Restore on a clean install and check the new items are paused. Repeat the restore without duplicating alarms. Confirm a live group remains unchanged and another account cannot see the backup. Remove the test backup and designated test accounts.
+
 ## Two Android phones and hosted staging
 
 Use an approved, isolated HTTPS staging deployment with its own database. Leave Google disabled for password-only tests. Never point the fixtures at production. Build both phones with that staging origin and the same contact. For the synthetic calendar, use the debug build on two dedicated, empty emulators. Run the display scripts in separate terminals or interactive windows.

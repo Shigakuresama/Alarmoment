@@ -6,8 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = dirname(fileURLToPath(import.meta.url))
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-export const assets = ['icon.svg', 'sunrise.png', 'style.css', 'deletion.js']
-export const pages = ['', 'privacy', 'terms', 'delete-account']
+export const assets = ['icon.svg', 'sunrise.png', 'style.css', 'deletion.js', 'sound-check.mp4']
+export const pages = ['', 'privacy', 'terms', 'delete-account', 'sound-check']
 
 async function document(page, lang) {
   const raw = await readFile(join(root, 'legal', page + '-' + lang + '.txt'), 'utf8')
@@ -51,6 +51,7 @@ export async function renderPage(page, lang, { support = '', google = false } = 
   const t = (en, spanish) => es ? spanish : en
   const base = es ? '/es/' : '/'
   const links = {
+    'sound-check': t('Sound check', 'Prueba de sonido'),
     privacy: t('Privacy policy', 'Política de privacidad'),
     terms: t('Group terms', 'Condiciones de grupos'),
     'delete-account': t('Delete account', 'Eliminar cuenta')
@@ -59,6 +60,18 @@ export async function renderPage(page, lang, { support = '', google = false } = 
     `<a href="${base + key}"${page === key ? ' aria-current="page"' : ''}>${name}</a>`).join('')
   let main
   if (page === 'delete-account') main = deletion(t, google)
+  else if (page === 'sound-check') main = `<article class="demo">
+    <section>
+      <p class="date">${t('Android 16 emulator · 27 seconds', 'Emulador de Android 16 · 27 segundos')}</p>
+      <h1>${t('Hear the alarm with the screen locked', 'Escucha la alarma con la pantalla bloqueada')}</h1>
+      <p>${t('See what happens when Android restarts without internet. Turn on sound to hear the alarm.', 'Mira qué pasa cuando Android se reinicia sin internet. Activa el sonido para escuchar la alarma.')}</p>
+      <details><summary>${t('What happens in the video', 'Qué ocurre en el video')}</summary>
+        <p>${t('In Alarmoment 0.5.1, a two-minute test is scheduled. The app goes into the background and the screen locks. The video skips ahead across a restart. Before the first unlock, Android starts alarm playback and shows a phrase. Typing “I am awake” stops the sound and returns to the lock screen.', 'En Alarmoment 0.5.1 se programa una prueba de dos minutos. La app pasa a segundo plano y se bloquea la pantalla. El video omite la espera y el reinicio. Antes del primer desbloqueo, Android reproduce la alarma y muestra una frase. Al escribir «I am awake», para el sonido y vuelve la pantalla de bloqueo.')}</p>
+      </details>
+      <p><a href="/sound-check.mp4">${t('Open the video (MP4)', 'Abrir el video (MP4)')}</a></p>
+    </section>
+    <video controls playsinline preload="metadata" width="540" height="1200" aria-label="${t('Two-minute alarm test', 'Prueba de alarma de dos minutos')}" src="/sound-check.mp4"></video>
+  </article>`
   else if (page) main = await document(page, lang)
   else main = `<section class="cover">
       <h1>${t('One more step to wake up.', 'Un reto para despertar.')}</h1>
