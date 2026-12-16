@@ -203,7 +203,6 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
         val bounds = wm.currentWindowMetrics.bounds
         val label =
             TextView(ui).apply {
-                alpha = rule.textAlpha
                 text = rule.text
                 setTextColor(Color.WHITE)
                 textSize = rule.size.sp.toFloat()
@@ -294,6 +293,7 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
             // Android limits the whole overlay. Apply the two independent fades inside that limit.
             params.alpha = minOf(ceiling, .8f)
             if (params.alpha <= 0f) return BubbleResult.UNAVAILABLE
+            label.alpha = (rule.textAlpha / params.alpha).coerceAtMost(1f)
             val surfaceAlpha = (rule.opacity / 100f / params.alpha).coerceAtMost(1f)
             (view.background as GradientDrawable).alpha = (surfaceAlpha * 255).toInt()
             view.alpha = 1f

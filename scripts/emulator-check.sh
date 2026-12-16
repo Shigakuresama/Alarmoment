@@ -180,7 +180,7 @@ screens next-personal skipped
 screens setup-summary calendar-consent first-launch settings test-active typo offline-groups draft-retry
 run_cases NavigationTest groupCountFollowsTheSelectedDestinationOnFoldAndUnfold
 screens badge-0 badge-1 badge-2
-run_cases BubbleTest dueOnlyWhenInUse previewAndPause randomIntervalSurvivesReopen
+run_cases BubbleTest dueOnlyWhenInUse backgroundedDuringAnotherBubbleSkipsTheReservedReminder previewAndPause randomIntervalSurvivesReopen
 run_cases GroupReviewTest accountCreationNeedsAgreementAndGoogleIsOptional uncertainSubmissionAndRevisionConflictKeepTheReviewedEdit sharingRestrictionLeavesAccountControlsAvailable restoredIdentityMustReauthenticateForAccountChanges
 screens consent check-result stale-review
 run_cases FamilyModeTest refusesNetworkBeforeAChoiceAndKeepsPersonalModeAcrossRestart
@@ -354,4 +354,12 @@ screens welcome-es bubble-controls-es bubble-preview-es
 adb shell cmd locale set-app-locales "$app" --user 0 --locales en
 adb shell settings put global animator_duration_scale 0
 run_cases ReducedBubbleTest reducedMotionKeepsTheReminderVisibleWithoutDriftingOrPulsing
+# Only the developer build has the optional overlay. Exercise it on the isolated launcher.
+is_ours || exit 1
+adb shell pm clear "$app"
+adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
+adb shell appops set "$app" GET_USAGE_STATS allow
+run_cases BubbleWindowTest overlayRespectsTextAndBackgroundOpacityIndependently
+adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
+adb shell appops set "$app" GET_USAGE_STATS default
 echo "Android journeys passed on the disposable API 36 emulator."

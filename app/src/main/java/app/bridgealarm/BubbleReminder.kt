@@ -151,7 +151,10 @@ class BubbleStore(private val app: Context) {
     fun pauseAll() {
         replace(
             entries.value.map {
-                it.copy(rule = it.rule.copy(enabled = false), history = it.history.copy(next = 0))
+                it.copy(
+                    rule = it.rule.copy(enabled = false),
+                    history = BubbleHistory(shown = it.history.shown),
+                )
             },
         )
         syncService()
@@ -171,10 +174,11 @@ class BubbleStore(private val app: Context) {
 
     suspend fun waitIfEarly(now: Long, maxWait: Long): Boolean {
         val previous = entries.value
-        if (previous.any { it.active && it.history.next <= now }) return false
+        // A reserved slot needs a real foreground check at the original time.
+        if (previous.any { it.active && it.history.checkAt <= now }) return false
         tick(eligible = false, now)
         val current = entries.value
-        val next = current.filter { it.active }.minOfOrNull { it.history.next } ?: return false
+        val next = current.filter { it.active }.minOfOrNull { it.history.checkAt } ?: return false
         if (next <= now) return false
         withTimeoutOrNull(minOf(next - now, maxWait)) { entries.first { it != current } }
         return true

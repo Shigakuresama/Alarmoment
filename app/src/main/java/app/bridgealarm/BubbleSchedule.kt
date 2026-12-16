@@ -24,7 +24,7 @@ internal data class BubbleEntry(
                 rule.every == clean.every &&
                 rule.minimum == clean.minimum &&
                 rule.maximum == clean.maximum
-        val plan = if (keep) history else history.copy(next = 0)
+        val plan = if (keep) history else BubbleHistory(shown = history.shown)
         return copy(rule = clean, history = BubblePolicy.evaluate(clean, plan, now, false).history)
     }
 }
@@ -42,7 +42,9 @@ internal fun scheduleBubbles(
     zone: ZoneId = ZoneId.systemDefault(),
 ): BubbleBatch {
     if (entries.isEmpty()) return BubbleBatch(entries, null)
-    val ticks = entries.map { BubblePolicy.evaluate(it.rule, it.history, now, eligible, zone) }
+    val ticks = entries.map {
+        BubblePolicy.evaluate(it.rule, it.history.checked(now, eligible), now, eligible, zone)
+    }
     val due =
         entries.indices
             .filter { ticks[it].show }
@@ -62,7 +64,13 @@ internal fun scheduleBubbles(
         val item = entries[i]
         val local = Instant.ofEpochMilli(free).atZone(zone)
         val retry = free < following.next && item.rule.inWindow(local.hour * 60 + local.minute)
-        plans[i] = item.history.copy(next = if (retry) free else following.next)
+        plans[i] =
+            BubbleHistory(
+                next = if (retry) free else following.next,
+                shown = item.history.shown,
+                reservedFrom =
+                    if (retry && item.history.checkAt > now) item.history.checkAt else 0L,
+            )
         if (retry) free += item.slot()
     }
     for (i in due) {
@@ -142,6 +150,7 @@ internal object BubbleCodec {
                         .put("id", id)
                         .put("enabled", rule.enabled)
                         .put("next", history.next)
+                        .put("reservedFrom", history.reservedFrom)
                         .put("shown", history.shown),
                 )
             }
@@ -154,7 +163,11 @@ internal object BubbleCodec {
             BubbleEntry(
                 item.getString("id"),
                 decode(item, item.getBoolean("enabled")),
-                BubbleHistory(item.getLong("next"), item.getLong("shown")),
+                BubbleHistory(
+                    item.getLong("next"),
+                    item.getLong("shown"),
+                    item.optLong("reservedFrom", 0),
+                ),
             )
         }
     }

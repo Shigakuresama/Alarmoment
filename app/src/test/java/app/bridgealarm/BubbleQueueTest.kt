@@ -91,6 +91,57 @@ class BubbleQueueTest {
     }
 
     @Test
+    fun returningBetweenTheOriginalAndReservedTimesSkipsTheMissedCue() {
+        val later = c.copy(history = BubbleHistory(now + 3_000))
+        for (speed in listOf(50, 100, 200)) {
+            val leader = b.copy(rule = b.rule.copy(speedPercent = speed))
+            val first = run(listOf(leader, later), now)
+            val reserved = first.entries.last().history.next
+            assertTrue(reserved > now + 10_000)
+            // Resume before the reserved time after the process was reclaimed.
+            val restored = BubbleCodec.read(BubbleCodec.write(first.entries))
+            val resumed = run(restored, now + 10_000, false)
+            val next = resumed.entries.last().history.next
+            assertNull(run(resumed.entries, reserved).show)
+            assertTrue(next >= now + 120_000)
+            assertEquals(later.id, run(resumed.entries, next).show?.id)
+        }
+    }
+
+    @Test
+    fun returningBeforeTheOriginalTimeKeepsTheUpcomingCue() {
+        val later = c.copy(history = BubbleHistory(now + 3_000))
+        val first = run(listOf(b, later), now)
+        val resumed = run(first.entries, now + 2_000, false)
+        assertEquals(first.entries, resumed.entries)
+        assertEquals(later.id, run(resumed.entries, now + 12_000).show?.id)
+    }
+
+    @Test
+    fun checkTheOriginalTimeThenWaitForTheFreeSlotWhileStillInUse() {
+        val later = c.copy(history = BubbleHistory(now + 3_000))
+        val first = run(listOf(b, later), now)
+        val waiting = first.entries.last()
+        assertEquals(now + 3_000, waiting.history.checkAt)
+        val styled = waiting.updated(later.rule.copy(textOpacity = 35), now + 2_000)
+        assertEquals(waiting.history, styled.history)
+        val checked = run(listOf(first.entries.first(), styled), now + 3_000)
+        assertNull(checked.show)
+        assertEquals(now + 12_000, checked.entries.last().history.checkAt)
+        assertEquals(35, run(checked.entries, now + 12_000).show?.rule?.textOpacity)
+        assertEquals(0L, waiting.updated(later.rule.copy(enabled = false), now).history.checkAt)
+    }
+
+    @Test
+    fun anArchiveWithoutReservationTimesKeepsTheExistingSchedule() {
+        val archive = org.json.JSONArray(BubbleCodec.write(listOf(a)))
+        archive.getJSONObject(0).remove("reservedFrom")
+        val restored = BubbleCodec.read(archive.toString()).single()
+        assertEquals(a, restored)
+        assertEquals(now, restored.history.checkAt)
+    }
+
+    @Test
     fun anUpcomingReminderCannotBePushedIntoQuietHours() {
         val start = now - 15_000
         val slow = b.copy(rule = b.rule.copy(speedPercent = 50), history = BubbleHistory(start))

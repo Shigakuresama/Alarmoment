@@ -164,7 +164,21 @@ data class BubbleRule(
         }
 }
 
-data class BubbleHistory(val next: Long = 0, val shown: Long = 0)
+data class BubbleHistory(
+    val next: Long = 0,
+    val shown: Long = 0,
+    // A collision can give an upcoming reminder a later slot before it falls due.
+    val reservedFrom: Long = 0,
+) {
+    internal val checkAt
+        get() = reservedFrom.takeIf { it > 0 && it < next } ?: next
+
+    /** A return from the background must count a missed occurrence at its original time. */
+    internal fun checked(now: Long, eligible: Boolean): BubbleHistory {
+        if (checkAt == next || now < checkAt) return this
+        return BubbleHistory(if (eligible) next else checkAt, shown)
+    }
+}
 
 data class BubbleTick(val history: BubbleHistory, val show: Boolean = false)
 
@@ -181,7 +195,7 @@ object BubblePolicy {
         zone: ZoneId = ZoneId.systemDefault(),
         random: Random = Random.Default,
     ): BubbleTick {
-        if (!rule.enabled || !rule.valid) return BubbleTick(old.copy(next = 0))
+        if (!rule.enabled || !rule.valid) return BubbleTick(BubbleHistory(shown = old.shown))
         fun inside(at: Long): Boolean {
             val local = Instant.ofEpochMilli(at).atZone(zone)
             return rule.inWindow(local.hour * 60 + local.minute)
