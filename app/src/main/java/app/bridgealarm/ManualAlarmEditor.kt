@@ -12,12 +12,37 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal data class ManualSave(
     val request: String,
     val pending: Boolean = true,
     val stored: Boolean = false,
 )
+
+// Only a smart phrase needs to wait for the model. Key its result to the draft
+// so the previous title's answer cannot be saved while a new one is generated.
+@Composable
+private fun ManualPhrase.editorAnswer(
+    title: String,
+    fixed: String,
+    previous: Alarm?,
+    model: TitleGenerator,
+): String? {
+    val spanish = BridgeLanguage.spanish
+    if (this != ManualPhrase.SMART) return resolve(title, fixed, previous, model, spanish)
+    val content by
+        key(title, spanish, previous?.title, previous?.phrase, previous?.phraseMode) {
+            produceState<String?>(null) {
+                value =
+                    withContext(Dispatchers.Default) {
+                        resolve(title, fixed, previous, model, spanish)
+                    }
+            }
+        }
+    return content
+}
 
 @Composable
 fun ManualAlarmEditor(
@@ -75,18 +100,9 @@ fun ManualAlarmEditor(
             onSaved()
             close()
         }
-    val spanish = BridgeLanguage.spanish
-    val answer by
-        key(title, mode, fixed, spanish, usesPhrase) {
-            produceState<String?>(null) {
-                value =
-                    if (!usesPhrase) alarm?.phrase ?: a.engine().phrase
-                    else
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                            mode.resolve(title, fixed, alarm, a.engine().smart, spanish)
-                        }
-            }
-        }
+    val answer =
+        if (usesPhrase) mode.editorAnswer(title, fixed, alarm, a.engine().smart)
+        else alarm?.phrase ?: a.engine().phrase
     trying?.let { text -> ChallengePreview(a, text, categoryId = categoryId) { trying = null } }
     val needsDays = repeat == Pattern.CUSTOM && days == 0
     val prefix =
