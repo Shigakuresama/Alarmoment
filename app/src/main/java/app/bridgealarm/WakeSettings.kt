@@ -2,12 +2,13 @@ package app.bridgealarm
 
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.semantics.*
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -86,11 +87,14 @@ internal fun TimeSettings(a: MainActivity, device: DeviceStatus) {
 @Composable
 fun Toggle(label: String, value: Boolean, change: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = value, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(label, Modifier.weight(1f))
-        Switch(value, change, Modifier.semantics { contentDescription = label })
+        // The row owns the label, state and action for touch and assistive technologies.
+        Switch(checked = value, onCheckedChange = null)
     }
 }
