@@ -5,6 +5,12 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/env.sh
 source scripts/env.sh
 app=app.bridgealarm.dev
+# This fixture contains only https://example.invalid/alarmoment-test. Treat the QR as data.
+case "${1:-}" in
+  "") camera=emulated ;;
+  --qr-only) camera="imagefile:$PWD/scripts/testdata/qr-camera.png" ;;
+  *) echo 'Usage: emulator-check.sh [--qr-only]'; exit 2 ;;
+esac
 port=${ALARMOMENT_TEST_PORT_ANDROID:-5580}
 [[ "$port" =~ ^55[5-8][02468]$ ]] || exit 2
 export ANDROID_SERIAL=emulator-$port
@@ -65,7 +71,7 @@ cleanup() {
 trap cleanup EXIT
 avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
 emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim \
-  -no-metrics -memory 2688 -cores 2 -gpu swiftshader_indirect -camera-back emulated > "$dir/emulator.log" 2>&1 &
+  -no-metrics -memory 2688 -cores 2 -gpu swiftshader_indirect -camera-back "$camera" > "$dir/emulator.log" 2>&1 &
 pid=$!
 for _ in {1..150}; do
   if ! kill -0 "$pid" 2>/dev/null; then tail -15 "$dir/emulator.log"; exit 1; fi
@@ -101,6 +107,17 @@ access() {
   adb shell appops set "$app" SCHEDULE_EXACT_ALARM "$1"
   adb shell appops set "$app" USE_FULL_SCREEN_INTENT "$1"
 }
+
+if [[ "$camera" == imagefile:* ]]; then
+  adb install -t "$apk"
+  adb install -t "$tests"
+  adb shell cmd connectivity airplane-mode enable
+  adb shell pm grant "$app" android.permission.CAMERA
+  run_cases CameraPracticeTest scannedCodeFinishesWithoutOpeningItsContents
+  screens library-qr qr-solved
+  echo "Read a QR code offline without following the encoded link."
+  exit 0
+fi
 
 # A tag build is opt-in because both APKs must use the same development key.
 previous="${ALARMOMENT_BETA10_APK:-}"
@@ -210,6 +227,10 @@ run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomo
 screens smart-draft review-date scheduled-smart-alarm
 run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved
 screens dawn-scene scene-choices photo-scene
+run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterCorrectingOneCharacter \
+  solveVisibleCalculation randomPicksOneKeyboardChallenge combinationKeepsItsSecondStepAcrossRecreation \
+  matchAllAnimalPairs
+screens challenge-phrase challenge-combo
 run_cases CameraPracticeTest photoCanSwitchToMathWithoutCameraAccess
 run_cases CameraPracticeTest practiceGuideActionsAreReadableOnAlarmBackground
 run_cases CameraPracticeTest matchingCardsStayRevealedOnRotation

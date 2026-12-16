@@ -54,6 +54,7 @@ class CameraPracticeTest : ToolFlow() {
         ready("Challenge solved", 18000)
         assertEquals(before, engine.data.value.alarms.map { it.id }.toSet())
         assertTrue(ui.activity.hasWindowFocus())
+        shot("qr-solved")
     }
 
     @Test
