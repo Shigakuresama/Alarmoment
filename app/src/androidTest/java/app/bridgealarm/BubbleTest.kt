@@ -5,7 +5,7 @@ import androidx.lifecycle.Lifecycle
 import org.junit.Assert.*
 import org.junit.Test
 
-class BubbleTest : PhoneFlow() {
+class BubbleTest : ToolFlow() {
     private val example = "isolated-bubble"
     private val BubbleStore.history
         get() = current(example)?.history ?: BubbleHistory()
@@ -57,11 +57,17 @@ class BubbleTest : PhoneFlow() {
         ui.waitUntil(10000) { store.history.next > System.currentTimeMillis() }
         ui.onNodeWithText(sample.text).assertDoesNotExist()
         assertEquals(0L, store.history.shown)
-        // RESUMED can precede window focus. Cues must not appear over another window.
+        // Android can resume the activity before the transition window leaves. Verify
+        // the real focus hand-off in both directions instead of accepting any lost focus.
         val activity = ui.activity
+        awaitMainWindow(activity)
         val cover = ui.runOnUiThread { android.app.Dialog(activity).apply { show() } }
         try {
-            waitFor { ui.runOnUiThread { !activity.hasWindowFocus() } }
+            ui.waitUntil("Reminder covered by the test dialog", 20000L) {
+                ui.runOnUiThread {
+                    cover.window?.decorView?.hasWindowFocus() == true && !activity.hasWindowFocus()
+                }
+            }
             val covered = System.currentTimeMillis() + 400
             ui.runOnIdle { store.record(BubbleHistory(covered)) }
             waitFor { store.history.next > covered }
@@ -70,11 +76,7 @@ class BubbleTest : PhoneFlow() {
         } finally {
             ui.runOnUiThread { cover.dismiss() }
         }
-        waitFor {
-            ui.runOnUiThread {
-                activity.hasWindowFocus() && activity.window.decorView.isShown
-            }
-        }
+        awaitMainWindow(activity)
         ui.runOnIdle { store.record(BubbleHistory(System.currentTimeMillis() + 400)) }
         ready(sample.text, 5000)
         assertTrue(store.history.shown > 0)

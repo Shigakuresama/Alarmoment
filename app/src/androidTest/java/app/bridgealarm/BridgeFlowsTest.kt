@@ -74,6 +74,14 @@ open class PhoneFlow {
         ui.waitUntil(timeout) { ui.onAllNodesWithText(what).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    protected fun awaitMainWindow(activity: MainActivity) {
+        ui.waitUntil("Alarmoment activity is visible and focused", 20000L) {
+            ui.runOnUiThread {
+                activity.hasWindowFocus() && activity.window.decorView.isShown
+            }
+        }
+    }
+
     fun shot(name: String) {
         ui.waitForIdle()
         Thread.sleep(380)

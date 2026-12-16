@@ -1,6 +1,8 @@
 package app.bridgealarm
 
 import android.Manifest
+import android.content.Intent
+import android.content.IntentFilter
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
@@ -92,12 +94,28 @@ class CameraPracticeTest : ToolFlow() {
     @Test
     fun scannedCodeFinishesWithoutOpeningItsContents() {
         val before = engine.data.value.alarms.map { it.id }.toSet()
-        practice(Task.QR)
-        choose("Start camera")
-        ready("Challenge solved", 18000)
-        assertEquals(before, engine.data.value.alarms.map { it.id }.toSet())
-        assertTrue(ui.activity.hasWindowFocus())
-        shot("qr-solved")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // A transient focus change does not tell us whether the QR opened a browser.
+        // Watch for the actual web intent during the entire scan, including dismissal.
+        val links =
+            IntentFilter(Intent.ACTION_VIEW).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addDataScheme("https")
+                addDataScheme("http")
+            }
+        val monitor = instrumentation.addMonitor(links, null, false)
+        try {
+            practice(Task.QR)
+            choose("Start camera")
+            ready("Challenge solved", 18000)
+            awaitMainWindow(ui.activity)
+            assertEquals(before, engine.data.value.alarms.map { it.id }.toSet())
+            shot("qr-solved")
+            assertEquals("Scanning must not open the QR link", 0, monitor.hits)
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
     }
 
     @Test
