@@ -52,6 +52,35 @@ class HomePresentationTest {
         presentHome(view, options, false, now, Locale.forLanguageTag("es"), zone)
 
     @Test
+    fun savingAnEditRelaxesOnlyFiltersThatWouldHideIt() {
+        val options =
+            HomeOptions(AlarmLayout.CATEGORY, true, AlarmOrigin.PERSONAL, work.id, " cafe ", true)
+        val saved = alarm.copy(title = "Café mañana", completedAt = now, daily = true, days = 127)
+        assertEquals(options, options.afterPersonalEdit(saved, now, zone))
+        assertEquals(
+            options.copy(query = ""),
+            options.afterPersonalEdit(saved.copy(title = "Mañana"), now, zone),
+        )
+        assertEquals(
+            options.copy(category = null),
+            options.afterPersonalEdit(saved.copy(categoryId = hobby.id), now, zone),
+        )
+        val ungrouped = options.copy(category = "")
+        assertEquals(
+            ungrouped,
+            ungrouped.afterPersonalEdit(saved.copy(categoryId = ""), now, zone),
+        )
+        assertEquals(
+            options.copy(completedToday = false),
+            options.afterPersonalEdit(saved, now + 3600_000, zone),
+        )
+        assertEquals(
+            options.copy(origin = AlarmOrigin.ALL),
+            options.copy(origin = AlarmOrigin.SHARED).afterPersonalEdit(saved, now, zone),
+        )
+    }
+
+    @Test
     fun everyModeShowsEachUpcomingAlarmOnceAndKeepsUrgentFailures() {
         for (layout in AlarmLayout.entries) {
             val model = home(HomeOptions(layout))

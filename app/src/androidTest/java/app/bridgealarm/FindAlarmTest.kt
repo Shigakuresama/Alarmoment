@@ -62,6 +62,83 @@ class FindAlarmTest : ToolFlow() {
     }
 
     @Test
+    fun savingADailyAlarmKeepsEveryFilterThatStillApplies() {
+        skipGuide()
+        val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
+        val dao = db.records()
+        check(engine.data.value.alarms.isEmpty())
+        val now = System.currentTimeMillis()
+        val clock =
+            java.time.LocalTime.now()
+                .plusHours(2)
+                .withMinute(30)
+                .withSecond(0)
+                .withNano(0)
+                .toString()
+        val whenDue = manualTiming(null, clock, 127, now).at
+        val earlier =
+            Alarm("test-edit-first", "Morning train", now + 600_000, Task.MATH, clock = "07:00")
+        val alarm =
+            Alarm(
+                "test-edit-today",
+                "Café",
+                whenDue,
+                Task.MATH,
+                daily = true,
+                days = 127,
+                clock = clock,
+                completedAt = now,
+            )
+        try {
+            dao.put(earlier)
+            dao.put(alarm)
+            engine.refresh()
+            waitFor { engine.data.value.alarms.count { it.state == State.ARMED } == 2 }
+            val before = engine.data.value.alarms.associate { it.id to it.fire }
+            val filters = hasContentDescription("Filter alarms")
+            reveal(filters)
+            ui.onNode(filters).performClick()
+            ready("Apply filters")
+            fill("Alarm name", "cafe")
+            ui.onNode(hasSetTextAction() and hasText("Alarm name")).performImeAction()
+            choose("Completed today")
+            tap("Apply filters")
+            ready("Outside this filter · Show all")
+
+            fun rename(from: String, to: String) {
+                val target = hasContentDescription("Edit $from")
+                reveal(target)
+                ui.onNode(target).performClick()
+                ready("Manual alarm")
+                fill("Label", to)
+                tap("Save")
+                waitFor { engine.data.value.alarms.any { it.id == alarm.id && it.title == to } }
+                ui.waitUntil(5000) {
+                    ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().isEmpty()
+                }
+                ui.waitForIdle()
+                ui.onNodeWithContentDescription("Edit $to").assertIsDisplayed()
+                reveal(filters)
+                ui.onNodeWithContentDescription("Clear filters").assertIsDisplayed()
+            }
+            rename("Café", "Café mañana")
+            ui.onNodeWithText("cafe · Completed today").assertIsDisplayed()
+            rename("Café mañana", "Study")
+            ui.onNodeWithText("Completed today").assertIsDisplayed()
+            ui.activityRule.scenario.recreate()
+            ready("Outside this filter · Show all")
+            reveal(hasContentDescription("Edit Study"))
+            ui.onNodeWithContentDescription("Edit Study").assertIsDisplayed()
+            assertEquals(before, engine.data.value.alarms.associate { it.id to it.fire })
+            assertEquals(now, engine.data.value.alarms.single { it.id == alarm.id }.completedAt)
+        } finally {
+            listOf(earlier, alarm).forEach { engine.modify(it.id, true) }
+            waitFor { engine.data.value.alarms.none { it.id.startsWith("test-edit-") } }
+            db.close()
+        }
+    }
+
+    @Test
     fun findTodaysDailyAlarmEvenWhenSomethingElseRingsFirst() {
         skipGuide()
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())

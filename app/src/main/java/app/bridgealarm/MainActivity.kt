@@ -413,7 +413,13 @@ fun App(a: MainActivity) {
                     edit,
                     suggestion,
                     onSaved = {
-                        options = options.clearFilter()
+                        if (options.filtered) {
+                            // The editor may still hold the old title or category after a write.
+                            val saved = e.data.value.alarms.find { it.id == editId }
+                            options =
+                                if (saved == null) options.clearFilter()
+                                else options.afterPersonalEdit(saved, System.currentTimeMillis())
+                        }
                         if (suggestion != null) navigate(Destination.ALARMS)
                     },
                 ) {

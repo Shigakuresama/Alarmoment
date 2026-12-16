@@ -243,6 +243,7 @@ run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFini
 screens daily-again recent-reuse
 run_cases FindAlarmTest findTodaysDailyAlarmEvenWhenSomethingElseRingsFirst
 screens find-name find-completed
+run_cases FindAlarmTest savingADailyAlarmKeepsEveryFilterThatStillApplies
 adb shell wm size 862x1850
 adb shell settings put system font_scale 2.0
 adb shell cmd uimode night yes

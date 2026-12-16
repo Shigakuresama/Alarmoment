@@ -76,7 +76,7 @@ A [coincidence warning](screenshots/smart-overlap.png) compares the next alert w
 
 ### Find an alarm after it rings
 
-Open [Filter alarms](screenshots/find-name.png) to search by name. “cafe” finds “Café”. Check **Completed today** to see alarms answered on the current local day, including daily alarms that already show tomorrow’s time. Source and category narrow the same list. The search stays on the device and clears on a fresh launch.
+Open [Filter alarms](screenshots/find-name.png) to search by name. “cafe” finds “Café”. Check **Completed today** to see alarms answered on the current local day, including daily alarms that already show tomorrow’s time. Source and category narrow the same list. The search stays on the device and clears on a fresh launch. After a manual edit, only filters that would hide the saved alarm are cleared. For example, renaming “Café” to “Gym” drops the search for “cafe” and keeps **Completed today**.
 
 If another alarm rings first, the [next time on this phone](screenshots/find-completed.png) stays visible above the results. Use the pencil to edit a repeating alarm, or **Edit & reuse** to schedule a finished one-time alarm again. **Show all** clears the filters and keeps your choice of view and order. An older build may have no completion time on record. Search by name alone in that case.
 
