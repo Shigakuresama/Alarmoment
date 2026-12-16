@@ -30,6 +30,11 @@ if [[ "$*" == "--bundle" ]]; then
   apksigner verify "$demo"
   badging=$(aapt2 dump badging "$demo")
   grep -q "^package: name='com.alarmoment.myapp.preview'" <<<"$badging"
+  # Keep the distinguishing word visible even when a launcher truncates the label.
+  grep -Fxq "application-label:'Demo · Alarmoment'" <<<"$badging" || {
+    echo 'Expected a distinct launcher label for the side-by-side preview.' >&2
+    exit 1
+  }
   if grep -Eq 'SYSTEM_ALERT_WINDOW|PACKAGE_USAGE_STATS|FOREGROUND_SERVICE_SPECIAL_USE|com.android.vending.BILLING|permission.AD_ID' <<<"$badging"; then
     echo 'A development permission leaked into the Play preview.' >&2
     exit 1
