@@ -219,7 +219,14 @@ internal fun GuideCard(a: MainActivity, lesson: Lesson, onClose: (() -> Unit)? =
         visible = false
         onClose?.invoke()
     }
-    Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(23.dp)) {
+    // Alarm scenes can use the same color for primary and the guide surface.
+    val foreground = colors.onSecondaryContainer
+    val actions = ButtonDefaults.textButtonColors(contentColor = foreground)
+    Surface(
+        color = colors.secondaryContainer,
+        contentColor = foreground,
+        shape = RoundedCornerShape(23.dp),
+    ) {
         Column(
             Modifier.fillMaxWidth()
                 .animateContentSize()
@@ -234,7 +241,7 @@ internal fun GuideCard(a: MainActivity, lesson: Lesson, onClose: (() -> Unit)? =
                     Text(
                         tr("Quick guide", "Guía rápida") + "  ·  ${index+1} / ${steps.size}",
                         style = type.labelLarge,
-                        color = colors.primary,
+                        color = foreground,
                         fontWeight = FontWeight.Bold,
                     )
                     AnimatedContent(steps[index], label = "Guide step") {
@@ -243,10 +250,14 @@ internal fun GuideCard(a: MainActivity, lesson: Lesson, onClose: (() -> Unit)? =
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ finish() }) { Text(tr("Skip", "Omitir")) }
+                TextButton({ finish() }, colors = actions) { Text(tr("Skip", "Omitir")) }
                 Spacer(Modifier.weight(1f))
-                if (index > 0) TextButton({ index-- }) { Text(tr("Back", "Atrás")) }
-                TextButton({ if (index == steps.lastIndex) finish() else index++ }) {
+                if (index > 0)
+                    TextButton({ index-- }, colors = actions) { Text(tr("Back", "Atrás")) }
+                TextButton(
+                    { if (index == steps.lastIndex) finish() else index++ },
+                    colors = actions,
+                ) {
                     Text(
                         if (index == steps.lastIndex) tr("Got it", "Entendido")
                         else tr("Next", "Siguiente"),

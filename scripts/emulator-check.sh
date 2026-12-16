@@ -200,8 +200,9 @@ screens smart-draft review-date scheduled-smart-alarm
 run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved
 screens dawn-scene scene-choices photo-scene
 run_cases CameraPracticeTest photoCanSwitchToMathWithoutCameraAccess
+run_cases CameraPracticeTest practiceGuideActionsAreReadableOnAlarmBackground
 run_cases CameraPracticeTest matchingCardsStayRevealedOnRotation
-screens math-alternative camera-opt-in memory-pairs
+screens math-alternative camera-opt-in memory-guide memory-pairs
 adb shell pm grant "$app" android.permission.CAMERA
 run_cases CameraPracticeTest shutterEndsPractice
 run_cases CameraPracticeTest qrHelpAndFallbackAreAvailable

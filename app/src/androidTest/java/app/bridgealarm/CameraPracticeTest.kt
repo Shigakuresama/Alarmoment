@@ -1,6 +1,8 @@
 package app.bridgealarm
 
 import android.Manifest
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -66,6 +68,36 @@ class CameraPracticeTest : ToolFlow() {
         ui.onNode(enabled).performScrollTo().performClick()
         ready("Challenge solved", 15000)
         assertEquals(before, engine.data.value.alarms.map { it.id }.toSet())
+    }
+
+    @Test
+    fun practiceGuideActionsAreReadableOnAlarmBackground() {
+        engine.prefs.edit().remove(Task.MEMORY.lesson().key).apply()
+        practice(Task.MEMORY)
+        ready("Quick guide  ·  1 / 2")
+        ui.onNodeWithText("Skip").performScrollTo()
+        ui.waitForIdle()
+        shot("memory-guide")
+        // A semantics label alone can still be printed in the same color as its surface.
+        for (action in listOf("Skip", "Next")) {
+            val pixels = ui.onNodeWithText(action).captureToImage().toPixelMap()
+            var light = 0f
+            var dark = 1f
+            for (y in 0 until pixels.height) for (x in 0 until pixels.width) {
+                val l = pixels[x, y].luminance()
+                light = maxOf(light, l)
+                dark = minOf(dark, l)
+            }
+            val contrast = (light + 0.05f) / (dark + 0.05f)
+            assertTrue("$action contrast was $contrast", contrast >= 4.5f)
+        }
+        choose("Next")
+        ready("Got it")
+        choose("Back")
+        ready("Next")
+        choose("Skip")
+        ui.onNodeWithText("Skip").assertDoesNotExist()
+        ready("Match the pairs")
     }
 
     @Test

@@ -146,7 +146,11 @@ internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Un
                     if (degrees < 90f) Ink
                     else if (matched) colors.secondaryContainer else colors.tertiaryContainer,
                 shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, if (matched) colors.primary else colors.outlineVariant),
+                border =
+                    BorderStroke(
+                        1.dp,
+                        if (matched) colors.onSecondaryContainer else colors.outlineVariant,
+                    ),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (degrees < 90f) Illustration(Artwork.STARS, Modifier.fillMaxSize(.52f))
@@ -160,7 +164,7 @@ internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Un
                                 Icons.Outlined.CheckCircle,
                                 null,
                                 Modifier.size(22.dp).align(Alignment.TopEnd),
-                                tint = colors.primary,
+                                tint = colors.onSecondaryContainer,
                             )
                     }
                 }
