@@ -241,6 +241,18 @@ run_cases CategorySceneTest selectingAndRemovingACategoryChangesOnlyItsOwnScreen
 screens category-choices category-photo category-alarm
 run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel
 screens daily-again recent-reuse
+run_cases FindAlarmTest findTodaysDailyAlarmEvenWhenSomethingElseRingsFirst
+screens find-name find-completed
+adb shell wm size 862x1850
+adb shell settings put system font_scale 2.0
+adb shell cmd uimode night yes
+adb shell settings put secure show_ime_with_hard_keyboard 1
+run_cases FindAlarmTest spanishSearchCanBeClearedAndCancelled
+screens find-keyboard find-empty
+adb shell settings put secure show_ime_with_hard_keyboard 0
+adb shell settings put system font_scale 1.0
+adb shell wm size reset
+adb shell cmd uimode night no
 run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds
 screens advance-picker advance-editor advance-home
 run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted

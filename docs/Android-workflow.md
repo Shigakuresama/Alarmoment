@@ -74,6 +74,12 @@ The assistant runs on the phone. Try “Mañana a las siete y media con 45 segun
 
 A [coincidence warning](screenshots/smart-overlap.png) compares the next alert with armed personal alarms down to the second. It includes later occurrences of a recurring alarm and respects a skipped date. It ignores the row under edit, test tones, calendars, groups and paused alarms. Change the time or keep both. Cancel leaves the existing alarm intact. Only Save in the editor can create the [new alarm](screenshots/smart-saved.png).
 
+### Find an alarm after it rings
+
+Open [Filter alarms](screenshots/find-name.png) to search by name. “cafe” finds “Café”. Check **Completed today** to see alarms answered on the current local day, including daily alarms that already show tomorrow’s time. Source and category narrow the same list. The search stays on the device and clears on a fresh launch.
+
+If another alarm rings first, the [next time on this phone](screenshots/find-completed.png) stays visible above the results. Use the pencil to edit a repeating alarm, or **Edit & reuse** to schedule a finished one-time alarm again. **Show all** clears the filters and keeps your choice of view and order. An older build may have no completion time on record. Search by name alone in that case.
+
 ### Personal alarm editor
 
 Tap **+** in Alarms, or open a personal alarm and tap **Edit**. [Change time](screenshots/editor-clock.png) opens Android’s clock. The hands follow the selected time. **Next** shows the first actual ring after the repeat days, early alert and any skipped date are applied. Select **Custom** and one or more days to choose your own repeat schedule.

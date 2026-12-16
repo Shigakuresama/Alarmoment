@@ -78,6 +78,8 @@ class FinishedAlarmTest : ToolFlow() {
     @Test
     fun aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel() =
         stopped(false) { original ->
+            val done = checkNotNull(current())
+            assertTrue(done.completedAt >= original.fire)
             reveal(hasText("Recent"))
             shot("recent-reuse")
             reveal(hasText("Edit & reuse"))

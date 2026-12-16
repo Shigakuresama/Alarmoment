@@ -83,6 +83,63 @@ class HomePresentationTest {
     }
 
     @Test
+    fun accentIndependentSearchCombinesWithOriginAndCategoryWithoutChangingDelivery() {
+        val appointment = calendar.copy(title = "Preparar el café")
+        val data = view.copy(alarms = view.alarms - calendar + appointment)
+        val options =
+            HomeOptions(
+                layout = AlarmLayout.CATEGORY,
+                byName = true,
+                query = " CAFE  ",
+                category = hobby.id,
+                origin = AlarmOrigin.CALENDAR,
+            )
+        val selected = presentHome(data, options, false, now, zone = zone)
+        assertEquals(appointment, selected.upcoming.single().rows.single())
+        assertEquals(alarm, selected.schedule.next)
+        assertTrue(selected.nextOutside)
+        assertEquals(listOf(failed), selected.schedule.attention)
+        assertEquals(HomeOptions(AlarmLayout.CATEGORY, true), options.clearFilter())
+        assertTrue(
+            presentHome(data, options.copy(category = work.id), false, now, zone = zone).noMatches,
+        )
+        assertFalse(HomeOptions(query = "   ").filtered)
+    }
+
+    @Test
+    fun completionBelongsToTheLocalDayOfTheAnswerAndDoesNotDuplicateTomorrow() {
+        val daily =
+            alarm.copy(
+                id = "daily",
+                fire = now + 86400000L,
+                start = now + 86400000L,
+                daily = true,
+                days = 127,
+                completedAt = now - 5000,
+            )
+        val lastNight = alarm.copy(id = "previous", completedAt = now - 86400000L)
+        val once =
+            alarm.copy(
+                id = "once",
+                state = State.DONE,
+                fire = now - 20000,
+                completedAt = now - 8000,
+            )
+        val missed = once.copy(id = "missed", state = State.MISSED, completedAt = 0L)
+        val data = view.copy(alarms = listOf(alarm, daily, once, missed, lastNight))
+        for (layout in AlarmLayout.entries) {
+            val filter = HomeOptions(layout, completedToday = true)
+            val selected = presentHome(data, filter, false, now, zone = zone)
+            assertEquals(alarm, selected.schedule.next)
+            assertEquals(listOf(daily), selected.upcoming.flatMap { it.rows })
+            assertEquals(listOf(once), selected.recent)
+            val tomorrow = presentHome(data, filter, false, now + 3600000, zone = zone)
+            assertTrue(tomorrow.noMatches)
+            assertTrue(tomorrow.recent.isEmpty())
+        }
+    }
+
+    @Test
     fun eventDayUsesAppointmentDateEvenWhenTheAlarmRingsTheNightBefore() {
         val groups = home(HomeOptions(layout = AlarmLayout.EVENT)).upcoming
         assertEquals(listOf(alarm, shared), groups.first().rows)

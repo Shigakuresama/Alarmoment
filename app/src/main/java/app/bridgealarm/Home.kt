@@ -173,7 +173,7 @@ internal fun LazyListScope.home(
             if (device.totalSilence) QuietHours(a) else VolumeWarning(a, device)
         }
     if ((!wide || !model.featured) && hasTools) item(key = "home-tools") { tools() }
-    if (model.noMatches && options.filtered && schedule.attention.isEmpty())
+    if (model.noMatches && options.filtered)
         item(key = "empty-filter") {
             Panel {
                 Text(

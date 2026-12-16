@@ -748,11 +748,11 @@ class Engine internal constructor(private val app: Context) {
 
     fun complete(id: String) = work {
         val a = dao.alarms().find { it.id == id && it.state == State.RINGING } ?: return@work
-        if (a.daily) {
-            val now = System.currentTimeMillis()
-            val t = a.nextLocal(maxOf(now, a.fire))
-            dao.put(a.rearmedAt(t).copy(completedAt = now))
-        } else dao.put(a.copy(state = State.DONE))
+        val now = System.currentTimeMillis()
+        val finished =
+            if (a.daily) a.rearmedAt(a.nextLocal(maxOf(now, a.fire)))
+            else a.copy(state = State.DONE)
+        dao.put(finished.copy(completedAt = if (a.soundTest) 0L else now))
         advancePlayback()
         schedule()
         if (app.unlocked()) app.groups().refresh()
