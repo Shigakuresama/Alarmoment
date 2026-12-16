@@ -26,10 +26,19 @@ badging=$(aapt2 dump badging "$apk")
 grep -q "^package: name='app.bridgealarm.dev'" <<<"$badging"
 
 if [[ "$*" == "--bundle" ]]; then
+  version_code() {
+    sed -n "s/^package: .*versionCode='\([0-9][0-9]*\)'.*/\1/p"
+  }
+  base_code=$(version_code <<<"$badging")
   demo=app/build/outputs/apk/demo/app-demo.apk
   apksigner verify "$demo"
   badging=$(aapt2 dump badging "$demo")
   grep -q "^package: name='com.alarmoment.myapp.preview'" <<<"$badging"
+  demo_code=$(version_code <<<"$badging")
+  if [[ -z "$base_code" || -z "$demo_code" ]] || (( demo_code / 100 != base_code || demo_code % 100 == 0 )); then
+    echo 'Expected a preview revision above the matching base code.' >&2
+    exit 1
+  fi
   # Keep the distinguishing word visible even when a launcher truncates the label.
   grep -Fxq "application-label:'Demo · Alarmoment'" <<<"$badging" || {
     echo 'Expected a distinct launcher label for the side-by-side preview.' >&2
