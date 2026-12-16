@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.NotificationManager
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -12,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import java.util.UUID
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 
@@ -39,6 +41,8 @@ abstract class AlarmPhone {
             it.audioAttributes.usage == AudioAttributes.USAGE_ALARM
         }
 
+    private var restoreWindowFlags: Int? = null
+
     @Before
     fun isolated() {
         check(InstrumentationRegistry.getArguments().getString("isolated") == "yes")
@@ -49,6 +53,22 @@ abstract class AlarmPhone {
         check(app.packageName == "app.bridgealarm.dev" && app.exact())
         check(shell("cmd connectivity airplane-mode").trim() == "enabled")
         check(players() == 0)
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P) {
+            val automation = instrumentation.uiAutomation
+            val info = checkNotNull(automation.serviceInfo)
+            restoreWindowFlags = info.flags
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            automation.serviceInfo = info
+        }
+    }
+
+    @After
+    fun restoreAutomation() {
+        val flags = restoreWindowFlags ?: return
+        val automation = instrumentation.uiAutomation
+        val info = checkNotNull(automation.serviceInfo)
+        info.flags = flags
+        automation.serviceInfo = info
     }
 
     private fun wakefulness() =
@@ -91,7 +111,17 @@ abstract class AlarmPhone {
             }
             return null
         }
-        return instrumentation.uiAutomation.rootInActiveWindow?.let(::find)
+        val automation = instrumentation.uiAutomation
+        val root = automation.rootInActiveWindow
+        if (root != null) return find(root)
+        // On Android 9 the first immersive tutorial can close before UiAutomation
+        // restores its active root. Only inspect the focused window of this test app.
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.P) return null
+        return automation.windows
+            .firstOrNull { it.isFocused && it.isActive }
+            ?.root
+            ?.takeIf { it.packageName == app.packageName }
+            ?.let(::find)
     }
 
     protected fun shownEquation() = liveNode {
