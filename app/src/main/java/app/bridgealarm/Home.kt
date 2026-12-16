@@ -74,7 +74,7 @@ fun LazyListScope.home(
         view.alarms.filter {
             it.state == State.SKIP && it.custom && it.start > System.currentTimeMillis()
         }
-    item(key = "brand") { BrandHeader(tools) { edit(null) } }
+    item(key = "brand") { BrandHeader(a, tools) { edit(null) } }
     if (view.ready) guideItem(a, Destination.ALARMS)
     // Never tell a returning user their alarms disappeared while Room is opening.
     if (!view.ready) {

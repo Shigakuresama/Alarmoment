@@ -215,8 +215,8 @@ internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea)
             else
                 listOfNotNull(
                     tr(
-                        "Weekdays at 7:15 am for school",
-                        "De lunes a viernes a las 7:15 para la escuela",
+                        "Weekdays at 7:15 am for work",
+                        "De lunes a viernes a las 7:15 para trabajar",
                     ),
                     tr("In 20 minutes with math", "En 20 minutos con cálculo"),
                     tr("Tomorrow at 8:30 am with memory", "Mañana a las 8:30 con memoria"),

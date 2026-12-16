@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the actual Play bundle. Submission checks require the production values and public site."""
 import argparse
+from html import unescape
 import json
 import os
 from pathlib import Path
@@ -107,7 +108,14 @@ def check_submission(bundle, archive):
             html = public_text(origin + language + page)
             check("Alarmoment" in html and "mailto:" + support in html, "Check " + language + page)
             if page == "/delete-account":
-                check('id="confirm"' in html and "/deletion.js" in html, "Check the account deletion form")
+                check(all(token in html for token in ('id="confirm"', 'id="switch"', "/deletion.js")),
+                      "Check the account deletion form for passwords and Google")
+            else:
+                locale = "es" if language else "en"
+                packaged = archive.read(f"base/assets{page}-{locale}.txt").decode("utf-8")
+                live = unescape(html)
+                check(all(line in live for line in packaged.splitlines() if line.strip()),
+                      f"Publish the current {locale} {page} before submission")
     print("Upload signature, pinned service and public help pages checked. Complete the device and Play checks.")
 
 

@@ -53,8 +53,8 @@ private fun Destination.steps(): List<String> =
         Destination.GROUPS ->
             listOf(
                 tr(
-                    "Personal alarms work without an account. Shared plans are optional and for adults.",
-                    "Las alarmas personales funcionan sin cuenta. Compartir planes es opcional y solo para adultos.",
+                    "Personal alarms work without an account. You can always choose to keep using them on this phone.",
+                    "Las alarmas personales funcionan sin cuenta. Siempre puedes seguir usándolas en este teléfono.",
                 ),
                 tr(
                     "Create a group and add up to nine people. Check who joined and which phones have scheduled the alarm.",
@@ -157,8 +157,8 @@ private fun Destination.steps(): List<String> =
         Destination.ASSISTANT ->
             listOf(
                 tr(
-                    "Describe an alarm with a time and optional days, like “Weekdays at 7 am for school”.",
-                    "Describe una alarma con hora y días, como «De lunes a viernes a las 7 para la escuela».",
+                    "Describe an alarm with a time and optional days, like “Weekdays at 7 am for work”.",
+                    "Describe una alarma con hora y días, como «De lunes a viernes a las 7 para trabajar».",
                 ),
                 tr(
                     "Review the suggested challenge and time. Nothing rings until you save the alarm.",
@@ -168,8 +168,8 @@ private fun Destination.steps(): List<String> =
         Destination.BACKUP ->
             listOf(
                 tr(
-                    "Adults can save an encrypted copy to their Alarmoment account or choose a folder in the Android file picker.",
-                    "Los adultos pueden guardar una copia cifrada en su cuenta de Alarmoment o elegir una carpeta desde Android.",
+                    "Backups are optional. A copy includes personal alarms and reminder text, even for paused reminders.",
+                    "Las copias son opcionales. Incluyen alarmas personales y el texto de los recordatorios, incluso los pausados.",
                 ),
                 tr(
                     "Keep the passphrase. Select a saved file to review and restore paused copies.",

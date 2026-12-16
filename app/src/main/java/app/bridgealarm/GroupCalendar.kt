@@ -99,8 +99,8 @@ internal fun ConnectCalendarEditor(
                     append(
                         "\n\n" +
                             tr(
-                                "This includes future matches. Your partner sees times and “Calendar reminder”. Titles, account details and phrases stay private.",
-                                "Incluye coincidencias futuras. Tu compañero verá horas y «Aviso de calendario». Los títulos, cuentas y frases son privados.",
+                                "This includes future matches. Your partner sees “Calendar reminder” and alert times, including your own alert time for a matching event. Titles, calendar accounts and phrases stay private. To stop sharing, disconnect this calendar in the group.",
+                                "Incluye coincidencias futuras. Tu compañero verá «Aviso de calendario» y los horarios, incluida la hora de tu aviso personal si coincide la cita. Los títulos, cuentas de calendario y frases son privados. Para dejar de compartir, desconecta el calendario en el grupo.",
                             ),
                     )
                 }

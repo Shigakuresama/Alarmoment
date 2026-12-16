@@ -10,11 +10,11 @@ Set alarms from your calendars and wake up with math, photos or memory cards.
 
 ### Full description
 
-Set a time, pick a date or turn a calendar event into an alarm. When it rings, match capybaras and red pandas, solve a math problem, type a phrase, take a picture or scan a QR code. Try each challenge silently before waking up to it.
+Plan alarms for classes, shifts, workouts and appointments. Choose a time, pick a date or use a calendar event. When it rings, solve a math problem, type a phrase, take a picture, scan a QR code or match pairs of memory cards. Try each challenge silently before waking up to it.
 
 Plan your week
 
-Ask the offline alarm assistant for “Weekdays at 7 am for school.” Review the suggested time, repeat days and challenge, then choose whether to save. Skip a single date without changing the rest of your week.
+Ask the offline alarm assistant for “Weekdays at 7 am for work.” Review the suggested time, repeat days and challenge, then choose whether to save. Skip a single date without changing the rest of your week.
 
 Choose which calendars to use
 
@@ -30,7 +30,7 @@ The setup guide takes you through Android’s alarm and notification settings, i
 
 Optional accounts for adults
 
-Anyone can use personal alarms without signing in. Children, teens and people who skip the age question stay in personal mode.
+Alarmoment is designed for teens and adults aged 13 and up. Personal alarms need no sign-in or date of birth. Teens and anyone who skips the age question use personal tools only.
 
 Adults can sign in with Google or an Alarmoment username and password. Invite up to nine adults you know to a group alarm. Each person accepts separately and controls their own snooze and stop. The organizer can check which phones have scheduled the alarm. Two-person groups can also share calendar reminders or use a one-time friend code. Each person needs a separate phone, an account and an internet connection for updates. Changes may arrive late while offline.
 
@@ -44,11 +44,11 @@ Crea alarmas de calendario y despierta con retos de memoria, fotos o cálculo.
 
 ### Descripción completa
 
-Elige una hora, una fecha o una cita del calendario. Al sonar la alarma, encuentra parejas de capibaras y pandas rojos, resuelve una operación, escribe una frase, toma una foto o escanea un código QR. Practica en silencio antes de elegir tu reto.
+Organiza tus clases, turnos, entrenamientos y citas. Elige una hora, una fecha o un evento del calendario. Cuando suene la alarma, resuelve una operación, escribe una frase, toma una foto, escanea un código QR o encuentra parejas de cartas de memoria. Prueba cada reto en silencio antes de elegirlo.
 
 Organiza tu semana
 
-Pídele al asistente sin conexión «De lunes a viernes a las 7 para la escuela». Revisa la hora, los días y el reto sugerido. Tú decides si guardas la alarma. Puedes omitir una fecha sin cambiar las demás.
+Pídele al asistente sin conexión «De lunes a viernes a las 7 para trabajar». Revisa la hora, los días y el reto sugerido. Tú decides si guardas la alarma. Puedes omitir una fecha sin cambiar las demás.
 
 Elige tus calendarios
 
@@ -64,7 +64,7 @@ La guía inicial te lleva a los ajustes de alarmas y notificaciones de Android, 
 
 Cuentas opcionales para adultos
 
-Cualquiera puede usar alarmas personales sin iniciar sesión. Los menores de edad y quienes omitan la pregunta sobre su edad permanecen en modo personal.
+Alarmoment está diseñada para adolescentes y adultos a partir de los 13 años. Las alarmas personales no requieren cuenta ni fecha de nacimiento. Los adolescentes y quienes omitan la pregunta de edad usan solo las herramientas personales.
 
 Los adultos pueden entrar con Google o con su usuario y contraseña de Alarmoment. Invita hasta a nueve adultos conocidos a una alarma de grupo. Cada persona acepta por separado y decide cuándo posponer o parar su alarma. Quien organiza puede comprobar qué teléfonos la programaron. En grupos de dos también puedes compartir avisos de calendario o pedir un código de un solo uso a un amigo. Cada persona necesita su propio teléfono, una cuenta y conexión a internet para recibir cambios. Sin conexión, los cambios pueden llegar tarde.
 
