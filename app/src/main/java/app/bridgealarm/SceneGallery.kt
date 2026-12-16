@@ -21,7 +21,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun SceneImage(scene: RingScene, modifier: Modifier, thumbnail: Boolean = false) {
+internal fun SceneImage(
+    scene: RingScene,
+    modifier: Modifier,
+    thumbnail: Boolean = false,
+    moving: Boolean = false,
+) {
+    if (scene.face.landscape) {
+        SceneLandscape(scene.face, modifier, moving && !thumbnail, thumbnail)
+        return
+    }
     val context = LocalContext.current
     val face = scene.face
     val revision by PersonalScene.revision.collectAsStateWithLifecycle()

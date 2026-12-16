@@ -100,6 +100,15 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
         }
     }
     Panel {
+        Toggle(tr("Animate backgrounds", "Animar fondos"), options.backgroundMotion) {
+            update(options.copy(backgroundMotion = it))
+        }
+        Hint(
+            tr(
+                "Motion pauses in Battery Saver and follows Android’s animation settings.",
+                "El movimiento se pausa con el ahorro de batería y respeta los ajustes de animación de Android.",
+            ),
+        )
         Toggle(
             tr("Keep screen on while ringing", "Mantener la pantalla encendida al sonar"),
             options.keepScreenOn,
@@ -126,6 +135,8 @@ internal fun FaceOption(
     val face = scene.face
     val background =
         when (face) {
+            AlarmFace.AURORA,
+            AlarmFace.COAST,
             AlarmFace.DAWN,
             AlarmFace.PHOTO,
             AlarmFace.HORIZON -> Ink
@@ -135,6 +146,8 @@ internal fun FaceOption(
         }
     val foreground =
         when (face) {
+            AlarmFace.AURORA,
+            AlarmFace.COAST,
             AlarmFace.DAWN,
             AlarmFace.PHOTO,
             AlarmFace.HORIZON -> Color.White
@@ -161,8 +174,7 @@ internal fun FaceOption(
             color = background,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                if (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
-                    SceneImage(scene, Modifier.matchParentSize(), thumbnail = true)
+                if (face.fullImage) SceneImage(scene, Modifier.matchParentSize(), thumbnail = true)
                 if (face == AlarmFace.HORIZON) {
                     Image(
                         androidx.compose.ui.res.painterResource(R.drawable.sunrise),

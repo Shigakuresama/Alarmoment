@@ -38,7 +38,7 @@ The app follows the device language on first launch, using Spanish for Spanish d
 - Practice uses the selected alarm background without scheduling or playing sound. The photo and QR challenges offer a calculation if the user declines camera access. Practice text and guide actions must remain legible over a dark alarm scene.
 - Adults can save a manual encrypted copy to a file or to their account. Restore previews the personal items and starts them paused. No group, account session or calendar permission transfers with this backup.
 
-Keep the four names beside their icons. At widths of at least 720 dp use a navigation rail, even with large text. On narrower screens arrange the destinations in two rows if width is below 340 dp or text scale exceeds 145%. Otherwise use one row. Welcome shows a rising sun when at least 420 dp of height is available. Below that, keep the mark and both actions and omit the landscape. English and Spanish follow the same paths. A heading, status text and an action accompany meaningful icons. The animations are finite and follow the system motion scale.
+Keep the four names beside their icons. At widths of at least 720 dp use a navigation rail, even with large text. On narrower screens arrange the destinations in two rows if width is below 340 dp or text scale exceeds 145%. Otherwise use one row. Welcome shows a rising sun when at least 420 dp of height is available. Below that, keep the mark and both actions and omit the landscape. English and Spanish follow the same paths. A heading, status text and an action accompany meaningful icons. Navigation transitions are finite and follow the system motion scale.
 
 ### What informed the layout
 
@@ -55,6 +55,8 @@ Keep the four names beside their icons. At widths of at least 720 dp use a navig
 Use **Settings → Alarm screen → Apply to** to choose a default or a named category. A personal alarm uses the category on the alarm. A calendar alarm follows the category of its calendar. Choose Use default to inherit the main background, including its photo. Switching a style keeps the stored image available until you choose Remove photo or remove its category. Renaming a category keeps the choice. Removing it keeps alarm times and removes only its private image and override.
 
 The picker grants access to one image. A scaled copy stays in private storage on the phone, outside device and cloud backups. The image can be visible on a locked phone. Until the first unlock after a reboot, photo backgrounds show Dawn. [Category settings](screenshots/category-choices.png), [saved challenge](screenshots/category-alarm.png) and [live alarm](screenshots/live-math.png) use a synthetic green image so a device test can distinguish it from the red default and blue work images.
+
+[Aurora](screenshots/aurora.png) and [Coast](screenshots/coast.png) have still thumbnails and a 24-second illustration loop. Only the illustration changes. Pause beside the clock, or turn off Animate backgrounds for every alarm in [Alarm screen](screenshots/motion.png). The loop stops during keyboard input, in Battery Saver, when Android removes animations and when the screen loses focus. Test movement and pause by sampling the image between the clock and the challenge on Android 9 and 16.
 
 ### Occasional tips
 

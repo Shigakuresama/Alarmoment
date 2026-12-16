@@ -104,6 +104,7 @@ data class WakeOptions(
     val face: AlarmFace = AlarmFace.HORIZON,
     val keepScreenOn: Boolean = false,
     val fadeStartPercent: Int = 1,
+    val backgroundMotion: Boolean = true,
 ) {
     fun defer(alarm: Alarm, now: Long): Alarm? {
         if (alarm.state != State.RINGING || alarm.snoozes >= limit || minutes <= 0) return null
@@ -118,7 +119,11 @@ data class WakeOptions(
 }
 
 /** A category without a custom face inherits the default image as well as its palette. */
-internal data class RingScene(val face: AlarmFace, val owner: String = "") {
+internal data class RingScene(
+    val face: AlarmFace,
+    val owner: String = "",
+    val motion: Boolean = true,
+) {
     companion object {
         fun resolve(fallback: AlarmFace, categoryId: String, custom: AlarmFace?): RingScene =
             if (categoryId.isEmpty() || custom == null) RingScene(fallback)
@@ -141,6 +146,7 @@ class OptionStore(private val prefs: SharedPreferences) {
 
     internal fun scene(categoryId: String = "", fallback: AlarmFace = read().face): RingScene =
         RingScene.resolve(fallback, categoryId, faceOverride(categoryId))
+            .copy(motion = prefs.getBoolean("backgroundMotion", true))
 
     fun read(): WakeOptions {
         val duration =
@@ -159,6 +165,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             AlarmFace.entries.find { it.name == prefs.getString("face", "") } ?: AlarmFace.HORIZON,
             prefs.getBoolean("keepScreenOn", false),
             start.takeIf { it in AlarmRamp.starts } ?: 1,
+            prefs.getBoolean("backgroundMotion", true),
         )
     }
 
@@ -172,6 +179,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             putInt("fadeStartPercent", o.fadeStartPercent)
             putInt("quietSeconds", o.quietSeconds)
             putString("face", o.face.name)
+            putBoolean("backgroundMotion", o.backgroundMotion)
             putBoolean("keepScreenOn", o.keepScreenOn)
         }
     }
