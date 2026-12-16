@@ -48,13 +48,33 @@ class BubbleTest : PhoneFlow() {
         ui.runOnIdle { store.update(example, sample) }
         ui.waitUntil(10000) { store.history.next > 0 }
         scenario.moveToState(Lifecycle.State.CREATED)
-        store.record(BubbleHistory(System.currentTimeMillis() - 500))
+        // A stale reminder must not be consumed while stopped or replayed on resume.
+        val missed = BubbleHistory(System.currentTimeMillis() - BubblePolicy.GRACE - 500)
+        store.record(missed)
         Thread.sleep(1200)
-        assertEquals(0L, store.history.shown)
+        assertEquals(missed, store.history)
         scenario.moveToState(Lifecycle.State.RESUMED)
         ui.waitUntil(10000) { store.history.next > System.currentTimeMillis() }
         ui.onNodeWithText(sample.text).assertDoesNotExist()
         assertEquals(0L, store.history.shown)
+        // RESUMED can precede window focus. Cues must not appear over another window.
+        val activity = ui.activity
+        val cover = ui.runOnUiThread { android.app.Dialog(activity).apply { show() } }
+        try {
+            waitFor { ui.runOnUiThread { !activity.hasWindowFocus() } }
+            val covered = System.currentTimeMillis() + 400
+            ui.runOnIdle { store.record(BubbleHistory(covered)) }
+            waitFor { store.history.next > covered }
+            assertEquals(0L, store.history.shown)
+            ui.onNodeWithText(sample.text).assertDoesNotExist()
+        } finally {
+            ui.runOnUiThread { cover.dismiss() }
+        }
+        waitFor {
+            ui.runOnUiThread {
+                activity.hasWindowFocus() && activity.window.decorView.isShown
+            }
+        }
         ui.runOnIdle { store.record(BubbleHistory(System.currentTimeMillis() + 400)) }
         ready(sample.text, 5000)
         assertTrue(store.history.shown > 0)
