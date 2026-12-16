@@ -48,7 +48,7 @@ fun State.label() =
         State.RINGING -> tr("Ringing", "Sonando")
     }
 
-fun LazyListScope.home(
+internal fun LazyListScope.home(
     a: MainActivity,
     view: ViewData,
     wide: Boolean,
@@ -58,22 +58,20 @@ fun LazyListScope.home(
     browse: (String) -> Unit,
     practice: () -> Unit,
     rehearse: (String) -> Unit,
+    model: HomePresentation,
+    options: HomeOptions,
+    update: (HomeOptions) -> Unit,
     showRepeats: Boolean,
     toggleRepeats: () -> Unit,
     tools: () -> Unit,
 ) {
-    val schedule = homeSchedule(view.alarms)
-    val displayed = if (showRepeats) schedule.later else schedule.summary
+    val schedule = model.schedule
     val next = schedule.next
     val names =
         view.choices.associate {
             it.id to (view.category(it.id)?.name?.plus(" · ").orEmpty() + it.name)
         }
     val nextSource = names[next?.source]
-    val hidden =
-        view.alarms.filter {
-            it.state == State.SKIP && it.custom && it.start > System.currentTimeMillis()
-        }
     item(key = "brand") { BrandHeader(a, tools) { edit(null) } }
     if (view.ready) guideItem(a, Destination.ALARMS)
     // Never tell a returning user their alarms disappeared while Room is opening.
@@ -153,29 +151,49 @@ fun LazyListScope.home(
                 }
         }
     }
+    if (
+        options.filtered ||
+            view.alarms.any {
+                !it.soundTest && (it.active || it.reusable || it.state == State.PAUSED)
+            }
+    )
+        item(key = "home-views") { HomeControls(a, view, options, update) }
     item(key = "hero") {
-        if (wide && hasTools)
+        if (!model.featured && next != null)
+            NextStrip(a, next, model.nextOutside) { update(options.clearFilter()) }
+        else if (wide && hasTools)
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Box(Modifier.weight(1f)) { Hero(a, next, nextSource, openSource, edit, rehearse) }
                 Box(Modifier.weight(1f)) { tools() }
             }
         else Hero(a, next, nextSource, openSource, edit, rehearse, wide)
     }
-    if (!wide && hasTools) item(key = "home-tools") { tools() }
-    if (schedule.later.isNotEmpty() || (schedule.empty && view.sources.isNotEmpty())) {
-        if (displayed.isNotEmpty())
-            item {
+    if ((!wide || !model.featured) && hasTools) item(key = "home-tools") { tools() }
+    if (model.noMatches && options.filtered && schedule.attention.isEmpty())
+        item(key = "empty-filter") {
+            Panel {
+                Text(
+                    tr("No matching alarms", "No hay alarmas con estos filtros"),
+                    style = type.titleMedium,
+                )
+                TextButton({ update(options.clearFilter()) }) {
+                    Text(tr("Show all", "Ver todas"))
+                }
+            }
+        }
+    if (
+        model.upcomingCount > 0 ||
+            model.hiddenDates > 0 ||
+            (schedule.empty && view.sources.isNotEmpty() && !options.filtered)
+    ) {
+        if (model.upcomingCount > 0 && options.layout == AlarmLayout.CARDS)
+            item(key = "upcoming-heading") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { Section(tr("Coming up", "Próximas")) }
                     Text(
-                        displayed.size.toString(),
+                        model.upcomingCount.toString(),
                         style = type.titleMedium,
                         color = colors.primary,
-                        modifier =
-                            Modifier.clearAndSetSemantics {
-                                contentDescription =
-                                    tr("${displayed.size} upcoming", "${displayed.size} próximas")
-                            },
                     )
                 }
             }
@@ -193,53 +211,62 @@ fun LazyListScope.home(
                     }
                 }
             }
-        if (schedule.hiddenDates > 0)
+        if (model.hiddenDates > 0)
             item(key = "series-overview") {
                 TextButton(onClick = toggleRepeats) {
                     Text(
                         if (showRepeats) tr("Show next date only", "Ver solo la próxima fecha")
                         else tr("Show all repeat dates", "Ver todas las repeticiones"),
                     )
-                    if (!showRepeats) Text("  +${schedule.hiddenDates}")
+                    if (!showRepeats) Text("  +${model.hiddenDates}")
                     Icon(
                         if (showRepeats) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                         null,
                     )
                 }
             }
-        items(displayed, key = { it.id }) {
-            AlarmRow(a, it, names[it.source], edit, rehearse)
+        for (section in model.upcoming) {
+            if (options.layout == AlarmLayout.CATEGORY || options.layout == AlarmLayout.EVENT)
+                item(key = "group:" + (section.eventDay ?: section.category?.id ?: "none")) {
+                    HomeSectionHeading(section)
+                }
+            homeRows(a, section.rows, options, view, names, edit, rehearse, next?.id)
         }
     }
-    if (hidden.isNotEmpty()) {
-        item { Section(tr("Excluded events", "Eventos excluidos")) }
-        items(hidden, key = { it.id }) { AlarmRow(a, it, names[it.source], edit) }
+    if (model.excluded.isNotEmpty()) {
+        item(key = "excluded-heading") { Section(tr("Excluded events", "Eventos excluidos")) }
+        homeRows(a, model.excluded, options, view, names, edit)
     }
-    val paused = view.alarms.filter { it.state == State.PAUSED }
-    if (paused.isNotEmpty()) {
-        item { Section(tr("Paused", "En pausa")) }
-        items(paused, key = { it.id }) { AlarmRow(a, it, names[it.source], edit) }
+    if (model.paused.isNotEmpty()) {
+        item(key = "paused-heading") { Section(tr("Paused", "En pausa")) }
+        homeRows(a, model.paused, options, view, names, edit)
     }
-    recentAlarms(a, view.alarms, edit)
+    recentAlarms(a, model.recent, edit)
 }
 
 /** A busy calendar must not push a personal alarm out of the editable list. */
 internal fun List<Alarm>.recentAlarms(): List<Alarm> {
-    val finished = filter { it.state == State.DONE || it.state == State.MISSED }
+    val finished = filter {
+        it.state == State.DONE || it.state == State.MISSED
+    }
         .filterNot { it.soundTest }
         .sortedByDescending { it.fire }
     val others = finished.filterNot { it.manual }.take(5).mapTo(mutableSetOf()) { it.id }
     return finished.filter { it.manual || it.id in others }
 }
 
-private fun LazyListScope.recentAlarms(a: MainActivity, alarms: List<Alarm>, edit: (Alarm?) -> Unit) {
-    val recent = alarms.recentAlarms()
+private fun LazyListScope.recentAlarms(
+    a: MainActivity,
+    recent: List<Alarm>,
+    edit: (Alarm?) -> Unit,
+) {
     if (recent.isEmpty()) return
     item(key = "recent-heading") { Section(tr("Recent", "Recientes")) }
     items(recent, key = { "recent:" + it.id }) { alarm ->
         Panel {
             Info(
-                if (alarm.state == State.DONE) Icons.Outlined.CheckCircle else Icons.Outlined.History,
+                if (alarm.state == State.DONE) Icons.Outlined.CheckCircle
+                else Icons.Outlined.History,
                 alarm.title,
                 day(alarm.fire) + " · " + a.time(alarm.fire) + " · " + alarm.state.label(),
             )
@@ -270,7 +297,7 @@ fun Alarm.leadSummary(a: android.content.Context): String {
 }
 
 @Composable
-private fun AlarmRow(
+internal fun AlarmRow(
     a: MainActivity,
     alarm: Alarm,
     source: String?,
@@ -294,7 +321,8 @@ private fun AlarmRow(
                 " · " +
                 alarm.statusText() +
                 (if (alarm.manual) catalog.category(alarm)?.name else source)
-                    ?.let { "  ·  " + it }.orEmpty(),
+                    ?.let { "  ·  " + it }
+                    .orEmpty(),
             alarm.manual,
             category = catalog.category(alarm),
         ) {

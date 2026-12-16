@@ -56,7 +56,8 @@ internal fun NextActions(
                     tint = colors.primary,
                 )
             Text(
-                if (alarm.manual) listOfNotNull(alarm.repeatLabel(), category?.name).joinToString(" · ")
+                if (alarm.manual)
+                    listOfNotNull(alarm.repeatLabel(), category?.name).joinToString(" · ")
                 else source ?: tr("Calendar", "Calendario"),
                 Modifier.weight(1f),
                 fontWeight = FontWeight.SemiBold,

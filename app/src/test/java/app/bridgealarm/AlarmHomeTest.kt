@@ -24,9 +24,10 @@ class AlarmHomeTest {
     fun aBusyCalendarNeverHidesAReusableAlarmOrOffersTheSoundTestForEditing() {
         val personal = seven.copy(state = State.DONE, clock = "07:00")
         val test = personal.copy(id = TEST_ALARM_ID)
-        val entries = (1..9).map {
-            personal.copy(id = "event $it", source = "calendar", fire = seven.fire + it)
-        }
+        val entries =
+            (1..9).map {
+                personal.copy(id = "event $it", source = "calendar", fire = seven.fire + it)
+            }
         val recent = (entries + test + personal).recentAlarms()
         assertEquals(entries.takeLast(5).reversed() + personal, recent)
         assertEquals(listOf(personal), recent.filter { it.reusable })

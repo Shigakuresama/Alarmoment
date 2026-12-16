@@ -51,4 +51,81 @@ class HomeViewsTest : ToolFlow() {
             waitFor { row() == null && entry() == null }
         }
     }
+
+    @Test
+    fun aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation() {
+        val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
+        val dao = db.records()
+        val ride = Category("qa-travel", "Travel", 1, "plane")
+        val walk = Category("qa-walk", "Outdoors", 0, "leaf")
+        check(engine.data.value.alarms.isEmpty())
+        val start = java.time.LocalDate.now().plusDays(1).atTime(7, 0)
+        fun make(i: Int, name: String, category: Category?, task: Task): Alarm {
+            val date = start.plusMinutes(i * 37L)
+            return Alarm(
+                "test-views-$i",
+                name,
+                date.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                task,
+                clock = date.toLocalTime().toString(),
+                categoryId = category?.id.orEmpty(),
+            )
+        }
+        val rows =
+            listOf(
+                make(0, "Morning train", ride, Task.MEMORY),
+                make(1, "Park walk", walk, Task.PHOTO),
+                make(2, "Flight check-in", ride, Task.CODE),
+                make(3, "Pick up coffee", null, Task.MATH),
+            )
+        fun change(label: String) {
+            reveal(hasContentDescription("View and sort"))
+            ui.onNodeWithContentDescription("View and sort").performClick()
+            ready("Apply view")
+            choose(label)
+            tap("Apply view")
+            ready(label)
+        }
+        try {
+            skipGuide()
+            dao.put(ride)
+            dao.put(walk)
+            rows.forEach { dao.put(it) }
+            engine.refresh()
+            waitFor { engine.data.value.alarms.count { it.state == State.ARMED } == 4 }
+            val before = engine.data.value.alarms.associate { it.id to it.fire }
+            change("Compact")
+            ready("Next on this phone")
+            shot("home-compact")
+            change("By category")
+            ready("Outdoors")
+            shot("home-categories")
+            ui.onNodeWithContentDescription("Filter alarms").performClick()
+            ready("Apply filters")
+            ui.onNode(hasText("Outdoors") and hasAnyAncestor(isDialog())).performClick()
+            shot("home-filter")
+            tap("Apply filters")
+            ready("Outside this filter · Show all")
+            ui.onNodeWithContentDescription("Edit Park walk").assertExists()
+            ui.onNodeWithContentDescription("Edit Morning train").assertDoesNotExist()
+            shot("home-filtered")
+            ui.onNodeWithContentDescription("Clear filters").performClick()
+            change("By event")
+            shot("home-events")
+            ui.activityRule.scenario.recreate()
+            ready("By event")
+            ui.onNodeWithContentDescription("Edit Morning train").performClick()
+            ready("Manual alarm")
+            tap("Cancel")
+            assertEquals(before, engine.data.value.alarms.associate { it.id to it.fire })
+            assertTrue(engine.data.value.alarms.all { it.state == State.ARMED })
+            change("Cards")
+        } finally {
+            rows.forEach { engine.modify(it.id, true) }
+            engine.removeCategory(ride.id)
+            engine.removeCategory(walk.id)
+            waitFor { engine.data.value.alarms.none { it.id.startsWith("test-views-") } }
+            db.close()
+        }
+    }
 }

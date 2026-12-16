@@ -440,9 +440,12 @@ class Engine internal constructor(private val app: Context) {
                     phrase = text,
                     phraseMode = mode,
                     scheduledDay = scheduledDay,
-                    categoryId = categoryId.takeIf { id ->
-                        id.isNotBlank() && dao.categories().any { it.id == id }
-                    }.orEmpty(),
+                    categoryId =
+                        categoryId
+                            .takeIf { id ->
+                                id.isNotBlank() && dao.categories().any { it.id == id }
+                            }
+                            .orEmpty(),
                     completedAt = existing?.completedAt ?: 0L,
                 )
             val updated = timing.applyTo(draft, paused = existing?.state == State.PAUSED)

@@ -2,6 +2,8 @@ package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.LabelOff
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,8 +22,7 @@ internal fun AlarmCategoryPicker(
     val current = view.categories.firstOrNull { it.id == selected }
     var expanded by remember { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
-    if (creating)
-        CategorySheet(a, view, null, onCreated = { change(it.id) }) { creating = false }
+    if (creating) CategorySheet(a, view, null, onCreated = { change(it.id) }) { creating = false }
 
     val none = tr("No category", "Sin categoría")
     Box {
@@ -31,7 +32,7 @@ internal fun AlarmCategoryPicker(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
         ) {
             if (current != null) CategoryBadge(current)
-            else Icon(Icons.Outlined.Label, null)
+            else Icon(Icons.AutoMirrored.Outlined.Label, null)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Text(tr("Category", "Categoría"), style = type.labelMedium)
@@ -50,7 +51,7 @@ internal fun AlarmCategoryPicker(
             )
             DropdownMenuItem(
                 text = { Text(none) },
-                leadingIcon = { Icon(Icons.Outlined.LabelOff, null) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.LabelOff, null) },
                 onClick = {
                     expanded = false
                     change("")

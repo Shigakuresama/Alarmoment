@@ -43,7 +43,9 @@ fun ManualAlarmEditor(
     var repeat by rememberSaveable { mutableStateOf(alarm?.pattern() ?: plan ?: Pattern.ONCE) }
     val reuseFire = alarm?.takeIf { it.reusable }?.fire
     var selectedDay by rememberSaveable {
-        mutableLongStateOf(if (reuseFire != null) 0L else alarm?.scheduledDay ?: idea?.scheduledDay ?: 0L)
+        mutableLongStateOf(
+            if (reuseFire != null) 0L else alarm?.scheduledDay ?: idea?.scheduledDay ?: 0L,
+        )
     }
     val scheduledDay = if (repeat == Pattern.ONCE) selectedDay else 0L
     var custom by rememberSaveable { mutableIntStateOf(alarm?.days ?: idea?.days ?: 0) }

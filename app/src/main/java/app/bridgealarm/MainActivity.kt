@@ -181,6 +181,11 @@ fun App(a: MainActivity) {
     val e = a.engine()
     val view by e.data.collectAsStateWithLifecycle()
     var showRepeats by rememberSaveable { mutableStateOf(false) }
+    var options by rememberHomeOptions(e.prefs, view)
+    val home =
+        remember(view, options, showRepeats, a.wallTime / 60_000L, BridgeLanguage.locale) {
+            presentHome(view, options, showRepeats, a.wallTime, BridgeLanguage.locale)
+        }
     var hiddenCalendars by remember {
         mutableStateOf(e.prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty().toSet())
     }
@@ -339,7 +344,10 @@ fun App(a: MainActivity) {
                     a,
                     edit,
                     suggestion,
-                    onSaved = { if (suggestion != null) navigate(Destination.ALARMS) },
+                    onSaved = {
+                        options = options.clearFilter()
+                        if (suggestion != null) navigate(Destination.ALARMS)
+                    },
                 ) {
                     suggestion = null
                     retained.removeState("manual")
@@ -385,6 +393,9 @@ fun App(a: MainActivity) {
                         browse,
                         { practice = e.defaultTask },
                         { rehearsal = it },
+                        home,
+                        options,
+                        { options = it },
                         showRepeats,
                         { showRepeats = !showRepeats },
                         { navigate(Destination.TOOLS) },
