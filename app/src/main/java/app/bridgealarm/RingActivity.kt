@@ -143,6 +143,8 @@ internal fun Challenge(
 ) {
     val stages = rememberSaveable(task) { ArrayList(task.stages()) }
     var stage by rememberSaveable(task) { mutableIntStateOf(0) }
+    // Switching challenge or falling back to math keeps the user's motion choice.
+    val pause = rememberScenePause(scene)
     key(stage) {
         val current = stages[stage]
         var fallback by rememberSaveable(current) { mutableStateOf(false) }
@@ -153,7 +155,7 @@ internal fun Challenge(
             if (stage + 1 < stages.size) stage++ else onSolved()
         }
         if (!fallback && current !in Task.basics) {
-            AlarmScene(scene, time, count) {
+            AlarmScene(scene, time, count, pause) {
                 if (count == 0) practiceGuide()
                 Panel {
                     RingStatus(count, shared)
@@ -190,6 +192,7 @@ internal fun Challenge(
                 wrongAnswer,
                 quiet,
                 scene,
+                pause,
                 quietSeconds,
                 footer,
                 if (fallback) ({}) else practiceGuide,
@@ -212,6 +215,7 @@ private fun Solve(
     wrongAnswer: () -> Unit,
     quiet: Boolean,
     scene: RingScene,
+    pause: MutableState<Boolean>,
     quietSeconds: Int,
     footer: @Composable () -> Unit,
     practiceGuide: @Composable () -> Unit,
@@ -252,7 +256,7 @@ private fun Solve(
             wrong = true
         }
     }
-    AlarmScene(scene, time, count) {
+    AlarmScene(scene, time, count, pause) {
         if (count == 0 && stage == 0) practiceGuide()
         Panel {
             RingStatus(count, shared)
