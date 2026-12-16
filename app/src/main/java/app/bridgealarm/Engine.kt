@@ -569,6 +569,21 @@ class Engine internal constructor(private val app: Context) {
         }
     }
 
+    internal fun editGroupReminder(expected: Alarm, seconds: Int?, finished: (Boolean) -> Unit) {
+        var saved = false
+        work(done = { Handler(Looper.getMainLooper()).post { finished(saved) } }) {
+            val service = app.groups()
+            if (!app.unlocked() || !service.access.allowed) return@work
+            val view = service.state.value.view ?: return@work
+            val now = System.currentTimeMillis()
+            val change =
+                dao.get(expected.id)?.withGroupReminder(expected, view, seconds, now) ?: return@work
+            save(change)
+            schedule()
+            saved = true
+        }
+    }
+
     fun modify(id: String, skip: Boolean) = work {
         val a =
             dao.alarms().find {
@@ -659,7 +674,7 @@ class Engine internal constructor(private val app: Context) {
         if (app.unlocked()) app.groups().refresh()
     }
 
-    private fun schedule() {
+    private fun schedule(returningReceipts: Boolean = false) {
         val now = System.currentTimeMillis()
         dao.prune(now - 86400000L)
         dao.forgetCompletions(now - 86400000L)
@@ -707,7 +722,7 @@ class Engine internal constructor(private val app: Context) {
         if (confirmed.isNotEmpty()) Notices.confirm(app, confirmed)
         // A personal alarm can displace a shared alarm or free its slot. Never block on sync.
         if (receiptsChanged && app.unlocked() && app.groups().state.value.view != null)
-            app.groups().refresh()
+            app.groups().refresh(scheduleChanged = !returningReceipts)
     }
 
     fun fire(id: String?, revision: Long?, done: () -> Unit) =
@@ -782,7 +797,8 @@ class Engine internal constructor(private val app: Context) {
                     if (old != null && old.active && (old.fire != row.fire || !row.active))
                         cancel(old)
                 }
-                schedule()
+                // The ongoing sync reads its own receipts immediately below.
+                schedule(returningReceipts = true)
                 publish()
             }
             result.complete(plan.receipts(dao.alarms(), System.currentTimeMillis(), app.exact()))

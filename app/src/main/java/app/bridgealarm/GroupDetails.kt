@@ -87,10 +87,16 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
                             tr("Snoozed until ", "Pospuesta hasta ") + a.memberTime(g, person, r.at)
                         r.state == "missed" -> tr("Missed", "Hora pasada")
                         r.state == "ringing" -> tr("Ringing", "Sonando")
-                        r.state == "personal" ->
-                            tr("Personal time", "Hora personal") +
-                                " · " +
-                                a.memberTime(g, person, r.at)
+                        r.state == "personal" -> {
+                            val fresh =
+                                !connection.offline &&
+                                    r.at > now &&
+                                    now - r.seen in -60000L..1800000L
+                            val label =
+                                if (fresh) tr("Personal time", "Hora personal")
+                                else tr("Last personal time", "Última hora personal")
+                            label + " · " + a.memberTime(g, person, r.at, true)
+                        }
                         r.state != "armed" -> tr("Not scheduled", "Sin programar")
                         !r.current(e, now) ->
                             tr("Last set for ", "Última hora ") +
@@ -109,7 +115,14 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
                     }
                 Text("@$person · $detail", style = type.bodyMedium)
             }
-            if (
+            if (!confirmed && reports.any { it.state == "personal" && it.revision == e.revision }) {
+                Hint(
+                    tr(
+                        "Personal times apply to one phone. Check each time above.",
+                        "Cada hora personal se aplica a un teléfono. Revisa los horarios de arriba.",
+                    ),
+                )
+            } else if (
                 !g.team &&
                     !confirmed &&
                     reports.size == 2 &&
