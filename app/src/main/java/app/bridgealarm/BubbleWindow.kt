@@ -22,6 +22,7 @@ import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import android.widget.TextView
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.net.toUri
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -203,9 +204,12 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
             TextView(ui).apply {
                 text = rule.text
                 setTextColor(Color.WHITE)
-                textSize = 18f
+                textSize = rule.size.sp.toFloat()
                 setPadding(dp(18), dp(13), dp(18), dp(13))
-                setShadowLayer(5f, 0f, 1f, Color.BLACK)
+                if (rule.effect == BubbleEffect.GLOW) {
+                    setTextColor(0xfffff3b5.toInt())
+                    setShadowLayer(15f, 0f, 1f, 0xffff8c52.toInt())
+                } else setShadowLayer(5f, 0f, 1f, Color.BLACK)
                 gravity = Gravity.CENTER
                 typeface =
                     Typeface.create(
@@ -220,7 +224,7 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
                 background =
                     GradientDrawable().apply {
                         cornerRadius = dp(26).toFloat()
-                        setColor(Color.rgb(11, 54, 59))
+                        setColor(rule.color.tint().toArgb())
                     }
                 isClickable = false
                 isFocusable = false
@@ -282,6 +286,20 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
             val direction = rule.direction.pick(!ValueAnimator.areAnimatorsEnabled())
             fun move(factor: Float) {
                 if (content !== view || !view.isAttachedToWindow) return
+                val phase = (factor + 1f) / 2f
+                if (rule.color == BubbleColor.AURORA)
+                    (view.background as GradientDrawable).setColor(rule.color.tint(phase).toArgb())
+                if (rule.effect == BubbleEffect.PULSE) {
+                    view.scaleX = pulseScale(phase)
+                    view.scaleY = view.scaleX
+                } else if (rule.effect == BubbleEffect.SHIMMER) {
+                    val shine = (pulseScale(phase) - .91f) / .09f
+                    view.setTextColor(
+                        android.animation
+                            .ArgbEvaluator()
+                            .evaluate(shine, Color.WHITE, 0xffffce81.toInt()) as Int,
+                    )
+                }
                 when (direction) {
                     BubbleDirection.RIGHT -> params.x = (dx * factor).toInt()
                     BubbleDirection.LEFT -> params.x = (-dx * factor).toInt()
@@ -296,7 +314,12 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
                     }
             }
             move(-1f)
-            if (direction != BubbleDirection.STILL) {
+            if (
+                ValueAnimator.areAnimatorsEnabled() &&
+                    (direction != BubbleDirection.STILL ||
+                        rule.color == BubbleColor.AURORA ||
+                        rule.effect in listOf(BubbleEffect.PULSE, BubbleEffect.SHIMMER))
+            ) {
                 animation =
                     ValueAnimator.ofFloat(-1f, 1f).apply {
                         duration = 9000

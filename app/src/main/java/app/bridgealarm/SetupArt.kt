@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
 private val starlight = Color(0xFFFFE6A6)
-private val dial = Color(0xFFFFF8ED)
 
 /** Continue the Android launch image until the first local schedule is available. */
 @Composable
@@ -29,67 +28,48 @@ internal fun OpeningMark() {
     }
 }
 
-/** Draw the three parts of the launcher mark in order. The final frame is the static logo. */
+/** A short damped swing settles on the exact adaptive icon. Android's animation scale applies. */
 @Composable
 internal fun WelcomeMark(modifier: Modifier) {
-    val halo = remember { Brush.radialGradient(listOf(Color(0x584D409C), Color.Transparent)) }
-    val rim = remember { Stroke(6.9f, cap = StrokeCap.Round) }
-    val spark = remember {
-        Path().apply {
-            moveTo(70f, 22f)
-            cubicTo(71.6f, 31.5f, 73.5f, 33.4f, 82.8f, 35f)
-            cubicTo(73.5f, 36.6f, 71.6f, 38.5f, 70f, 48f)
-            cubicTo(68.4f, 38.5f, 66.5f, 36.6f, 57.2f, 35f)
-            cubicTo(66.5f, 33.4f, 68.4f, 31.5f, 70f, 22f)
-            close()
-        }
-    }
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(1370, easing = LinearEasing)) }
-    Canvas(modifier) {
-        val t = progress.value
-        val sweep = LinearOutSlowInEasing.transform((t / .68f).coerceIn(0f, 1f))
-        val hands = FastOutSlowInEasing.transform(((t - .23f) / .54f).coerceIn(0f, 1f))
-        val glint = LinearOutSlowInEasing.transform(((t - .57f) / .43f).coerceIn(0f, 1f))
-        val scale = size.minDimension / 72f
-        drawCircle(halo)
-        translate(center.x - 54f * scale, center.y - 54f * scale) {
-            scale(scale, scale, Offset.Zero) {
-                drawArc(
-                    dial,
-                    -8f,
-                    278f * sweep,
-                    false,
-                    Offset(31.7f, 33.8f),
-                    Size(44.4f, 44.4f),
-                    style = rim,
-                )
-                if (hands > 0) {
-                    val pivot = Offset(52f, 63.4f)
-                    fun hand(deg: Float, length: Float) {
-                        val r = deg * PI.toFloat() / 180f
-                        drawLine(
-                            Peach,
-                            pivot,
-                            pivot + Offset(cos(r), sin(r)) * (length * hands),
-                            6.5f,
-                            StrokeCap.Round,
-                        )
-                    }
-                    hand(-90f - 45f * hands, 11.88f)
-                    hand(-90f + 39.42f * hands, 18.9f)
-                }
-                if (glint > 0f) {
-                    val sparkle = glint + .22f * sin(PI.toFloat() * glint)
-                    scale(sparkle, sparkle, Offset(70f, 35f)) {
-                        drawPath(
-                            spark,
-                            starlight,
-                        )
-                    }
-                }
-            }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(1280, easing = LinearEasing)) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val t = progress.value
+            drawCircle(Brush.radialGradient(listOf(Color(0x995349AE), Color.Transparent)))
+            val from = FastOutSlowInEasing.transform(t)
+            val fade = (.84f - t).coerceAtLeast(0f)
+            drawArc(
+                Lavender.copy(alpha = fade),
+                129f,
+                from * 96f,
+                false,
+                Offset(size.width * .045f, size.height * .045f),
+                size * .91f,
+                style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round),
+            )
+            drawArc(
+                Peach.copy(alpha = fade),
+                -52f,
+                from * 100f,
+                false,
+                Offset(size.width * .045f, size.height * .045f),
+                size * .91f,
+                style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round),
+            )
         }
+        Image(
+            painterResource(R.drawable.alarmoment),
+            null,
+            Modifier.fillMaxSize(.81f).graphicsLayer {
+                val t = progress.value
+                val rest = (1f - t) * (1f - t)
+                transformOrigin = TransformOrigin(.5f, .66f)
+                rotationZ = (-24f * cos(5f * PI * t) * rest).toFloat()
+                translationY = -size.height * .08f * rest
+                alpha = (.52f + 2.3f * t).coerceAtMost(1f)
+            },
+        )
     }
 }
 

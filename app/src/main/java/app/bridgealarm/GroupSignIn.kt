@@ -5,6 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -12,7 +13,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -157,8 +160,13 @@ internal fun groupError(code: String) =
         "self" -> tr("Invite someone with a different username.", "Invita a otra persona.")
         "no_match" ->
             tr(
-                "Can’t invite that person. Check their Alarmoment username.",
-                "No se pudo enviar la invitación. Revisa el nombre de usuario en Alarmoment.",
+                "Couldn’t send the invitations. Check each Alarmoment username.",
+                "No se pudieron enviar las invitaciones. Revisa cada usuario de Alarmoment.",
+            )
+        "private_group" ->
+            tr(
+                "Create a new group to keep this calendar, check-in or member’s alarm private.",
+                "Crea otro grupo para mantener en privado el calendario, el reto o la alarma de otro miembro.",
             )
         "calendar_limit" ->
             tr(
@@ -246,20 +254,21 @@ internal fun GroupProblem(a: MainActivity, s: GroupState) {
 }
 
 @Composable
-fun SignIn(a: MainActivity, s: GroupState) {
-    val health = sharingConnection(a.groups(), s.server) ?: return
+internal fun SignIn(a: MainActivity, s: GroupState, forBackup: Boolean = false) {
+    val health = sharingConnection(a.groups(), s.server, showGroupGuide = !forBackup) ?: return
     AccountForm(a, s, health)
 }
 
 @Composable
 internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) {
+    val focus = LocalFocusManager.current
     var register by rememberSaveable { mutableStateOf(true) }
     val server = s.server
     var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
     var agreed by rememberSaveable { mutableStateOf(false) }
-    val handle = name.trim().matches(Regex("[A-Za-z][A-Za-z0-9_]{2,23}"))
+    val handle = userHandle.matches(name.trim())
     val valid = !s.saving && (!register || (agreed && handle))
     var move by remember { mutableStateOf(false) }
     var google by remember { mutableStateOf(false) }
@@ -278,8 +287,8 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
             text = {
                 Text(
                     tr(
-                        "Signing in here makes this the only phone for this account on $server. A previous phone may still ring until it reconnects. No calendars will be shared.",
-                        "Este será el único teléfono de esta cuenta en $server. Un teléfono anterior podría sonar hasta volver a conectarse. No se compartirán calendarios.",
+                        "Signing in here makes this the only phone for your Alarmoment account. A previous phone may still ring until it reconnects. No calendars will be shared.",
+                        "Este será el único teléfono de tu cuenta de Alarmoment. Un teléfono anterior podría sonar hasta volver a conectarse. No se compartirán calendarios.",
                     ),
                 )
             },
@@ -312,9 +321,30 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
             register,
             { if (it) tr("Create account", "Crear cuenta") else tr("Sign in", "Entrar") },
         ) {
+            focus.clearFocus()
             register = it
             a.groups().dismiss()
         }
+
+        @Composable
+        fun GoogleOption() {
+            if (!health.google) return
+            Hint(
+                if (register)
+                    tr(
+                        "Choose a username and accept the terms above. With Google, you don’t need an Alarmoment password.",
+                        "Elige un usuario y acepta las condiciones de arriba. Con Google no necesitas una contraseña de Alarmoment.",
+                    )
+                else
+                    tr(
+                        "Use the Google account you linked. This does not give Alarmoment calendar access.",
+                        "Usa la cuenta de Google que vinculaste. Esto no da acceso a tus calendarios.",
+                    ),
+            )
+            SignInWithGoogle(valid) { google = true }
+            Text(tr("Or use a password", "O usa una contraseña"), style = type.titleSmall)
+        }
+        if (!register) GoogleOption()
         OutlinedTextField(
             name,
             { name = it.take(24) },
@@ -340,31 +370,11 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
                 )
             },
         )
-        OutlinedTextField(
-            password,
-            { password = it.take(128) },
-            Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(tr("Password", "Contraseña")) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation =
-                if (show) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = {
-                IconButton({ show = !show }) {
-                    Icon(
-                        if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        if (show) tr("Hide password", "Ocultar contraseña")
-                        else tr("Show password", "Mostrar contraseña"),
-                    )
-                }
-            },
-            supportingText = { Text(tr("12–128 characters", "De 12 a 128 caracteres")) },
-        )
         if (register) {
             Hint(
                 tr(
-                    "Shared labels, times and your time zone go to Alarmoment and your partner. Your personal alarms stay on your phone.",
-                    "Alarmoment y tu compañero reciben los nombres y horarios compartidos y tu zona horaria. Las alarmas personales quedan en el teléfono.",
+                    "Group alarms share labels and times. You and the organizer share time zones and alarm status. Account backups are optional and encrypted.",
+                    "El grupo recibe nombres y horarios de alarmas. Tú y quien organiza comparten zona horaria y estado de la alarma. Las copias de la cuenta son opcionales y cifradas.",
                 ),
             )
             Row {
@@ -378,6 +388,29 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
                 agreed = it
             }
         }
+        if (register) GoogleOption()
+        OutlinedTextField(
+            password,
+            { password = it.take(128) },
+            Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(tr("Password", "Contraseña")) },
+            keyboardOptions =
+                KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            visualTransformation =
+                if (show) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton({ show = !show }) {
+                    Icon(
+                        if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        if (show) tr("Hide password", "Ocultar contraseña")
+                        else tr("Show password", "Mostrar contraseña"),
+                    )
+                }
+            },
+            supportingText = { Text(tr("12–128 characters", "De 12 a 128 caracteres")) },
+        )
         GroupProblem(a, s)
         if (s.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button(
@@ -392,15 +425,6 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
             Text(
                 if (register) tr("Create Alarmoment account", "Crear cuenta de Alarmoment")
                 else tr("Sign in to Alarmoment", "Entrar en Alarmoment"),
-            )
-        }
-        if (health.google) {
-            SignInWithGoogle(valid) { google = true }
-            Hint(
-                tr(
-                    "Google is optional. Signing in does not grant calendar access.",
-                    "Google es opcional. Iniciar sesión no da acceso al calendario.",
-                ),
             )
         }
     }
@@ -433,8 +457,8 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     when {
                         delete ->
                             tr(
-                                "Remove @${view.me} and end all shared schedules for you and your partners at the next sync. Personal alarms stay here. This cannot be undone.",
-                                "Se eliminará @${view.me} y los horarios compartidos finalizarán para todos al sincronizar. Se conservan tus alarmas personales. Es irreversible.",
+                                "Delete @${view.me}, the account backup and your group memberships. Groups you organize will end. Personal alarms stay here. This cannot be undone.",
+                                "Se eliminará @${view.me}, su copia y tu participación en los grupos. Se cerrarán los que organizas. Conservas tus alarmas personales. Es irreversible.",
                             )
                         invites ->
                             tr(

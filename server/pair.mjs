@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Temporal } from '@js-temporal/polyfill'
 import { alertOrder, allowedBits, day, dates, handle, label, manualRule, minute, requireThat, timeZone } from './clock.mjs'
 import { publicCheck, changeCheck } from './checks.mjs'
+import { teamActions, visibleGroups } from './teams.mjs'
 import { editFeed, publishFeed } from './feeds.mjs'
 
 const can = (pair, actor, flag) => actor === pair.owner || Boolean(pair.grants & flag)
@@ -139,7 +140,7 @@ export function pairs(store) {
     await notify(who, kind, pair.id, now)
   }
 
-  async function invite(actor, input, now) {
+  async function invite(actor, input, now, schedule = {}) {
     const guest = handle(input.guest)
     requireThat(actor !== guest, 'self')
     requireThat(await store.one('SELECT 1 FROM accounts WHERE name=$1 AND restricted_since IS NULL', guest) &&
@@ -155,54 +156,15 @@ export function pairs(store) {
     requireThat(!mine.some(r => r.owner === actor && r.guest === guest && decode(r).name === name), 'duplicate', 409)
     const id = randomUUID()
     await write({ id, name, owner: actor, guest, rev: 1, grants: allowedBits(input.grants), joined: false,
-      invited: now, alarms: [], feeds: [], checks: [] })
+      invited: now, alarms: [], feeds: [], checks: [], ...schedule })
     await store.run('INSERT INTO invitations VALUES($1,$2,$3,$4)', id, actor, guest, now)
     await notify(guest, 'invitation', id, now)
   }
 
-  async function change(actor, input, now) {
-    requireThat(input.confirm === true, 'confirm')
-    if (input.action === 'invitations') {
-      requireThat(typeof input.muted === 'boolean')
-      await store.run(`INSERT INTO preferences(name,muted) VALUES($1,$2)
-        ON CONFLICT(name) DO UPDATE SET muted=excluded.muted`, actor, Number(input.muted))
-      return
-    }
-    if (input.action === 'invite') return invite(actor, input, now)
-    const pair = await get(actor, input.group, now)
+  function editAlarm(pair, actor, input, now) {
     const owner = actor === pair.owner
-    const other = owner ? pair.guest : pair.owner
-    // A confirmed opt-out follows the immutable pair ID through schedule changes.
-    // Invitation revocation and all other actions still require the exact reviewed version.
-    const withdrawing = input.action === 'leave' && input.scope === 'membership' && pair.joined
-    requireThat(pair.rev === input.rev || withdrawing, 'stale', 409)
     const alarm = pair.alarms.find(a => a.id === input.alarm)
-    let notice = input.action
     switch (input.action) {
-      case 'join':
-      case 'decline':
-        requireThat(!owner && !pair.joined, 'permission', 403)
-        if (input.action === 'decline') return remove(pair, other, now)
-        pair.joined = true
-        break
-      case 'leave':
-        requireThat(pair.joined || owner, 'permission', 403)
-        return remove(pair, other, now)
-      case 'block':
-        if (input.report !== undefined) {
-          requireThat(['abuse','spam','safety'].includes(input.report))
-          await store.run(`INSERT INTO reports(name,other,reason,at) VALUES($1,$2,$3,$4)
-            ON CONFLICT(name,other) DO UPDATE SET reason=excluded.reason, at=excluded.at,
-              case_id=excluded.case_id, decision=NULL, reviewed=NULL`, actor, other, input.report, now)
-        }
-        await store.run('INSERT INTO blocks VALUES($1,$2) ON CONFLICT DO NOTHING', actor, other)
-        for (const row of await memberRows(actor))
-          if (row.owner === other || row.guest === other) await remove(row, other, now)
-        return
-      case 'rights':
-        requireThat(owner, 'permission', 403)
-        pair.grants = allowedBits(input.grants)
-        break
       case 'add':
         requireThat(can(pair,actor,1) && (owner || pair.joined), 'permission', 403)
         requireThat(pair.alarms.length < 20, 'limit')
@@ -224,6 +186,74 @@ export function pairs(store) {
           pair.alarms.splice(pair.alarms.indexOf(alarm), 1)
         }
         break
+    }
+  }
+
+  async function block(actor, other, input, now) {
+    if (input.report !== undefined) {
+      requireThat(['abuse','spam','safety'].includes(input.report))
+      await store.run(`INSERT INTO reports(name,other,reason,at) VALUES($1,$2,$3,$4)
+        ON CONFLICT(name,other) DO UPDATE SET reason=excluded.reason, at=excluded.at,
+          case_id=excluded.case_id, decision=NULL, reviewed=NULL`, actor, other, input.report, now)
+    }
+    await store.run('INSERT INTO blocks VALUES($1,$2) ON CONFLICT DO NOTHING', actor, other)
+    for (const row of await memberRows(actor))
+      if (row.owner === other || row.guest === other) await remove(row, other, now)
+  }
+
+  const teams = teamActions({ invite, write, remove, notify, record, editAlarm, block })
+
+  async function change(actor, input, now) {
+    requireThat(input.confirm === true, 'confirm')
+    if (input.action === 'invitations') {
+      requireThat(typeof input.muted === 'boolean')
+      await store.run(`INSERT INTO preferences(name,muted) VALUES($1,$2)
+        ON CONFLICT(name) DO UPDATE SET muted=excluded.muted`, actor, Number(input.muted))
+      return
+    }
+    if (input.action === 'invite') return invite(actor, input, now)
+    if (input.action === 'inviteMany') return teams.create(actor, input, now)
+    if (input.team !== undefined || input.action === 'addMembers') {
+      requireThat(typeof input.group === 'string')
+      const owned = (await memberRows(actor)).filter(row => row.owner === actor).map(decode)
+      const members = owned.filter(m => (m.teamId ?? m.id) === input.group)
+      if (members.length) {
+        return teams.change(actor, input, members.map(m => compact(m, now)), now)
+      }
+    }
+    const pair = await get(actor, input.group, now)
+    const owner = actor === pair.owner
+    const other = owner ? pair.guest : pair.owner
+    if (pair.teamId) {
+      requireThat(!owner, 'stale', 409)
+      requireThat(['join','decline','leave','block'].includes(input.action), 'permission', 403)
+    }
+    // A confirmed opt-out follows the immutable pair ID through schedule changes.
+    // Invitation revocation and all other actions still require the exact reviewed version.
+    const withdrawing = input.action === 'leave' && input.scope === 'membership' && pair.joined
+    requireThat(pair.rev === input.rev || withdrawing, 'stale', 409)
+    let notice = input.action
+    switch (input.action) {
+      case 'join':
+      case 'decline':
+        requireThat(!owner && !pair.joined, 'permission', 403)
+        if (input.action === 'decline') return remove(pair, other, now)
+        pair.joined = true
+        break
+      case 'leave':
+        requireThat(pair.joined || owner, 'permission', 403)
+        return remove(pair, other, now)
+      case 'block':
+        return block(actor, other, input, now)
+      case 'rights':
+        requireThat(owner, 'permission', 403)
+        pair.grants = allowedBits(input.grants)
+        break
+      case 'add':
+      case 'edit':
+      case 'remove':
+        editAlarm(pair, actor, input, now)
+        break
       case 'connect':
       case 'changeFeed':
       case 'disconnect':
@@ -242,7 +272,7 @@ export function pairs(store) {
 
   async function publish(actor, input, now) {
     const pair = await get(actor, input.group, now)
-    requireThat(pair.joined, 'permission', 403)
+    requireThat(pair.joined && !pair.teamId, 'permission', 403)
     if (publishFeed(pair, input, actor, now)) {
       pair.rev++
       record(pair, actor, 'calendar', now)
@@ -260,7 +290,7 @@ export function pairs(store) {
     const reports = await store.all(
       'SELECT gid,name,event,revision,at,state,seen FROM receipts WHERE gid = ANY($1::text[]) AND seen>$2 ORDER BY gid,name,event',
       rows.map(r => r.id), now - 7 * day)
-    return rows.map(row => {
+    return visibleGroups(actor, rows.map(row => {
       const pair = compact(decode(row), now)
       const checks = pair.checks.map(c => publicCheck(store.codeKey, c, actor, now))
       const feeds = pair.feeds.map(({ entries, ...feed }) => feed)
@@ -269,7 +299,7 @@ export function pairs(store) {
       const expires = pair.joined ? null : pair.invited + 7 * day
       const memberZones = pair.joined ? { [pair.owner]: zones.get(pair.owner), [pair.guest]: zones.get(pair.guest) } : {}
       return { ...pair, feeds, checks, events, receipts, expires, zones: memberZones }
-    })
+    }))
   }
 
   // Batch the phone's schedule into one SQL write. Validate each row against membership and
@@ -280,20 +310,28 @@ export function pairs(store) {
     const groups = new Map()
     for (const row of await memberRows(actor)) {
       const pair = decode(row)
-      if (pair.joined) groups.set(pair.id, new Map(occurrences(pair, now).map(e => [e.id, e])))
+      if (!pair.joined) continue
+      const group = pair.teamId && pair.owner === actor ? pair.teamId : pair.id
+      if (!groups.has(group)) groups.set(group, {
+        links:[], events:new Map(occurrences(pair, now).map(e => [e.id, e]))
+      })
+      groups.get(group).links.push(pair.id)
     }
     const accepted = new Map()
     for (const item of receipts) {
       requireThat(item && typeof item.group === 'string' && typeof item.event === 'string' &&
         Number.isSafeInteger(item.revision) && Number.isSafeInteger(item.at) &&
         ['armed','personal','unavailable','permission','queued','missed','ringing','stopped','snoozed'].includes(item.state))
-      const event = groups.get(item.group)?.get(item.event)
+      const group = groups.get(item.group)
+      const event = group?.events.get(item.event)
       if (!event || event.revision !== item.revision) continue
       if (item.state === 'armed' && (item.at <= now ||
           ![event.at, event.at - event.lead * minute].includes(item.at))) continue
-      const key = item.group + '/' + item.event
-      if (accepted.get(key)?.state !== 'stopped') {
-        accepted.set(key, { gid: item.group, event: item.event, revision: item.revision, at: item.at, state: item.state })
+      for (const gid of group.links) {
+        const key = gid + '/' + item.event
+        if (accepted.get(key)?.state !== 'stopped') {
+          accepted.set(key, { gid, event: item.event, revision: item.revision, at: item.at, state: item.state })
+        }
       }
     }
     if (!accepted.size) return

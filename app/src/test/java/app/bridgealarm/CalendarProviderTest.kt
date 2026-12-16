@@ -16,14 +16,24 @@ class CalendarProviderTest {
     }
 
     @Test
-    fun previewRequiresTheReservedLocalAccountAndCalendar() {
+    fun calendarsRemainDistinctAcrossProvidersAndAccounts() {
         val key = calendarIdentity("LOCAL", sample, sample, true)
         assertNotNull(key)
         assertNotEquals(calendarIdentity("com.google", sample, sample, true), key)
-        assertNull(calendarIdentity("LOCAL", "someone", sample, true))
-        assertNull(calendarIdentity("LOCAL", sample, "other", true))
-        assertNull(calendarIdentity("other", sample, sample, true))
-        assertNull(calendarIdentity("LOCAL", sample, sample, false))
+        val keys =
+            listOf(
+                calendarIdentity("LOCAL", "someone", sample, true),
+                calendarIdentity("LOCAL", sample, "other", true),
+                calendarIdentity("other", sample, sample, true),
+                calendarIdentity("LOCAL", sample, sample, false),
+                calendarIdentity("com.google", sample, sample, false),
+                key,
+            )
+        assertFalse(keys.contains(null))
+        assertEquals(keys.size, keys.distinct().size)
+        assertNull(calendarIdentity("", sample, sample, false))
+        assertNull(calendarIdentity("custom", "", sample, false))
+        assertNull(calendarIdentity("custom", sample, "", false))
     }
 
     @Test

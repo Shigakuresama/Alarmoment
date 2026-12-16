@@ -7,10 +7,10 @@ Share alarms only with people who want them. Use an account you control and a na
 
 Do not send unwanted alarms, invitations, spam, threats, harassment, hateful or sexual material, illegal content or private information about someone else. These rules apply to usernames, group names, alarm labels and check-ins.
 
-Your partner can see shared names, schedules, time zones, delivery status and group changes. You choose which personal calendars to share. Sharing a calendar sends eligible times and identifiers, without event titles. A friend check-in needs separate acceptance. Only use its code for that check-in.
+Invitees can preview shared alarms. When they join, each person and the organizer share time zones and delivery status. In a group with multiple guests, the organizer manages alarms and sees the guest list. Guests can leave independently. Calendar sharing and friend check-ins are for groups of two. You choose which personal calendars to share. Sharing a calendar sends eligible times and identifiers, without event titles. A friend check-in needs separate acceptance. Only use its code for that check-in.
 
-You can mute invitations, refuse a check-in, leave a group or use Report and block. This ends the shared groups and stops new invitations from that account. Reports are available to the operator for review. The operator may restrict sharing for misuse. This ends existing groups and prevents new invitations. You can ask the support contact in the privacy policy to review the decision. Personal alarms and account deletion remain available.
+You can mute invitations, refuse a check-in, leave a group or use Report and block. Blocking ends the connection with that person in every group and stops new invitations from that account. Reports are available to the operator for review. The operator may restrict sharing for misuse. A restriction ends groups you organize, removes you from other groups and prevents new invitations. You can ask the support contact in the privacy policy to review the decision. Personal alarms and account deletion remain available.
 
-You control the alarms on your own phone. Offline changes can arrive late. Check that both phones confirm a shared alarm before relying on it. This service is not for emergency or medical monitoring.
+You control the alarms on your own phone. Offline changes can arrive late. Check that each phone confirms a shared alarm before relying on it. This service is not for emergency or medical monitoring.
 
 You can delete your account from Groups → Account. Read the privacy policy for data use, retention and deletion.

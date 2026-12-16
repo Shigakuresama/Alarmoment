@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto'
+import { backupActions, backup } from './backups.mjs'
 import { identity } from './auth.mjs'
 import { minute, requireThat } from './clock.mjs'
 import { digest, prune } from './store.mjs'
@@ -53,7 +54,7 @@ async function apply(tx, groups, user, input, token, now) {
       if (!applied) {
         requireThat(!user.restricted, 'restricted', 403)
         await groups.change(name, input, now)
-        if (['invite','join'].includes(input.action) && input.phoneZone !== undefined)
+        if (['invite','inviteMany','join'].includes(input.action) && input.phoneZone !== undefined)
           await groups.zone(name, input.phoneZone, now)
         await tx.run('INSERT INTO operations(name,id,at,fingerprint) VALUES($1,$2,$3,$4)', name, input.op, now, fingerprint)
       }
@@ -90,6 +91,7 @@ export function bridge({ store, clock = Date.now, ...options }) {
       }
       const user = result?.user ?? await auth.user(tx, token, now)
       const { name } = user
+      if (!result && backupActions.has(input.action)) return backup(tx, user, input, now)
       await groups.expire(name, now)
       const outcome = result ? {} : await apply(tx, groups, user, input, token, now)
       if (outcome.signedOut) return outcome

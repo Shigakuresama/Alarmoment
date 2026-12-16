@@ -8,7 +8,7 @@ import java.util.Locale
 // code in device storage, never the account or the calendar in this fallback.
 object BridgeLanguage {
     private const val KEY = "ringLanguage"
-    @Volatile private var directBoot: String? = null
+    @Volatile private var active: String? = null
 
     fun choose(unlocked: Boolean, system: String, saved: String?): String {
         val language = if (!unlocked && saved in setOf("en", "es")) saved else system
@@ -16,11 +16,17 @@ object BridgeLanguage {
     }
 
     val spanish: Boolean
-        get() = (directBoot ?: Locale.getDefault().language) == "es"
+        get() = (active ?: Locale.getDefault().language) == "es"
+
+    val locale: Locale
+        get() {
+            val device = Locale.getDefault()
+            val language = if (spanish) "es" else "en"
+            return if (device.language == language) device else Locale.forLanguageTag(language)
+        }
 
     fun refresh(context: Context) {
         val unlocked = context.unlocked()
-        if (unlocked) directBoot = null
         val prefs =
             context
                 .createDeviceProtectedStorageContext()
@@ -28,8 +34,9 @@ object BridgeLanguage {
         val system =
             context.resources.configuration.locales[0]?.language ?: Locale.getDefault().language
         val last = prefs.getString(KEY, null)
-        val actual = choose(unlocked, system, last)
-        if (!unlocked) directBoot = actual
-        else if (actual != last) prefs.edit { putString(KEY, actual) }
+        val selected = if (unlocked) AppLocale.selected(context).ifBlank { system } else system
+        val actual = choose(unlocked, selected, last)
+        active = actual
+        if (unlocked && actual != last) prefs.edit { putString(KEY, actual) }
     }
 }

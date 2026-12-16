@@ -25,8 +25,8 @@ fun StorePanel(a: MainActivity) {
             Icons.Outlined.StarOutline,
             "Alarmoment Pro",
             tr(
-                "Multiple calendars, on-device AI phrases, custom text, combined challenges, per-event rules and no ads. One-time purchase.",
-                "Varios calendarios, frases con IA local, texto propio, retos combinados, reglas por evento y sin anuncios. Pago único.",
+                "On-device AI phrases, custom text, combined challenges, per-event rules and no ads. One-time purchase.",
+                "Frases con IA local, texto propio, retos combinados, reglas por evento y sin anuncios. Pago único.",
             ),
             true,
         )

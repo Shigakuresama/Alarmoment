@@ -281,6 +281,19 @@ class GroupService internal constructor(private val app: Context) {
         }
     }
 
+    /**
+     * Use the same adult session as Groups without saving the ciphertext in its shared snapshot.
+     */
+    internal fun backupRequest(owner: String, request: JSONObject, done: (JSONObject?) -> Unit) {
+        var reply: JSONObject? = null
+        submit({ ok ->
+            done(reply.takeIf { ok && access.allowed && state.value.view?.uid == owner })
+        }) {
+            val session = login?.takeIf { it.uid == owner } ?: throw RemoteError("session_changed")
+            reply = session.api.send(request, session.token)
+        }
+    }
+
     private fun fetch(s: Login, receipts: JSONArray? = null) =
         s.api.send(
             payload("action" to "sync", "after" to s.last).apply {

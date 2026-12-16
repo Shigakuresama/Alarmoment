@@ -98,7 +98,7 @@ class BubbleOverlayService : Service() {
     @RequiresApi(30)
     private fun startReminders(intent: Intent?): Int {
         if (intent?.action == BubbleAccess.PAUSE) {
-            store.update(store.rule.value.copy(enabled = false))
+            store.pauseAll()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -133,18 +133,18 @@ class BubbleOverlayService : Service() {
         }
         if (intent?.action == BubbleAccess.TEST) {
             if (test?.isActive == true) return START_NOT_STICKY
-            val sample = store.rule.value
+            val sample = store.firstActive ?: return START_NOT_STICKY
             store.notice.value = null
             test = scope.launch {
                 try {
                     for (i in 8 downTo 1) {
-                        if (sample != store.rule.value || !active()) return@launch
+                        if (!store.unchanged(sample) || !active()) return@launch
                         store.countdown.value = i
                         delay(1000)
                     }
-                    if (sample != store.rule.value) return@launch
+                    if (!store.unchanged(sample)) return@launch
                     val result = display(sample)
-                    if (sample == store.rule.value) store.notice.value = result.message()
+                    if (store.unchanged(sample)) store.notice.value = result.message()
                 } finally {
                     store.countdown.value = 0
                 }
@@ -154,13 +154,10 @@ class BubbleOverlayService : Service() {
     }
 
     private fun active() =
-        store.outside.value &&
-            store.rule.value.enabled &&
-            store.rule.value.valid &&
-            BubbleAccess.ready(this)
+        store.outside.value && store.firstActive != null && BubbleAccess.ready(this)
 
     @RequiresApi(30)
-    private suspend fun display(rule: BubbleRule): BubbleResult {
+    private suspend fun display(entry: BubbleEntry): BubbleResult {
         if (!active()) return BubbleResult.UNAVAILABLE
         if (store.inBridge) return BubbleResult.SWITCH
         if (!canDisplayBubble()) return BubbleResult.LOCKED
@@ -168,8 +165,8 @@ class BubbleOverlayService : Service() {
         return try {
             val surface = BubbleWindow(this)
             window = surface
-            surface.show(rule) {
-                !store.inBridge && rule == store.rule.value && canDisplayBubble() && active()
+            surface.show(entry.rule) {
+                !store.inBridge && store.unchanged(entry) && canDisplayBubble() && active()
             }
         } catch (e: CancellationException) {
             throw e
@@ -191,16 +188,16 @@ class BubbleOverlayService : Service() {
                 continue
             }
             if (store.waitIfEarly(now, 15000L)) continue
-            val previous = store.history.shown
-            if (store.tick(test?.isActive != true && canDisplayBubble(), now)) {
-                val result = display(store.rule.value)
-                if (result != BubbleResult.SHOWN && store.history.shown == now) {
-                    store.record(store.history.copy(shown = previous))
-                }
+            val entry = store.tick(test?.isActive != true && canDisplayBubble(), now)
+            if (entry != null) {
+                val result = display(entry)
+                val latest = store.current(entry.id)
+                if (result != BubbleResult.SHOWN && latest?.history?.shown == now)
+                    store.record(entry.id, latest.history.copy(shown = entry.history.shown))
             }
             delay(500)
         }
-        if (store.outside.value && store.rule.value.enabled) {
+        if (store.outside.value && store.firstActive != null) {
             store.notice.value = BubbleResult.UNAVAILABLE.message()
         }
         stopSelf()

@@ -23,7 +23,6 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     val current = v.sources.find { it.id == c.id }
     val access by e.access.collectAsStateWithLifecycle()
     val connected = current != null
-    val canAdd = Policy.canAdd(access, v.sources.size)
     var expanded by
         rememberSaveable(c.id) {
             mutableStateOf(!connected && c.name.equals("Alarmas Reto", true) && v.sources.isEmpty())
@@ -55,9 +54,9 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
         )
     // Read a disconnected calendar only while its owner is setting up this specific rule.
     val initial by
-        produceState<CalendarReport?>(null, c, expanded, connected, canAdd) {
+        produceState<CalendarReport?>(null, c, expanded, connected) {
             value = null
-            if (expanded && !connected && canAdd && c.sync) {
+            if (expanded && !connected && c.sync) {
                 value =
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         readRuleReport(
@@ -197,21 +196,6 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                     OutlinedButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }) {
                         Text(tr("Sync settings", "Sincronización"))
                     }
-                } else if (!connected && !canAdd) {
-                    Hint(
-                        tr(
-                            "One calendar is connected. Disconnect it first to switch calendars.",
-                            "Ya hay un calendario conectado. Desconéctalo antes de cambiarlo.",
-                        ),
-                    )
-                    if (BuildConfig.PRO_PREVIEW) {
-                        Action(
-                            tr("Try Pro · no charge", "Probar Pro · sin coste"),
-                            Icons.Outlined.StarOutline,
-                        ) {
-                            e.preview(true)
-                        }
-                    }
                 } else {
                     if (!c.visible)
                         Hint(
@@ -268,7 +252,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         tr("Challenge for this calendar", "Reto del calendario"),
                         fontWeight = FontWeight.Medium,
                     )
-                    Choices(availableTasks(access), task, { it.label() }) { task = it }
+                    TaskPicker(availableTasks(access), task) { task = it }
                     AnimatedVisibility(task == Task.PHRASE || task == Task.RANDOM) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(

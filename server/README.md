@@ -11,6 +11,7 @@ The Android client starts with Groups disconnected. It checks a date locally and
 ## Connect a hosted environment
 
 1. Select the intended project, branch, database and role in Neon. Give staging its own data. In an **empty** database, run [001-init.sql](migrations/001-init.sql) once. The transaction creates the schema and the private value used for friend codes. Never replay it in an initialized database or on cold start.
+   Then apply [002-cloud-backups.sql](migrations/002-cloud-backups.sql). For existing v1 databases, apply only migration 002. This creates one account-owned ciphertext record with a revision and timestamp, removed automatically on account deletion. Never re-run the bootstrap on existing accounts.
 2. Use Node.js 24 from this directory. Set `ALARMOMENT_SUPPORT` to the public support address. Leave `GOOGLE_CLIENT_ID` unset for password-only access. The bundle contains the public pages and function code. It excludes the database connection, operator tool and tests.
 
    ```sh

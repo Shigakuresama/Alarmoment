@@ -13,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -42,97 +41,147 @@ private fun MainActivity.windowLabel(from: Int, until: Int) =
 @Composable
 fun BubbleSettings(a: MainActivity) {
     val store = a.bubbles
-    val rule by store.rule.collectAsStateWithLifecycle()
-    val history by store.schedule.collectAsStateWithLifecycle()
-    var edit by rememberSaveable { mutableStateOf(false) }
-    var test by remember { mutableStateOf(false) }
-    Panel {
-        Info(
-            Icons.Outlined.Forum,
-            tr("Bubble reminder", "Recordatorio flotante"),
-            if (rule.valid) rule.cadence() + " · " + a.windowLabel(rule.from, rule.until)
-            else
-                tr(
-                    "A phrase that floats across your screen at intervals you choose.",
-                    "Una frase que flota en pantalla con la frecuencia que elijas.",
-                ),
-            true,
-        )
-        if (rule.valid) {
-            Text(rule.text, fontFamily = rule.font.family(), style = type.titleMedium)
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
-                    rule.enabled,
-                    role = Role.Switch,
-                ) {
-                    store.update(rule.copy(enabled = it))
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Show reminders", "Mostrar recordatorios"))
-                    if (!rule.enabled) Hint(tr("Paused", "En pausa"))
-                    else if (history.next > 0) {
-                        val day =
-                            Instant.ofEpochMilli(history.next)
-                                .atZone(ZoneId.systemDefault())
-                                .toLocalDate()
-                        val today =
-                            Instant.ofEpochMilli(a.wallTime)
-                                .atZone(ZoneId.systemDefault())
-                                .toLocalDate()
-                        val label =
-                            when (day) {
-                                today -> tr("Next", "Siguiente")
-                                today.plusDays(1) -> tr("Tomorrow", "Mañana")
-                                else -> day.toString()
-                            }
-                        Hint("$label · ${a.time(history.next)}")
-                    }
-                }
-                Switch(rule.enabled, null)
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ edit = true }) {
-                Text(
-                    if (rule.valid) tr("Edit reminder", "Editar recordatorio")
-                    else tr("Create reminder", "Crear recordatorio"),
+    val items by store.reminders.collectAsStateWithLifecycle()
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var preview by remember { mutableStateOf<BubbleRule?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (items.isEmpty())
+            Panel {
+                Illustration(Artwork.BUBBLES, Modifier.size(64.dp))
+                Text(tr("A little nudge", "Un pequeño impulso"), style = type.titleLarge)
+                Hint(
+                    tr(
+                        "Create a message that floats across the screen while you use Alarmoment.",
+                        "Crea un mensaje que flote en la pantalla mientras usas Alarmoment.",
+                    ),
                 )
+                Action(tr("Create reminder", "Crear recordatorio"), Icons.Outlined.Add) {
+                    editing = java.util.UUID.randomUUID().toString()
+                }
+                OutlinedButton({ preview = BubbleRule().withSample() }, Modifier.fillMaxWidth()) {
+                    Text(tr("Test bubble", "Probar burbuja"))
+                }
             }
-            OutlinedButton({ test = true }) {
-                Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(tr("Test bubble", "Probar burbuja"))
+        else {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val count = items.count { it.active }
+                Text(
+                    tr("$count active", "$count en uso"),
+                    Modifier.weight(1f),
+                    style = type.titleMedium,
+                )
+                Button({ editing = java.util.UUID.randomUUID().toString() }) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+                    Text(tr("Add reminder", "Añadir recordatorio"))
+                }
             }
-        }
-        if (rule.valid) {
-            HorizontalDivider()
-            if (BuildConfig.EXTERNAL_BUBBLES) BubbleAccessSettings(a, rule)
+            items.forEach { entry ->
+                key(entry.id) {
+                    ReminderCard(
+                        a,
+                        entry,
+                        { editing = entry.id },
+                        { preview = entry.rule },
+                        { deleting = entry.id },
+                    )
+                }
+            }
+            if (BuildConfig.EXTERNAL_BUBBLES)
+                Panel {
+                    BubbleAccessSettings(a, (items.firstOrNull { it.active } ?: items.first()).rule)
+                }
             else
                 Hint(
                     tr(
-                        "Reminders appear inside Alarmoment.",
-                        "Los avisos se muestran en Alarmoment.",
+                        "Reminders appear inside Alarmoment. Missed reminders are skipped.",
+                        "Los avisos se muestran en Alarmoment. Se omiten los avisos perdidos.",
                     ),
                 )
-        } else {
-            Hint(
-                if (BuildConfig.EXTERNAL_BUBBLES && android.os.Build.VERSION.SDK_INT >= 30)
-                    tr(
-                        "Start inside Alarmoment. You can also turn on bubbles over other apps after saving.",
-                        "Empieza en Alarmoment. Tras guardar puedes activar las burbujas sobre otras apps.",
-                    )
-                else
-                    tr(
-                        "Reminders appear while using Alarmoment.",
-                        "Los avisos aparecen al usar Alarmoment.",
-                    ),
-            )
         }
     }
-    if (edit) BubbleEditor(a, rule) { edit = false }
-    if (test) BubblePreview(rule.withSample()) { test = false }
+    editing?.let { id ->
+        key(id) {
+            BubbleEditor(a, id, items.find { it.id == id }?.rule ?: BubbleRule()) { editing = null }
+        }
+    }
+    preview?.let { BubblePreview(it) { preview = null } }
+    deleting?.let { id ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(tr("Delete reminder?", "¿Eliminar recordatorio?")) },
+            text = { Text(items.find { it.id == id }?.rule?.text.orEmpty()) },
+            dismissButton = { TextButton({ deleting = null }) { Text(tr("Cancel", "Cancelar")) } },
+            confirmButton = {
+                TextButton({
+                    store.delete(id)
+                    deleting = null
+                }) {
+                    Text(tr("Delete", "Eliminar"), color = colors.error)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ReminderCard(
+    a: MainActivity,
+    entry: BubbleEntry,
+    edit: () -> Unit,
+    test: () -> Unit,
+    remove: () -> Unit,
+) {
+    val rule = entry.rule
+    val next = entry.history.next
+    Panel {
+        BubbleSwatch(rule)
+        Hint(rule.cadence() + " · " + a.windowLabel(rule.from, rule.until))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                rule.enabled,
+                role = Role.Switch,
+            ) {
+                a.bubbles.update(entry.id, rule.copy(enabled = it))
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Show reminders", "Mostrar recordatorios"))
+                if (!rule.enabled) Hint(tr("Paused", "En pausa"))
+                else if (next > 0) {
+                    val day =
+                        Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault()).toLocalDate()
+                    val today =
+                        Instant.ofEpochMilli(a.wallTime)
+                            .atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                    val label =
+                        when (day) {
+                            today -> tr("Next", "Siguiente")
+                            today.plusDays(1) -> tr("Tomorrow", "Mañana")
+                            else -> day.toString()
+                        }
+                    Hint("$label · ${a.time(next)}")
+                }
+            }
+            Switch(rule.enabled, null)
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            OutlinedButton(edit) { Text(tr("Edit reminder", "Editar recordatorio")) }
+            TextButton(test) { Text(tr("Test bubble", "Probar burbuja")) }
+            IconButton(remove) {
+                Icon(Icons.Outlined.DeleteOutline, tr("Remove ", "Eliminar ") + rule.text)
+            }
+        }
+    }
 }
 
 private fun BubbleRule.withSample() =
@@ -161,12 +210,15 @@ private fun MinuteField(
 }
 
 @Composable
-private fun BubbleEditor(a: MainActivity, rule: BubbleRule, close: () -> Unit) {
+private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(rule.text) }
     var from by rememberSaveable { mutableIntStateOf(rule.from) }
     var until by rememberSaveable { mutableIntStateOf(rule.until) }
     var allDay by rememberSaveable { mutableStateOf(rule.from == rule.until) }
     var font by rememberSaveable { mutableStateOf(rule.font) }
+    var color by rememberSaveable { mutableStateOf(rule.color) }
+    var size by rememberSaveable { mutableStateOf(rule.size) }
+    var effect by rememberSaveable { mutableStateOf(rule.effect) }
     var opacity by rememberSaveable { mutableIntStateOf(rule.opacity) }
     var direction by rememberSaveable { mutableStateOf(rule.direction) }
     var frequency by rememberSaveable { mutableStateOf(rule.frequency) }
@@ -181,6 +233,9 @@ private fun BubbleEditor(a: MainActivity, rule: BubbleRule, close: () -> Unit) {
             from = from,
             until = if (allDay) from else until,
             font = font,
+            size = size,
+            color = color,
+            effect = effect,
             opacity = opacity,
             direction = direction,
             frequency = frequency,
@@ -257,26 +312,7 @@ private fun BubbleEditor(a: MainActivity, rule: BubbleRule, close: () -> Unit) {
                                 ),
                                 color = colors.error,
                             )
-                        Surface(
-                            color = Ink.copy(alpha = opacity / 100f),
-                            shape = RoundedCornerShape(24.dp),
-                        ) {
-                            Text(
-                                draft.withSample().text,
-                                Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                                color = Color.White,
-                                fontFamily = font.family(),
-                                fontWeight = FontWeight.Bold,
-                                style =
-                                    type.titleMedium.copy(
-                                        shadow =
-                                            androidx.compose.ui.graphics.Shadow(
-                                                Color.Black,
-                                                blurRadius = 6f,
-                                            ),
-                                    ),
-                            )
-                        }
+                        BubbleSwatch(draft.withSample(), animated = true)
                     }
                     Panel {
                         Text(tr("Frequency", "Frecuencia"), style = type.titleMedium)
@@ -372,6 +408,13 @@ private fun BubbleEditor(a: MainActivity, rule: BubbleRule, close: () -> Unit) {
                         )
                     }
                     Panel {
+                        Text(tr("Style", "Estilo"), style = type.titleLarge)
+                        BubbleSwatch(draft.withSample(), animated = true)
+                        ColorChoices(color) { color = it }
+                        Text(tr("Size", "Tamaño"), style = type.titleMedium)
+                        Choices(BubbleSize.entries, size, { it.label() }) { size = it }
+                        Text(tr("Text effect", "Efecto del texto"), style = type.titleMedium)
+                        Choices(BubbleEffect.entries, effect, { it.label() }) { effect = it }
                         Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
                         Choices(BubbleFont.entries, font, { it.label() }) { font = it }
                         Text(tr("Opacity", "Opacidad") + " · $opacity%", style = type.titleMedium)
@@ -408,7 +451,7 @@ private fun BubbleEditor(a: MainActivity, rule: BubbleRule, close: () -> Unit) {
                         val saved =
                             if (fixed) draft.copy(minimum = rule.minimum, maximum = rule.maximum)
                             else draft.copy(every = rule.every)
-                        a.bubbles.update(saved)
+                        a.bubbles.update(id, saved)
                         close()
                     },
                     enabled = draft.valid,

@@ -20,6 +20,9 @@ fun Task.label() =
         Task.PHRASE -> tr("Phrase", "Frase")
         Task.CODE -> tr("Code", "Código")
         Task.MATH -> tr("Math", "Cálculo")
+        Task.MEMORY -> tr("Memory", "Memoria")
+        Task.PHOTO -> tr("Photo", "Foto")
+        Task.QR -> tr("Scan QR", "Escanear QR")
         Task.RANDOM -> tr("Random", "Aleatorio")
         Task.COMBO -> tr("Code + math", "Código + cálculo")
     }
@@ -340,21 +343,8 @@ class Engine internal constructor(private val app: Context) {
     }
 
     fun connect(s: Source) = work {
-        if (!PrefixRule.valid(s.prefix)) return@work
-        val current = dao.sources()
-        val existing = current.firstOrNull { it.id == s.id }
-        if (existing == null && !Policy.canAdd(access.value, current.size)) return@work
-        if (s.task !in availableTasks(access.value) && existing?.task != s.task) return@work
-        if (!Policy.canUsePhrase(access.value, s.phraseStyle, existing)) return@work
-        if (s.phraseStyle == PhraseStyle.CUSTOM) {
-            val unchanged =
-                existing?.phraseStyle == s.phraseStyle && existing.customPhrase == s.customPhrase
-            if (
-                s.customPhrase.isBlank() ||
-                    (!Policy.allows(access.value, Feature.PROFILE) && !unchanged)
-            )
-                return@work
-        }
+        val existing = dao.sources().firstOrNull { it.id == s.id }
+        if (!Policy.canConfigure(access.value, s, existing)) return@work
         // Switching to Private also updates saved alarms if Google Calendar
         // is temporarily unavailable. The active puzzle is never changed.
         db.runInTransaction {
@@ -407,6 +397,7 @@ class Engine internal constructor(private val app: Context) {
         sound: String,
         mode: ManualPhrase,
         answer: String,
+        scheduledDay: Long = 0,
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -430,7 +421,9 @@ class Engine internal constructor(private val app: Context) {
             if (!validText(text, 60) && !(text == existing?.phrase && text.isNotBlank()))
                 return@work
             val now = System.currentTimeMillis()
-            val timing = manualTiming(existing, time, days, now)
+            if (scheduledDay != 0L && days != 0) return@work
+            val timing = manualTiming(existing, time, days, now, scheduledDay = scheduledDay)
+            if (timing.at <= now) return@work
             val draft =
                 Alarm(
                     id ?: request,
@@ -443,11 +436,36 @@ class Engine internal constructor(private val app: Context) {
                     sound = sound,
                     phrase = text,
                     phraseMode = mode,
+                    scheduledDay = scheduledDay,
                 )
             val updated = timing.applyTo(draft, paused = existing?.state == State.PAUSED)
             save(updated)
             stored = true
             schedule()
+        }
+    }
+
+    /**
+     * Re-check stable identities on the serialized writer. A restore never arms or replaces rows.
+     */
+    internal fun restorePaused(items: RestoreSet, done: (RestoreReport?) -> Unit) {
+        var result: RestoreReport? = null
+        work(done = { Handler(Looper.getMainLooper()).post { done(result) } }) {
+            if (!app.unlocked() || !app.groups().access.allowed) return@work
+            var count = 0
+            db.runInTransaction {
+                val known = dao.alarms().mapTo(hashSetOf()) { archiveId(it.id) }
+                for (row in items.alarms) {
+                    require(row.canExport() && row.state == State.PAUSED)
+                    if (known.add(archiveId(row.id))) {
+                        dao.put(row)
+                        count++
+                    }
+                }
+            }
+            val reminders =
+                (app.applicationContext as BridgeApp).bubbles.restorePaused(items.reminders)
+            result = RestoreReport(count, reminders)
         }
     }
 
@@ -488,7 +506,9 @@ class Engine internal constructor(private val app: Context) {
         val alarm = dao.get(id) ?: return@work
         if (!alarm.manual) return@work
         when {
-            enabled && alarm.state == State.PAUSED ->
+            enabled &&
+                alarm.state == State.PAUSED &&
+                !alarm.expiredDate(System.currentTimeMillis()) ->
                 save(alarm.resumed(System.currentTimeMillis()))
             !enabled && alarm.active -> save(alarm.copy(state = State.PAUSED, armed = 0))
             else -> return@work

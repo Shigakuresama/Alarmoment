@@ -175,7 +175,7 @@ class GroupFlowsTest : PhoneFlow() {
             val alarm = g.alarms.find { it.title == "Walk the dog" }
             val next =
                 g.events.firstOrNull { it.alarm == alarm?.id && it.at > System.currentTimeMillis() }
-            next != null && g.both(next, System.currentTimeMillis())
+            next != null && g.allScheduled(next, System.currentTimeMillis())
         }
         reveal("Walk the dog")
         ui.onNodeWithText("Scheduled on both").assertExists()
@@ -227,7 +227,7 @@ class GroupFlowsTest : PhoneFlow() {
                     it.shared && it.event == slot.id && it.state == State.ARMED
                 } == 1
             }
-            awaitSync { group!!.both(slot, System.currentTimeMillis()) }
+            awaitSync { group!!.allScheduled(slot, System.currentTimeMillis()) }
         }
         reveal("Sunrise walk")
         shot("from-iphone")
@@ -574,7 +574,7 @@ class GroupFlowsTest : PhoneFlow() {
         ui.waitUntil(40000) {
             val current = s.state.value.view?.group(pair) ?: return@waitUntil false
             val slot = current.events.find { it.id == row.event } ?: return@waitUntil false
-            current.both(slot, System.currentTimeMillis()) &&
+            current.allScheduled(slot, System.currentTimeMillis()) &&
                 bridge.data.value.alarms.any { it.id == row.id && it.state == State.ARMED }
         }
         val g = checkNotNull(s.state.value.view?.group(pair))

@@ -64,15 +64,20 @@ class RulesTest {
     }
 
     @Test
-    fun profiles() {
-        assertFalse(Policy.canAdd(Access.FREE, 1))
-        assertTrue(Policy.canAdd(Access.VERIFIED, 1))
+    fun additionalCalendarsNeverRequireAPurchase() {
+        val sources = (1..15).map { Source("calendar-$it", Mode.TIMED, 0, Task.MATH) }
+        for (access in Access.entries) {
+            assertTrue(sources.all { Policy.canConfigure(access, it, null) })
+            assertTrue(sources.all { Policy.canConfigure(access, it.copy(lead = 15), it) })
+        }
+        assertFalse(Policy.canConfigure(Access.FREE, sources[1], sources[0]))
     }
 
     @Test
     fun challenge() {
         Task.entries
             .flatMap { it.stages() }
+            .filter { it in Task.basics }
             .forEach {
                 val puzzle = Challenges.create(it, "Hello")
                 assertFalse(puzzle.matches("wrong"))

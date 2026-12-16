@@ -50,17 +50,7 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
             tr("Full-screen alarm", "Alarma a pantalla completa"),
             options.face.description(),
         )
-        for (pair in AlarmFace.entries.chunked(2)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (face in pair) {
-                    Box(Modifier.weight(1f)) {
-                        FaceOption(a, face, face == options.face) {
-                            update(options.copy(face = face))
-                        }
-                    }
-                }
-            }
-        }
+        SceneGallery(a, options, update)
         Action(tr("Preview full screen", "Ver a pantalla completa"), Icons.Outlined.Visibility) {
             show = true
         }
@@ -80,9 +70,11 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
 }
 
 @Composable
-private fun FaceOption(a: MainActivity, face: AlarmFace, selected: Boolean, pick: () -> Unit) {
+internal fun FaceOption(a: MainActivity, face: AlarmFace, selected: Boolean, pick: () -> Unit) {
     val background =
         when (face) {
+            AlarmFace.DAWN,
+            AlarmFace.PHOTO,
             AlarmFace.HORIZON -> Ink
             AlarmFace.MIDNIGHT -> Color.Black
             AlarmFace.FOCUS -> Color(0xffffd658)
@@ -90,6 +82,8 @@ private fun FaceOption(a: MainActivity, face: AlarmFace, selected: Boolean, pick
         }
     val foreground =
         when (face) {
+            AlarmFace.DAWN,
+            AlarmFace.PHOTO,
             AlarmFace.HORIZON -> Color.White
             AlarmFace.MIDNIGHT -> Peach
             AlarmFace.FOCUS -> Color.Black
@@ -114,6 +108,8 @@ private fun FaceOption(a: MainActivity, face: AlarmFace, selected: Boolean, pick
             color = background,
         ) {
             Box(contentAlignment = Alignment.Center) {
+                if (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
+                    SceneImage(face, Modifier.matchParentSize())
                 if (face == AlarmFace.HORIZON) {
                     Image(
                         androidx.compose.ui.res.painterResource(R.drawable.sunrise),

@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BubbleTest : PhoneFlow() {
+    private val example = "isolated-bubble"
+    private val BubbleStore.history
+        get() = current(example)?.history ?: BubbleHistory()
+
+    private val BubbleStore.sampleRule
+        get() = current(example)?.rule ?: BubbleRule()
+
+    private fun BubbleStore.record(value: BubbleHistory) = record(example, value)
+
     private val sample =
         BubbleRule(
             text = "Time for a break",
@@ -19,8 +28,7 @@ class BubbleTest : PhoneFlow() {
 
     private fun isolated(block: (BubbleStore) -> Unit) {
         val store = ui.activity.bubbles
-        val previous = store.rule.value
-        val old = store.history
+        check(store.current(example) == null)
         val outside = store.outside.value
         try {
             ui.runOnIdle { store.setOutside(false) }
@@ -28,8 +36,7 @@ class BubbleTest : PhoneFlow() {
         } finally {
             ui.mainClock.autoAdvance = true
             ui.runOnIdle {
-                store.update(previous)
-                store.record(old)
+                store.delete(example)
                 if (outside) store.setOutside(true)
             }
         }
@@ -38,7 +45,7 @@ class BubbleTest : PhoneFlow() {
     @Test
     fun dueOnlyWhenInUse() = isolated { store ->
         val scenario = ui.activityRule.scenario
-        ui.runOnIdle { store.update(sample) }
+        ui.runOnIdle { store.update(example, sample) }
         ui.waitUntil(10000) { store.history.next > 0 }
         scenario.moveToState(Lifecycle.State.CREATED)
         store.record(BubbleHistory(System.currentTimeMillis() - 500))
@@ -53,14 +60,14 @@ class BubbleTest : PhoneFlow() {
         assertTrue(store.history.shown > 0)
         shot("bubble-due")
         ui.onNodeWithContentDescription("Pause reminders").performClick()
-        waitFor { !store.rule.value.enabled }
+        waitFor { !store.sampleRule.enabled }
         ui.onNodeWithText(sample.text).assertDoesNotExist()
         assertEquals(0L, store.history.next)
     }
 
     @Test
     fun previewAndPause() = isolated { store ->
-        ui.runOnIdle { store.update(sample.copy(enabled = false)) }
+        ui.runOnIdle { store.update(example, sample.copy(enabled = false)) }
         tab("Settings")
         ready("Bubble reminder")
         choose("Bubble reminder")
@@ -73,7 +80,7 @@ class BubbleTest : PhoneFlow() {
         shot("bubble-test-paused")
         tap("Done")
         waitFor { ui.onAllNodesWithText("Bubble preview").fetchSemanticsNodes().isEmpty() }
-        assertFalse(store.rule.value.enabled)
+        assertFalse(store.sampleRule.enabled)
         assertEquals(original, store.history)
 
         choose("Edit reminder")
@@ -83,7 +90,7 @@ class BubbleTest : PhoneFlow() {
         shot("bubble-editor-test")
         tap("Done")
         ready("Save and enable")
-        assertEquals(sample.text, store.rule.value.text)
+        assertEquals(sample.text, store.sampleRule.text)
         assertEquals(original, store.history)
 
         fill("Every", "0")
@@ -93,12 +100,12 @@ class BubbleTest : PhoneFlow() {
         choose("Up")
         shot("bubble-style")
         tap("Save and enable")
-        waitFor { store.rule.value.enabled }
-        assertEquals(15, store.rule.value.every)
-        assertEquals(BubbleFrequency.FIXED, store.rule.value.frequency)
-        assertEquals(BubbleDirection.UP, store.rule.value.direction)
-        assertEquals(BubbleFont.BOOK, store.rule.value.font)
-        assertEquals("Stretch and drink water", store.rule.value.text)
+        waitFor { store.sampleRule.enabled }
+        assertEquals(15, store.sampleRule.every)
+        assertEquals(BubbleFrequency.FIXED, store.sampleRule.frequency)
+        assertEquals(BubbleDirection.UP, store.sampleRule.direction)
+        assertEquals(BubbleFont.BOOK, store.sampleRule.font)
+        assertEquals("Stretch and drink water", store.sampleRule.text)
         assertTrue(store.history.next - System.currentTimeMillis() in 865000L..900000L)
         val next = store.history.next
         ready("Test bubble")
@@ -109,13 +116,13 @@ class BubbleTest : PhoneFlow() {
         ready("Show reminders")
         assertEquals(next, store.history.next)
         tap("Show reminders")
-        waitFor { !store.rule.value.enabled }
+        waitFor { !store.sampleRule.enabled }
         shot("bubble-paused")
     }
 
     @Test
     fun randomIntervalSurvivesReopen() = isolated { store ->
-        ui.runOnIdle { store.update(sample.copy(frequency = BubbleFrequency.RANDOM)) }
+        ui.runOnIdle { store.update(example, sample.copy(frequency = BubbleFrequency.RANDOM)) }
         tab("Settings")
         ready("Bubble reminder")
         choose("Bubble reminder")
@@ -127,11 +134,11 @@ class BubbleTest : PhoneFlow() {
         fill("Maximum", "22")
         ui.onNodeWithText("Save and enable").assertIsEnabled()
         tap("Save and enable")
-        waitFor { store.rule.value.minimum == 8 && store.rule.value.maximum == 22 }
+        waitFor { store.sampleRule.minimum == 8 && store.sampleRule.maximum == 22 }
         val saved = store.history
         assertTrue(saved.next - System.currentTimeMillis() in 470000L..1320000L)
         val reopened = BubbleStore(ui.activity.applicationContext)
-        assertEquals(store.rule.value, reopened.rule.value)
+        assertEquals(store.sampleRule, reopened.sampleRule)
         assertEquals(saved, reopened.history)
         shot("bubble-random")
     }

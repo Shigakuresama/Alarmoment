@@ -26,10 +26,14 @@ enum class AlarmFace {
     HORIZON,
     MIDNIGHT,
     FOCUS,
-    CLASSIC;
+    CLASSIC,
+    DAWN,
+    PHOTO;
 
     fun label() =
         when (this) {
+            DAWN -> tr("Dawn", "Alba")
+            PHOTO -> tr("My photo", "Mi foto")
             HORIZON -> tr("Horizon", "Horizonte")
             MIDNIGHT -> tr("Midnight", "Medianoche")
             FOCUS -> tr("Focus", "Enfoque")
@@ -38,6 +42,8 @@ enum class AlarmFace {
 
     fun description() =
         when (this) {
+            DAWN -> tr("Friends at sunrise", "Amigos al amanecer")
+            PHOTO -> tr("Your picture on the lock screen", "Tu foto en la pantalla bloqueada")
             HORIZON -> tr("Sunrise over a lake", "Amanecer sobre un lago")
             MIDNIGHT -> tr("Warm lettering on deep black", "Letras cálidas sobre negro")
             FOCUS -> tr("Bold type and high contrast", "Letra gruesa y alto contraste")
@@ -49,6 +55,8 @@ enum class AlarmFace {
 private fun scenePalette(face: AlarmFace): ColorScheme =
     when (face) {
         AlarmFace.CLASSIC -> colors
+        AlarmFace.DAWN,
+        AlarmFace.PHOTO,
         AlarmFace.HORIZON ->
             darkColorScheme(
                 primary = Lavender,
@@ -223,6 +231,8 @@ private fun AlarmHero(face: AlarmFace, time: String, count: Int, compact: Boolea
                         }
                     }
                 AlarmFace.MIDNIGHT -> Spacer(Modifier.height(18.dp))
+                AlarmFace.DAWN,
+                AlarmFace.PHOTO -> Spacer(Modifier.height(60.dp))
                 AlarmFace.CLASSIC -> Spacer(Modifier.height(9.dp))
             }
     }
@@ -238,6 +248,8 @@ fun AlarmScene(
     MaterialTheme(colorScheme = scenePalette(face)) {
         AlarmBars()
         Surface(Modifier.fillMaxSize(), color = colors.background) {
+            if (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
+                SceneImage(face, Modifier.fillMaxSize())
             BoxWithConstraints(
                 Modifier.safeDrawingPadding().imePadding(),
                 contentAlignment = Alignment.Center,
@@ -266,11 +278,15 @@ fun AlarmScene(
                         Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { form() }
                     }
                 } else {
+                    val fullImage = !compact && (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
                     Column(
                         Modifier.widthIn(max = 510.dp)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(vertical = 10.dp),
+                            .heightIn(min = if (fullImage) height else 0.dp)
+                            .padding(top = if (fullImage) 22.dp else 10.dp, bottom = 10.dp),
+                        verticalArrangement =
+                            if (fullImage) Arrangement.SpaceBetween else Arrangement.Top,
                     ) {
                         // Leave room for the question, error and submit button above the IME.
                         // A single line still identifies a second simultaneous alarm.

@@ -1,0 +1,259 @@
+package app.bridgealarm
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+/** Guides are local, dismissible, and never grant access or change the feature they explain. */
+internal val Destination.hasGuide
+    get() = this != Destination.GUIDES
+
+private fun Destination.steps(): List<String> =
+    when (this) {
+        Destination.ALARMS ->
+            listOf(
+                tr(
+                    "Tap + for an alarm, or open Tools for reminders and the alarm assistant.",
+                    "Pulsa + para crear una alarma. En Herramientas tienes recordatorios y el asistente.",
+                ),
+                tr(
+                    "Pick a time, days and a challenge. Check the next ring time before saving.",
+                    "Elige hora, días y reto. Revisa cuándo sonará antes de guardar.",
+                ),
+                tr(
+                    "Look for Scheduled. Tap an alarm for options, including a silent practice run.",
+                    "Busca Programada. Toca una alarma para ver sus opciones y practicar en silencio.",
+                ),
+            )
+        Destination.CALENDARS ->
+            listOf(
+                tr(
+                    "Allow calendar access to see the accounts on this phone. Connect each calendar separately.",
+                    "Permite el acceso para ver las cuentas del teléfono. Conecta cada calendario por separado.",
+                ),
+                tr(
+                    "Choose events and how early to ring. Review the times in Agenda.",
+                    "Elige los eventos y con cuánta antelación sonará la alarma. Revisa las horas en Agenda.",
+                ),
+                tr(
+                    "Manage calendars hides a calendar from this tab. Its alarms will still ring. Disconnect to stop them.",
+                    "Usa Ver calendarios para ocultar uno de esta pestaña. Sus alarmas siguen sonando. Desconéctalo para detenerlas.",
+                ),
+            )
+        Destination.GROUPS ->
+            listOf(
+                tr(
+                    "Personal alarms work without an account. Shared plans are optional and for adults.",
+                    "Las alarmas personales funcionan sin cuenta. Compartir planes es opcional y solo para adultos.",
+                ),
+                tr(
+                    "Create a group and add up to nine people. Check who joined and which phones have scheduled the alarm.",
+                    "Crea un grupo y añade hasta nueve personas. Comprueba quién se unió y qué teléfonos programaron la alarma.",
+                ),
+                tr(
+                    "Only share codes with people you know. Check the group and permissions before accepting.",
+                    "Comparte códigos solo con personas conocidas. Revisa el grupo y los permisos antes de aceptar.",
+                ),
+                tr(
+                    "Open Account to control sharing, report a problem or delete your account.",
+                    "Abre Cuenta para gestionar lo que compartes, avisar de un problema o eliminar tu cuenta.",
+                ),
+            )
+        Destination.SETTINGS ->
+            listOf(
+                tr(
+                    "Use Alarm setup to review permissions, Do Not Disturb and the sound test.",
+                    "En Configurar alarmas puedes revisar los permisos, No molestar y la prueba de sonido.",
+                ),
+                tr(
+                    "Language follows your device. Choose English or Spanish here to override it.",
+                    "El idioma sigue al dispositivo. Aquí puedes elegir español o inglés.",
+                ),
+            )
+        Destination.TOOLS ->
+            listOf(
+                tr(
+                    "Choose a tool to personalize your alarms or set up a reminder.",
+                    "Elige una herramienta para personalizar tus alarmas o crear un recordatorio.",
+                ),
+                tr(
+                    "Any time you need help, open Tutorials and replay just the guide you need.",
+                    "Si necesitas ayuda, abre Tutoriales y repite la guía que te interese.",
+                ),
+            )
+        Destination.SETUP ->
+            listOf(
+                tr(
+                    "Repeat the setup guide to check Android access. Every step can be skipped.",
+                    "Repite la guía para revisar los permisos de Android. Puedes omitir cualquier paso.",
+                ),
+                tr(
+                    "In Do Not Disturb, allow alarms. Then lock your phone during a two-minute test.",
+                    "En No molestar, permite las alarmas. Luego bloquea el teléfono durante la prueba de dos minutos.",
+                ),
+            )
+        Destination.SOUNDS ->
+            listOf(
+                tr(
+                    "Preview a tone, check the alarm volume and choose vibration.",
+                    "Escucha un tono, comprueba el volumen de alarma y elige si quieres vibración.",
+                ),
+                tr(
+                    "Choose how long to snooze and whether typing should quiet the alarm.",
+                    "Decide cuánto tiempo posponerla y si debe bajar el sonido al escribir.",
+                ),
+            )
+        Destination.FACE ->
+            listOf(
+                tr(
+                    "Choose a style or pick a photo. Anyone holding your phone may see it when the alarm rings.",
+                    "Elige un estilo o una foto. Quien tenga el teléfono podrá verla cuando suene la alarma.",
+                ),
+                tr(
+                    "Preview the screen and check that the time and challenge are easy to read.",
+                    "Prueba la pantalla y comprueba que la hora y el reto se lean bien.",
+                ),
+            )
+        Destination.CHALLENGES ->
+            listOf(
+                tr(
+                    "Practice any challenge silently. Your default applies to new alarms.",
+                    "Practica cualquier reto en silencio. El predeterminado se usa en alarmas nuevas.",
+                ),
+                tr(
+                    "Flip two cards to match a pair, copy a code, type a phrase or solve a calculation.",
+                    "Voltea dos cartas iguales, copia un código, escribe una frase o resuelve una operación.",
+                ),
+                tr(
+                    "For photo and QR challenges, use the camera or choose math instead. No images are saved.",
+                    "En los retos de foto y QR, usa la cámara o cambia a cálculo. No se guardan imágenes.",
+                ),
+            )
+        Destination.BUBBLES ->
+            listOf(
+                tr(
+                    "Give each reminder a message, an interval and active hours. You can keep several.",
+                    "Dale a cada recordatorio un mensaje, un intervalo y un horario. Puedes crear varios.",
+                ),
+                tr(
+                    "Try a color, size and text effect. Test the bubble before saving.",
+                    "Elige el color, el tamaño y el efecto de texto. Prueba la burbuja antes de guardar.",
+                ),
+                tr(
+                    "Pause one without affecting the others. Reminders shown only in the app wait until you’re here.",
+                    "Pausa uno sin cambiar los demás. Los recordatorios internos solo aparecen mientras usas la app.",
+                ),
+            )
+        Destination.ASSISTANT ->
+            listOf(
+                tr(
+                    "Describe an alarm with a time and optional days, like “Weekdays at 7 am for school”.",
+                    "Describe una alarma con hora y días, como «De lunes a viernes a las 7 para la escuela».",
+                ),
+                tr(
+                    "Review the suggested challenge and time. Nothing rings until you save the alarm.",
+                    "Revisa el reto sugerido y la hora. Nada sonará hasta que guardes la alarma.",
+                ),
+            )
+        Destination.BACKUP ->
+            listOf(
+                tr(
+                    "Adults can save an encrypted copy to their Alarmoment account or choose a folder in the Android file picker.",
+                    "Los adultos pueden guardar una copia cifrada en su cuenta de Alarmoment o elegir una carpeta desde Android.",
+                ),
+                tr(
+                    "Keep the passphrase. Select a saved file to review and restore paused copies.",
+                    "Conserva la contraseña. Elige un archivo guardado para revisar y restaurar copias en pausa.",
+                ),
+            )
+        Destination.ABOUT ->
+            listOf(
+                tr(
+                    "Check your app version and read how personal and shared alarms use your information.",
+                    "Consulta tu versión y cómo se usa tu información en alarmas personales y compartidas.",
+                ),
+                tr(
+                    "For help, email alarmomentapp@gmail.com. Do not send passwords or private codes.",
+                    "Escribe a alarmomentapp@gmail.com si necesitas ayuda. No envíes contraseñas ni códigos privados.",
+                ),
+            )
+        Destination.GUIDES -> emptyList()
+    }
+
+internal fun Destination.lesson() = Lesson(name, label, art, steps())
+
+internal fun LazyListScope.guideItem(a: MainActivity, feature: Destination) {
+    if (feature.hasGuide) guideItem(a, feature.lesson())
+}
+
+internal fun LazyListScope.guideItem(a: MainActivity, lesson: Lesson) {
+    if (!a.engine().prefs.getBoolean(lesson.key, false))
+        item(key = lesson.key) { GuideCard(a, lesson) }
+}
+
+@Composable
+internal fun FeatureGuide(a: MainActivity, feature: Destination) = GuideCard(a, feature.lesson())
+
+@Composable
+internal fun GuideCard(a: MainActivity, lesson: Lesson, onClose: (() -> Unit)? = null) {
+    val prefs = a.engine().prefs
+    var visible by
+        remember(lesson.key) {
+            mutableStateOf(onClose != null || !prefs.getBoolean(lesson.key, false))
+        }
+    if (!visible || lesson.steps.isEmpty()) return
+    var index by rememberSaveable(lesson.key) { mutableIntStateOf(0) }
+    val steps = lesson.steps
+    fun finish() {
+        lesson.acknowledge(a)
+        visible = false
+        onClose?.invoke()
+    }
+    Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(23.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .animateContentSize()
+                .padding(start = 15.dp, end = 12.dp, top = 13.dp, bottom = 3.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Illustration(lesson.art, Modifier.size(48.dp))
+                Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text(
+                        tr("Quick guide", "Guía rápida") + "  ·  ${index+1} / ${steps.size}",
+                        style = type.labelLarge,
+                        color = colors.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    AnimatedContent(steps[index], label = "Guide step") {
+                        Text(it, style = type.bodyMedium)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ finish() }) { Text(tr("Skip", "Omitir")) }
+                Spacer(Modifier.weight(1f))
+                if (index > 0) TextButton({ index-- }) { Text(tr("Back", "Atrás")) }
+                TextButton({ if (index == steps.lastIndex) finish() else index++ }) {
+                    Text(
+                        if (index == steps.lastIndex) tr("Got it", "Entendido")
+                        else tr("Next", "Siguiente"),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}

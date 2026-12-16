@@ -52,7 +52,7 @@ internal fun homeSchedule(rows: List<Alarm>): HomeSchedule {
 }
 
 @Composable
-internal fun BrandHeader(add: () -> Unit) {
+internal fun BrandHeader(tools: () -> Unit, add: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -74,6 +74,17 @@ internal fun BrandHeader(add: () -> Unit) {
                     letterSpacing = (-.045).em,
                 ),
         )
+        Surface(tools, shape = RoundedCornerShape(16.dp), color = colors.secondaryContainer) {
+            Column(
+                Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .padding(horizontal = 6.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Illustration(Artwork.PUZZLE, Modifier.size(25.dp))
+                Text(Destination.TOOLS.label, style = type.labelSmall, fontWeight = FontWeight.Bold)
+            }
+        }
         FilledIconButton(onClick = add, Modifier.size(50.dp), shape = CircleShape) {
             Icon(Icons.Outlined.Add, tr("Add alarm", "Añadir alarma"), Modifier.size(29.dp))
         }

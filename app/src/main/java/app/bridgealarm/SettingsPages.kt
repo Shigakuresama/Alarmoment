@@ -21,6 +21,7 @@ internal fun LazyListScope.preferences(
     open: (Destination) -> Unit,
 ) {
     item { Heading(tr("Settings", "Ajustes")) }
+    guideItem(a, Destination.SETTINGS)
     item {
         val missing = SetupStep.outstanding(status)
         Panel(Modifier.clickable(role = Role.Button) { open(Destination.SETUP) }) {
@@ -48,6 +49,11 @@ internal fun LazyListScope.preferences(
         Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = Shell) {
             Column {
                 Setting(
+                    Destination.TOOLS,
+                    tr("Reminders, assistant and more", "Recordatorios, asistente y más"),
+                    open,
+                )
+                Setting(
                     Destination.SOUNDS,
                     tr("Tone, vibration and volume", "Tono, vibración y volumen"),
                     open,
@@ -72,15 +78,12 @@ internal fun LazyListScope.preferences(
                     tr("Schedule a short message", "Programa un mensaje breve"),
                     open,
                 )
-                if (Build.VERSION.SDK_INT >= 33) {
-                    SettingsLink(
-                        Icons.Outlined.Language,
-                        tr("Language", "Idioma"),
-                        "English · Español",
-                    ) {
-                        a.settings(Settings.ACTION_APP_LOCALE_SETTINGS)
-                    }
-                }
+                Setting(
+                    Destination.GUIDES,
+                    tr("Replay any quick guide", "Repite cualquier guía"),
+                    open,
+                )
+                LanguageSetting(a)
                 if (pinned(BuildConfig.SHARING_ORIGIN)) FamilySetting(a)
                 Setting(
                     Destination.ABOUT,
@@ -94,7 +97,7 @@ internal fun LazyListScope.preferences(
 
 @Composable
 private fun Setting(page: Destination, summary: String, open: (Destination) -> Unit) {
-    SettingsLink(page.icon, page.label, summary) { open(page) }
+    SettingsLink(page.icon, page.label, summary, page.art) { open(page) }
 }
 
 @Composable
@@ -102,6 +105,7 @@ internal fun SettingsLink(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     summary: String,
+    art: Artwork? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -111,7 +115,8 @@ internal fun SettingsLink(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(icon, null, tint = colors.primary)
+        if (art == null) Icon(icon, null, tint = colors.primary)
+        else Illustration(art, Modifier.size(40.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
             Hint(summary)
@@ -127,14 +132,20 @@ internal fun LazyListScope.settingsPage(
     device: DeviceStatus,
     open: (Destination) -> Unit,
     guide: (SetupStep) -> Unit,
+    previous: Destination,
+    back: () -> Unit,
+    review: (AlarmIdea) -> Unit,
+    manual: () -> Unit,
+    agenda: () -> Unit,
     practice: (Task) -> Unit,
 ) {
     item {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ open(Destination.SETTINGS) }) {
+            IconButton(back) {
                 Icon(
                     Icons.AutoMirrored.Outlined.ArrowBack,
-                    tr("Back to settings", "Volver a ajustes"),
+                    if (previous == Destination.SETTINGS) tr("Back to settings", "Volver a ajustes")
+                    else tr("Back to ", "Volver a ") + previous.label,
                 )
             }
             Text(
@@ -145,13 +156,20 @@ internal fun LazyListScope.settingsPage(
             )
         }
     }
+    guideItem(a, page)
     when (page) {
+        Destination.TOOLS -> toolMenu(a, open)
+        Destination.ASSISTANT -> item(key = "alarm-assistant") { AlarmAssistant(a, view, review) }
+        Destination.BACKUP -> item(key = "backup") { BackupScreen(a, view, open) }
+        Destination.GUIDES ->
+            item(key = "catalog") { TutorialCatalog(a, open, manual, agenda, practice) }
         Destination.SETUP -> {
             item {
                 Action(tr("Run setup guide", "Abrir la guía"), Icons.Outlined.AutoAwesome) {
                     guide(SetupStep.WELCOME)
                 }
             }
+            item { QuietHours(a) }
             item { SoundTest(a, view, device) }
             if (device.muted) item { VolumeWarning(a, device) }
             item { DeviceAccess(a, device, guide) }
@@ -159,8 +177,8 @@ internal fun LazyListScope.settingsPage(
             item {
                 Hint(
                     tr(
-                        "Check Do Not Disturb before relying on an alarm. Keep the phone on and reopen Alarmoment after a force stop. On Galaxy, keep Alarmoment and Calendar out of deep sleep.",
-                        "Revisa No molestar. Mantén encendido el teléfono y vuelve a abrir Alarmoment tras forzar la detención. En Galaxy evita la suspensión profunda de ambas apps.",
+                        "Keep the phone on and reopen Alarmoment after a force stop. On Galaxy, keep Alarmoment and Calendar out of deep sleep.",
+                        "Mantén encendido el teléfono y vuelve a abrir Alarmoment tras forzar la detención. En Galaxy evita la suspensión profunda de ambas apps.",
                     ),
                 )
             }
@@ -168,12 +186,12 @@ internal fun LazyListScope.settingsPage(
         Destination.CHALLENGES -> challenges(a, practice)
         Destination.SOUNDS,
         Destination.FACE ->
-            item {
+            item(key = "wake-options") {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     WakeSettings(a, page == Destination.FACE)
                 }
             }
-        Destination.BUBBLES -> item { BubbleSettings(a) }
+        Destination.BUBBLES -> item(key = "bubble-editor") { BubbleSettings(a) }
         Destination.ABOUT -> {
             item {
                 Panel {

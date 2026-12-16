@@ -42,6 +42,7 @@ internal fun FamilyMode(a: MainActivity, mode: SharingMode, toAlarms: () -> Unit
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Heading(tr("Groups", "Grupos"))
+            if (!reviewed) FeatureGuide(a, Destination.GROUPS)
             SunriseReveal(Modifier.fillMaxWidth().aspectRatio(3.65f).clip(Shell))
             Panel(Modifier.animateContentSize()) {
                 when {
@@ -103,7 +104,7 @@ internal fun FamilyMode(a: MainActivity, mode: SharingMode, toAlarms: () -> Unit
 }
 
 @Composable
-private fun BirthDate(skip: () -> Unit, submit: (Boolean) -> Unit) {
+internal fun BirthDate(skip: () -> Unit, submit: (Boolean) -> Unit) {
     // Neither saved instance state nor preferences ever receive a date.
     var year by remember { mutableStateOf("") }
     var month by remember { mutableStateOf("") }
@@ -216,8 +217,8 @@ internal fun FamilySetting(a: MainActivity) {
     SettingsLink(
         Icons.Outlined.FamilyRestroom,
         label,
-        if (locked) tr("Groups are off", "Grupos desactivados")
-        else tr("Turn off Groups on this phone", "Desactivar Grupos en este teléfono"),
+        if (locked) tr("Online tools are off", "Herramientas en línea desactivadas")
+        else tr("Turn off sharing and backup", "Desactivar grupos y copias"),
     ) {
         confirm = true
     }
@@ -235,8 +236,8 @@ internal fun FamilySetting(a: MainActivity) {
                             )
                         mode.connected ->
                             tr(
-                                "This signs you out and removes group alarms from this phone. Personal alarms and your account stay intact. Other phones may still ring. Reopening Groups requires your screen lock and a new age check.",
-                                "Se cerrará tu sesión y se quitarán las alarmas de grupo de este teléfono. Se conservan tus alarmas personales y tu cuenta. Otros teléfonos pueden sonar. Para volver a Grupos necesitarás el bloqueo del teléfono y una nueva comprobación de edad.",
+                                "This signs you out, turns off backup access and removes group alarms from this phone. Personal alarms and your account stay intact. Other phones may still ring. Reopening Groups requires your screen lock and a new age check.",
+                                "Se cerrará tu sesión, se bloqueará el acceso a las copias y se quitarán las alarmas de grupo de este teléfono. Se conservan tus alarmas personales y tu cuenta. Otros teléfonos pueden sonar. Para volver a Grupos necesitarás el bloqueo del teléfono y una nueva comprobación de edad.",
                             )
                         else ->
                             tr(

@@ -1,0 +1,100 @@
+package app.bridgealarm
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class BackupArchiveTest {
+    private val alarm =
+        Alarm(
+            "my-old-local-id",
+            "SYNTHETIC_LABEL",
+            1000L,
+            Task.MEMORY,
+            daily = true,
+            days = 31,
+            clock = "07:15",
+            sound = "file-not-to-export",
+            state = State.ARMED,
+        )
+    private val reminder =
+        BubbleEntry(
+            "reminder",
+            BubbleRule(
+                text = "PRIVATE_STRETCH",
+                enabled = true,
+                color = BubbleColor.AURORA,
+                effect = BubbleEffect.SHIMMER,
+            ),
+            BubbleHistory(222, 111),
+        )
+    private val input =
+        RestoreSet(
+            listOf(
+                alarm,
+                alarm.copy(id = "2", source = "calendar-secret", title = "EVENT"),
+                alarm.copy(id = "3", source = "group:secret", title = "GROUP"),
+                alarm.copy(id = TEST_ALARM_ID, title = "TEST"),
+                alarm.copy(id = "4", state = State.DONE, title = "HISTORY"),
+            ),
+            listOf(reminder),
+        )
+
+    @Test
+    fun allowListExcludesConnectionsAndMediaAndRestoresPausedOnly() {
+        val plain = BackupArchive.encode(input)
+        val json = String(plain)
+        for (secret in
+            listOf(
+                "file-not-to-export",
+                "calendar-secret",
+                "GROUP",
+                "EVENT",
+                "HISTORY",
+                "TEST",
+                "my-old-local-id",
+            )) assertFalse(secret, json.contains(secret))
+        val restored = BackupArchive.decode(plain, 123000L)
+        val row = restored.alarms.single()
+        assertEquals(State.PAUSED, row.state)
+        assertTrue(row.manual)
+        assertEquals(Task.MEMORY, row.task)
+        assertEquals("07:15", row.clock)
+        assertEquals(31, row.days)
+        assertEquals(archiveId(alarm.id), row.id)
+        assertEquals(row.id, archiveId(row.id))
+        assertEquals(reminder.rule.copy(enabled = false), restored.reminders.single().rule)
+        assertEquals(BubbleHistory(), restored.reminders.single().history)
+    }
+
+    @Test
+    fun aValidPassphraseIsRequiredAndEditsAreDetected() {
+        val pass = "fictional archive test".toCharArray()
+        val a = BackupArchive.lock(input, pass)
+        val b = BackupArchive.lock(input, pass)
+        assertFalse(a.contentEquals(b))
+        assertFalse(String(a).contains("SYNTHETIC_LABEL"))
+        assertFalse(String(a).contains("PRIVATE_STRETCH"))
+        assertTrue(BackupArchive.read(a.inputStream()).contentEquals(a))
+        assertEquals(2, BackupArchive.unlock(a, pass).size)
+        assertTrue(
+            runCatching { BackupArchive.unlock(a, "different sample value".toCharArray()) }
+                .isFailure,
+        )
+        a[a.size - 2] = (a[a.size - 2].toInt() xor 1).toByte()
+        assertTrue(runCatching { BackupArchive.unlock(a, pass) }.isFailure)
+    }
+
+    @Test
+    fun invalidAndOversizedFilesAreRejected() {
+        assertTrue(
+            runCatching { BackupArchive.read(ByteArray(BackupArchive.LIMIT + 1).inputStream()) }
+                .isFailure,
+        )
+        assertTrue(
+            runCatching { BackupArchive.encode(RestoreSet(emptyList(), emptyList())) }.isFailure,
+        )
+        assertTrue(runCatching { BackupArchive.read(ByteArray(90).inputStream()) }.isFailure)
+        val wrong = String(BackupArchive.encode(input)).replace("07:15", "28:59")
+        assertTrue(runCatching { BackupArchive.decode(wrong.toByteArray(), 123000L) }.isFailure)
+    }
+}

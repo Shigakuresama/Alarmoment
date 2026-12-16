@@ -88,6 +88,11 @@ data class PhoneReceipt(
             (now - seen) in -60000L..1800000L
 }
 
+data class GroupMember(val name: String, val joined: Boolean, val expires: Long = 0L)
+
+internal const val MAX_GUESTS = 9
+internal val userHandle = Regex("[A-Za-z][A-Za-z0-9_]{2,23}")
+
 data class GroupUpdate(val by: String, val kind: String, val at: Long)
 
 data class AlarmGroup(
@@ -106,10 +111,29 @@ data class AlarmGroup(
     val expires: Long = 0L,
     val zones: Map<String, String> = emptyMap(),
     val history: List<GroupUpdate> = emptyList(),
+    val team: Boolean = false,
+    // Only the organizer sees a roster. Guests see their direct relationship with the organizer.
+    val members: List<GroupMember> = emptyList(),
 ) {
+    val organizerView
+        get() = team && members.isNotEmpty()
+
+    val activePhones: List<String>
+        get() =
+            if (organizerView) listOf(owner) + members.filter { it.joined }.map { it.name }
+            else listOf(owner, guest)
+
+    val canExpand
+        get() =
+            members.size < MAX_GUESTS &&
+                feeds.isEmpty() &&
+                checks.isEmpty() &&
+                alarms.all { it.by == owner }
+
     fun other(me: String) = if (owner == me) guest else owner
 
     fun can(me: String, right: Int, alarm: SharedAlarm? = null): Boolean {
+        if (team) return me == owner && right != Rights.CONNECT && (alarm == null || alarm.by == me)
         if (me != owner && (me != guest || !joined || grants and right == 0)) return false
         return alarm == null || me == alarm.by || alarm.others and right != 0
     }
@@ -118,15 +142,20 @@ data class AlarmGroup(
         it.name == who && it.event == e.id
     }
 
-    fun both(e: SharedTime, now: Long): Boolean {
-        val a = receipt(owner, e) ?: return false
-        val b = receipt(guest, e) ?: return false
-        return joined && a.current(e, now) && b.current(e, now) && a.at == b.at
+    fun allScheduled(e: SharedTime, now: Long): Boolean {
+        if (!joined) return false
+        val time = receipt(owner, e)?.at ?: return false
+        return activePhones.all { name ->
+            val report = receipt(name, e)
+            report != null && report.current(e, now) && report.at == time
+        }
     }
 
     /** Freeze the revision while the review dialog is on screen. */
     fun action(kind: String, vararg fields: Pair<String, Any>) =
-        groupAction(kind, "group" to id, "rev" to rev, *fields)
+        groupAction(kind, "group" to id, "rev" to rev, *fields).apply {
+            if (team) put("team", true)
+        }
 }
 
 internal fun groupAction(kind: String, vararg fields: Pair<String, Any>) =
@@ -244,11 +273,44 @@ data class SharedView(
                                 it.getLong("seen"),
                             )
                         }
-                    val zones =
-                        mapOf(
-                                owner to p.optJSONObject("zones")?.optString(owner).orEmpty(),
-                                guest to p.optJSONObject("zones")?.optString(guest).orEmpty(),
+                    val team = p.optBoolean("team")
+                    val members =
+                        if (!p.has("members")) emptyList()
+                        else
+                            p.items("members") {
+                                GroupMember(
+                                    it.getString("name"),
+                                    it.getBoolean("joined"),
+                                    it.optLong("expires"),
+                                )
+                            }
+                    val joined = p.getBoolean("joined")
+                    if (team) {
+                        require(
+                            feeds.isEmpty() && checks.isEmpty() && alarms.all { it.by == owner },
+                        )
+                        require(p.getInt("grants") == 0)
+                        if (me == owner) {
+                            require(
+                                members.size in 1..MAX_GUESTS &&
+                                    members.map { it.name }.distinct().size == members.size,
                             )
+                            require(
+                                members.all { it.name != owner && userHandle.matches(it.name) } &&
+                                    members.any { it.name == guest } &&
+                                    joined == members.any { it.joined },
+                            )
+                        } else require(members.isEmpty())
+                    } else require(members.isEmpty())
+                    val people =
+                        if (members.isEmpty()) listOf(owner, guest)
+                        else listOf(owner) + members.filter { it.joined }.map { it.name }
+                    require(receipts.all { it.name in people })
+                    val zones =
+                        people
+                            .associateWith { person ->
+                                p.optJSONObject("zones")?.optString(person).orEmpty()
+                            }
                             .filterValues {
                                 it.isNotBlank() && runCatching { java.time.ZoneId.of(it) }.isSuccess
                             }
@@ -265,7 +327,7 @@ data class SharedView(
                         guest,
                         p.getLong("rev"),
                         p.getInt("grants"),
-                        p.getBoolean("joined"),
+                        joined,
                         alarms,
                         events,
                         feeds,
@@ -274,6 +336,8 @@ data class SharedView(
                         p.optLong("expires"),
                         zones,
                         history,
+                        team,
+                        members,
                     )
                 }
             require(groups.size <= 10 && groups.map { it.id }.distinct().size == groups.size)

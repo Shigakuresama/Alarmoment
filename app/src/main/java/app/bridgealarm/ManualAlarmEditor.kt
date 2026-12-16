@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
@@ -15,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 
@@ -25,14 +27,29 @@ internal data class ManualSave(
 )
 
 @Composable
-fun ManualAlarmEditor(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
+fun ManualAlarmEditor(
+    a: MainActivity,
+    alarm: Alarm?,
+    idea: AlarmIdea? = null,
+    onSaved: () -> Unit = {},
+    close: () -> Unit,
+) {
     val access by a.engine().access.collectAsStateWithLifecycle()
-    var title by rememberSaveable { mutableStateOf(alarm?.title.orEmpty()) }
-    var clock by rememberSaveable { mutableStateOf(alarm?.clock ?: "07:00") }
-    var repeat by rememberSaveable { mutableStateOf(alarm?.pattern() ?: Pattern.ONCE) }
-    var custom by rememberSaveable { mutableIntStateOf(alarm?.days ?: 0) }
+    var title by rememberSaveable { mutableStateOf(alarm?.title ?: idea?.title.orEmpty()) }
+    var clock by rememberSaveable { mutableStateOf(alarm?.clock ?: idea?.clock ?: "07:00") }
+    val plan = idea?.let { p -> Pattern.entries.find { it.days == p.days } ?: Pattern.CUSTOM }
+    var repeat by rememberSaveable { mutableStateOf(alarm?.pattern() ?: plan ?: Pattern.ONCE) }
+    var selectedDay by rememberSaveable {
+        mutableLongStateOf(alarm?.scheduledDay ?: idea?.scheduledDay ?: 0L)
+    }
+    val scheduledDay = if (repeat == Pattern.ONCE) selectedDay else 0L
+    var custom by rememberSaveable { mutableIntStateOf(alarm?.days ?: idea?.days ?: 0) }
     val days = if (repeat == Pattern.CUSTOM) custom else repeat.days
-    var task by rememberSaveable { mutableStateOf(alarm?.task ?: a.engine().defaultTask) }
+    var task by rememberSaveable {
+        mutableStateOf(alarm?.task ?: idea?.task ?: a.engine().defaultTask)
+    }
+    val timing = manualTiming(alarm, clock, days, a.wallTime, scheduledDay = scheduledDay)
+    val passed = scheduledDay != 0L && timing.at <= a.wallTime
     var sound by rememberSaveable { mutableStateOf(alarm?.sound.orEmpty()) }
     var mode by rememberSaveable { mutableStateOf(alarm?.phraseMode ?: ManualPhrase.SMART) }
     var fixed by rememberSaveable { mutableStateOf(alarm?.phrase ?: a.engine().phrase) }
@@ -42,7 +59,11 @@ fun ManualAlarmEditor(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
     val result by a.engine().manualSave.collectAsStateWithLifecycle()
     val current = result?.takeIf { it.request == request }
     val saving = current?.pending == true
-    if (current?.stored == true) LaunchedEffect(request) { close() }
+    if (current?.stored == true)
+        LaunchedEffect(request) {
+            onSaved()
+            close()
+        }
     val spanish = BridgeLanguage.spanish
     val answer by
         key(title, mode, fixed, spanish, usesPhrase) {
@@ -76,6 +97,7 @@ fun ManualAlarmEditor(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (alarm == null) GuideCard(a, manualLesson())
                     Action(
                         a.time(nextDayTime(clock, System.currentTimeMillis())),
                         Icons.Outlined.Schedule,
@@ -91,15 +113,16 @@ fun ManualAlarmEditor(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
                             .show()
                     }
                     if (repeat != Pattern.CUSTOM || days != 0) {
-                        val timing = manualTiming(alarm, clock, days, a.wallTime)
                         val prefix =
                             if (alarm?.state == State.PAUSED)
                                 tr("Off · If resumed", "En pausa · Si se reactiva")
                             else tr("Next", "Próxima")
                         Text(
-                            "$prefix · " + day(timing.at) + " · " + a.time(timing.at),
+                            if (passed)
+                                tr("Choose a future time or date", "Elige una hora o fecha futura")
+                            else "$prefix · " + day(timing.at) + " · " + a.time(timing.at),
                             style = type.titleSmall,
-                            color = colors.primary,
+                            color = if (passed) colors.error else colors.primary,
                         )
                         if (
                             alarm != null &&
@@ -124,6 +147,43 @@ fun ManualAlarmEditor(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
                     )
                     Text(tr("Repeat", "Repetir"), fontWeight = FontWeight.Medium)
                     Choices(Pattern.entries, repeat, { it.label() }) { repeat = it }
+                    if (repeat == Pattern.ONCE) {
+                        val date =
+                            if (selectedDay == 0L) LocalDate.ofEpochDay(timing.at.localDay())
+                            else LocalDate.ofEpochDay(selectedDay)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton({
+                                DatePickerDialog(
+                                        a,
+                                        { _, y, m, d ->
+                                            selectedDay = LocalDate.of(y, m + 1, d).toEpochDay()
+                                        },
+                                        date.year,
+                                        date.monthValue - 1,
+                                        date.dayOfMonth,
+                                    )
+                                    .apply {
+                                        datePicker.minDate = System.currentTimeMillis()
+                                    }
+                                    .show()
+                            }) {
+                                Text(
+                                    if (selectedDay == 0L) tr("Choose date", "Elegir fecha")
+                                    else
+                                        date.format(
+                                            java.time.format.DateTimeFormatter.ofLocalizedDate(
+                                                    java.time.format.FormatStyle.MEDIUM,
+                                                )
+                                                .withLocale(BridgeLanguage.locale),
+                                        ),
+                                )
+                            }
+                            if (selectedDay != 0L)
+                                TextButton({ selectedDay = 0L }) {
+                                    Text(tr("Next occurrence", "Próxima vez"))
+                                }
+                        }
+                    }
                     AnimatedVisibility(repeat == Pattern.CUSTOM) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -141,7 +201,7 @@ fun ManualAlarmEditor(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
                         }
                     }
                     Text(tr("Challenge", "Reto"), fontWeight = FontWeight.Medium)
-                    Choices(availableTasks(access), task, { it.label() }) { task = it }
+                    TaskPicker(availableTasks(access), task) { task = it }
                     AnimatedVisibility(usesPhrase) {
                         ManualPhraseEditor(
                             mode,
@@ -178,9 +238,11 @@ fun ManualAlarmEditor(a: MainActivity, alarm: Alarm?, close: () -> Unit) {
                             sound,
                             if (usesPhrase) mode else alarm?.phraseMode ?: ManualPhrase.FIXED,
                             resolved,
+                            scheduledDay,
                         )
                 },
-                enabled = !saving && (repeat != Pattern.CUSTOM || days != 0) && answer != null,
+                enabled =
+                    !saving && !passed && (repeat != Pattern.CUSTOM || days != 0) && answer != null,
             ) {
                 Text(
                     if (saving) tr("Saving…", "Guardando…") else tr("Save", "Guardar"),

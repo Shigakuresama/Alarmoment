@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { database } from '../store.mjs'
 import { bridge } from '../bridge.mjs'
 
-const bootstrap = readFileSync(new URL('../migrations/001-init.sql', import.meta.url), 'utf8')
+const schemaFiles = ['001-init.sql', '002-cloud-backups.sql']
+const bootstrap = schemaFiles.map(file => readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8')).join('\n')
 
 export async function testDatabase(t) {
   const port = Number(process.env.ALARMOMENT_TEST_PORT)

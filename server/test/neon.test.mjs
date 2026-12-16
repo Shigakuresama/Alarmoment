@@ -49,7 +49,7 @@ test('Neon uses the Android routes with a shared limit independent of forwarding
   const hosts = [store, connect()].map(db => makeFunction({}, () => ({ store: db, cost: 1024 })))
   const first = hosts[0]
   const health = await get(first, '/health')
-  assert.deepEqual(await health.json(), { ok: true, protocol: 1, google: false, terms: termsVersion })
+  assert.deepEqual(await health.json(), { ok: true, protocol: 1, backups: 1, groupMax: 10, google: false, terms: termsVersion })
   const signup = { action: 'register', name: 'practice', password: 'just a synthetic test', terms: termsVersion }
   const post = (n, body, web = false) => hosts[n % 2].fetch(new Request(origin + (web ? '/api/deletion' : '/v1'), {
     method: 'POST',

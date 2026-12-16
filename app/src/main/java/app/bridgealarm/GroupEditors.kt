@@ -34,7 +34,8 @@ internal data class GroupForm(
     val feed: SharedFeed? = null,
 )
 
-internal fun AlarmGroup.people() = "@$owner " + tr("and", "y") + " @$guest"
+internal fun AlarmGroup.people() =
+    if (organizerView) rosterSummary() else "@$owner " + tr("and", "y") + " @$guest"
 
 internal fun MainActivity.stamp(at: Long) = day(at) + " · " + time(at)
 
@@ -50,11 +51,22 @@ internal fun MainActivity.memberTime(
         if (DateFormat.is24HourFormat(this)) "EEE d MMM · HH:mm z" else "EEE d MMM · h:mm a z"
     return Instant.ofEpochMilli(at)
         .atZone(zone)
-        .format(java.time.format.DateTimeFormatter.ofPattern(pattern))
+        .format(java.time.format.DateTimeFormatter.ofPattern(pattern, BridgeLanguage.locale))
 }
 
 internal fun MainActivity.bothTimes(g: AlarmGroup, me: String, at: Long): String {
     if (!g.joined) return stamp(at)
+    if (g.organizerView)
+        return g.activePhones
+            .groupBy { person ->
+                if (person == me) stamp(at)
+                else if (g.zones.containsKey(person)) memberTime(g, person, at, true)
+                else tr("Waiting for time zone", "Esperando zona horaria")
+            }
+            .entries
+            .joinToString("\n") { (time, names) ->
+                names.joinToString(", ") { "@$it" } + " · " + time
+            }
     val other = g.other(me)
     val own = stamp(at)
     val theirs =
@@ -138,7 +150,7 @@ internal fun ConfirmChange(
         Text(review.prompt, style = type.bodyLarge)
         if (
             review.body.optString("action") in
-                listOf("edit", "remove", "leave", "disconnect", "block")
+                listOf("edit", "remove", "removeMember", "leave", "disconnect", "block")
         )
             Hint(
                 tr(
@@ -150,107 +162,51 @@ internal fun ConfirmChange(
 }
 
 @Composable
-internal fun MemberEditor(
-    view: SharedView,
-    group: AlarmGroup?,
-    close: () -> Unit,
-    review: (ReviewChange) -> Unit,
-) {
-    var title by rememberSaveable { mutableStateOf(group?.name.orEmpty()) }
-    var guest by rememberSaveable { mutableStateOf(group?.guest.orEmpty()) }
-    var rights by rememberSaveable { mutableIntStateOf(group?.grants ?: Rights.DEFAULT) }
-    val ready =
-        validText(title.trim(), 32) &&
-            guest.matches(Regex("[A-Za-z][A-Za-z0-9_]{2,23}")) &&
-            !guest.equals(view.me, true)
-    val member = guest.lowercase()
+internal fun MemberEditor(group: AlarmGroup, close: () -> Unit, review: (ReviewChange) -> Unit) {
+    var rights by rememberSaveable { mutableIntStateOf(group.grants) }
     FormSheet(
-        if (group == null) tr("New alarm group", "Nuevo grupo")
-        else tr("Member permissions", "Permisos del miembro"),
+        tr("Member permissions", "Permisos del miembro"),
         tr("Review", "Revisar"),
-        ready && rights != group?.grants,
+        !group.team && rights != group.grants,
         close,
         {
-            val body =
-                group?.action("rights", "grants" to rights)
-                    ?: groupAction(
-                        "invite",
-                        "name" to title.trim(),
-                        "guest" to member,
-                        "grants" to rights,
-                        "phoneZone" to ZoneId.systemDefault().id,
-                    )
-            val decision =
-                if (group == null) tr("Invite @$member?", "¿Invitar a @$member?")
-                else tr("Update permissions?", "¿Actualizar permisos?")
-            val prompt =
-                title.trim() +
-                    "\n@${view.me} " +
-                    tr("and", "y") +
-                    " @$member\n\n" +
-                    tr("Permissions for @$member", "Permisos de @$member") +
-                    "\n" +
-                    rightsText(rights) +
-                    "\n\n" +
-                    if (group == null)
-                        tr(
-                            "This invitation lasts 7 days. After joining, you share phone time zones and group alarms ring on both phones. Snooze, stop or leave independently.",
-                            "Invitación válida por 7 días. Al unirse se comparten zonas horarias y las alarmas suenan en ambos teléfonos. Cada uno puede posponer, parar o salir.",
-                        )
-                    else
+            review(
+                ReviewChange(
+                    tr("Update permissions?", "¿Actualizar permisos?"),
+                    group.name +
+                        " · @" +
+                        group.guest +
+                        "\n" +
+                        rightsText(rights) +
+                        "\n\n" +
                         tr(
                             "Changes apply to existing alarms too. A member without Delete cannot delete alarms they created.",
                             "También afecta a las alarmas existentes. Sin Eliminar tampoco podrá borrar las que creó.",
-                        )
-            review(
-                ReviewChange(
-                    decision,
-                    prompt,
-                    body,
-                    if (group == null) tr("Send invitation", "Enviar invitación")
-                    else tr("Confirm", "Confirmar"),
+                        ),
+                    group.action("rights", "grants" to rights),
                 ),
             )
         },
     ) {
-        if (group == null) {
-            OutlinedTextField(
-                title,
-                { title = it.take(32) },
-                Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(tr("Group name", "Nombre del grupo")) },
-            )
-            OutlinedTextField(
-                guest,
-                { guest = it.removePrefix("@").trim().take(24) },
-                Modifier.fillMaxWidth(),
-                singleLine = true,
-                prefix = { Text("@") },
-                label = { Text(tr("Friend’s username", "Usuario de tu amigo")) },
-                supportingText = {
-                    Text(
-                        tr(
-                            "Enter their Alarmoment username, without the @.",
-                            "Escribe su usuario de Alarmoment sin la @.",
-                        ),
-                    )
-                },
-            )
-        } else Text(group.name + " · @" + group.guest, style = type.titleMedium)
-        Text(tr("Allow this member to", "Permitir a este miembro"), style = type.titleMedium)
-        Column {
-            for ((bit, label) in rightsList(15)) ToggleLine(label, rights and bit != 0) {
-                rights = rights xor bit
-            }
-        }
-        Hint(
-            tr(
-                "With Delete off, members can’t remove even the alarms they add. They can always disconnect their own calendar or leave.",
-                "Sin Eliminar, ni siquiera podrá borrar las alarmas que añada. Siempre podrá desconectar su calendario o salir.",
-            ),
-        )
+        Text(group.name + " · @" + group.guest, style = type.titleMedium)
+        MemberPermissions(rights) { rights = it }
     }
+}
+
+@Composable
+internal fun MemberPermissions(rights: Int, update: (Int) -> Unit) {
+    Text(tr("Allow this member to", "Permitir a este miembro"), style = type.titleMedium)
+    Column {
+        for ((bit, label) in rightsList(15)) ToggleLine(label, rights and bit != 0) {
+            update(rights xor bit)
+        }
+    }
+    Hint(
+        tr(
+            "With Delete off, members can’t remove even the alarms they add. They can always disconnect their own calendar or leave.",
+            "Sin Eliminar, ni siquiera podrá borrar las alarmas que añada. Siempre podrá desconectar su calendario o salir.",
+        ),
+    )
 }
 
 @Composable
@@ -321,7 +277,10 @@ internal fun SharedAlarmEditor(
                 }
             val body = g.action(action, "title" to title.trim(), "at" to at)
             if (!friend) {
-                body.put("days", repeat).put("zone", zone.id).put("others", others)
+                body
+                    .put("days", repeat)
+                    .put("zone", zone.id)
+                    .put("others", if (g.team) 0 else others)
                 if (old != null) body.put("alarm", old.id)
             }
             val prompt =
@@ -339,6 +298,7 @@ internal fun SharedAlarmEditor(
                                 "Para ${g.people()} en ${g.name}. Cada teléfono sonará por separado.",
                             ),
                         )
+                        if (g.team) append("\n" + g.audience())
                         if (old != null && old.days != 0)
                             append(
                                 "\n" +
@@ -347,7 +307,7 @@ internal fun SharedAlarmEditor(
                                         "Sustituye todas las repeticiones futuras.",
                                     ),
                             )
-                        if (old == null || old.by == view.me) {
+                        if (!g.team && (old == null || old.by == view.me)) {
                             val permissions = others and (if (other == g.owner) 15 else g.grants)
                             append(
                                 "\n\n@$other · " +
@@ -376,6 +336,8 @@ internal fun SharedAlarmEditor(
             review(
                 ReviewChange(
                     if (friend) tr("Ask your friend?", "¿Pedir ayuda?")
+                    else if (g.team && old == null) tr("Add for the group?", "¿Añadir al grupo?")
+                    else if (g.team) tr("Update for the group?", "¿Actualizar para el grupo?")
                     else if (old == null) tr("Add for both?", "¿Añadir para ambos?")
                     else tr("Update for both?", "¿Actualizar para ambos?"),
                     prompt,
@@ -390,7 +352,7 @@ internal fun SharedAlarmEditor(
                     "Only you ring · @${g.other(view.me)} helps",
                     "Solo suena para ti · @${g.other(view.me)} te ayuda",
                 )
-            else g.people(),
+            else g.audience(),
             color = colors.primary,
             style = type.labelLarge,
         )
@@ -406,7 +368,12 @@ internal fun SharedAlarmEditor(
             else
                 base
                     .with(LocalTime.parse(clock))
-                    .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")),
+                    .format(
+                        java.time.format.DateTimeFormatter.ofPattern(
+                            "h:mm a",
+                            BridgeLanguage.locale,
+                        ),
+                    ),
             Icons.Outlined.Schedule,
         ) {
             val t = LocalTime.parse(clock)
@@ -469,7 +436,7 @@ internal fun SharedAlarmEditor(
                     "Si no puede responder, tendrás una frase alternativa tras dos minutos. Siempre puedes usar la salida de emergencia.",
                 ),
             )
-        } else if (old == null || old.by == view.me) {
+        } else if (!g.team && (old == null || old.by == view.me)) {
             Text(
                 tr("Permissions for this alarm", "Permisos de esta alarma"),
                 style = type.titleSmall,

@@ -21,10 +21,10 @@ import java.time.ZoneId
 internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
     val now = a.wallTime
     val connection by a.groups().state.collectAsStateWithLifecycle()
-    val both = !connection.offline && g.both(e, now)
+    val confirmed = !connection.offline && g.allScheduled(e, now)
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = if (both) colors.secondaryContainer else colors.surfaceVariant,
+        color = if (confirmed) colors.secondaryContainer else colors.surfaceVariant,
     ) {
         Column(
             Modifier.fillMaxWidth().padding(13.dp),
@@ -32,19 +32,40 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
         ) {
             if (connection.offline)
                 Text(tr("Last known schedule", "Último horario conocido"), style = type.titleSmall)
-            if (both)
+            if (confirmed)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Icons.Outlined.DoneAll, null, Modifier.size(20.dp), tint = colors.primary)
                     Text(
-                        tr("Scheduled on both", "Programada en ambos"),
+                        if (g.organizerView)
+                            tr(
+                                "Scheduled on ${g.activePhones.size} phones",
+                                "Programada en ${g.activePhones.size} teléfonos",
+                            )
+                        else if (g.team)
+                            tr(
+                                "You and the organizer are scheduled",
+                                "Tu alarma y la de quien organiza están programadas",
+                            )
+                        else tr("Scheduled on both", "Programada en ambos"),
                         style = type.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                 }
-            for (person in listOf(g.owner, g.guest)) {
+            val reports = g.activePhones.mapNotNull { g.receipt(it, e) }
+            if (g.organizerView && !confirmed && !connection.offline) {
+                val count = reports.count { it.current(e, now) }
+                Text(
+                    tr(
+                        "$count of ${g.activePhones.size} phones scheduled",
+                        "$count de ${g.activePhones.size} teléfonos programados",
+                    ),
+                    style = type.titleSmall,
+                )
+            }
+            for (person in g.activePhones) {
                 val r = g.receipt(person, e)
                 val detail =
                     when {
@@ -88,9 +109,12 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
                     }
                 Text("@$person · $detail", style = type.bodyMedium)
             }
-            val two = listOfNotNull(g.receipt(g.owner, e), g.receipt(g.guest, e))
             if (
-                !both && two.size == 2 && two.all { it.current(e, now) } && two[0].at != two[1].at
+                !g.team &&
+                    !confirmed &&
+                    reports.size == 2 &&
+                    reports.all { it.current(e, now) } &&
+                    reports[0].at != reports[1].at
             ) {
                 Hint(
                     tr(
@@ -99,14 +123,14 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
                     ),
                 )
             } else if (
-                !both &&
+                !confirmed &&
                     e.requested - now in 1L..900000L &&
-                    two.none { it.state in setOf("stopped", "snoozed", "ringing") }
+                    reports.none { it.state in setOf("stopped", "snoozed", "ringing") }
             ) {
                 Hint(
                     tr(
-                        "Starting soon. Open Alarmoment on both phones to check the latest time.",
-                        "Falta poco. Abre Alarmoment en ambos teléfonos para comprobar la última hora.",
+                        "Starting soon. Open Alarmoment on each phone to check the latest time.",
+                        "Falta poco. Abre Alarmoment en cada teléfono para comprobar la última hora.",
                     ),
                 )
             }
@@ -132,7 +156,34 @@ internal fun LazyListScope.groupDetails(
     val invite = !g.joined
     item {
         Panel {
-            if (invite)
+            if (g.team) {
+                if (owner)
+                    Info(
+                        Icons.Outlined.Groups,
+                        g.rosterSummary(),
+                        if (invite)
+                            tr(
+                                "Alarms stay paused until someone joins. You can add them now.",
+                                "Las alarmas quedan en pausa hasta que alguien se una. Ya puedes añadirlas.",
+                            )
+                        else
+                            tr(
+                                "You set the schedule. Each member controls snooze and stop on their own phone.",
+                                "Tú eliges el horario. Cada miembro decide cuándo posponer o parar en su teléfono.",
+                            ),
+                        art = Artwork.PEOPLE,
+                    )
+                else
+                    Info(
+                        Icons.Outlined.Groups,
+                        tr("Organized by @$other", "Organiza @$other"),
+                        tr(
+                            "Only the organizer sees your alarm status. You can snooze, stop or leave independently.",
+                            "Solo quien organiza ve el estado de tu alarma. Puedes posponer, parar o salir por tu cuenta.",
+                        ),
+                        art = Artwork.PEOPLE,
+                    )
+            } else if (invite)
                 Info(
                     Icons.Outlined.MailOutline,
                     tr("Waiting for @$other", "Esperando a @$other"),
@@ -161,10 +212,11 @@ internal fun LazyListScope.groupDetails(
                             val label = tr("One-minute test", "Prueba de un minuto")
                             review(
                                 ReviewChange(
-                                    tr("Test both phones?", "¿Probar ambos teléfonos?"),
+                                    if (g.team) tr("Test the group?", "¿Probar el grupo?")
+                                    else tr("Test both phones?", "¿Probar ambos teléfonos?"),
                                     tr(
-                                        "One real alarm for ${g.people()} · ${a.bothTimes(g,me,at)}. Keep Alarmoment open on both phones until they confirm. This test rings once.",
-                                        "Una alarma real para ${g.people()} · ${a.bothTimes(g,me,at)}. Mantén Alarmoment abierto en ambos teléfonos hasta que confirmen. Sonará una vez.",
+                                        "One real alarm for ${g.audience()} · ${a.bothTimes(g,me,at)}. Keep Alarmoment open on each phone until it confirms. This test rings once.",
+                                        "Una alarma real para ${g.audience()} · ${a.bothTimes(g,me,at)}. Mantén Alarmoment abierto en cada teléfono hasta que confirme. Sonará una vez.",
                                     ),
                                     g.action(
                                         "add",
@@ -179,9 +231,13 @@ internal fun LazyListScope.groupDetails(
                         },
                         Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
-                        Text(tr("Test both phones in 1 minute", "Probar ambos en 1 minuto"))
+                        Text(
+                            if (g.team) tr("Test group in 1 minute", "Probar el grupo en 1 minuto")
+                            else tr("Test both phones in 1 minute", "Probar ambos en 1 minuto"),
+                        )
                     }
             }
+            if (owner) InviteMore(g, open)
         }
     }
     val outgoing = g.checks.filter { it.by != me && it.state in listOf("pending", "accepted") }
@@ -201,6 +257,7 @@ internal fun LazyListScope.groupDetails(
                 (next?.let { a.stamp(it.fire) } ?: tr("No upcoming dates", "Sin fechas próximas")) +
                     " · @" +
                     r.by,
+                art = Artwork.CLOCK,
             )
             if (r.days != 0)
                 Hint(
@@ -226,8 +283,8 @@ internal fun LazyListScope.groupDetails(
                                         tr("Cancel this date?", "¿Cancelar esta fecha?"),
                                         "${r.title}\n${a.bothTimes(g,me,e.at)}\n" +
                                             tr(
-                                                "Skip just this date for ${g.people()}.",
-                                                "Omitir solo esta fecha para ${g.people()}.",
+                                                "Skip just this date for ${g.audience()}.",
+                                                "Omitir solo esta fecha para ${g.audience()}.",
                                             ),
                                         g.action(
                                             "remove",
@@ -243,11 +300,13 @@ internal fun LazyListScope.groupDetails(
                         TextButton({
                             review(
                                 ReviewChange(
-                                    tr("Delete for both?", "¿Eliminar para ambos?"),
+                                    if (g.team)
+                                        tr("Delete for the group?", "¿Eliminar para el grupo?")
+                                    else tr("Delete for both?", "¿Eliminar para ambos?"),
                                     "${r.title}\n${a.bothTimes(g,me,e.at)}\n" +
                                         tr(
-                                            "Remove this alarm and all future repeats for ${g.people()}.",
-                                            "Eliminar la alarma y todas sus repeticiones para ${g.people()}.",
+                                            "Remove this alarm and all future repeats for ${g.audience()}.",
+                                            "Eliminar la alarma y todas sus repeticiones para ${g.audience()}.",
                                         ),
                                     g.action("remove", "alarm" to r.id, "scope" to "series"),
                                 ),
@@ -263,7 +322,7 @@ internal fun LazyListScope.groupDetails(
                 }
         }
     }
-    if (!invite) {
+    if (!invite && !g.team) {
         item {
             Section(tr("Shared calendars", "Calendarios compartidos"))
             if (g.can(me, Rights.CONNECT))
@@ -403,6 +462,7 @@ internal fun LazyListScope.groupDetails(
                                 "calendar",
                                 "changeFeed" ->
                                     tr("Updated calendar times", "Actualizó horas del calendario")
+                                "members" -> tr("Expanded the group", "Amplió el grupo")
                                 "rights" -> tr("Changed permissions", "Cambió los permisos")
                                 else ->
                                     tr("Updated a friend check-in", "Actualizó un reto con amigo")
@@ -415,17 +475,31 @@ internal fun LazyListScope.groupDetails(
     item {
         Section(tr("Membership", "Miembros"))
         Panel(Modifier.padding(top = 10.dp)) {
-            Info(Icons.Outlined.Group, "@${g.guest}", rightsText(g.grants))
-            if (owner)
+            if (g.organizerView) MembershipList(a, view, g, review)
+            else Info(Icons.Outlined.Group, "@$other", rightsText(g.grants))
+            if (owner && !g.team)
                 OutlinedButton({ open(GroupForm("rights", g)) }) {
                     Text(tr("Member permissions", "Permisos del miembro"))
                 }
+            val exitTitle =
+                when {
+                    g.organizerView -> tr("End group", "Finalizar grupo")
+                    invite -> tr("Withdraw invitation", "Retirar invitación")
+                    else -> tr("Leave group", "Salir del grupo")
+                }
             TextButton({
-                val title =
-                    if (invite) tr("Withdraw invitation", "Retirar invitación")
-                    else tr("Leave group", "Salir del grupo")
                 val reason =
-                    if (invite)
+                    if (g.organizerView)
+                        tr(
+                            "End ${g.name} for everyone, including any new alarms and invitations. Shared alarms are removed from each phone when it syncs. Personal alarms stay scheduled.",
+                            "Finaliza ${g.name} para todos, incluidas nuevas alarmas e invitaciones. Las alarmas compartidas se retiran al sincronizar cada teléfono. Se conservan las personales.",
+                        )
+                    else if (g.team)
+                        tr(
+                            "Group alarms will be removed from your phone now. Other people keep their alarms. Your personal alarms stay scheduled.",
+                            "Se retirarán las alarmas de grupo de tu teléfono. Los demás conservan sus alarmas y tú las personales.",
+                        )
+                    else if (invite)
                         tr(
                             "Withdraw ${g.name} for ${g.people()}? They won’t be able to join.",
                             "¿Retirar ${g.name} para ${g.people()}? Ya no se podrá aceptar la invitación.",
@@ -437,7 +511,7 @@ internal fun LazyListScope.groupDetails(
                         )
                 review(
                     ReviewChange(
-                        title + "?",
+                        exitTitle + "?",
                         reason,
                         if (invite) g.action("leave")
                         else g.action("leave", "scope" to "membership"),
@@ -445,17 +519,18 @@ internal fun LazyListScope.groupDetails(
                 )
             }) {
                 Text(
-                    if (invite) tr("Withdraw invitation", "Retirar invitación")
-                    else tr("Leave group", "Salir del grupo"),
+                    exitTitle,
                     color = colors.error,
                 )
             }
-            TextButton({ review(reportChange(view, g)) }) {
-                Text(tr("Report and block", "Denunciar y bloquear"), color = colors.error)
-            }
-            TextButton({ review(blockChange(view, g)) }) {
-                Text(tr("Block @$other", "Bloquear a @$other"), color = colors.error)
-            }
+            if (!g.organizerView)
+                TextButton({ review(reportChange(view, g)) }) {
+                    Text(tr("Report and block", "Denunciar y bloquear"), color = colors.error)
+                }
+            if (!g.organizerView)
+                TextButton({ review(blockChange(view, g)) }) {
+                    Text(tr("Block @$other", "Bloquear a @$other"), color = colors.error)
+                }
         }
     }
 }

@@ -21,6 +21,8 @@ internal fun calendarIdentity(
             type == C.ACCOUNT_TYPE_LOCAL &&
             account == "studio@example.invalid" &&
             name == account -> digest("bridge\u0000studio-sample")
+        type.isNotBlank() && account.isNotBlank() && name.isNotBlank() ->
+            digest("provider\u0000$type\u0000$account\u0000$name")
         else -> null
     }
 
@@ -76,10 +78,11 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                             local,
                             str(Calendars.CALENDAR_DISPLAY_NAME).ifBlank { name },
                             account,
-                            num(Calendars.SYNC_EVENTS) == 1L,
+                            num(Calendars.SYNC_EVENTS) == 1L || type == C.ACCOUNT_TYPE_LOCAL,
                             num(Calendars.IS_PRIMARY) == 1L || account.equals(name, true),
                             num(Calendars.VISIBLE) == 1L,
-                            deviceOnly = type == C.ACCOUNT_TYPE_LOCAL,
+                            // Google is the only adapter that we request a sync from.
+                            deviceOnly = type != "com.google",
                         ),
                     )
                 }

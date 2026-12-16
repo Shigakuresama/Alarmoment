@@ -18,7 +18,11 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
 @Composable
-internal fun sharingConnection(service: GroupService, server: String): ServiceHealth? {
+internal fun sharingConnection(
+    service: GroupService,
+    server: String,
+    showGroupGuide: Boolean,
+): ServiceHealth? {
     var attempt by remember { mutableIntStateOf(0) }
     var checking by remember(server) { mutableStateOf(pinned(server)) }
     var result by remember(server) { mutableStateOf<ServiceHealth?>(null) }
@@ -39,14 +43,15 @@ internal fun sharingConnection(service: GroupService, server: String): ServiceHe
         }
     }
     Panel(Modifier.animateContentSize()) {
-        Info(
-            Icons.Outlined.Groups,
-            tr("One alarm, two phones", "Una alarma, dos teléfonos"),
-            tr(
-                "Use a separate account on each phone. Invite a friend by username. You each decide when to snooze or stop.",
-                "Usen cuentas distintas en cada teléfono. Invita por nombre de usuario. Cada persona decide cuándo posponer o parar.",
-            ),
-        )
+        if (showGroupGuide)
+            Info(
+                Icons.Outlined.Groups,
+                tr("One alarm for your group", "Una alarma para tu grupo"),
+                tr(
+                    "Each adult uses a separate account. Invite up to nine people by username. Everyone can snooze or stop independently.",
+                    "Cada adulto usa su propia cuenta. Invita hasta a nueve personas por usuario. Cada una decide cuándo posponer o parar.",
+                ),
+            )
         when {
             !pinned(server) ->
                 Hint(
@@ -57,7 +62,7 @@ internal fun sharingConnection(service: GroupService, server: String): ServiceHe
                 )
             checking -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Hint(tr("Checking the sharing service…", "Comprobando el servicio…"))
+                Hint(tr("Connecting to Alarmoment…", "Conectando con Alarmoment…"))
             }
             result != null ->
                 CheckLine(tr("Connected to Alarmoment", "Conectado a Alarmoment"), true)
@@ -68,29 +73,30 @@ internal fun sharingConnection(service: GroupService, server: String): ServiceHe
                 }
             }
         }
-        TextButton({ instructions = !instructions }) {
-            Icon(Icons.AutoMirrored.Outlined.HelpOutline, null)
-            Spacer(Modifier.width(8.dp))
-            Text(tr("How to connect", "Cómo conectarse"))
-        }
-        AnimatedVisibility(instructions) {
+        if (showGroupGuide)
+            TextButton({ instructions = !instructions }) {
+                Icon(Icons.AutoMirrored.Outlined.HelpOutline, null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("How to connect", "Cómo conectarse"))
+            }
+        AnimatedVisibility(showGroupGuide && instructions) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Hint(
                     tr(
-                        "1. Install a version with online sharing on both phones and connect to the internet.",
-                        "1. Instalen una versión con el servicio en línea en ambos teléfonos y conéctense a internet.",
+                        "1. Open Groups on each phone. Sign in or create an account.",
+                        "1. Abre Grupos en cada teléfono. Inicia sesión o crea una cuenta.",
                     ),
                 )
                 Hint(
                     tr(
-                        "2. Create a group and accept the invitation on the other phone. Wait for “Scheduled on both”.",
-                        "2. Crea un grupo y acepta la invitación en el otro teléfono. Espera a ver «Programada en ambos».",
+                        "2. Create a group. Add each username, review, then send. Check who joined and which phones have scheduled the alarm.",
+                        "2. Crea un grupo. Añade los usuarios, revisa y envía las invitaciones. Comprueba quién se ha unido y en qué teléfonos está programada la alarma.",
                     ),
                 )
                 Hint(
                     tr(
-                        "3. For a friend check-in, the helper accepts first. At alarm time they can send a six-digit code. Open Groups on both phones to sync.",
-                        "3. Para un reto con amigo, tu contacto debe aceptar. Al sonar la alarma puede enviar un código de seis dígitos. Abran Grupos en ambos teléfonos para sincronizar.",
+                        "3. To share a calendar or ask a friend for a six-digit code, create a group with just one other person.",
+                        "3. Para compartir un calendario o pedir un código de seis dígitos, crea un grupo de dos personas.",
                     ),
                 )
             }
@@ -178,8 +184,8 @@ internal fun RestrictedAccount(open: () -> Unit) {
             Icons.Outlined.Info,
             tr("Sharing restricted", "Grupos restringidos"),
             tr(
-                "Sharing was restricted after a review. Your groups ended. Your personal alarms still work. Open your account to read the policy, sign out or delete the account.",
-                "Tras una revisión se restringió el acceso y se cerraron tus grupos. Tus alarmas personales siguen funcionando. Abre tu cuenta para ver la política, cerrar sesión o eliminar la cuenta.",
+                "Sharing was restricted after a review. Your group memberships ended. Your personal alarms still work. Open your account to read the policy, sign out or delete the account.",
+                "Tras una revisión se restringió el acceso y terminó tu participación en los grupos. Tus alarmas personales siguen funcionando. Abre tu cuenta para ver la política, cerrar sesión o eliminar la cuenta.",
             ),
         )
         if (BuildConfig.SUPPORT_EMAIL.isNotBlank()) {
