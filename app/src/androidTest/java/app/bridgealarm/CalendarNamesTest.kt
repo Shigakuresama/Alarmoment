@@ -43,5 +43,21 @@ class CalendarNamesTest : ToolFlow() {
         reveal(hasText("Plans · " + forest.account, substring = true))
         shot("names-in-agenda")
         assertEquals(before, times())
+
+        tab("Alarms")
+        skipGuide()
+        reveal(hasContentDescription("View and sort"))
+        ui.onNodeWithContentDescription("View and sort").performClick()
+        ready("Apply view")
+        choose("Compact")
+        tap("Apply view")
+        ready("Compact")
+        reveal(hasText("Outdoor plans · Plans", substring = true))
+        ui.onNodeWithText("Outdoor plans · Plans · Outdoor plans", substring = true)
+            .assertDoesNotExist()
+        ui.onNodeWithText(river.account, substring = true).assertDoesNotExist()
+        ui.onNodeWithText(forest.account, substring = true).assertDoesNotExist()
+        shot("compact-calendars")
+        assertEquals(before, times())
     }
 }

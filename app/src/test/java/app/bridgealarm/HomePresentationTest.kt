@@ -52,6 +52,20 @@ class HomePresentationTest {
         presentHome(view, options, false, now, Locale.forLanguageTag("es"), zone)
 
     @Test
+    fun showTheCategoryOnceWithoutAnAccountInTheAlarmList() {
+        val office = CalendarChoice("office", 7, "Plans", "office@example.invalid", true, true)
+        val home = office.copy(id = "home", local = 8, account = "home@example.invalid")
+        val named = view.copy(choices = listOf(home, office))
+        assertEquals("Árboles · Plans", named.alarmSourceText(calendar))
+        assertEquals("Plans", named.alarmSourceText(calendar, groupedByCategory = true))
+        assertEquals("Trabajo", named.alarmSourceText(alarm))
+        assertNull(named.alarmSourceText(alarm, groupedByCategory = true))
+        assertNull(named.alarmSourceText(shared))
+        val same = named.copy(choices = listOf(office.copy(name = "Árboles")))
+        assertEquals("Árboles", same.alarmSourceText(calendar))
+    }
+
+    @Test
     fun savingAnEditRelaxesOnlyFiltersThatWouldHideIt() {
         val options =
             HomeOptions(AlarmLayout.CATEGORY, true, AlarmOrigin.PERSONAL, work.id, " cafe ", true)

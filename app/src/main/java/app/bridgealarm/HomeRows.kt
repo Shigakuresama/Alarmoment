@@ -98,7 +98,6 @@ internal fun CompactAlarm(
     source: String?,
     edit: (Alarm?) -> Unit,
     rehearse: ((String) -> Unit)?,
-    category: Category?,
     eventView: Boolean,
     isNext: Boolean,
 ) {
@@ -110,7 +109,7 @@ internal fun CompactAlarm(
             alarm.snoozes > 0 -> tr("Snoozed", "Pospuesta")
             alarm.manual -> alarm.repeatLabel()
             alarm.shared -> tr("Shared", "Compartida")
-            else -> source
+            else -> null
         }
     val time = a.time(alarm.fire)
     val title = if (eventView) alarm.title else "$time  ·  ${alarm.title}"
@@ -159,9 +158,7 @@ internal fun CompactAlarm(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        listOfNotNull(whenText, status, category?.name)
-                            .distinct()
-                            .joinToString(" · "),
+                        listOfNotNull(whenText, status, source).distinct().joinToString(" · "),
                         style = type.bodySmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 3,
@@ -203,25 +200,23 @@ internal fun LazyListScope.homeRows(
     rows: List<Alarm>,
     options: HomeOptions,
     view: ViewData,
-    names: Map<String, String>,
     edit: (Alarm?) -> Unit,
     rehearse: ((String) -> Unit)? = null,
     nextId: String? = null,
 ) {
     items(rows, key = { it.id }) { row ->
         Box(Modifier.animateItem(fadeInSpec = tween(180), fadeOutSpec = tween(120))) {
-            if (options.layout == AlarmLayout.CARDS)
-                AlarmRow(a, row, names[row.source], edit, rehearse)
+            if (options.layout == AlarmLayout.CARDS) AlarmRow(a, row, view, edit, rehearse)
             else
                 CompactAlarm(
                     a,
                     row,
-                    names[row.source],
+                    view.alarmSourceText(
+                        row,
+                        groupedByCategory = options.layout == AlarmLayout.CATEGORY && row.active,
+                    ),
                     edit,
                     rehearse,
-                    view.category(row).takeUnless {
-                        options.layout == AlarmLayout.CATEGORY && row.active
-                    },
                     options.layout == AlarmLayout.EVENT,
                     row.id == nextId,
                 )

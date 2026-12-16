@@ -4,6 +4,13 @@ import java.text.Collator
 import java.time.ZoneId
 import java.util.Locale
 
+/** Home shows the calendar name once. Account names stay in the calendar picker. */
+internal fun ViewData.alarmSourceText(row: Alarm, groupedByCategory: Boolean = false): String? {
+    val tag = if (groupedByCategory) null else category(row)?.name
+    val calendar = calendarLabels[row.source]?.title
+    return listOfNotNull(tag, calendar).distinct().joinToString(" · ").ifEmpty { null }
+}
+
 internal enum class AlarmLayout {
     CARDS,
     COMPACT,
