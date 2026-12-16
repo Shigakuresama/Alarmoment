@@ -53,7 +53,7 @@ enum class AlarmFace {
             AURORA -> tr("Northern lights over a quiet lake", "Luces del norte sobre el lago")
             COAST -> tr("Waves under a lighthouse", "Olas al pie de un faro")
             DAWN -> tr("Friends at sunrise", "Amigos al amanecer")
-            PHOTO -> tr("Your picture on the lock screen", "Tu foto en la pantalla bloqueada")
+            PHOTO -> tr("On this phone’s lock screen", "En la pantalla bloqueada del teléfono")
             HORIZON -> tr("Sunrise over a lake", "Amanecer sobre un lago")
             MIDNIGHT -> tr("Warm lettering on deep black", "Letras cálidas sobre negro")
             FOCUS -> tr("Bold type and high contrast", "Letra gruesa y alto contraste")
@@ -254,7 +254,8 @@ internal fun AlarmScene(
         MatchSystemBars()
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-            val canMove = scene.motion && face.landscape && !keyboardOpen && sceneCanMove()
+            val animated = face.landscape || (scene.playGif && LocalContext.current.unlocked())
+            val canMove = scene.motion && animated && !keyboardOpen && sceneCanMove()
             var paused by rememberSaveable(scene.face, scene.owner) { mutableStateOf(false) }
             val playback: @Composable () -> Unit = {
                 if (canMove) {

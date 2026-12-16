@@ -25,6 +25,7 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
     var owner by rememberSaveable { mutableStateOf("") }
     var show by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    val revision by PersonalScene.revision.collectAsStateWithLifecycle()
     val custom = owner.isNotEmpty()
     val valid = !custom || view.categories.any { it.id == owner }
     var chosen by remember(owner) { mutableStateOf(engine.options.faceOverride(owner)) }
@@ -39,6 +40,9 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
 
     if (show && valid) ChallengePreview(a, engine.phrase, categoryId = owner) { show = false }
 
+    val defaultName =
+        remember(options.face, revision) { RingScene(options.face).label(engine.options) }
+    val chosenName = remember(scope, revision) { scope.label(engine.options) }
     Panel {
         Info(
             Icons.Outlined.Fullscreen,
@@ -72,12 +76,12 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
                     leadingIcon =
                         if (chosen == null) ({ Icon(Icons.Outlined.Check, null) }) else null,
                     label = {
-                        Text(tr("Use default", "Usar fondo general") + " · " + options.face.label())
+                        Text(tr("Use default", "Usar fondo general") + " · " + defaultName)
                     },
                 )
             }
             Text(
-                scope.face.label() + " · " + scope.face.description(),
+                chosenName + " · " + scope.face.description(),
                 style = type.titleSmall,
                 color = colors.onSurfaceVariant,
             )
@@ -124,6 +128,10 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
     }
 }
 
+private fun RingScene.label(options: OptionStore): String =
+    if (face == AlarmFace.PHOTO && options.gifPlayback(owner) != null) tr("My GIF", "Mi GIF")
+    else face.label()
+
 @Composable
 internal fun FaceOption(
     a: MainActivity,
@@ -155,7 +163,7 @@ internal fun FaceOption(
             AlarmFace.FOCUS -> Color.Black
             AlarmFace.CLASSIC -> colors.onSurface
         }
-    val label = face.label()
+    val label = scene.label(a.engine().options)
     val shape = RoundedCornerShape(18.dp)
     Column(
         Modifier.fillMaxWidth()

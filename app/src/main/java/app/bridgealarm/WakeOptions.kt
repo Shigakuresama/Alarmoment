@@ -123,6 +123,7 @@ internal data class RingScene(
     val face: AlarmFace,
     val owner: String = "",
     val motion: Boolean = true,
+    val playGif: Boolean = false,
 ) {
     companion object {
         fun resolve(fallback: AlarmFace, categoryId: String, custom: AlarmFace?): RingScene =
@@ -144,9 +145,24 @@ class OptionStore(private val prefs: SharedPreferences) {
         prefs.edit { if (face == null) remove(key) else putString(key, face.name) }
     }
 
-    internal fun scene(categoryId: String = "", fallback: AlarmFace = read().face): RingScene =
-        RingScene.resolve(fallback, categoryId, faceOverride(categoryId))
-            .copy(motion = prefs.getBoolean("backgroundMotion", true))
+    // Missing means the scope has no animated import. A new GIF starts paused.
+    internal fun gifPlayback(owner: String): Boolean? {
+        val key = "screen.gif." + digest(owner)
+        return if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+    }
+
+    internal fun setGifPlayback(owner: String, enabled: Boolean?) {
+        val key = "screen.gif." + digest(owner)
+        prefs.edit { if (enabled == null) remove(key) else putBoolean(key, enabled) }
+    }
+
+    internal fun scene(categoryId: String = "", fallback: AlarmFace = read().face): RingScene {
+        val scene = RingScene.resolve(fallback, categoryId, faceOverride(categoryId))
+        return scene.copy(
+            motion = prefs.getBoolean("backgroundMotion", true),
+            playGif = scene.face == AlarmFace.PHOTO && gifPlayback(scene.owner) == true,
+        )
+    }
 
     fun read(): WakeOptions {
         val duration =

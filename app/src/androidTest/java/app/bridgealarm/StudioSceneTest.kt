@@ -44,7 +44,7 @@ class StudioSceneTest : ToolFlow() {
             shot("photo-scene")
             choose("Exit practice")
             choose("Remove photo")
-            ready("Choose photo")
+            ready("Photo or GIF")
             assertFalse(PersonalScene.exists(a))
             assertEquals(AlarmFace.DAWN, settings.read().face)
         } finally {

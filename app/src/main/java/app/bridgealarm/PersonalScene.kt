@@ -3,6 +3,7 @@ package app.bridgealarm
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.util.AtomicFile
 import androidx.compose.ui.graphics.ImageBitmap
@@ -36,8 +37,13 @@ internal object PersonalScene {
         return if (owner.isEmpty()) legacy(c).takeIf { it.baseFile.exists() } else null
     }
 
-    private fun still(source: ImageDecoder.Source, edge: Int) =
+    private fun still(
+        source: ImageDecoder.Source,
+        edge: Int,
+        inspect: (ImageDecoder.ImageInfo) -> Unit = {},
+    ) =
         ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            inspect(info)
             val w = info.size.width
             val h = info.size.height
             require(w in 1..40000 && h in 1..40000 && w.toLong() * h <= 180_000_000)
@@ -49,13 +55,39 @@ internal object PersonalScene {
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
 
-    private fun encode(c: Context, uri: Uri): ByteArray {
-        val bitmap = still(ImageDecoder.createSource(c.contentResolver, uri), EDGE)
-        return try {
-            ByteArrayOutputStream().use {
-                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 91, it))
-                it.toByteArray()
+    private fun clip(bytes: ByteArray): AnimatedImageDrawable {
+        val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
+        val drawable = ImageDecoder.decodeDrawable(source) as AnimatedImageDrawable
+        drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+        return drawable
+    }
+
+    private data class Import(val bytes: ByteArray, val animated: Boolean)
+
+    private fun encode(c: Context, uri: Uri): Import {
+        val resolver = c.contentResolver
+        // Bound GIF work before passing the file to Android, even on older phones.
+        val clean =
+            if (resolver.getType(uri) == "image/gif")
+                checkNotNull(resolver.openInputStream(uri)).use { SceneGif(it).clean() }
+            else null
+        val source =
+            if (clean != null) ImageDecoder.createSource(ByteBuffer.wrap(clean))
+            else ImageDecoder.createSource(resolver, uri)
+        var animated = false
+        val bitmap =
+            still(source, EDGE) { info ->
+                animated = clean != null && info.isAnimated
             }
+        return try {
+            if (clean != null && animated) {
+                clip(clean)
+                Import(clean, true)
+            } else
+                ByteArrayOutputStream().use {
+                    check(bitmap.compress(Bitmap.CompressFormat.JPEG, 91, it))
+                    Import(it.toByteArray(), false)
+                }
         } finally {
             bitmap.recycle()
         }
@@ -66,7 +98,7 @@ internal object PersonalScene {
         val version = changes.value
         return withContext(Dispatchers.IO) {
             try {
-                val bytes = encode(c, uri)
+                val (bytes, gif) = encode(c, uri)
                 ensureActive()
                 synchronized(this@PersonalScene) {
                     // Ignore a late picker result if its slot was removed or replaced.
@@ -81,6 +113,7 @@ internal object PersonalScene {
                         throw failure
                     }
                     if (owner.isEmpty()) legacy(c).delete()
+                    c.engine().options.setGifPlayback(owner, if (gif) false else null)
                     changes.value++
                     true
                 }
@@ -109,12 +142,22 @@ internal object PersonalScene {
                 .getOrNull()
         }
 
+    suspend fun animation(c: Context, owner: String): AnimatedImageDrawable? =
+        withContext(Dispatchers.IO) {
+            try {
+                bytes(c, owner)?.let(::clip)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
     fun exists(c: Context, owner: String = "") = c.unlocked() && existing(c, owner) != null
 
     @Synchronized
     fun remove(c: Context, owner: String = "") {
         if (c.unlocked()) {
             target(c, owner).delete()
+            c.engine().options.setGifPlayback(owner, null)
             if (owner.isEmpty()) legacy(c).delete()
         }
         changes.value++

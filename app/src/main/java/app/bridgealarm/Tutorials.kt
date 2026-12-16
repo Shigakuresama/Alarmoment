@@ -120,12 +120,12 @@ private fun Destination.steps(): List<String> =
                     "Elige el fondo general o una categoría. Sus alarmas y calendarios usarán el mismo fondo.",
                 ),
                 tr(
-                    "Choose a style or a photo. It can appear on the lock screen. Use default restores the main background for that category.",
-                    "Elige un estilo o una foto. Puede verse en la pantalla bloqueada. Pulsa Usar fondo general para volver al fondo principal.",
+                    "Choose a style, photo or short GIF. It can appear on the lock screen. New GIFs stay still until you turn on Play this GIF.",
+                    "Elige un estilo, una foto o un GIF corto. Podrá verse en la pantalla bloqueada. Los GIF se quedan quietos hasta que elijas Animar este GIF.",
                 ),
                 tr(
-                    "Preview the screen and check that the time and challenge are easy to read.",
-                    "Prueba la pantalla y comprueba que la hora y el reto se lean bien.",
+                    "Preview the time and challenge. To remove a category’s override, choose Use default.",
+                    "Prueba cómo se ven la hora y el reto. Para quitar el fondo de una categoría, pulsa Usar fondo general.",
                 ),
             )
         Destination.CHALLENGES ->
