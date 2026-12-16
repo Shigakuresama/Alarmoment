@@ -119,12 +119,12 @@ class AlarmDeliveryTest : AlarmPhone() {
             waitFor { audio.ringerMode == AudioManager.RINGER_MODE_SILENT }
             assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
             engine.options.save(original.copy(fadeSeconds = 15, quiet = true))
+            sleepBeforeScheduling()
             val at = System.currentTimeMillis() + 8000L
             dao.put(Alarm(id, "Studio alarm", at, Task.MATH, clock = "08:00"))
             engine.refresh()
             waitFor(6500) { row()?.state == State.ARMED }
-            shell("input keyevent 223")
-            waitFor(3000) { "mWakefulness=Asleep" in shell("dumpsys power") }
+            confirmSleepingAfterScheduling()
             waitFor(17000, { "locked, state=${row()?.state}, streams=${players()}" }) {
                 ringing() && challengeVisible()
             }
@@ -210,6 +210,7 @@ class AlarmDeliveryTest : AlarmPhone() {
                 },
             )
             configure(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+            sleepBeforeScheduling()
             val at = System.currentTimeMillis() + 8000L
             dao.put(
                 Alarm(
@@ -223,8 +224,7 @@ class AlarmDeliveryTest : AlarmPhone() {
             )
             engine.refresh()
             waitFor(6500) { row()?.state == State.ARMED }
-            shell("input keyevent 223")
-            waitFor(3000) { "mWakefulness=Asleep" in shell("dumpsys power") }
+            confirmSleepingAfterScheduling()
             waitFor(16000) { engine.delivery.failed.value }
             assertEquals(State.RINGING, row()?.state)
             assertTrue(engine.prefs.getBoolean("audioStartFailed", false))
