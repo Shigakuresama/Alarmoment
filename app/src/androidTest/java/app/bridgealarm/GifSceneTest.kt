@@ -1,5 +1,7 @@
 package app.bridgealarm
 
+import android.content.ContentResolver
+import android.content.ContextWrapper
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import androidx.compose.ui.test.*
@@ -42,6 +44,48 @@ class GifSceneTest : ToolFlow() {
         val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
         val art = ImageDecoder.decodeDrawable(source)
         assertTrue(art is AnimatedImageDrawable)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun thumbnailRecoveryKeepsAnImportButRemovalCancelsIt() {
+        val context = ui.activity.applicationContext
+        val id = "studio-recovery"
+        check(!PersonalScene.exists(context, id))
+        val settings = engine.options
+        try {
+            withSceneMedia(context, "gif", { it.write(sky()) }) { uri ->
+                // Resolve the URI after choose captures its version and before it writes the file.
+                fun importWhile(action: () -> Unit): Boolean {
+                    val picker =
+                        object : ContextWrapper(context) {
+                            override fun getContentResolver(): ContentResolver {
+                                action()
+                                return super.getContentResolver()
+                            }
+                        }
+                    return runBlocking { PersonalScene.choose(picker, uri, id) }
+                }
+                assertTrue(runBlocking { PersonalScene.choose(context, uri, id) })
+                val original = checkNotNull(settings.gifId(id))
+                settings.replaceGif(id, null)
+                assertTrue(
+                    importWhile {
+                        assertNotNull(
+                            runBlocking { PersonalScene.read(context, id, thumbnail = true) },
+                        )
+                        assertEquals(original, settings.gifId(id))
+                    },
+                )
+                assertNotEquals(original, settings.gifId(id))
+                assertEquals(false, settings.gifPlayback(id))
+                assertFalse(importWhile { PersonalScene.remove(context, id) })
+                assertFalse(PersonalScene.exists(context, id))
+                assertNull(settings.gifPlayback(id))
+            }
+        } finally {
+            PersonalScene.remove(context, id)
+        }
     }
 
     @Test
