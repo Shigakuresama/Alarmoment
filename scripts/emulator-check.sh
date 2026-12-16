@@ -28,10 +28,36 @@ is_ours() {
   path=$(adb emu avd path 2>/dev/null | sed -n 1p | tr -d '\r')
   [[ -d "$path" && "$path" -ef "$dir/$avd.avd" ]]
 }
+emulator_child_running() {
+  local child
+  for child in $(jobs -p); do
+    if [[ "$child" == "$pid" ]] && kill -0 "$child" 2>/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
 cleanup() {
-  if [[ -n "$pid" ]]; then
-    if is_ours; then adb emu kill >/dev/null || true; fi
-    kill "$pid" 2>/dev/null || true
+  # Only stop the emulator this shell launched. ADB may be unresponsive at exit.
+  if [[ -n "$pid" ]] && emulator_child_running; then
+    echo "Stopping the disposable emulator."
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in {1..15}; do
+      emulator_child_running || break
+      sleep 1
+    done
+    if emulator_child_running; then
+      echo "The disposable emulator did not shut down in 15 seconds." >&2
+      kill -KILL "$pid" 2>/dev/null || true
+      for _ in {1..5}; do
+        emulator_child_running || break
+        sleep 1
+      done
+    fi
+    if emulator_child_running; then
+      echo "Emulator still active. Keeping the temporary directory." >&2
+      exit 1
+    fi
     wait "$pid" 2>/dev/null || true
   fi
   rm -rf -- "$dir"

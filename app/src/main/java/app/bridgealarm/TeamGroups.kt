@@ -130,7 +130,7 @@ internal fun InviteEditor(
     review: (ReviewChange) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(group?.name.orEmpty()) }
-    var handles by rememberSaveable { mutableStateOf(arrayListOf("")) }
+    var handles by rememberSaveable { mutableStateOf(listOf("")) }
     var rights by rememberSaveable { mutableIntStateOf(Rights.DEFAULT) }
     val excluded = group?.invitees().orEmpty()
     val team = group != null || handles.size > 1
@@ -193,10 +193,9 @@ internal fun InviteEditor(
             OutlinedTextField(
                 text,
                 { value ->
-                    handles =
-                        ArrayList(handles).apply {
-                            set(index, value.trim().removePrefix("@").take(24))
-                        }
+                    handles = handles.mapIndexed { i, old ->
+                        if (i == index) value.trim().removePrefix("@").take(24) else old
+                    }
                 },
                 Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -219,7 +218,7 @@ internal fun InviteEditor(
                     if (handles.size == 1) null
                     else {
                         {
-                            IconButton({ handles = ArrayList(handles).apply { removeAt(index) } }) {
+                            IconButton({ handles = handles.filterIndexed { i, _ -> i != index } }) {
                                 Icon(
                                     Icons.Outlined.Close,
                                     tr("Remove username $n", "Quitar usuario $n"),
@@ -231,7 +230,7 @@ internal fun InviteEditor(
         }
         if (handles.size < max)
             OutlinedButton(
-                { handles = ArrayList(handles).apply { add("") } },
+                { handles = handles + "" },
                 Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Outlined.PersonAdd, null)

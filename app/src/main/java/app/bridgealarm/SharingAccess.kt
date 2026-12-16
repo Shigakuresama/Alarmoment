@@ -54,6 +54,8 @@ internal class SharingAccess(app: Context) {
     val allowed
         get() = current.value.connected
 
+    // KTX edit returns Unit. Only enable online tools when the device confirms the write.
+    @android.annotation.SuppressLint("UseKtx")
     @Synchronized
     private fun change(expected: SharingMode, next: SharingMode): Boolean {
         if (current.value != expected || !prefs.edit().putString("mode", next.name).commit())
