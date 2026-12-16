@@ -27,7 +27,12 @@ class HomeViewsTest : ToolFlow() {
             ui.onNodeWithText("New category").assertIsDisplayed().performClick()
             fill("Category name", category)
             ui.onNodeWithContentDescription("Leaf").performScrollTo().performClick()
+            ui.onNodeWithContentDescription("Leaf").assertIsSelected()
             ui.onNodeWithContentDescription("Mint").performScrollTo().performClick()
+            ui.onNodeWithContentDescription("Red panda").performScrollTo().performClick()
+            ui.onNodeWithContentDescription("Red panda").assertIsSelected()
+            ui.onNodeWithContentDescription("Leaf").assertIsNotSelected()
+            shot("category-icons")
             tap("Save category")
             waitFor { entry() != null }
             ready("Manual alarm")
@@ -38,6 +43,7 @@ class HomeViewsTest : ToolFlow() {
             waitFor { row()?.state == State.ARMED }
             val alarm = checkNotNull(row())
             val assigned = checkNotNull(entry())
+            assertEquals("panda", assigned.glyph)
             assertEquals(assigned, engine.data.value.category(alarm))
             assertEquals(original, engine.data.value.sources)
             reveal(hasText(category, substring = true))

@@ -15,8 +15,33 @@ import androidx.compose.ui.unit.IntSize
 import java.lang.ref.SoftReference
 import kotlin.math.roundToInt
 
-/** Draw just one cell of a shared illustration sheet. No decoded bitmaps per menu row. */
-internal enum class Artwork(val cell: Int, val character: Boolean = false) {
+// Each edge sits in a transparent gutter. The artwork isn't evenly spaced on every sheet.
+internal enum class ArtSheet(
+    val resource: Int,
+    private val x: IntArray = intArrayOf(0, 418, 836, 1254),
+    private val y: IntArray = intArrayOf(0, 418, 836, 1254),
+    val sample: Int = 1,
+) {
+    TOOLS(R.drawable.tool_atlas),
+    CHARACTERS(R.drawable.challenge_atlas, x = intArrayOf(0, 404, 831, 1254)),
+    CATEGORIES(
+        R.drawable.category_atlas,
+        x = intArrayOf(0, 316, 632, 928, 1254),
+        y = intArrayOf(24, 350, 624, 930, 1236),
+        sample = 2,
+    );
+
+    fun origin(cell: Int) =
+        IntOffset(x[cell % x.lastIndex] / sample, y[cell / x.lastIndex] / sample)
+
+    fun size(cell: Int): IntSize {
+        val col = cell % x.lastIndex
+        val row = cell / x.lastIndex
+        return IntSize((x[col + 1] - x[col]) / sample, (y[row + 1] - y[row]) / sample)
+    }
+}
+
+internal enum class Artwork(val cell: Int, val sheet: ArtSheet = ArtSheet.TOOLS) {
     CLOCK(0),
     CALENDAR(1),
     PEOPLE(2),
@@ -26,41 +51,57 @@ internal enum class Artwork(val cell: Int, val character: Boolean = false) {
     SCENE(6),
     CLOUD(7),
     STARS(8),
-    WRITE(0, true),
-    LOCK(1, true),
-    NUMBERS(2, true),
-    DICE(3, true),
-    PUZZLE(4, true),
-    CAMERA(5, true),
-    QR(6, true),
-    PAIRS(7, true),
-    NAP(8, true),
+    WRITE(0, ArtSheet.CHARACTERS),
+    LOCK(1, ArtSheet.CHARACTERS),
+    NUMBERS(2, ArtSheet.CHARACTERS),
+    DICE(3, ArtSheet.CHARACTERS),
+    PUZZLE(4, ArtSheet.CHARACTERS),
+    CAMERA(5, ArtSheet.CHARACTERS),
+    QR(6, ArtSheet.CHARACTERS),
+    PAIRS(7, ArtSheet.CHARACTERS),
+    NAP(8, ArtSheet.CHARACTERS),
+    WORK(0, ArtSheet.CATEGORIES),
+    SUN(1, ArtSheet.CATEGORIES),
+    HOME(2, ArtSheet.CATEGORIES),
+    HEALTH(3, ArtSheet.CATEGORIES),
+    TRAVEL(4, ArtSheet.CATEGORIES),
+    STUDY(5, ArtSheet.CATEGORIES),
+    LEAF(6, ArtSheet.CATEGORIES),
+    SPORT(7, ArtSheet.CATEGORIES),
+    MOON(8, ArtSheet.CATEGORIES),
+    COFFEE(9, ArtSheet.CATEGORIES),
+    PAW(10, ArtSheet.CATEGORIES),
+    PAINT(11, ArtSheet.CATEGORIES),
+    CAR(12, ArtSheet.CATEGORIES),
+    GAME(13, ArtSheet.CATEGORIES),
+    WATER(14, ArtSheet.CATEGORIES),
+    GIFT(15, ArtSheet.CATEGORIES);
+
+    val origin = sheet.origin(cell)
+    val size = sheet.size(cell)
 }
 
 private object Sheets {
-    private val cache = mutableMapOf<Boolean, SoftReference<ImageBitmap>>()
+    private val cache = mutableMapOf<ArtSheet, SoftReference<ImageBitmap>>()
 
     @Synchronized
-    fun get(res: Resources, animals: Boolean): ImageBitmap {
-        cache[animals]?.get()?.let {
+    fun get(res: Resources, sheet: ArtSheet): ImageBitmap {
+        cache[sheet]?.get()?.let {
             return it
         }
-        val source = if (animals) R.drawable.challenge_atlas else R.drawable.tool_atlas
-        val image = BitmapFactory.decodeResource(res, source).asImageBitmap()
-        cache[animals] = SoftReference(image)
+        val options = BitmapFactory.Options().apply { inSampleSize = sheet.sample }
+        val image = BitmapFactory.decodeResource(res, sheet.resource, options).asImageBitmap()
+        cache[sheet] = SoftReference(image)
         return image
     }
 }
 
+/** Draw just one cell of a shared illustration sheet. No decoded bitmaps per menu row. */
 @Composable
 internal fun Illustration(art: Artwork, modifier: Modifier) {
     val resources = LocalResources.current
-    val sheet = remember(art.character) { Sheets.get(resources, art.character) }
-    // The wider red panda in the middle column has an asymmetric gutter.
-    val edges = if (art.character) intArrayOf(0, 404, 831, 1254) else intArrayOf(0, 418, 836, 1254)
-    val col = art.cell % 3
-    val origin = IntOffset(edges[col], art.cell / 3 * 418)
-    val cell = IntSize(edges[col + 1] - edges[col], 418)
+    val sheet = remember(art.sheet, resources) { Sheets.get(resources, art.sheet) }
+    val cell = art.size
     Canvas(modifier) {
         val ratio = minOf(size.width / cell.width, size.height / cell.height)
         val w = (cell.width * ratio).roundToInt()
@@ -68,7 +109,7 @@ internal fun Illustration(art: Artwork, modifier: Modifier) {
         if (w > 0 && h > 0)
             drawImage(
                 sheet,
-                origin,
+                art.origin,
                 cell,
                 dstOffset = IntOffset((size.width.toInt() - w) / 2, (size.height.toInt() - h) / 2),
                 dstSize = IntSize(w, h),

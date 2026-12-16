@@ -29,9 +29,9 @@ android {
         buildConfigField("boolean", "EXTERNAL_BUBBLES", "false")
         minSdk = 28
         targetSdk = 36
-        versionCode = 14
+        versionCode = 15
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.5.3"
+        versionName = "0.5.4"
         buildConfigField("String", "PLAY_KEY", "\"\"")
         buildConfigField("boolean", "CHECKOUT", "false")
         buildConfigField("boolean", "PRO_PREVIEW", "false")
@@ -130,7 +130,7 @@ dependencies {
 // The standalone demo can ship more than once while a Play build is under review.
 // Keep its installation sequence independent of the Play version code.
 androidComponents.onVariants(androidComponents.selector().withBuildType("demo")) { variant ->
-    val demoRevision = 2
+    val demoRevision = 1
     require(demoRevision in 1..99)
     variant.outputs.forEach { output ->
         output.versionCode.set(output.versionCode.get() * 100 + demoRevision)

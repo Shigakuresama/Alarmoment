@@ -225,6 +225,7 @@ fun OptionChip(
     selected: Boolean,
     label: String,
     modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
     action: () -> Unit,
 ) {
     FilterChip(
@@ -234,7 +235,13 @@ fun OptionChip(
             Text(label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
         },
         leadingIcon =
-            if (selected) ({ Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) }) else null,
+            leading
+                ?: if (selected) ({ Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) })
+                else null,
+        trailingIcon =
+            if (selected && leading != null)
+                ({ Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) })
+            else null,
         modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         shape = CircleShape,
     )

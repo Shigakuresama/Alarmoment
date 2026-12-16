@@ -192,7 +192,9 @@ internal fun MemoryGame(interact: () -> Unit, solved: () -> Unit) {
                     if (!front) Illustration(Artwork.STARS, Modifier.fillMaxSize(.52f))
                     else {
                         Illustration(
-                            Artwork.entries.first { it.character && it.cell == face },
+                            Artwork.entries.first {
+                                it.sheet == ArtSheet.CHARACTERS && it.cell == face
+                            },
                             Modifier.fillMaxSize(.88f),
                         )
                         if (matched)
