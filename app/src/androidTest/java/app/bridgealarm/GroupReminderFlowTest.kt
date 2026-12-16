@@ -87,7 +87,9 @@ class GroupReminderFlowTest : ToolFlow() {
             assertEquals(target, row()?.fire)
             tap("Apply")
             ready("This phone · " + ui.activity.stamp(early))
-            reveal(hasText("Apply on this phone"))
+            val button = hasText("Apply on this phone")
+            reveal(button)
+            ui.onNode(button).assertIsEnabled()
             shot("group-local-time")
             assertEquals(target, row()?.fire)
             applyHere()
@@ -116,8 +118,9 @@ class GroupReminderFlowTest : ToolFlow() {
             openEditor()
             choose("Ring early")
             ready("Apply")
-            // Avoid the system minute tick, which could otherwise hide a missing editor timer.
-            val earliest = System.currentTimeMillis() / 1000L + 12L
+            // On a cold CI emulator the three picker edits alone can take over 12 seconds.
+            // Leave time to reach the button, and keep the deadline clear of the minute tick.
+            val earliest = System.currentTimeMillis() / 1000L + 35L
             val expiry = (if (earliest % 60 in 53L..59L) earliest + 10L else earliest) * 1000L
             val lead = ((target - expiry) / 1000L).toInt()
             check(lead in 1..MAX_ADVANCE_SECONDS)
@@ -125,11 +128,13 @@ class GroupReminderFlowTest : ToolFlow() {
             set("Minutes", ((lead / 60) % 60).toString())
             set("Seconds", (lead % 60).toString())
             tap("Apply")
-            val button = hasText("Apply on this phone")
             reveal(button)
+            val remaining = expiry - System.currentTimeMillis()
+            check(remaining > 0) { "The picker missed the test deadline by ${-remaining} ms" }
             ui.onNode(button).assertIsEnabled()
-            ui.waitUntil("Expired group reminder", expiry - System.currentTimeMillis() + 4500L) {
-                ui.onAllNodes(button and isNotEnabled()).fetchSemanticsNodes().isNotEmpty()
+            ui.waitUntil("Expired group reminder", remaining + 4500L) {
+                System.currentTimeMillis() >= expiry &&
+                    ui.onAllNodes(button and isNotEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
             reveal(hasText("That alert time has passed. Choose a shorter advance."))
             ui.onNode(button).assertIsNotEnabled()
