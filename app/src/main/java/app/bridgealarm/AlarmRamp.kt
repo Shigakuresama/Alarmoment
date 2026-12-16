@@ -10,6 +10,14 @@ private constructor(
     val remainingMillis
         get() = totalMillis - elapsedMillis
 
+    // A slow import or a failed decoder can move the alarm to a new player mid-rise.
+    fun after(millis: Long): AlarmRamp? =
+        when {
+            millis <= 0 -> this
+            millis >= remainingMillis -> null
+            else -> AlarmRamp(start, totalMillis, elapsedMillis + millis)
+        }
+
     // Sample a gentle quadratic rise. The player interpolates between these points natively.
     fun gain(fraction: Float): Float {
         val t = (elapsedMillis + fraction.coerceIn(0f, 1f) * remainingMillis) / totalMillis
