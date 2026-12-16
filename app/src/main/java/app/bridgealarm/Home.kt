@@ -67,8 +67,8 @@ internal fun LazyListScope.home(
 ) {
     val schedule = model.schedule
     val next = schedule.next
-    val nextSource =
-        next?.takeIf { it.source in view.calendarLabels }?.let { view.alarmSourceText(it) }
+    // NextActions already displays the illustrated category beside the calendar.
+    val nextSource = next?.let { view.alarmSourceText(it, groupedByCategory = true) }
     item(key = "brand") { BrandHeader(a, tools) { edit(null) } }
     if (view.ready) guideItem(a, Destination.ALARMS)
     // Never tell a returning user their alarms disappeared while Room is opening.
