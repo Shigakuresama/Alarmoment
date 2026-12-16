@@ -149,6 +149,8 @@ else
 fi
 
 run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
+run_cases RingLoadTest aReadFailureOffersRetryAndCloseWithoutDismissingAnAlarm
+screens ring-retry
 run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 saveAlarmResponsesDurably
 access deny
 run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened

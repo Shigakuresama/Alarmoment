@@ -53,10 +53,10 @@ class RingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Only the live alarm consumes Back. Silent practice and preview remain dismissible.
-        onBackPressedDispatcher.addCallback(this) {
-            if (engine().data.value.ringing.isEmpty() && engine().data.value.ready) {
-                finishAndRemoveTask()
-            } else {
+        fun closeIfIdle() {
+            val view = engine().data.value
+            if (view.ringWindowMayClose) finishAndRemoveTask()
+            else if (view.ringing.isNotEmpty()) {
                 Toast.makeText(
                         this@RingActivity,
                         tr(
@@ -68,6 +68,7 @@ class RingActivity : ComponentActivity() {
                     .show()
             }
         }
+        onBackPressedDispatcher.addCallback(this) { closeIfIdle() }
         // Keep the startup window legible until the selected face is ready.
         val startup = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = startup, navigationBarStyle = startup)
@@ -107,7 +108,13 @@ class RingActivity : ComponentActivity() {
                                 engine.complete(a.id)
                             }
                     }
-                else if (view.ready) LaunchedEffect(Unit) { finishAndRemoveTask() }
+                else if (view.ready) LaunchedEffect(Unit) { closeIfIdle() }
+                else
+                    RingStartup(
+                        failed = view.error.isNotBlank(),
+                        retry = { engine().load() },
+                        close = ::closeIfIdle,
+                    )
             }
         }
     }
