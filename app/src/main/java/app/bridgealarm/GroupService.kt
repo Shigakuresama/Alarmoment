@@ -101,7 +101,7 @@ class GroupService internal constructor(private val app: Context) {
     internal val pending = MutableStateFlow<PendingReview?>(null)
     private val serial = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    private val queued = AtomicBoolean()
+    private val refreshQueue = GroupRefreshQueue(serial, ::syncNow)
     private val saving = AtomicBoolean()
     private val vault by lazy { SessionVault(app) }
     private val restore by lazy { AndroidRestore(app, access) }
@@ -229,33 +229,31 @@ class GroupService internal constructor(private val app: Context) {
         state.update { it.copy(issue = "") }
     }
 
-    fun refresh(done: (() -> Unit)? = null) {
+    fun refresh(scheduleChanged: Boolean = false, done: (() -> Unit)? = null) {
         if (!access.allowed || !app.unlocked()) {
             done?.invoke()
             return
         }
-        if (!queued.compareAndSet(false, true)) {
-            if (done != null) serial.execute { done() }
-            return
-        }
-        serial.execute {
-            try {
-                load()
-                val active = login ?: return@execute
-                if (!pinned(active.server)) {
-                    state.update { it.copy(offline = true, issue = "previous_server") }
-                    return@execute
-                }
-                state.update { it.copy(syncing = true) }
-                val snapshot = fetch(active)
-                update(active, snapshot)
-            } catch (e: Exception) {
-                failure(e)
-            } finally {
-                state.update { it.copy(syncing = false) }
-                queued.set(false)
-                done?.invoke()
+        refreshQueue.request(scheduleChanged, done)
+    }
+
+    private fun syncNow() {
+        // Access can change while a receipt update waits behind an earlier network call.
+        if (!access.allowed || !app.unlocked()) return
+        try {
+            load()
+            val active = login ?: return
+            if (!pinned(active.server)) {
+                state.update { it.copy(offline = true, issue = "previous_server") }
+                return
             }
+            state.update { it.copy(syncing = true) }
+            val snapshot = fetch(active)
+            update(active, snapshot)
+        } catch (e: Exception) {
+            failure(e)
+        } finally {
+            state.update { it.copy(syncing = false) }
         }
     }
 
