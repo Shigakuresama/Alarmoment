@@ -28,6 +28,7 @@ class LiveChallengesTest : AlarmPhone() {
             }
             check(dao.alarms().none { it.active || it.state == State.RINGING })
             engine.options.save(saved.copy(quiet = false))
+            sleepBeforeScheduling()
             val at = System.currentTimeMillis() + 7000L
             dao.put(
                 Alarm(
@@ -42,8 +43,7 @@ class LiveChallengesTest : AlarmPhone() {
             )
             engine.refresh()
             waitFor(5500) { row()?.state == State.ARMED }
-            shell("input keyevent 223")
-            waitFor(3000) { "mWakefulness=Asleep" in shell("dumpsys power") }
+            confirmSleepingAfterScheduling()
             waitFor(19000, { "$task · ${row()?.state} · ${players()} streams" }) {
                 row()?.state == State.RINGING && players() == 1 && challengeVisible()
             }
