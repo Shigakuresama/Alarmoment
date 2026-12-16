@@ -786,7 +786,11 @@ class Engine internal constructor(private val app: Context) {
         return result
     }
 
-    fun load() = work {}
+    fun load() = work {
+        // A retry should return to the loading state only until the first successful read.
+        val previous = data.value
+        if (!previous.ready && previous.error.isNotBlank()) data.value = previous.copy(error = "")
+    }
 
     fun recoverPlayback(done: () -> Unit) =
         work(done) {

@@ -43,6 +43,8 @@ Run `./scripts/emulator-check.sh --challenges` for a second, offline Android 16 
 
 The normal run also tests the typing pause, leaving and returning, a silent ringer with a nonzero alarm stream, separate fallback notifications, camera refusal, flash control on supported cameras and the alarm player's gradual gain. Those observations cannot measure audibility, hardware flash brightness or vendor-specific lock screens.
 
+On a disposable emulator, the volume test changes the Android alarm slider while Sound & snooze stays open, verifies the new reading and restores the previous value. A separate case enters and leaves Total silence while Home remains visible. The shipping app only reads the level. A [simulated startup failure](screenshots/ring-retry.png) exercises Retry and Close. Both the back gesture and Close check for a live alarm again before leaving.
+
 1. On a **physical phone**, record Android version, model, build, wake access, notification channels, volume and power mode. Start the two-minute sound test, cancel it and verify it disappears. Schedule a second one. Lock the device, take it offline, and verify the visible challenge and actual sound. Answer the hearing question yourself.
 2. Repeat from an ordinary scheduled alarm. Test snooze, stop, time-zone changes, low volume, Do Not Disturb and normal battery restrictions. Stop and snooze must end both normal playback and the backup alert. Review notification-disabled behavior. Restore the original settings afterward.
 3. Restart the phone after scheduling, with enough time to finish booting. Test before the first unlock and after it. Ensure an already solved occurrence stays solved. Record human hearing separately from Android reporting an active audio stream.

@@ -1,6 +1,5 @@
 package app.bridgealarm
 
-import android.media.AudioManager
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -17,19 +16,9 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
-internal fun AudioManager.alarmMuted() =
-    getStreamVolume(AudioManager.STREAM_ALARM) == 0 || isStreamMute(AudioManager.STREAM_ALARM)
-
 @Composable
 internal fun AlarmVolume(a: MainActivity, options: WakeOptions, update: (WakeOptions) -> Unit) {
-    val audio = remember(a) { a.getSystemService(AudioManager::class.java) }
-    val level =
-        remember(a.tick) {
-            val current =
-                if (audio.alarmMuted()) 0 else audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            current to audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-        }
-    val (current, max) = level
+    val (current, max) = a.alarmLevel.level
     Panel {
         Info(
             Icons.AutoMirrored.Outlined.VolumeUp,
