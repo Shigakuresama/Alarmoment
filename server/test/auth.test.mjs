@@ -86,6 +86,24 @@ test('Google ID signature, audience, issuer, expiry, account binding and single-
   assert.deepEqual(await store.all('SELECT name FROM accounts'),[{name:'sam'}])
 })
 
+test('account deletion clears its pending sign-in links and leaves other accounts alone', async t => {
+  const { store } = await testDatabase(t)
+  const app = bridge({ store, clientId: 'test.example.invalid', cost: 1024 })
+  const register = name => app.request({ action: 'register', name, password, terms })
+  const [first, second] = await Promise.all(['april', 'september'].map(register))
+  for (const owner of [first, second, first]) {
+    await app.request({ action: 'googleChallenge' }, owner.token)
+  }
+  const count = async owner =>
+    (await store.all('SELECT 1 FROM challenges WHERE principal=$1', owner.uid)).length
+  assert.equal(await count(first), 2)
+  await app.request({ action: 'closeAccount', confirm: true }, first.token)
+  assert.equal(await count(first), 0)
+  assert.equal(await count(second), 1)
+  await app.request({ action: 'deleteWithPassword', name: 'september', password, confirm: true })
+  assert.equal(await count(second), 0)
+})
+
 test('delete account removes schedules, receipts and sessions on both views',async t=>{
   const app=await testService(t,{cost:1024})
   const register=name=>app.request({action:'register',terms,name,password})

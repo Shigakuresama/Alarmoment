@@ -24,10 +24,10 @@ export function googleVerifier(store, clientId, getKeys = keySet) {
   const requireEnabled = () => requireThat(clientId, 'google_off', 403)
   const decode = encoded => JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'))
   return {
-    async challenge(forUser, now) {
+    async challenge(tx, forUser, now) {
       requireEnabled()
       const nonce = random()
-      await store.run('INSERT INTO challenges(fingerprint, principal, expires) VALUES ($1,$2,$3)',
+      await tx.run('INSERT INTO challenges(fingerprint, principal, expires) VALUES ($1,$2,$3)',
         digest(nonce), forUser, now + 5 * minute)
       return { clientId, nonce }
     },
@@ -158,9 +158,11 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
         }
       }
       case 'googleChallenge': {
-        const principal = token ? (await user(store, token, now)).uid : ''
-        const challenge = await google.challenge(principal, now)
-        return () => challenge
+        // Account lookup and insertion must commit together with respect to account removal.
+        return async tx => {
+          const principal = token ? (await user(tx, token, now)).uid : ''
+          return google.challenge(tx, principal, now)
+        }
       }
       case 'google':
       case 'deleteWithGoogle': {

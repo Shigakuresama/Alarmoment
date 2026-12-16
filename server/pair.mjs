@@ -353,6 +353,8 @@ export function pairs(store) {
 
   async function removeAccount(actor, now) {
     await endMemberships(actor, now)
+    // Anonymous sign-ins have no account reference. Pending links belong only to this uid.
+    await store.run('DELETE FROM challenges WHERE principal=(SELECT uid FROM accounts WHERE name=$1)', actor)
     await store.run('DELETE FROM accounts WHERE name=$1',actor)
   }
   return { change, publish, list, acknowledge, endMemberships, removeAccount, expire, prune, zone, muted }
