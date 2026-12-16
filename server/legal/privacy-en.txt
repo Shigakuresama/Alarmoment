@@ -1,46 +1,71 @@
 Alarmoment privacy policy
 Updated December 16, 2026
 
+You choose what to use
+Alarmoment is designed for teens and adults aged 13 and up. You can set an alarm or practice without an account or a birth date. There are no ads or advertising trackers. We do not sell data.
+
+In Groups or Cloud backup, you can tap Use personal alarms. This takes you back to your alarms. You may be asked again later. If you enter a birth date, the phone checks it and discards it without sending it anywhere. It remembers only the access mode.
+
+If you are under 18 or skip the question, accounts, groups, friend codes and backups stay off. You can use the personal tools. Keep your school, home address and private schedule to yourself.
+
+Before lending your phone
+The app remembers the mode on that phone. It cannot tell who is using it. Before lending it to a minor, open Settings → Family controls → Turn off Groups. This signs you out locally, blocks backups and removes upcoming group alarms from the phone. Stop any alarms already ringing. Other phones may still ring. You keep your account and personal alarms. Verify your screen lock to repeat the question.
+
+Who is responsible for your data
+Sergio Correa Martinengo is responsible for data processed by Alarmoment. For help or to review, correct or delete information, write to alarmomentapp@gmail.com. If you think a minor sent information, ask an adult to contact us so we can review it, prevent further use and arrange deletion. Please leave out passwords, codes, birth dates, photos and calendars. We may need to verify your identity before taking action.
+
+We use your email address and message to handle your request. You can also use this address to exercise any applicable rights of access, portability, objection, restriction or withdrawal of consent. You may contact your local data protection authority.
+
 What stays on your phone
-You can use personal alarms and practice without an account. Alarmoment stores your alarm labels, schedules, phrases, calendar rules, identifiers, language, reminder preferences and local alarm history in app storage. Some files are available before the first unlock so alarms can work after a restart. Alarmoment has no ads or advertising trackers. We do not sell your data.
+The phone stores alarms, calendar rules, identifiers, phrases, history, language and reminders. Some data is available before you unlock the phone after a restart so alarms can ring. The assistant interprets requests on the phone and only suggests alarms. It may use the time of a visible calendar alarm. We do not send your requests or events to an AI service.
 
-Calendar access is optional
-With your permission the app lists calendar names and account labels on this phone. It reads event titles, times, recurrence, status and identifiers from calendars you select to set or update alarms, even while closed. It may ask Android to refresh linked calendars. It never edits your calendar or records your voice. Google and any voice assistant handle their own sync and voice requests. Revoking access stops updates. Disconnect a calendar to remove upcoming alarms from it. Calendar sharing is a separate choice.
+Calendars are optional
+With permission, the app lists calendars and accounts on the device. It reads event titles, times, repeats, status and identifiers in selected calendars to keep alarms current, even when the app is closed. It does not edit events or record your voice. Android and your providers manage sync and voice requests. When account tools are on, the app can ask Android to refresh connected calendars.
 
-Assistant, camera and screen photos
-The assistant interprets requests locally and only proposes alarms. It can use the time of a visible calendar alarm. We do not send your request or calendar to an AI service. Photo and QR challenges ask before using the camera. Alarmoment processes frames on this phone, discards them and does not open QR links. You can use math instead. If you choose a separate photo for the alarm screen, the app keeps a scaled copy without the original metadata. Anyone who sees the lock screen may see this image. Remove it in Alarm screen. This leaves your original untouched.
+Revoking permission stops further reads. Hiding a calendar keeps its alarms active. Disconnecting it in Calendars removes its upcoming personal alarms. If you already shared it, revoking permission or disconnecting it here only pauses updates. The group keeps times already sent and the rule can resume on reconnection. To remove the rule, open the group and choose Shared calendars → Disconnect calendar.
 
-What others can see
-A lock-screen challenge or a reminder can expose words from a title or phrase to anyone looking at the screen. Choose Private in calendar rules to hide the topic in new challenges. Smart phrases are generated on this phone. Your events are never used for training. Your keyboard and document provider may process information according to their own settings. Copy status sends a settings summary to the clipboard when you ask.
+Camera, screen and sound
+The camera is optional. Photo and QR challenges process and discard images on the phone. They do not open links or upload images. You can choose math. A photo selected as a background is stored separately at a smaller size without the original metadata. Remove it in Alarm screen. Imported sounds are copied with their name, duration and fingerprint. You can remove the copy in sound settings. Original files are preserved.
 
-Sound and optional reminders
-If you import audio we store a private copy, its name, length and fingerprint. Remove it from sound settings to delete the copy. Your original stays intact. Reminders stay on this phone unless you choose to include them in an encrypted backup. Some development builds offer optional display over other apps and usage access to avoid showing reminders over games. These builds check recent app switches locally and do not retain app names or read screen contents. Turn this feature off in Settings or revoke special access in Android.
+Someone looking at the lock screen might see the photo or words from a phrase. Use Private in calendar rules to hide the challenge topic. Reminders can show text. Your keyboard and file picker have their own settings. Copy status places a settings summary on the clipboard when you request it.
 
-Children and families
-You can use personal alarms without signing in. Children and teens can use personal alarms, practice and optional calendar rules on the phone. When you first open Groups or Cloud backup, the app asks for a birth date to choose the appropriate experience. The app checks it on the phone, discards the date and remembers only whether sharing is available. Nothing is preselected. If you skip the question or are under 18, the app does not connect to Groups, use account sign-in, restore a session, use cloud backups or exchange friend codes. An adult can turn off online tools in Settings.
+Optional accounts for adults
+Confirming account tools in Groups or Cloud backup can enable both features and recover an earlier sign-in. We use an encrypted HTTPS connection. We store a username, account ID, terms acceptance, preferences and a password verifier or a fingerprint of the Google identifier.
 
-We do not knowingly collect personal information from children through Groups. If you believe a child has sent us information, contact support below to request a review or deletion. Please do not send a birth date, password, calendar or code.
+If you choose Google, Google verifies your identity. Its temporary proof may include your name, email and a link to your profile photo. We do not store those details or the proof in the account service. Google sign-in does not grant calendar access. Android Keystore protects the local session and group settings. The server stores a session fingerprint.
 
-Optional online groups for adults
-If you are at least 18 and choose to continue, the app connects over HTTPS to the Alarmoment service. Neon hosts our server and PostgreSQL database in the United States. The service and website process network addresses and technical request data to deliver requests and limit abuse. We use keyed fingerprints in the database to limit account and session requests. Hosting providers may keep operational logs and backup copies under their retention settings.
+When you change phones
+Even if you sign in with a password, Android may prepare to restore your sign-in. Credential Manager receives an encoded account ID and a one-use value. Google Play services supports an encrypted backup or direct transfer. The fingerprint expires on the server when the session ends. This transfer excludes personal alarms, calendars, passwords and Android permissions.
 
-Signing up stores your username, account ID, terms acceptance, preferences and a password verifier or fingerprint of your Google account ID. If you choose Google, Google authenticates you. We receive a temporary ID token to verify the account and do not store the token, email or profile photo. Google sign-in never grants calendar access. One phone is signed in per account. Session credentials and local sharing settings use Android Keystore protection. The service stores a session fingerprint.
+Only one phone can be signed in per account. Signing in on the new phone ends the previous session. An offline phone can still ring. To cancel the transfer, sign out while online before you change phones.
 
-Optional encrypted backups for adults
-When you request a backup, the phone encrypts personal alarm labels, schedules, challenge choices, phrases and reminder settings using your backup passphrase. It excludes calendars, shared alarms, contact and login details, screen photos, imported sounds and history. We cannot recover your passphrase.
+What a group shares
+Before accepting, each invitee can see the group name, organizer username and shared alarm labels and times. The phone also receives the alarm time zone. The organizer can invite more people and see the member list. Guests cannot see the list or other guests’ activity.
 
-If you choose your Alarmoment account, we store one encrypted copy per account on Neon, its revision and save time until you replace it, delete it under Tools → Cloud backup, or delete the account. It is never shown to other group members. If you choose a folder or another provider such as Google Drive, the encrypted file goes to the location you choose. The provider’s terms apply. Manage or delete that file there. Closing your Alarmoment account does not remove those independent files. Backups are manual. Restored copies start paused.
+Once a guest accepts, that guest and the organizer share their time zones and alarm status with each other, including scheduling, snoozing and stopping. We process membership, permissions and changes. In a group of two, you can share calendar times, lead times and group-specific identifiers. If an event coincides with a personal alarm, the other person may see your alert time. We do not send calendar names, event titles, locations, guests, notes, filters or personal phrases.
 
-When you change Android phones
-On supported devices, Android can transfer your Groups sign-in using Restore Credentials. Google Play services protects a one-use transfer value with encrypted backup or a direct device transfer. We store its fingerprint with the current session. It cannot outlast that session. Signing in on the new phone ends the old session. A phone that has not reconnected can still ring. Personal alarms, calendar rules, passwords and account session tokens are excluded from this transfer. You can sign out while online before replacing your phone to cancel this option. Restoring never grants Android permissions.
+A friend check-in includes a label, time, acceptance, preset messages, reply and result. The six-digit code expires on use or after 30 minutes. An optional phone number is encrypted on the device and passed to the dialer only at your request.
 
-Information shared in groups
-The service processes group names, members, permissions, shared alarm labels, times, time zones, changes, delivery status and actions such as snooze or stop. An invitation shows the organizer’s username, group name and shared alarm schedule, including labels, before acceptance. In a group with multiple guests, only the organizer sees the guest list. Each member and the organizer see one another’s time zone and alarm status once the member joins. Guests do not see other guests’ usernames or activity. An organizer can invite more people to preview the shared alarms. Calendar sharing and friend check-ins are limited to two people. Sharing a calendar sends matching times, notice intervals and group-specific identifiers. Its calendar name, event titles, locations, notes, guests, filter text and personal challenges stay off the sharing service. A friend check-in includes a label, time, acceptance, preset requests, reply and result. Its six-digit code expires after use or 30 minutes. An optional contact number is stored encrypted on your phone and passed to the dialer only at your request. Reports include the usernames, selected reason, time and review decision. The operator can restrict sharing after review. A restriction date stays with the account until it is lifted or the account is deleted.
+Use Report and block to report abuse. We record usernames, the abuse reason, time and review decision. The operator reviews reports and may restrict an account. You can ask for a review by email.
 
-Retention
-Upcoming and paused alarms and settings persist until changed or removed. On scheduling passes the phone normally clears completed, excluded, cancelled and missed rows over 24 hours past their alarm time. Clear app storage or uninstall to erase local app data. Signing out removes the phone’s group session and schedules. It keeps your account.
+Optional backups for adults
+Every backup is manual. It includes all supported personal alarms, labels, times, repeats, challenges and phrases, plus the text, times and styles of valid reminders, including paused ones. It excludes calendars, groups, contacts, sign-in data, photos, imported sounds and history. Your phone encrypts the backup. We cannot recover your backup passphrase. Restored alarms and reminders start paused.
 
-On the service, account information and active groups stay until deletion or removal. Sessions last up to 90 days. Unaccepted invitations expire after seven days. Cleanup runs with traffic. It normally removes one-off group times two hours after the event, group change history (up to 12 entries), receipts, notices, save confirmations and check-in results after seven days, and abuse reports after 30 days. Rate limits reset each minute. Blocks remain until an account is deleted. Offline phones can keep the last schedule until they reconnect.
+If you choose your account, Neon stores one encrypted copy with a revision and save time. Nobody in your group receives it. We keep it until you replace it, delete it in Tools → Cloud backup or delete your account. If you choose a folder or Google Drive, the file stays in the location you select. Provider terms apply. Delete that file there.
 
-Delete your account
-Use Groups → Account → Delete account after signing in again, or use the Delete account page on the Alarmoment website. Deletion removes the account, its encrypted account backup, and linked records from the live service. Groups you organize end. Leaving as a guest removes your membership and keeps other guests’ schedules intact. The other person can receive a notice that your connection ended. Provider backups expire on their normal rotation. Uninstalling alone does not delete the account. A personal calendar, its original events and your Google account are unaffected.
+Service and retention
+Neon hosts the service and database in the United States. The site and service process network addresses and technical information to respond and limit abuse. Providers may keep operational logs and backups on their own schedules. We do not track you across sites. Browser Do Not Track signals do not change this behavior.
+
+We provide the account features and backups you request to fulfill our service agreement. We manage security and abuse reports to protect people and prevent misuse. You can revoke optional Android permissions. This does not remove information already shared.
+
+The phone keeps upcoming or paused alarms and settings until you change or delete them. During scheduling it normally removes completed, excluded, canceled or missed alarms after 24 hours. To remove local data, clear app storage or uninstall.
+
+Active accounts and groups remain until deleted. Sessions last up to 90 days, pending invitations seven days and Google linking attempts five minutes. Request limits use protected fingerprints and reset every minute. Cleanup runs as the service is used. It normally removes one-time schedules two hours after the event, delivery receipts seven days after their last update, notices, acknowledgments, results and group change history after seven days, and reports after 30 days. Blocks last until an account is deleted. Restrictions last until lifted or the account is deleted.
+
+Delete your account and other data
+Verify your identity again in Groups → Account → Delete account or use Delete account on the Alarmoment website. This removes the account, online backup and linked records from the active service. Groups you organize close. If you were a guest, others keep their alarms. They may receive a disconnection notice. Offline devices may keep the last schedule until they sync. Provider backups expire in rotation.
+
+Uninstalling does not delete your account. Deleting it leaves your original calendars, Google account and exported files intact. To remove just the online copy, open Tools → Cloud backup. For other requests, email the privacy contact above.
+
+Changes to this notice
+We publish the current version and date on the website and in the app. We will announce material changes in release notes or in the app.
