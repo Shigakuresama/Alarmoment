@@ -327,6 +327,7 @@ run_cases CalendarNamesTest chooseOneOfTwoCalendarsWithTheSameName
 screens calendar-names names-in-agenda
 run_cases ChallengeLibraryTest practiceAndDefaultAreSeparateFromCalendarPhrases
 screens challenge-library calendar-phrases
+run_cases ChallengeLibraryTest practiceADraftWithoutReplacingTheSavedPhrase
 run_cases StudioBackupTest encryptedFileRequiresAdultChoiceAndRestoresPausedOnlyOnce
 screens backup-tools
 # The local membership fixture requires a fresh app and an offline APK.

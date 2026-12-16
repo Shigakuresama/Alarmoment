@@ -51,7 +51,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
             leadSeconds,
             task,
             style,
-            custom.trim(),
+            if (custom == current?.customPhrase) custom else TypedPhrase.text(custom),
             sound,
             prefix
                 ?.takeIf { mode == Mode.PREFIX || PrefixRule.valid(it) }
@@ -83,7 +83,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     val smartAllowed = Policy.canUsePhrase(access, PhraseStyle.SMART, current)
     val invalid =
         (mode == Mode.PREFIX && !PrefixRule.valid(prefix)) ||
-            (style == PhraseStyle.CUSTOM && updated.customPhrase.isBlank()) ||
+            (style == PhraseStyle.CUSTOM && !Policy.canConfigure(access, updated, current)) ||
             (style == PhraseStyle.SMART && !smartAllowed)
     val save: () -> Unit = {
         review = false
@@ -277,13 +277,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                 style = it
                             }
                             if (style == PhraseStyle.CUSTOM && customAllowed)
-                                OutlinedTextField(
-                                    custom,
-                                    { custom = it.take(60) },
-                                    Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    label = { Text(tr("Your phrase", "Tu frase")) },
-                                )
+                                PhraseField(custom, tr("Your phrase", "Tu frase")) { custom = it }
                             if (style == PhraseStyle.SMART) {
                                 SmartPreview(
                                     a,

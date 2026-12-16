@@ -31,7 +31,7 @@ enum class ManualPhrase {
     ): String? {
         val neutral = if (spanish) "Estoy listo para hoy" else "I am ready for today"
         if (this == FIXED) {
-            val text = fixed.trim()
+            val text = TypedPhrase.text(fixed)
             return text.takeIf { validText(it, 60) || (it == previous?.phrase && it.isNotBlank()) }
         }
         // Changing a time, sound, system language or model must not silently change the answer.

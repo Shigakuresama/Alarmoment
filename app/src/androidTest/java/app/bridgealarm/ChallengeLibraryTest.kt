@@ -6,6 +6,50 @@ import org.junit.Test
 
 class ChallengeLibraryTest : ToolFlow() {
     @Test
+    fun practiceADraftWithoutReplacingTheSavedPhrase() {
+        // The debug variant exposes its own opt-in feature switch on disposable test phones.
+        val testing = engine.access.value == Access.TEST
+        val previous = engine.phrase
+        val alarms = engine.data.value.alarms.associate { it.id to it.fire }
+        try {
+            engine.preview(true)
+            openTool("Challenge library")
+            skipGuide()
+            choose("My phrases")
+            val name = "New alarm phrase"
+            val save = "Save phrase"
+            val tryIt = "Practice phrase"
+            reveal(hasText(name))
+            fill(name, "\u200B")
+            ui.onNodeWithText(save).assertIsNotEnabled()
+            ui.onNodeWithText(tryIt).assertIsNotEnabled()
+            val sample = "Good morning  🌅"
+            fill(name, sample)
+            reveal(hasText("Challenges"))
+            tap("Challenges")
+            ready("Silent practice")
+            choose("My phrases")
+            reveal(hasText(sample))
+            choose(tryIt)
+            ready("Exit practice")
+            ready(sample)
+            assertEquals(previous, engine.phrase)
+            fill("Your answer", sample)
+            ui.waitUntil(5000) {
+                ui.onAllNodesWithText("Exit practice").fetchSemanticsNodes().isEmpty()
+            }
+            assertEquals(previous, engine.phrase)
+            choose(save)
+            waitFor { engine.phrase == sample }
+            ui.onNodeWithText(save).assertIsNotEnabled()
+            assertEquals(alarms, engine.data.value.alarms.associate { it.id to it.fire })
+        } finally {
+            engine.prefs.edit().putString("phrase", previous).apply()
+            engine.preview(testing)
+        }
+    }
+
+    @Test
     fun spanishCardsAndDefaultsStayReachableWithLargeType() {
         val before = engine.defaultTask
         openTool("Challenge library")
