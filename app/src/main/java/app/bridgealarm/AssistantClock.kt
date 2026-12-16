@@ -9,31 +9,37 @@ internal object AssistantClock {
 
     private fun hours(words: List<String>) = "(" + words.joinToString("|") + """|\d{1,2})"""
 
+    private val quoted = Regex("""["“«]([^"”»]{1,70})["”»]""")
+    private val spanishMinutes = es.take(9).joinToString("|")
+    private val englishMinutes = en.take(9).joinToString("|")
+
     private val spanish =
         Regex(
             """\b((?:a|para|sobre) las?)\s+""" +
                 hours(es) +
-                """(?:\s+(y media|y cuarto|y quince|y treinta|menos cuarto|en punto))?\b(?![:\d])""",
+                """(?:\s+(y media|y cuarto|y quince|y treinta|menos cuarto|en punto|y (?:$spanishMinutes)))?\b(?![:\d])""",
             RegexOption.IGNORE_CASE,
         )
     private val english =
         Regex(
             """\b(at)\s+(?:(half past|(?:a )?quarter (?:to|past))\s+)?""" +
                 hours(en) +
-                """(?:\s+(thirty|fifteen|forty[- ]five|o['’]clock))?\b(?![:\d])""",
-            RegexOption.IGNORE_CASE,
-        )
-    private val unparsedPart =
-        Regex(
-            """^\s+(?:and \d|y (?:\d|veint|diez|cinco|veinte|cincuenta|cuarenta)|menos |(?:twenty|thirty|forty|fifty|ten|five|hours?|horas?|minutes?|minutos?)\b)""",
+                """(?:\s+(thirty|fifteen|forty[- ]five|oh (?:$englishMinutes)|o['’]clock))?\b(?![:\d])""",
             RegexOption.IGNORE_CASE,
         )
 
-    data class Wording(val text: String, val spoken: Boolean)
+    // Keep the original string for follow-up questions. A time inside a title is not a
+    // clock, date, challenge or lead time. Spaces keep each code-unit offset intact.
+    data class Wording(val text: String, val spoken: Boolean) {
+        val title = quoted.find(text)?.groupValues?.get(1)
+        val command = quoted.replace(text) { " ".repeat(it.value.length) }
+    }
 
     fun expand(input: String): Wording? {
-        val candidates = (spanish.findAll(input) + english.findAll(input)).toList()
-        if (candidates.isEmpty()) return Wording(input, false)
+        val original = Wording(input, false)
+        val candidates =
+            (spanish.findAll(original.command) + english.findAll(original.command)).toList()
+        if (candidates.isEmpty()) return original
         val match = candidates.singleOrNull() ?: return null
         val groups = match.groupValues
         val englishClock = groups[1].equals("at", ignoreCase = true)
@@ -42,9 +48,10 @@ internal object AssistantClock {
         val prefix = if (englishClock) groups[2] else ""
         val suffix = groups.last()
         if (prefix.isNotEmpty() && suffix.isNotEmpty()) return null
-        if (unparsedPart.containsMatchIn(input.substring(match.range.last + 1))) return null
-        if (prefix.isEmpty() && suffix.isEmpty() && number.first().isDigit())
-            return Wording(input, false)
+        val rest = original.command.substring(match.range.last + 1)
+        if (AssistantDuration.hasTrailingAmount(rest) && !AssistantAdvance.startsClause(rest))
+            return null
+        if (prefix.isEmpty() && suffix.isEmpty() && number.first().isDigit()) return original
         val hour = number.toIntOrNull() ?: (words.indexOf(number) + 1)
         if (hour !in 1..12) return null
         val part = (prefix + suffix).lowercase(Locale.ROOT)
@@ -56,6 +63,8 @@ internal object AssistantClock {
                 part in setOf("half past", "y media", "y treinta", "thirty") -> ":30"
                 part.endsWith("quarter past") || part in setOf("fifteen", "y cuarto", "y quince") ->
                     ":15"
+                part.startsWith("y ") || part.startsWith("oh ") ->
+                    ":0" + (words.indexOf(part.substringAfter(' ')) + 1)
                 else -> ""
             }
         val replaced = input.replaceRange(match.range, groups[1] + " " + at + minutes)
