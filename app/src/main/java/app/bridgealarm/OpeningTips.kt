@@ -157,8 +157,8 @@ private val OpeningTip.description
                 )
             OpeningTip.BACKGROUND ->
                 tr(
-                    "Preview the alarm screen with a photo from your phone. It stays on this device.",
-                    "Prueba una foto de tu teléfono en la pantalla de alarma. La imagen se queda en este dispositivo.",
+                    "Try a different background for each category. Your photos and GIFs stay on this device.",
+                    "Prueba un fondo distinto por categoría. Tus fotos y GIF se quedan en este teléfono.",
                 )
         }
 

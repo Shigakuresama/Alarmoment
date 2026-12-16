@@ -19,7 +19,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (String) -> Unit) {
     val e = a.engine()
     var practicing by rememberSaveable(c.id) { mutableStateOf<String?>(null) }
-    practicing?.let { phrase -> ChallengePreview(a, phrase) { practicing = null } }
+    practicing?.let { phrase ->
+        ChallengePreview(a, phrase, categoryId = v.category(c.id)?.id.orEmpty()) {
+            practicing = null
+        }
+    }
     val current = v.sources.find { it.id == c.id }
     val access by e.access.collectAsStateWithLifecycle()
     val connected = current != null

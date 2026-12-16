@@ -1,5 +1,7 @@
 package app.bridgealarm
 
+import android.graphics.Color
+import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import org.junit.Assert.*
 import org.junit.Test
@@ -14,19 +16,39 @@ class LiveChallengesTest : AlarmPhone() {
         val db = Store.open(app.createDeviceProtectedStorageContext())
         val dao = db.records()
         val saved = engine.options.read()
+        val scene =
+            if (Build.VERSION.SDK_INT >= 29 && task == Task.MATH)
+                Category(id, "Cycling", 0, "sport")
+            else null
         try {
+            if (scene != null && Build.VERSION.SDK_INT >= 29) {
+                dao.put(scene)
+                check(importTestImage(app, scene.id, Color.rgb(20, 214, 113)))
+                engine.options.setFaceOverride(scene.id, AlarmFace.PHOTO)
+            }
             check(dao.alarms().none { it.active || it.state == State.RINGING })
             engine.options.save(saved.copy(quiet = false))
+            sleepBeforeScheduling()
             val at = System.currentTimeMillis() + 7000L
-            dao.put(Alarm(id, "Practice walk", at, task, clock = "08:00", phrase = phrase))
+            dao.put(
+                Alarm(
+                    id,
+                    "Practice walk",
+                    at,
+                    task,
+                    clock = "08:00",
+                    phrase = phrase,
+                    categoryId = scene?.id.orEmpty(),
+                ),
+            )
             engine.refresh()
             waitFor(5500) { row()?.state == State.ARMED }
-            shell("input keyevent 223")
-            waitFor(3000) { "mWakefulness=Asleep" in shell("dumpsys power") }
+            confirmSleepingAfterScheduling()
             waitFor(19000, { "$task · ${row()?.state} · ${players()} streams" }) {
                 row()?.state == State.RINGING && players() == 1 && challengeVisible()
             }
             waitForImmersiveWindow()
+            if (scene != null) waitFor(5000) { cyclingImageVisible() }
             captureScreen("live-" + task.name.lowercase())
             assertEquals(1, players())
             solve()
@@ -47,6 +69,13 @@ class LiveChallengesTest : AlarmPhone() {
             shell("wm dismiss-keyguard")
             waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
             dao.get(id)?.let(dao::remove)
+            if (scene != null) {
+                engine.removeCategory(scene.id)
+                waitFor {
+                    !PersonalScene.exists(app, scene.id) &&
+                        engine.data.value.categories.none { it.id == scene.id }
+                }
+            }
             engine.load()
             db.close()
         }

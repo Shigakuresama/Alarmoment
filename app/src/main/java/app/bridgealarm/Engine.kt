@@ -352,6 +352,10 @@ class Engine internal constructor(private val app: Context) {
             dao.ungroupAlarms(id)
             dao.deleteCategory(id)
         }
+        if (id.isNotEmpty()) {
+            options.setFaceOverride(id, null)
+            PersonalScene.remove(app, id)
+        }
     }
 
     fun connect(s: Source) = work {

@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -47,6 +48,35 @@ abstract class AlarmPhone {
         check(app.packageName == "app.bridgealarm.dev" && app.exact())
         check(shell("cmd connectivity airplane-mode").trim() == "enabled")
         check(players() == 0)
+    }
+
+    private fun wakefulness() =
+        shell("dumpsys power")
+            .lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("mWakefulness=") }
+            ?.substringAfter('=') ?: "unknown"
+
+    // A previous lock-screen window may still be exiting. Finish setup before the alarm's
+    // countdown starts, so a slow transition cannot consume the delivery window.
+    protected fun sleepBeforeScheduling() {
+        var state = "unknown"
+        var asleep = 0
+        var nextPress = 0L
+        waitFor(9000, { "Preparing locked device, wakefulness=$state" }) {
+            state = wakefulness()
+            val now = SystemClock.elapsedRealtime()
+            if (state != "Asleep" && now >= nextPress) {
+                shell("input keyevent 223")
+                nextPress = now + 1500L
+            }
+            asleep = if (state == "Asleep") asleep + 1 else 0
+            asleep >= 2
+        }
+    }
+
+    protected fun confirmSleepingAfterScheduling() {
+        assertEquals("Device woke before the scheduled alarm", "Asleep", wakefulness())
     }
 
     protected fun liveNode(where: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {

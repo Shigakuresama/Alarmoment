@@ -104,6 +104,7 @@ data class WakeOptions(
     val face: AlarmFace = AlarmFace.HORIZON,
     val keepScreenOn: Boolean = false,
     val fadeStartPercent: Int = 1,
+    val backgroundMotion: Boolean = true,
 ) {
     fun defer(alarm: Alarm, now: Long): Alarm? {
         if (alarm.state != State.RINGING || alarm.snoozes >= limit || minutes <= 0) return null
@@ -117,7 +118,64 @@ data class WakeOptions(
     }
 }
 
+/** A category without a custom face inherits the default image as well as its palette. */
+internal data class RingScene(
+    val face: AlarmFace,
+    val owner: String = "",
+    val motion: Boolean = true,
+    val playGif: Boolean = false,
+) {
+    companion object {
+        fun resolve(fallback: AlarmFace, categoryId: String, custom: AlarmFace?): RingScene =
+            if (categoryId.isEmpty() || custom == null) RingScene(fallback)
+            else RingScene(custom, categoryId)
+    }
+}
+
 class OptionStore(private val prefs: SharedPreferences) {
+    internal fun faceOverride(categoryId: String): AlarmFace? {
+        if (categoryId.isEmpty()) return null
+        val value = prefs.getString("screen." + digest(categoryId), null) ?: return null
+        return AlarmFace.entries.firstOrNull { it.name == value }
+    }
+
+    internal fun setFaceOverride(categoryId: String, face: AlarmFace?) {
+        if (categoryId.isEmpty()) return
+        val key = "screen." + digest(categoryId)
+        prefs.edit { if (face == null) remove(key) else putString(key, face.name) }
+    }
+
+    // One token for the current import, another only for an explicit opt-in.
+    internal fun gifId(owner: String): String? =
+        prefs.getString("screen.clip." + digest(owner), null)
+
+    internal fun approvedGif(owner: String): String? =
+        prefs.getString("screen.play." + digest(owner), null)
+
+    internal fun gifPlayback(owner: String): Boolean? =
+        gifId(owner)?.let { it == approvedGif(owner) }
+
+    internal fun replaceGif(owner: String, id: String?) {
+        val key = digest(owner)
+        prefs.edit {
+            putString("screen.clip." + key, id)
+            remove("screen.play." + key)
+        }
+    }
+
+    internal fun setGifPlayback(owner: String, id: String, enabled: Boolean) {
+        if (gifId(owner) == id)
+            prefs.edit { putString("screen.play." + digest(owner), if (enabled) id else null) }
+    }
+
+    internal fun scene(categoryId: String = "", fallback: AlarmFace = read().face): RingScene {
+        val scene = RingScene.resolve(fallback, categoryId, faceOverride(categoryId))
+        return scene.copy(
+            motion = prefs.getBoolean("backgroundMotion", true),
+            playGif = scene.face == AlarmFace.PHOTO && gifPlayback(scene.owner) == true,
+        )
+    }
+
     fun read(): WakeOptions {
         val duration =
             prefs.getInt("fadeSeconds", if (prefs.getBoolean("fade", false)) 15 else 0).takeIf {
@@ -135,6 +193,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             AlarmFace.entries.find { it.name == prefs.getString("face", "") } ?: AlarmFace.HORIZON,
             prefs.getBoolean("keepScreenOn", false),
             start.takeIf { it in AlarmRamp.starts } ?: 1,
+            prefs.getBoolean("backgroundMotion", true),
         )
     }
 
@@ -148,6 +207,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             putInt("fadeStartPercent", o.fadeStartPercent)
             putInt("quietSeconds", o.quietSeconds)
             putString("face", o.face.name)
+            putBoolean("backgroundMotion", o.backgroundMotion)
             putBoolean("keepScreenOn", o.keepScreenOn)
         }
     }

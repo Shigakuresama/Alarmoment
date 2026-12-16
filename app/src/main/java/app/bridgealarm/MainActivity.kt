@@ -308,7 +308,14 @@ fun App(a: MainActivity) {
             if (saved == null) LaunchedEffect(id) { rehearsal = null }
             else
                 key(saved.id, saved.start, saved.challenge(), saved.phrase) {
-                    ChallengePreview(a, saved.phrase, saved.challenge()) { rehearsal = null }
+                    ChallengePreview(
+                        a,
+                        saved.phrase,
+                        saved.challenge(),
+                        view.category(saved)?.id.orEmpty(),
+                    ) {
+                        rehearsal = null
+                    }
                 }
         }
     val testing = practice

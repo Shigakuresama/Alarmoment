@@ -186,7 +186,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
             service.mutate(review.body) { ok -> if (ok) ask = null }
         }
     }
-    AlarmScene(options.face, a.time(row.fire), count) {
+    AlarmScene(a.engine().options.scene(fallback = options.face), a.time(row.fire), count) {
         Panel {
             val failed by engine.delivery.failed.collectAsStateWithLifecycle()
             if (failed)

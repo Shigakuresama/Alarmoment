@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.*
@@ -24,11 +25,21 @@ enum class AlarmFace {
     MIDNIGHT,
     FOCUS,
     CLASSIC,
+    AURORA,
+    COAST,
     DAWN,
     PHOTO;
 
+    val landscape
+        get() = this == AURORA || this == COAST
+
+    val fullImage
+        get() = this == DAWN || this == PHOTO || landscape
+
     fun label() =
         when (this) {
+            AURORA -> tr("Aurora", "Aurora")
+            COAST -> tr("Coast", "Costa")
             DAWN -> tr("Dawn", "Alba")
             PHOTO -> tr("My photo", "Mi foto")
             HORIZON -> tr("Horizon", "Horizonte")
@@ -39,8 +50,10 @@ enum class AlarmFace {
 
     fun description() =
         when (this) {
+            AURORA -> tr("Northern lights over a quiet lake", "Luces del norte sobre el lago")
+            COAST -> tr("Waves under a lighthouse", "Olas al pie de un faro")
             DAWN -> tr("Friends at sunrise", "Amigos al amanecer")
-            PHOTO -> tr("Your picture on the lock screen", "Tu foto en la pantalla bloqueada")
+            PHOTO -> tr("On this phone’s lock screen", "En la pantalla bloqueada del teléfono")
             HORIZON -> tr("Sunrise over a lake", "Amanecer sobre un lago")
             MIDNIGHT -> tr("Warm lettering on deep black", "Letras cálidas sobre negro")
             FOCUS -> tr("Bold type and high contrast", "Letra gruesa y alto contraste")
@@ -52,6 +65,8 @@ enum class AlarmFace {
 private fun scenePalette(face: AlarmFace): ColorScheme =
     when (face) {
         AlarmFace.CLASSIC -> colors
+        AlarmFace.AURORA,
+        AlarmFace.COAST,
         AlarmFace.DAWN,
         AlarmFace.PHOTO,
         AlarmFace.HORIZON ->
@@ -148,7 +163,13 @@ fun AlarmTime(
 }
 
 @Composable
-private fun AlarmHero(face: AlarmFace, time: String, count: Int, compact: Boolean) {
+private fun AlarmHero(
+    face: AlarmFace,
+    time: String,
+    count: Int,
+    compact: Boolean,
+    playback: @Composable () -> Unit,
+) {
     val ink = colors.onBackground
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (!compact && face == AlarmFace.MIDNIGHT) Constellation()
@@ -161,11 +182,13 @@ private fun AlarmHero(face: AlarmFace, time: String, count: Int, compact: Boolea
             Text(
                 (if (count == 0) tr("Practice", "Práctica") else "Alarmoment") +
                     if (count > 1) "  × $count" else "",
+                modifier = Modifier.weight(1f, fill = false),
                 color = ink,
                 style = type.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             )
+            playback()
         }
         Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
         AlarmTime(
@@ -210,6 +233,8 @@ private fun AlarmHero(face: AlarmFace, time: String, count: Int, compact: Boolea
                         }
                     }
                 AlarmFace.MIDNIGHT -> Spacer(Modifier.height(18.dp))
+                AlarmFace.AURORA,
+                AlarmFace.COAST,
                 AlarmFace.DAWN,
                 AlarmFace.PHOTO -> Spacer(Modifier.height(60.dp))
                 AlarmFace.CLASSIC -> Spacer(Modifier.height(9.dp))
@@ -218,24 +243,45 @@ private fun AlarmHero(face: AlarmFace, time: String, count: Int, compact: Boolea
 }
 
 @Composable
-fun AlarmScene(
-    face: AlarmFace,
+internal fun rememberScenePause(scene: RingScene) =
+    rememberSaveable(scene.face, scene.owner) { mutableStateOf(false) }
+
+@Composable
+internal fun AlarmScene(
+    scene: RingScene,
     time: String,
     count: Int,
+    pause: MutableState<Boolean> = rememberScenePause(scene),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val face = scene.face
     MaterialTheme(colorScheme = scenePalette(face)) {
         MatchSystemBars()
         Surface(Modifier.fillMaxSize(), color = colors.background) {
-            if (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
-                SceneImage(face, Modifier.fillMaxSize())
+            val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val animated = face.landscape || (scene.playGif && LocalContext.current.unlocked())
+            val canMove = scene.motion && animated && !keyboardOpen && sceneCanMove()
+            var paused by pause
+            val playback: @Composable () -> Unit = {
+                if (canMove) {
+                    IconButton({ paused = !paused }) {
+                        Icon(
+                            if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                            if (paused) tr("Resume background", "Reanudar fondo")
+                            else tr("Pause background", "Pausar fondo"),
+                            tint = colors.onBackground,
+                        )
+                    }
+                }
+            }
+            if (face.fullImage)
+                SceneImage(scene, Modifier.fillMaxSize(), moving = canMove && !paused)
             BoxWithConstraints(
                 Modifier.safeDrawingPadding().imePadding(),
                 contentAlignment = Alignment.Center,
             ) {
                 val height = maxHeight
                 val wide = maxWidth >= 690.dp
-                val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 val compact =
                     keyboardOpen || maxHeight < 515.dp || LocalDensity.current.fontScale > 1.4f
                 val form: @Composable () -> Unit = {
@@ -252,12 +298,12 @@ fun AlarmScene(
                         horizontalArrangement = Arrangement.spacedBy(36.dp),
                     ) {
                         Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            AlarmHero(face, time, count, height < 280.dp)
+                            AlarmHero(face, time, count, height < 280.dp, playback)
                         }
                         Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { form() }
                     }
                 } else {
-                    val fullImage = !compact && (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
+                    val fullImage = !compact && face.fullImage
                     Column(
                         Modifier.widthIn(max = 510.dp)
                             .fillMaxWidth()
@@ -269,22 +315,32 @@ fun AlarmScene(
                     ) {
                         // Leave room for the question, error and submit button above the IME.
                         // A single line still identifies a second simultaneous alarm.
-                        if (!keyboardOpen && height >= 515.dp) AlarmHero(face, time, count, compact)
-                        else if (height >= 340.dp) {
-                            val label =
-                                when {
-                                    count == 0 -> tr("Practice", "Práctica")
-                                    count > 1 -> "Alarmoment × $count"
-                                    else -> "Alarmoment"
+                        if (!keyboardOpen && height >= 515.dp)
+                            AlarmHero(face, time, count, compact, playback)
+                        else if (height >= 340.dp || canMove) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                if (height >= 340.dp) {
+                                    val label =
+                                        when {
+                                            count == 0 -> tr("Practice", "Práctica")
+                                            count > 1 -> "Alarmoment × $count"
+                                            else -> "Alarmoment"
+                                        }
+                                    Text(
+                                        "$time  ·  $label",
+                                        Modifier.weight(1f),
+                                        textAlign = TextAlign.Center,
+                                        style = type.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.onBackground,
+                                    )
                                 }
-                            Text(
-                                "$time  ·  $label",
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                textAlign = TextAlign.Center,
-                                style = type.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.onBackground,
-                            )
+                                playback()
+                            }
                         }
                         form()
                     }
