@@ -5,7 +5,7 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 
 interface AlarmAudio {
-    fun start(loop: Boolean)
+    fun ring(elapsedMillis: Long)
 
     fun stop()
 }
@@ -15,6 +15,8 @@ class AudioSession {
     private val main = Handler(Looper.getMainLooper())
     private var output: AlarmAudio? = null
     private var current: String? = null
+    private var pausedForInput = false
+    private var started = 0L
     private var wake: PowerManager.WakeLock? = null
     private val used = mutableSetOf<String>()
     val quiet = MutableStateFlow(false)
@@ -31,18 +33,26 @@ class AudioSession {
     fun advance(id: String) {
         main.removeCallbacks(timeout)
         current = id
+        pausedForInput = false
         quiet.value = false
         wake?.apply { if (isHeld) release() }
-        output?.start(true)
+        started = SystemClock.elapsedRealtime()
+        output?.ring(0L)
     }
 
     fun typing(id: String, seconds: Int = 30) {
-        if (output == null || !used.add(id)) return
+        if (output == null || current != id || !used.add(id)) return
+        pausedForInput = true
         hush(seconds.coerceIn(15, 60) * 1000L)
     }
 
     fun solved() {
+        pausedForInput = false
         if (output != null) hush(5000)
+    }
+
+    fun leftChallenge() {
+        if (pausedForInput) resume()
     }
 
     private fun hush(ms: Long) {
@@ -58,8 +68,10 @@ class AudioSession {
     }
 
     fun resume() {
+        pausedForInput = false
         main.removeCallbacks(timeout)
-        if (quiet.value) output?.start(true)
+        // The original rise continues across a typing pause or failed answer.
+        if (quiet.value) output?.ring(SystemClock.elapsedRealtime() - started)
         quiet.value = false
         wake?.apply { if (isHeld) release() }
     }
@@ -69,6 +81,7 @@ class AudioSession {
         output?.stop()
         output = null
         current = null
+        pausedForInput = false
         used.clear()
         quiet.value = false
         wake?.apply { if (isHeld) release() }

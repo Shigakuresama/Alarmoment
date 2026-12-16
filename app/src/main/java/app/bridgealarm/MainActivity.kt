@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     var wallTime by mutableLongStateOf(System.currentTimeMillis())
         private set
 
+    internal val alarmLevel by lazy { VisibleAlarmLevel(applicationContext) }
     private val changes by lazy { VisibleCalendarChanges(applicationContext) }
     private val permission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -125,6 +126,9 @@ class MainActivity : ComponentActivity() {
                         changes.checkIfStale(System.currentTimeMillis())
                     return
                 }
+                // Includes Do Not Disturb changes and a minute fallback on devices
+                // that do not notify observers of every volume adjustment.
+                alarmLevel.read()
                 wallTime = System.currentTimeMillis()
                 if (intent.action == Intent.ACTION_TIME_TICK) {
                     changes.checkIfStale(wallTime)
@@ -136,6 +140,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        alarmLevel.attach()
         androidx.core.content.ContextCompat.registerReceiver(
             this,
             deviceChanges,
@@ -145,12 +150,14 @@ class MainActivity : ComponentActivity() {
                 addAction(Intent.ACTION_DATE_CHANGED)
                 addAction(Intent.ACTION_TIME_TICK)
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
             },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
     }
 
     override fun onStop() {
+        alarmLevel.detach()
         changes.detach()
         unregisterReceiver(deviceChanges)
         super.onStop()
@@ -163,6 +170,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        alarmLevel.read()
         groups().restoreOnLaunch()
         bubbles.inBridge = true
         // Never replay a cue that fell due while Alarmoment was in the background.
@@ -240,10 +248,16 @@ fun App(a: MainActivity) {
         if (success > 0) snackbar.showSnackbar(tr("Challenge solved", "Reto superado"))
     }
     if (view.ringing.isNotEmpty()) {
-        LaunchedEffect(Unit) {
+        // Reopening from the launcher resumes the existing singleTask instead of a second puzzle.
+        LaunchedEffect(view.ringing.first().id, a.tick) {
             rehearsal = null
             practice = null
-            a.startActivity(Intent(a, RingActivity::class.java))
+            if (
+                a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                    e.data.value.ringing.isNotEmpty()
+            ) {
+                a.startActivity(Intent(a, RingActivity::class.java))
+            }
         }
         Box(Modifier.fillMaxSize().background(Ink), Alignment.Center) {
             Button({ a.startActivity(Intent(a, RingActivity::class.java)) }) {
@@ -296,7 +310,8 @@ fun App(a: MainActivity) {
         OpeningPage.READ_ERROR -> SideEffect { startPending = false }
         null -> Unit
     }
-    val device = remember(a, a.tick, a.powerRevision) { a.readDeviceStatus() }
+    val device =
+        remember(a, a.tick, a.powerRevision, a.alarmLevel.level.muted) { a.readDeviceStatus() }
     val currentGuide = if (opening == OpeningPage.WELCOME) SetupStep.WELCOME else guide
     currentGuide?.let { start ->
         retained.SaveableStateProvider("setup") {

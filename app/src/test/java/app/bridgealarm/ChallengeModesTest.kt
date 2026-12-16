@@ -9,8 +9,11 @@ import org.junit.Test
 class ChallengeModesTest {
     @Test
     fun newModesAreAvailableWithoutPurchaseAndRandomNeverStartsACamera() {
-        val tasks = availableTasks(Access.FREE)
-        assertTrue(tasks.containsAll(listOf(Task.MEMORY, Task.PHOTO, Task.QR, Task.MATH)))
+        for (task in Task.entries) {
+            assertTrue(
+                Policy.canConfigure(Access.FREE, Source("work", Mode.TIMED, 900, task), null),
+            )
+        }
         assertEquals(Task.entries.size, Task.entries.map { it.art }.distinct().size)
         repeat(32) { assertTrue(Task.RANDOM.stages().single() in Task.basics) }
     }

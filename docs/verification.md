@@ -10,6 +10,7 @@ source scripts/env.sh
 # Keep synthetic journeys separate from the hosted release.
 ./gradlew -PalarmomentOrigin= :app:assembleDebug :app:assembleDebugAndroidTest
 ./scripts/emulator-check.sh
+./scripts/emulator-check.sh --challenges
 npm --prefix server ci --ignore-scripts --no-audit --no-fund
 npm --prefix server test
 npm --prefix server run build
@@ -37,6 +38,12 @@ The Node suite uses disposable PostgreSQL test storage. It covers independent fu
 | Existing Beta 10 install | On a spare device install the earlier development APK, add a daily alarm and preferences, then install the same-signer development APK with `adb install -r`. Check identity, challenge, preferences, next time and existing calendar rules. Do not expect a transfer into a different package. |
 
 ## Lock-screen and sound tests
+
+Run `./scripts/emulator-check.sh --challenges` for a second, offline Android 16 device. Each of the eight modes wakes the sleeping emulator, plays a single alarm and must close the challenge and foreground notification when solved. The test reads the visible prompts or turned cards. Code + math must keep ringing between stages. The camera sees a synthetic QR containing only `https://example.invalid/alarmoment-test`. Use `--qr-only` for a short practice scan. Neither test opens the encoded address or uses a phone attached to the host.
+
+The normal run also tests the typing pause, leaving and returning, a silent ringer with a nonzero alarm stream, separate fallback notifications, camera refusal, flash control on supported cameras and the alarm player's gradual gain. Those observations cannot measure audibility, hardware flash brightness or vendor-specific lock screens.
+
+On a disposable emulator, the volume test changes the Android alarm slider while Sound & snooze stays open, verifies the new reading and restores the previous value. A separate case enters and leaves Total silence while Home remains visible. The shipping app only reads the level. A [simulated startup failure](screenshots/ring-retry.png) exercises Retry and Close. Both the back gesture and Close check for a live alarm again before leaving.
 
 1. On a **physical phone**, record Android version, model, build, wake access, notification channels, volume and power mode. Start the two-minute sound test, cancel it and verify it disappears. Schedule a second one. Lock the device, take it offline, and verify the visible challenge and actual sound. Answer the hearing question yourself.
 2. Repeat from an ordinary scheduled alarm. Test snooze, stop, time-zone changes, low volume, Do Not Disturb and normal battery restrictions. Stop and snooze must end both normal playback and the backup alert. Review notification-disabled behavior. Restore the original settings afterward.

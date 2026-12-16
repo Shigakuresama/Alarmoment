@@ -103,6 +103,7 @@ data class WakeOptions(
     val quietSeconds: Int = 30,
     val face: AlarmFace = AlarmFace.HORIZON,
     val keepScreenOn: Boolean = false,
+    val fadeStartPercent: Int = 1,
 ) {
     fun defer(alarm: Alarm, now: Long): Alarm? {
         if (alarm.state != State.RINGING || alarm.snoozes >= limit || minutes <= 0) return null
@@ -117,17 +118,25 @@ data class WakeOptions(
 }
 
 class OptionStore(private val prefs: SharedPreferences) {
-    fun read() =
-        WakeOptions(
+    fun read(): WakeOptions {
+        val duration =
+            prefs.getInt("fadeSeconds", if (prefs.getBoolean("fade", false)) 15 else 0).takeIf {
+                it in AlarmRamp.durations
+            } ?: 0
+        // Existing enabled ramps began at 20%. A newly enabled ramp starts softly.
+        val start = prefs.getInt("fadeStartPercent", if (duration == 0) 1 else 20)
+        return WakeOptions(
             prefs.getInt("minutes", 5),
             prefs.getInt("limit", 3),
             prefs.getBoolean("vibrate", true),
             prefs.getBoolean("quiet", true),
-            prefs.getInt("fadeSeconds", if (prefs.getBoolean("fade", false)) 15 else 0),
+            duration,
             prefs.getInt("quietSeconds", 30).coerceIn(15, 60),
             AlarmFace.entries.find { it.name == prefs.getString("face", "") } ?: AlarmFace.HORIZON,
             prefs.getBoolean("keepScreenOn", false),
+            start.takeIf { it in AlarmRamp.starts } ?: 1,
         )
+    }
 
     fun save(o: WakeOptions) {
         prefs.edit {
@@ -136,6 +145,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             putBoolean("vibrate", o.vibrate)
             putBoolean("quiet", o.quiet)
             putInt("fadeSeconds", o.fadeSeconds)
+            putInt("fadeStartPercent", o.fadeStartPercent)
             putInt("quietSeconds", o.quietSeconds)
             putString("face", o.face.name)
             putBoolean("keepScreenOn", o.keepScreenOn)

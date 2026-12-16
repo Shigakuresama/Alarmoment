@@ -6,11 +6,9 @@ import java.security.SecureRandom
 import java.time.*
 
 enum class Feature {
-    EVENT_RULE,
     AD_FREE,
     PROFILE,
     SMART_PHRASES,
-    COMBINATION,
 }
 
 enum class Access {
@@ -23,11 +21,9 @@ enum class Access {
 object Policy {
     fun allows(access: Access, feature: Feature): Boolean =
         when (feature) {
-            Feature.EVENT_RULE,
             Feature.AD_FREE,
             Feature.PROFILE,
-            Feature.SMART_PHRASES,
-            Feature.COMBINATION ->
+            Feature.SMART_PHRASES ->
                 access == Access.VERIFIED || (BuildConfig.PRO_PREVIEW && access == Access.TEST)
         }
 
@@ -44,7 +40,6 @@ object Policy {
     fun canConfigure(access: Access, source: Source, existing: Source?): Boolean {
         if (source.id.isBlank() || !PrefixRule.valid(source.prefix)) return false
         if (existing != null && existing.id != source.id) return false
-        if (source.task !in availableTasks(access) && existing?.task != source.task) return false
         if (!canUsePhrase(access, source.phraseStyle, existing)) return false
         if (source.phraseStyle != PhraseStyle.CUSTOM) return true
         val untouched =
@@ -75,11 +70,6 @@ enum class Task {
             else -> listOf(this)
         }
 }
-
-fun availableTasks(access: Access) =
-    Task.entries.filter {
-        it != Task.COMBO || Policy.allows(access, Feature.COMBINATION)
-    }
 
 data class Puzzle(val question: String, val answer: String, val phrase: Boolean = true) {
     fun matches(input: String): Boolean =

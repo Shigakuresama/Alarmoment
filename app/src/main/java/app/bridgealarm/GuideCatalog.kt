@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Only the acknowledgement for each guide is persisted. Search stays in this screen. */
 internal data class Lesson(
@@ -127,7 +126,6 @@ internal fun TutorialCatalog(
     agenda: () -> Unit,
     practice: (Task) -> Unit,
 ) {
-    val access by a.engine().access.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var playing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -139,8 +137,7 @@ internal fun TutorialCatalog(
             if (page == Destination.CALENDARS) add(GuideAction(agendaLesson(), agenda))
         }
     }
-    val challenges =
-        availableTasks(access).map { task -> GuideAction(task.lesson()) { practice(task) } }
+    val challenges = Task.entries.map { task -> GuideAction(task.lesson()) { practice(task) } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Hint(tr("Replay a guide, then try the feature.", "Repite una guía y prueba la función."))
         OutlinedTextField(

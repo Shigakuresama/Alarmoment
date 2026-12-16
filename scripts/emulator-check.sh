@@ -5,6 +5,12 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/env.sh
 source scripts/env.sh
 app=app.bridgealarm.dev
+# This fixture contains only https://example.invalid/alarmoment-test. Treat the QR as data.
+case "${1:-}" in
+  "") camera=emulated ;;
+  --qr-only|--challenges) camera="imagefile:$PWD/scripts/testdata/qr-camera.png" ;;
+  *) echo 'Usage: emulator-check.sh [--qr-only|--challenges]'; exit 2 ;;
+esac
 port=${ALARMOMENT_TEST_PORT_ANDROID:-5580}
 [[ "$port" =~ ^55[5-8][02468]$ ]] || exit 2
 export ANDROID_SERIAL=emulator-$port
@@ -65,7 +71,7 @@ cleanup() {
 trap cleanup EXIT
 avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
 emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim \
-  -no-metrics -memory 2688 -cores 2 -gpu swiftshader_indirect -camera-back emulated > "$dir/emulator.log" 2>&1 &
+  -no-metrics -memory 2688 -cores 2 -gpu swiftshader_indirect -camera-back "$camera" > "$dir/emulator.log" 2>&1 &
 pid=$!
 for _ in {1..150}; do
   if ! kill -0 "$pid" 2>/dev/null; then tail -15 "$dir/emulator.log"; exit 1; fi
@@ -102,6 +108,23 @@ access() {
   adb shell appops set "$app" USE_FULL_SCREEN_INTENT "$1"
 }
 
+if [[ "$camera" == imagefile:* ]]; then
+  adb install -t "$apk"
+  adb install -t "$tests"
+  adb shell cmd connectivity airplane-mode enable
+  adb shell pm grant "$app" android.permission.CAMERA
+  run_cases CameraPracticeTest scannedCodeFinishesWithoutOpeningItsContents
+  screens library-qr qr-solved
+  echo "Read a QR code offline without following the encoded link."
+  if [[ "$1" == --challenges ]]; then
+    access allow
+    adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+    run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory
+    screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory
+  fi
+  exit 0
+fi
+
 # A tag build is opt-in because both APKs must use the same development key.
 previous="${ALARMOMENT_BETA10_APK:-}"
 if [[ -n "$previous" ]]; then
@@ -126,6 +149,8 @@ else
 fi
 
 run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
+run_cases RingLoadTest aReadFailureOffersRetryAndCloseWithoutDismissingAnAlarm
+screens ring-retry
 run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 saveAlarmResponsesDurably
 access deny
 run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
@@ -177,6 +202,9 @@ adb shell cmd uimode night no
 adb shell cmd locale set-app-locales "$app" --user 0 --locales en
 adb shell cmd connectivity airplane-mode enable
 run_cases AlarmDeliveryTest detectsOverlappingAlarmPlayers
+run_cases AlarmDeliveryTest gradualVolumeReachesFullPlayerGainWithoutChangingTheAlarmStream
+run_cases AlarmDeliveryTest silentRingerBackAndHomeKeepOneLiveChallenge
+screens silent-locked silent-resumed
 for check in independentAlertRecoversOnce independentAlertClearsOnSnooze independentAlertClearsOnStop blockedNotificationsDoNotClaimBackupSound; do
   if [[ "$check" == blocked* ]]; then adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS; fi
   run_cases AlarmDeliveryTest "$check"
@@ -195,6 +223,8 @@ run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFini
 screens daily-again recent-reuse
 run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds
 screens advance-picker advance-editor advance-home
+run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
+screens gradual-volume alarm-muted
 run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation
 screens personal-category home-compact home-categories home-filter home-filtered home-events
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
@@ -205,7 +235,13 @@ run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomo
 screens smart-draft review-date scheduled-smart-alarm
 run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved
 screens dawn-scene scene-choices photo-scene
+run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterCorrectingOneCharacter \
+  solveVisibleCalculation randomPicksOneKeyboardChallenge combinationKeepsItsSecondStepAcrossRecreation \
+  matchAllAnimalPairs
+screens challenge-phrase challenge-combo
 run_cases CameraPracticeTest photoCanSwitchToMathWithoutCameraAccess
+run_cases CameraPracticeTest denyingCameraKeepsMathAvailableWithoutAnotherPrompt
+screens camera-denied
 run_cases CameraPracticeTest practiceGuideActionsAreReadableOnAlarmBackground
 run_cases CameraPracticeTest matchingCardsStayRevealedOnRotation
 screens math-alternative camera-opt-in memory-guide memory-pairs
@@ -229,7 +265,7 @@ for label in River Forest; do
 done
 adb shell pm grant "$app" android.permission.READ_CALENDAR
 run_cases StudioCalendarsTest multipleCalendarsHideAndReopenWithoutLosingAlarms
-screens connected-calendars hide-calendar filtered-agenda combined-agenda
+screens connected-calendars hide-calendar filtered-agenda combined-agenda single-event-edit single-event-saved
 run_cases StudioBackupTest encryptedFileRequiresAdultChoiceAndRestoresPausedOnlyOnce
 screens backup-tools
 echo "Android journeys passed on the disposable API 36 emulator."

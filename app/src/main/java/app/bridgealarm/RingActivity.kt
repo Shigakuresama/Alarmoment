@@ -1,6 +1,8 @@
 package app.bridgealarm
 
 import android.os.Bundle
+import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
 import androidx.activity.*
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
@@ -21,15 +23,53 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class RingActivity : ComponentActivity() {
     override fun attachBaseContext(base: android.content.Context) =
         super.attachBaseContext(AppLocale.wrap(base))
 
+    override fun onPostResume() {
+        super.onPostResume()
+        // A swipe always restores the system controls. Leave them visible for touch exploration.
+        if (!getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) {
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    override fun onStop() {
+        // Home, screen off or a different app should never extend a typing pause.
+        if (!isChangingConfigurations) engine().audio.leftChallenge()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Keep the startup window legible until AlarmBars applies the user's selected face.
+        // Only the live alarm consumes Back. Silent practice and preview remain dismissible.
+        fun closeIfIdle() {
+            val view = engine().data.value
+            if (view.ringWindowMayClose) finishAndRemoveTask()
+            else if (view.ringing.isNotEmpty()) {
+                Toast.makeText(
+                        this@RingActivity,
+                        tr(
+                            "Solve the challenge to stop the alarm",
+                            "Resuelve el reto para apagar la alarma",
+                        ),
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+        }
+        onBackPressedDispatcher.addCallback(this) { closeIfIdle() }
+        // Keep the startup window legible until the selected face is ready.
         val startup = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = startup, navigationBarStyle = startup)
         setShowWhenLocked(true)
@@ -46,7 +86,6 @@ class RingActivity : ComponentActivity() {
                         val engine = engine()
                         val options = engine.options.read()
                         val quiet by engine.audio.quiet.collectAsStateWithLifecycle()
-                        var retry by remember { mutableStateOf(false) }
                         if (a.friend) FriendRing(this@RingActivity, a, view.ringing.size)
                         else
                             Challenge(
@@ -63,43 +102,19 @@ class RingActivity : ComponentActivity() {
                                 quiet = quiet,
                                 face = options.face,
                                 quietSeconds = options.quietSeconds,
-                                footer = {
-                                    if (
-                                        !a.soundTest &&
-                                            options.limit > a.snoozes &&
-                                            options.minutes > 0 &&
-                                            exact()
-                                    ) {
-                                        OutlinedButton(
-                                            { engine.snooze(a.id) { retry = true } },
-                                            Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                        ) {
-                                            Text(
-                                                (if (a.shared) tr("Snooze mine", "Posponer la mía")
-                                                else tr("Snooze", "Posponer")) +
-                                                    " · " +
-                                                    options.minutes +
-                                                    " min  (" +
-                                                    (options.limit - a.snoozes) +
-                                                    ")",
-                                            )
-                                        }
-                                    }
-                                    if (retry)
-                                        Text(
-                                            tr(
-                                                "Could not snooze. Solve to stop.",
-                                                "No se pudo posponer. Resuelve el reto.",
-                                            ),
-                                            color = colors.error,
-                                        )
-                                },
+                                footer = { SnoozeAction(a, options) },
                             ) {
                                 engine.audio.solved()
                                 engine.complete(a.id)
                             }
                     }
-                else if (view.ready) LaunchedEffect(Unit) { finishAndRemoveTask() }
+                else if (view.ready) LaunchedEffect(Unit) { closeIfIdle() }
+                else
+                    RingStartup(
+                        failed = view.error.isNotBlank(),
+                        retry = { engine().load() },
+                        close = ::closeIfIdle,
+                    )
             }
         }
     }
@@ -258,6 +273,12 @@ private fun Solve(
             }
             Text(
                 puzzle.question,
+                modifier =
+                    if (task == Task.CODE)
+                        Modifier.semantics {
+                            contentDescription = puzzle.question.toCharArray().joinToString(" ")
+                        }
+                    else Modifier,
                 style = type.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = if (task == Task.CODE) FontFamily.Monospace else FontFamily.SansSerif,
@@ -272,7 +293,7 @@ private fun Solve(
             OutlinedTextField(
                 answer,
                 { next ->
-                    if (next.text.length <= 100) {
+                    if (next.text.length <= maxOf(100, puzzle.answer.length + 10)) {
                         if (next.text.isNotEmpty() && input.isEmpty()) typing()
                         if (next.text != input) wrong = false
                         answer = next

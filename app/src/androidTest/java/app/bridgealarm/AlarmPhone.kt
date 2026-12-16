@@ -1,0 +1,118 @@
+package app.bridgealarm
+
+import android.app.NotificationManager
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import java.util.UUID
+import org.junit.Assert.*
+import org.junit.Before
+
+/** Real alarms. All tests require a disposable offline emulator with no accounts. */
+abstract class AlarmPhone {
+    protected val instrumentation = InstrumentationRegistry.getInstrumentation()
+    protected val app = instrumentation.targetContext
+    protected val engine = app.engine()
+    protected val manager = app.getSystemService(NotificationManager::class.java)
+    protected val audio = app.getSystemService(AudioManager::class.java)
+    protected val id = "lab-" + UUID.randomUUID()
+
+    protected fun row() = engine.data.value.alarms.find { it.id == id }
+
+    protected fun shell(cmd: String) =
+        ParcelFileDescriptor.AutoCloseInputStream(
+                instrumentation.uiAutomation.executeShellCommand(cmd),
+            )
+            .bufferedReader()
+            .use { it.readText() }
+
+    // A pending AudioHandler message can repeat a live player in dumpsys audio.
+    protected fun players() =
+        audio.activePlaybackConfigurations.count {
+            it.audioAttributes.usage == AudioAttributes.USAGE_ALARM
+        }
+
+    @Before
+    fun isolated() {
+        check(InstrumentationRegistry.getArguments().getString("isolated") == "yes")
+        check(
+            shell("getprop ro.kernel.qemu").trim() == "1" &&
+                shell("dumpsys account").contains("Accounts: 0"),
+        )
+        check(app.packageName == "app.bridgealarm.dev" && app.exact())
+        check(shell("cmd connectivity airplane-mode").trim() == "enabled")
+        check(players() == 0)
+    }
+
+    protected fun liveNode(where: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (where(node)) return node
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                find(child)?.let {
+                    return it
+                }
+            }
+            return null
+        }
+        return instrumentation.uiAutomation.rootInActiveWindow?.let(::find)
+    }
+
+    protected fun shownEquation() = liveNode {
+        equation.matches(it.text?.toString().orEmpty())
+    }
+        ?.text
+        ?.toString()
+
+    protected fun enterAnswer(answer: String) {
+        val field = checkNotNull(liveNode { it.isEditable })
+        assertTrue(
+            field.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                Bundle().apply {
+                    putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                        answer,
+                    )
+                },
+            ),
+        )
+    }
+
+    protected fun challengeVisible(): Boolean {
+        var visible = false
+        instrumentation.runOnMainSync {
+            visible =
+                ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)
+                    .any { it is RingActivity && !it.isFinishing && it.hasWindowFocus() }
+        }
+        return visible
+    }
+
+    /** A fresh Android 16 emulator shows its swipe tutorial the first time bars are hidden. */
+    protected fun waitForImmersiveWindow() {
+        var stable = 0
+        var focus = ""
+        waitFor(12000, { "Last focus $focus" }) {
+            focus =
+                shell("dumpsys window displays")
+                    .lineSequence()
+                    .firstOrNull { "mCurrentFocus" in it }
+                    .orEmpty()
+            if ("ImmersiveModeConfirmation" in focus) {
+                val root = instrumentation.uiAutomation.rootInActiveWindow
+                val button =
+                    root?.findAccessibilityNodeInfosByText("Got it")?.firstOrNull { it.isClickable }
+                button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            stable = if ("RingActivity" in focus && challengeVisible()) stable + 1 else 0
+            stable >= 9
+        }
+    }
+}

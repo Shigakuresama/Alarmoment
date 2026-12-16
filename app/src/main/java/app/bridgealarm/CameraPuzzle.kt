@@ -1,17 +1,10 @@
 package app.bridgealarm
 
-import android.Manifest
-import android.app.KeyguardManager
-import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -20,7 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.PlanarYUVLuminanceSource
@@ -56,63 +48,8 @@ internal fun detectsQr(input: ByteBuffer, width: Int, height: Int, stride: Int):
     }
 }
 
-private fun Context.canCapture() =
-    has(Manifest.permission.CAMERA) && !getSystemService(KeyguardManager::class.java).isDeviceLocked
-
 @Composable
-internal fun CameraPuzzle(task: Task, interact: () -> Unit, solved: () -> Unit) {
-    val context = LocalContext.current
-    var active by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    var locked by remember { mutableStateOf(false) }
-    val request =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            active = granted && context.canCapture()
-            failed = !active
-        }
-    LifecycleResumeEffect(context) {
-        locked = context.getSystemService(KeyguardManager::class.java).isDeviceLocked
-        if (active && !context.canCapture()) active = false
-        onPauseOrDispose { active = false }
-    }
-    if (!active) {
-        ChallengeInfo(task, "")
-        Hint(
-            when {
-                locked ->
-                    tr(
-                        "Unlock your phone to use the camera, or choose math.",
-                        "Desbloquea el teléfono para usar la cámara o elige cálculo.",
-                    )
-                failed ->
-                    tr(
-                        "Camera unavailable. Allow access in Android settings or switch to math.",
-                        "Cámara no disponible. Permite el acceso en los ajustes de Android o cambia a cálculo.",
-                    )
-                else ->
-                    tr(
-                        "Camera access is optional. Everything stays on this phone.",
-                        "Usar la cámara es opcional. Todo queda en este teléfono.",
-                    )
-            },
-        )
-        if (!locked)
-            Action(tr("Start camera", "Abrir cámara"), Icons.Outlined.PhotoCamera) {
-                interact()
-                failed = false
-                if (!context.has(Manifest.permission.CAMERA))
-                    request.launch(Manifest.permission.CAMERA)
-                else if (context.canCapture()) active = true else locked = true
-            }
-    } else
-        LiveCamera(task, solved) {
-            active = false
-            failed = true
-        }
-}
-
-@Composable
-private fun LiveCamera(task: Task, solved: () -> Unit, unavailable: () -> Unit) {
+internal fun LiveCamera(task: Task, solved: () -> Unit, unavailable: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val previewView =
@@ -130,7 +67,8 @@ private fun LiveCamera(task: Task, solved: () -> Unit, unavailable: () -> Unit) 
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                 .build()
         }
-    var ready by remember { mutableStateOf(false) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    val ready = camera != null
     var taking by remember { mutableStateOf(false) }
     val live = remember(owner, task) { AtomicBoolean(true) }
     fun end(success: Boolean) {
@@ -180,8 +118,8 @@ private fun LiveCamera(task: Task, solved: () -> Unit, unavailable: () -> Unit) 
                             if (bound.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA))
                                 CameraSelector.DEFAULT_BACK_CAMERA
                             else CameraSelector.DEFAULT_FRONT_CAMERA
-                        bound.bindToLifecycle(owner, lens, preview, useCase)
-                        ready = true
+                        if (!context.canCapture()) end(false)
+                        else camera = bound.bindToLifecycle(owner, lens, preview, useCase)
                     }
                         .onFailure { end(false) }
                 }
@@ -200,6 +138,7 @@ private fun LiveCamera(task: Task, solved: () -> Unit, unavailable: () -> Unit) 
         modifier = Modifier.fillMaxWidth().height(215.dp).clip(RoundedCornerShape(18.dp)),
     )
     if (!ready) LinearProgressIndicator(Modifier.fillMaxWidth())
+    camera?.let { CameraTorch(it) }
     if (task == Task.QR)
         Hint(tr("Center a QR code inside the camera view.", "Centra un código QR en la imagen."))
     else

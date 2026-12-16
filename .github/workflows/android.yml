@@ -64,7 +64,7 @@ jobs:
   journeys:
     name: Android 16 journeys and offline alarm delivery
     runs-on: ubuntu-24.04
-    timeout-minutes: 38
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,6 +89,7 @@ jobs:
         run: |
           ./gradlew --console=plain -PalarmomentOrigin= :app:assembleDebug :app:assembleDebugAndroidTest
           ./scripts/emulator-check.sh
+          ./scripts/emulator-check.sh --challenges
       - name: Save disposable device results
         if: always() && steps.journeys.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

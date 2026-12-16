@@ -54,8 +54,8 @@ internal fun QuietHours(a: MainActivity) {
         )
         Hint(
             tr(
-                "Open Do Not Disturb or Bedtime. In the sound filters, allow Alarms. Come back and test with that mode on.",
-                "Abre No molestar o Descanso. En los filtros de sonido, permite las alarmas. Vuelve y haz una prueba con ese modo activo.",
+                "Alarms have their own volume, even when calls are silent. In Do Not Disturb or Bedtime, allow Alarms in the sound filters. Then test with that mode on.",
+                "Las alarmas tienen su propio volumen, incluso con el timbre en silencio. En No molestar o Descanso, permite las alarmas en los filtros de sonido. Prueba con ese modo activo.",
             ),
         )
         OutlinedButton({ a.openQuietHours() }, Modifier.fillMaxWidth()) {

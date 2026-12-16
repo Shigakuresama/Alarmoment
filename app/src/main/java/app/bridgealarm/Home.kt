@@ -168,6 +168,10 @@ internal fun LazyListScope.home(
             }
         else Hero(a, next, nextSource, openSource, edit, rehearse, wide)
     }
+    if (next != null && (device.totalSilence || device.muted))
+        item(key = "sound-warning") {
+            if (device.totalSilence) QuietHours(a) else VolumeWarning(a, device)
+        }
     if ((!wide || !model.featured) && hasTools) item(key = "home-tools") { tools() }
     if (model.noMatches && options.filtered && schedule.attention.isEmpty())
         item(key = "empty-filter") {
@@ -363,9 +367,6 @@ internal fun Options(
     rehearse: ((String) -> Unit)?,
 ) {
     val e = a.engine()
-    val access by e.access.collectAsStateWithLifecycle()
-    var task by remember(alarm) { mutableStateOf(alarm.task) }
-    var leadSeconds by remember(alarm) { mutableIntStateOf(alarm.leadSeconds) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalDivider()
         if (!alarm.manual && alarm.armed >= alarm.detected && alarm.state == State.ARMED) {
@@ -481,17 +482,7 @@ internal fun Options(
         } else {
             if (!alarm.active || alarm.leadSeconds == 0 || alarm.snoozes > 0)
                 Hint(alarm.leadSummary(a))
-            if (Policy.allows(access, Feature.EVENT_RULE)) {
-                Text(tr("Challenge for this event", "Reto de esta cita"), style = type.labelLarge)
-                TaskPicker(availableTasks(access), task) { task = it }
-                CalendarAdvance(leadSeconds, compact = true) { leadSeconds = it }
-                val planned =
-                    CalendarTiming.alertAt(alarm.start, leadSeconds, System.currentTimeMillis())
-                Hint(tr("Rings at ", "Sonará a las ") + a.stamp(planned))
-                Action(tr("Apply to this event", "Aplicar al evento")) {
-                    e.modify(alarm.id, false, leadSeconds, task)
-                }
-            }
+            EventAlarmEditor(a, alarm)
         }
         TextButton({ e.modify(alarm.id, alarm.state != State.SKIP) }, Modifier.fillMaxWidth()) {
             Text(
