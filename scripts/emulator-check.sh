@@ -241,6 +241,8 @@ run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
 screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubble-preview
 run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
 screens smart-draft review-date scheduled-smart-alarm
+run_cases SmartDraftTest spokenTimeWarnsOfAnOverlapAndKeepsItsExactAdvanceThroughSave
+screens smart-overlap smart-early smart-saved
 run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved
 screens dawn-scene scene-choices photo-scene
 run_cases AnimatedSceneTest bothLandscapesMovePauseAndRespectAStoredOptOut androidRemoveAnimationsPausesAnOpenScene

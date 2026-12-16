@@ -62,6 +62,12 @@ The picker grants access to one image. A local copy stays in private storage on 
 
 Still images use a copy up to 1,800 px on the long side. Animated GIFs keep the local frame data without comments, text or application extensions. The importer limits files to 8 MiB, 1,440 px per side, 1.5 megapixels per frame, 180 frames and 108 million total canvas pixels. Frame durations range from 50 ms to 10 seconds. A rejected file keeps the previous selection intact.
 
+### Alarm assistant
+
+The assistant runs on the phone. Try “Mañana a las siete y media con 45 segundos de anticipación para trabajar” or “Tomorrow at half past seven with 45 seconds early for work”. It asks for AM or PM on an ambiguous spoken hour. A [draft](screenshots/smart-early.png) shows the ring time above the target. A follow-up such as “15 minutes earlier” moves the target and retains the advance. “On time” or “Sin anticipación” removes the advance. A change of purpose can change a suggested challenge. Choosing a challenge explicitly keeps that choice.
+
+A [coincidence warning](screenshots/smart-overlap.png) compares the next alert with armed personal alarms down to the second. It includes later occurrences of a recurring alarm and respects a skipped date. It ignores the row under edit, test tones, calendars, groups and paused alarms. Change the time or keep both. Cancel leaves the existing alarm intact. Only Save in the editor can create the [new alarm](screenshots/smart-saved.png).
+
 ### Occasional tips
 
 After setup and the Alarms guide, the fourth eligible launcher opening may show a [quick tip](screenshots/opening-tip.png). Visits must be at least three hours apart. Wait at least seven days between tips. Keep the counter, two timestamps and next topic on this device. Skip notification links, history restores, blocked alerts, muted alarms, sound tests, snoozes and alarms due within 20 minutes. The tip yields to a live alarm immediately.

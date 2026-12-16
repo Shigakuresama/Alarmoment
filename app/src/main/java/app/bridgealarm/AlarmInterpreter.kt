@@ -14,7 +14,11 @@ data class AlarmIdea(
     val explicitTask: Boolean,
     val scheduledDay: Long = 0,
     val fromEvent: Boolean = false,
-) : java.io.Serializable
+    val leadSeconds: Int = 0,
+) : java.io.Serializable {
+    internal fun ringAt(now: Long, zone: ZoneId = ZoneId.systemDefault()) =
+        manualTiming(null, clock, days, now, zone, scheduledDay, leadSeconds).at
+}
 
 internal object AlarmInterpreter {
     private fun normalize(input: String) =
@@ -89,7 +93,8 @@ internal object AlarmInterpreter {
     fun choices(input: String): Pair<String, String>? {
         if (input.length > 240) return null
         val wording = AssistantClock.expand(input) ?: return null
-        val text = normalize(wording.text)
+        val request = AssistantAdvance.read(wording.text) ?: return null
+        val text = normalize(request.text)
         if (
             relative.containsMatchIn(text) ||
                 adjustment.containsMatchIn(text) ||
@@ -186,7 +191,7 @@ internal object AlarmInterpreter {
     private fun suggestion(text: String, time: LocalTime): Task =
         when {
             Regex(
-                    """\b(exam|study|school|class|work|meeting|reunion|colegio|clase|estudiar|examen|trabajo|escuela)\b""",
+                    """\b(exam|study|school|class|work|meeting|reunion|colegio|clase|estudiar|examen|trabajo|trabajar|escuela)\b""",
                 )
                 .containsMatchIn(text) -> Task.MATH
             Regex("""\b(sleep|bed|rest|dormir|descanso|siesta|meditate|meditar)\b""")
@@ -209,7 +214,9 @@ internal object AlarmInterpreter {
         if (!validText(raw, 240)) return null
         if (choices(raw) != null) return null
         val wording = AssistantClock.expand(raw) ?: return null
-        val normalized = normalize(wording.text).replace(Regex("""\s+"""), " ")
+        val request = AssistantAdvance.read(wording.text) ?: return null
+        val content = request.text.trim().replace(Regex("""\s+"""), " ")
+        val normalized = normalize(content)
         val dates = writtenDate.findAll(normalized).toList()
         if (dates.size > 1) return null
         val date = dates.singleOrNull()?.let { parseDate(it, now.toLocalDate()) ?: return null }
@@ -234,7 +241,7 @@ internal object AlarmInterpreter {
                 }
         if (tasks.size > 1) return null
         val chosen = tasks.singleOrNull()
-        val role = title(wording.text)
+        val role = title(content)
         val today = now.toLocalDate()
         val event = beforeEvent.find(text)
         val shift = if (event == null) adjustment.find(text) else null
@@ -274,6 +281,7 @@ internal object AlarmInterpreter {
         if ((todayOnly || tomorrow) && (mask != 0 || named.isNotEmpty())) return null
         if (listOfNotNull(event, shift, relativeTime).size > 1) return null
         val duration = event ?: shift ?: relativeTime
+        if (duration != null && request.seconds != null) return null
         val minutes =
             if (duration != null) {
                 if (dayChange) return null
@@ -292,6 +300,8 @@ internal object AlarmInterpreter {
         var day = 0L
         // Once the input says “Change my draft”, a time alone edits that draft.
         val editing = previous != null && event == null && relativeTime == null
+        val base = previous.takeIf { editing }
+        val advance = request.seconds ?: base?.leadSeconds ?: 0
         val time =
             when {
                 event != null -> {
@@ -337,7 +347,10 @@ internal object AlarmInterpreter {
                         at == null &&
                             (clockToken.containsMatchIn(text) ||
                                 previous == null ||
-                                (chosen == null && !dayChange && role == null))
+                                (chosen == null &&
+                                    !dayChange &&
+                                    role == null &&
+                                    request.seconds == null))
                     )
                         return null
                     val t = at ?: LocalTime.parse(previous!!.clock)
@@ -368,12 +381,10 @@ internal object AlarmInterpreter {
             val date = LocalDate.ofEpochDay(day).atTime(time)
             if (
                 now.zone.rules.getValidOffsets(date).isEmpty() ||
-                    !date.atZone(now.zone).isAfter(now)
+                    !date.atZone(now.zone).minusSeconds(advance.toLong()).isAfter(now)
             )
                 return null
         }
-        val base = previous.takeIf { editing }
-        val task = chosen ?: base?.task ?: suggestion(text, time)
         val label =
             role
                 ?: base?.title
@@ -382,6 +393,15 @@ internal object AlarmInterpreter {
                     has("wake|despiertame|levantame") -> if (spanish) "Despertar" else "Wake up"
                     else -> if (spanish) "Mi alarma" else "My alarm"
                 }
+        val task =
+            when {
+                chosen != null -> chosen
+                base == null -> suggestion(text, time)
+                base.explicitTask -> base.task
+                base.title != label || base.clock != time.toString() ->
+                    suggestion(normalize(label), time)
+                else -> base.task
+            }
         return AlarmIdea(
             label,
             time.toString(),
@@ -390,6 +410,7 @@ internal object AlarmInterpreter {
             chosen != null || base?.explicitTask == true,
             day,
             event != null || (!dayChange && base?.fromEvent == true),
+            advance,
         )
     }
 

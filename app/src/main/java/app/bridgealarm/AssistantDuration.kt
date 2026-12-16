@@ -27,7 +27,8 @@ internal object AssistantDuration {
             "treinta" to 30,
         )
 
-    val quantity = words.keys.joinToString("|", """(?:\d{1,4}|""", ")")
+    // Only digits may touch the unit. In "7 am", "am" is not "a minute".
+    val quantity = words.keys.joinToString("|", """(?:\d{1,4}|(?:""", """)(?=\s))""")
 
     fun number(token: String): Int? = token.toIntOrNull() ?: words[token]
 
