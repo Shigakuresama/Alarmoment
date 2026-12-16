@@ -25,7 +25,7 @@ async function phones(t) {
   }
   const a = await person('alex'), b = await person('robin'), c = await person('river'), d = await person('sky')
   const alarm = { at:now + 5 * minute, days:127, zone:'America/Denver', title:'Meet outside', others:0 }
-  return { a,b,c,d,alarm, tick: ms => { now += ms } }
+  return { a,b,c,d,alarm,person, tick: ms => { now += ms } }
 }
 const acknowledge = (g,state='armed') => {
   const e = g.events[0]
@@ -88,6 +88,49 @@ test('one organizer schedule, independent acceptance and private delivery receip
   for (const phone of [a,b,c]) assert.notEqual((await phone.group()).events[0].id,all.events[0].id)
   await a.act('remove',{ scope:'series',alarm:all.alarms[0].id })
   for (const phone of [a,b,c]) assert.equal((await phone.group()).events.length,0)
+})
+
+test('all nine guests can join together and register one alarm on ten phones', async t => {
+  const { a, b, c, d, person, alarm, tick } = await phones(t)
+  const guests = [b, c, d]
+  for (let i = 0; i < 6; i++) guests.push(await person('walker' + i))
+  const spare = await person('ranger')
+  const request = { action:'inviteMany', confirm:true, op:randomUUID(), ...invite(guests.map(g => g.name)) }
+  await a.send(request)
+  await a.send(request)
+  await reject(a.act('addMembers', { guests:[spare.name] }), 'limit')
+  assert.equal((await spare.sync()).groups.length, 0)
+  await a.act('add', { ...alarm, days:0 })
+  await Promise.all(guests.map(g => g.act('join', { phoneZone:'America/Denver' })))
+  const before = await a.group()
+  assert.equal(before.members.filter(m => m.joined).length, 9)
+  const report = async (phone, state) => phone.sync(acknowledge(await phone.group(), state))
+  await Promise.all([a, ...guests].map(phone => report(phone, 'armed')))
+  const scheduled = await a.group()
+  assert.equal(new Set(scheduled.receipts.map(r => r.name)).size, 10)
+  assert.equal(scheduled.events.length, 1)
+  for (const guest of guests) {
+    const view = await guest.group()
+    assert.deepEqual(view.events, scheduled.events)
+    assert.deepEqual(view.receipts.map(r => r.name).sort(), [a.name, guest.name].sort())
+    assert.equal(view.members, undefined)
+  }
+
+  tick(5 * minute)
+  await Promise.all(guests.map((g, i) => report(g, i % 2 ? 'stopped' : 'snoozed')))
+  const { receipts } = await a.group()
+  assert.equal(receipts.filter(r => r.state === 'stopped').length, 4)
+  assert.equal(receipts.filter(r => r.state === 'snoozed').length, 5)
+  assert.equal(receipts.find(r => r.name === a.name).state, 'armed')
+
+  await b.act('leave', { scope:'membership' })
+  await a.act('addMembers', { guests:[spare.name] })
+  await spare.act('join')
+  const after = await a.group()
+  assert.equal(after.id, before.id)
+  assert.deepEqual(after.events, before.events)
+  assert.equal(after.members.filter(m => m.joined).length, 9)
+  assert.equal((await b.sync()).groups.length, 0)
 })
 
 test('leaving, declining and removing one guest preserve the group, alarm and other acceptances', async t => {

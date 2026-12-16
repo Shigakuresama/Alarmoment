@@ -26,6 +26,25 @@ async function setup(t) {
   return {now,tick:ms=>{now+=ms},first,second,third:()=>instance(connect()),alex,sam,add,group,store,change}
 }
 
+test('retry the full transaction after confirmed serialization aborts, never after an unknown outcome', async t => {
+  const { store } = await testDatabase(t)
+  await store.run('CREATE TABLE commits (attempt integer)')
+  let attempts = 0
+  await store.transaction(async tx => {
+    await tx.run('INSERT INTO commits VALUES ($1)', ++attempts)
+    if (attempts < 5) {
+      await tx.run("DO $$ BEGIN RAISE EXCEPTION 'conflict' USING ERRCODE = '40001'; END $$")
+    }
+  })
+  assert.deepEqual(await store.all('SELECT * FROM commits'), [{ attempt:5 }])
+  const interrupted = Object.assign(new Error('connection lost'), { code:'ECONNRESET' })
+  await assert.rejects(store.transaction(async () => {
+    attempts++
+    throw interrupted
+  }), error => error === interrupted)
+  assert.equal(attempts, 6)
+})
+
 test('lost response is reconciled on a second function with no duplicate schedule or notice',async t=>{
   const {first,second,alex,add,store}=await setup(t)
   const status = candidate=>second.request({action:'operationStatus',candidate},alex.token)
