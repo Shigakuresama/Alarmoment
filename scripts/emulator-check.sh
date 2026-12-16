@@ -337,6 +337,13 @@ adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 access allow
 run_cases GroupReminderFlowTest oneGuestChangesAndRestoresOnlyThisPhonesNextAlert
 screens group-local-time group-local-saved group-expired
+# Large category sections on a separate fixture, including queued alarms beyond the phone limit.
+is_ours || exit 1
+adb shell pm clear "$app"
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+access allow
+run_cases CategoryFoldTest collapseALongSectionKeepTheNextAlarmAndFindHiddenMatches
+screens categories-expanded categories-pinned categories-collapsed categories-all category-search
 # Verify Spanish first launch with no app grants, then honor the system's reduced motion setting.
 is_ours || exit 1
 adb shell pm clear "$app"

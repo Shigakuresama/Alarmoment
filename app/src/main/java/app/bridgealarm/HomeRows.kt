@@ -1,6 +1,7 @@
 package app.bridgealarm
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -69,25 +71,120 @@ internal fun NextStrip(a: MainActivity, next: Alarm, outside: Boolean, clear: ()
 }
 
 @Composable
-internal fun HomeSectionHeading(section: AlarmSection) {
-    val category = section.category
+internal fun EventHeading(section: AlarmSection) {
     Row(
         Modifier.fillMaxWidth().padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (category != null) CategoryBadge(category)
         Text(
-            when {
-                section.eventDay != null -> day(section.rows.first().start)
-                category != null -> category.name
-                else -> tr("No category", "Sin categoría")
-            },
+            day(section.rows.first().start),
             Modifier.weight(1f).semantics { heading() },
             style = type.titleMedium,
             fontWeight = FontWeight.Bold,
         )
         Text(section.rows.size.toString(), color = colors.primary, style = type.labelLarge)
+    }
+}
+
+@Composable
+internal fun CategoryControls(count: Int, allCollapsed: Boolean, toggle: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth / LocalDensity.current.fontScale < 276.dp
+        val summary = tr("$count categories", "$count categorías")
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (compact) Arrangement.Center else Arrangement.SpaceBetween,
+        ) {
+            if (!compact)
+                Text(
+                    summary,
+                    Modifier.weight(1f),
+                    style = type.labelLarge,
+                    color = colors.onSurfaceVariant,
+                )
+            TextButton(
+                onClick = toggle,
+                modifier = Modifier.semantics { if (compact) stateDescription = summary },
+            ) {
+                Icon(
+                    if (allCollapsed) Icons.Outlined.UnfoldMore else Icons.Outlined.UnfoldLess,
+                    null,
+                    Modifier.size(19.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (allCollapsed) tr("Expand all", "Desplegar todas")
+                    else tr("Collapse all", "Plegar todas"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CategoryHeading(
+    a: MainActivity,
+    section: AlarmSection,
+    collapsed: Boolean,
+    toggle: () -> Unit,
+) {
+    val category = section.category
+    val state = if (collapsed) tr("Collapsed", "Plegada") else tr("Expanded", "Desplegada")
+    val action =
+        if (collapsed) tr("Expand category", "Desplegar categoría")
+        else tr("Collapse category", "Plegar categoría")
+    val angle by
+        animateFloatAsState(if (collapsed) -90f else 0f, tween(180), label = "Category disclosure")
+    Row(
+        Modifier.fillMaxWidth()
+            .background(colors.background)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClickLabel = action, onClick = toggle)
+            .semantics {
+                heading()
+                stateDescription = state
+            }
+            .heightIn(min = 56.dp)
+            .padding(vertical = 5.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (category != null) CategoryBadge(category)
+        else
+            Box(
+                Modifier.size(46.dp).background(colors.surface, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Illustration(Artwork.CLOCK, Modifier.size(38.dp))
+            }
+        Column(Modifier.weight(1f)) {
+            Text(
+                category?.name ?: tr("No category", "Sin categoría"),
+                style = type.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (collapsed) {
+                val first = remember(section.rows) { section.rows.minOf { it.fire } }
+                Text(a.stamp(first), color = colors.onSurfaceVariant, style = type.bodySmall)
+            }
+        }
+        Text(
+            section.rows.size.toString(),
+            Modifier.background(colors.secondaryContainer, RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+            color = colors.onSecondaryContainer,
+            style = type.labelLarge,
+        )
+        Icon(
+            Icons.Outlined.ExpandMore,
+            null,
+            Modifier.graphicsLayer { rotationZ = angle },
+            tint = colors.primary,
+        )
     }
 }
 

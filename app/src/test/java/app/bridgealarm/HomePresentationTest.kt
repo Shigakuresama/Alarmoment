@@ -63,6 +63,7 @@ class HomePresentationTest {
         assertNull(named.alarmSourceText(shared))
         val same = named.copy(choices = listOf(office.copy(name = "Árboles")))
         assertEquals("Árboles", same.alarmSourceText(calendar))
+        assertNull(same.alarmSourceText(calendar, groupedByCategory = true))
     }
 
     @Test

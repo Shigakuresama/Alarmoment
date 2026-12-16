@@ -187,7 +187,7 @@ internal fun AlarmScaffold(
     count: Int,
     navigate: (Destination) -> Unit,
     groups: @Composable () -> Unit,
-    body: LazyListScope.(Destination, Boolean) -> Unit,
+    body: LazyListScope.(Destination, Boolean, LazyListState) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val large = maxWidth >= 720.dp
@@ -256,7 +256,7 @@ internal fun AlarmScaffold(
                                     PaddingValues(horizontal = 20.dp, vertical = 18.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                body(p, large)
+                                body(p, large, list)
                             }
                         }
                     }
