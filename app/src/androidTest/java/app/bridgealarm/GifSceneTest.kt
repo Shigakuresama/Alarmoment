@@ -117,7 +117,7 @@ class GifSceneTest : ToolFlow() {
             choose("Apply to")
             tap(category.name)
             choose("My GIF")
-            val play = hasContentDescription("Play this GIF")
+            val play = hasText("Play this GIF") and isToggleable()
             reveal(play)
             ui.onNode(play).assertIsOff()
             choose("Preview full screen")

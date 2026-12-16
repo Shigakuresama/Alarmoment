@@ -126,7 +126,9 @@ class Engine internal constructor(private val app: Context) {
     }
 
     val phrase
-        get() = prefs.getString("phrase", null) ?: tr("I am awake", "Estoy despierto")
+        get() =
+            prefs.getString("phrase", null)?.let(TypedPhrase::custom)
+                ?: tr("I am awake", "Estoy despierto")
 
     val defaultTask: Task
         get() {

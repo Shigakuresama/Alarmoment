@@ -22,6 +22,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -189,6 +190,9 @@ internal fun Challenge(
     }
 }
 
+private val largeChallengeText: Boolean
+    @Composable get() = LocalDensity.current.fontScale > 1.35f
+
 @Composable
 private fun Solve(
     task: Task,
@@ -241,41 +245,44 @@ private fun Solve(
             wrong = true
         }
     }
-    AlarmScene(scene, time, count, pause) {
-        if (count == 0 && stage == 0) practiceGuide()
-        Panel {
-            RingStatus(count, shared)
-            if (total > 1)
-                Text(
-                    tr("Step ", "Paso ") + (stage + 1) + " / " + total,
-                    color = colors.primary,
-                )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Illustration(task.art, Modifier.size(54.dp))
-                Hint(
-                    when (task) {
-                        Task.PHRASE -> tr("Type this phrase exactly", "Escribe esta frase tal cual")
-                        Task.CODE -> tr("Copy this code", "Copia este código")
-                        Task.MATH -> tr("Solve the calculation", "Resuelve la operación")
-                        else -> error("Expected a text challenge")
-                    },
+    val submitLabel =
+        when {
+            stage + 1 < total -> tr("Continue", "Continuar")
+            count == 0 -> tr("Check answer", "Comprobar")
+            shared -> tr("Stop mine", "Detener la mía")
+            else -> tr("Stop alarm", "Detener alarma")
+        }
+    val soundPaused = quiet.takeIf { count > 0 }
+    val step = if (total > 1) tr("Step ", "Paso ") + (stage + 1) + " / " + total else null
+    val largeText = largeChallengeText
+    AlarmScene(
+        scene,
+        time,
+        count,
+        pause,
+        typingPrompt = { height ->
+            // Keeping the question outside the focused column lets long phrases scroll
+            // independently of the cursor and the on-screen keyboard.
+            Panel(compactHeight = height) {
+                val caption = if (largeText) null else sceneCaption(time, count)
+                TypingPrompt(task, step ?: caption, compact = true)
+                Question(
+                    task,
+                    puzzle,
+                    if (largeText) type.titleMedium.copy(lineHeight = 19.sp) else type.titleLarge,
                 )
             }
-            Text(
-                puzzle.question,
-                modifier =
-                    if (task == Task.CODE)
-                        Modifier.semantics {
-                            contentDescription = puzzle.question.toCharArray().joinToString(" ")
-                        }
-                    else Modifier,
-                style = type.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = if (task == Task.CODE) FontFamily.Monospace else AlarmomentFont,
-            )
+        },
+    ) { typingHeight ->
+        val promptBeside = typingHeight != null
+        if (count == 0 && stage == 0) practiceGuide()
+        Panel(compactHeight = typingHeight) {
+            RingStatus(count, shared)
+            if (!promptBeside) {
+                if (step != null) Text(step, color = colors.primary)
+                TypingPrompt(task)
+                Question(task, puzzle, type.headlineMedium)
+            } else if (soundPaused != null) SoundStatus(soundPaused, largeText)
             val keyboard = LocalSoftwareKeyboardController.current
             LaunchedEffect(Unit) {
                 if (input.isNotEmpty() && !answered) {
@@ -299,6 +306,14 @@ private fun Solve(
                 singleLine = true,
                 label = { Text(tr("Your answer", "Respuesta")) },
                 isError = wrong,
+                trailingIcon =
+                    if (promptBeside) {
+                        {
+                            FilledTonalIconButton({ check() }) {
+                                Icon(Icons.Outlined.Done, submitLabel)
+                            }
+                        }
+                    } else null,
                 keyboardOptions =
                     KeyboardOptions(
                         autoCorrectEnabled = false,
@@ -320,7 +335,7 @@ private fun Solve(
                     ),
                 keyboardActions = KeyboardActions(onDone = { check() }),
             )
-            if (count > 0 && quiet != null) SoundStatus(quiet)
+            if (!promptBeside && soundPaused != null) SoundStatus(soundPaused)
             AnimatedVisibility(wrong) {
                 Text(
                     if (task == Task.PHRASE)
@@ -338,23 +353,60 @@ private fun Solve(
                 )
             }
         }
-        Action(
-            if (stage + 1 < total) tr("Continue", "Continuar")
-            else if (count == 0) tr("Check answer", "Comprobar")
-            else if (shared) tr("Stop mine", "Detener la mía")
-            else tr("Stop alarm", "Detener alarma"),
-            Icons.Outlined.Done,
-        ) {
-            check()
-        }
+        if (!promptBeside) Action(submitLabel, Icons.Outlined.Done) { check() }
         ChallengeFooter(count, exit, footer)
     }
 }
 
 @Composable
-internal fun SoundStatus(paused: Boolean) {
+private fun Question(task: Task, puzzle: Puzzle, style: TextStyle) {
+    Text(
+        puzzle.question,
+        modifier =
+            if (task == Task.CODE)
+                Modifier.semantics {
+                    contentDescription = puzzle.question.toCharArray().joinToString(" ")
+                }
+            else Modifier,
+        style = style,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = if (task == Task.CODE) FontFamily.Monospace else AlarmomentFont,
+    )
+}
+
+@Composable
+private fun TypingPrompt(task: Task, caption: String? = null, compact: Boolean = false) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Illustration(task.art, Modifier.size(if (compact) 42.dp else 54.dp))
+        Column {
+            if (caption != null)
+                Text(caption, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+            val concise = compact && largeChallengeText
+            Hint(
+                when (task) {
+                    Task.PHRASE ->
+                        if (concise) tr("Copy the phrase", "Copia la frase")
+                        else tr("Type this phrase exactly", "Escribe esta frase tal cual")
+                    Task.CODE -> tr("Copy this code", "Copia este código")
+                    Task.MATH ->
+                        if (concise) tr("Solve it", "Calcula")
+                        else tr("Solve the calculation", "Resuelve la operación")
+                    else -> error("Expected a text challenge")
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SoundStatus(paused: Boolean, short: Boolean = false) {
     val activeLabel = tr("Alarm active", "Alarma activa")
-    val pauseLabel = tr("Sound paused while answering", "Sonido en pausa durante el reto")
+    val pauseLabel =
+        if (short) tr("Sound paused", "Sonido en pausa")
+        else tr("Sound paused while answering", "Sonido en pausa durante el reto")
     val tint by
         animateColorAsState(
             if (paused) colors.primary else colors.onSurfaceVariant,

@@ -11,7 +11,16 @@ Set an alarm, follow several calendars or wake up together. Try the challenge in
 
 These screens use fictional data. The preview can update the previous signed Alarmoment preview. It installs alongside Bridge Alarm and the Play app. Each app keeps separate alarms. Check the other installation before setting the same wake-up twice. To participate in closed testing, join and install through Google Play.
 
-The first closed Google Play test is for invited adults in the United States. The [Play testing link](https://play.google.com/apps/testing/com.alarmoment.myapp) opens with an eligible Google account. Check the installed version in **Settings → About & privacy**. The public preview linked above predates the build 14 features below.
+### Join the closed Android test
+
+This test is for invited adults with a Google Play account in **Argentina, Colombia, the United States or Venezuela**.
+
+1. [Join the test](https://play.google.com/apps/testing/com.alarmoment.myapp) in your browser with the invited account. If Play says you're a tester, go straight to step 2.
+2. [Install or update Alarmoment](https://play.google.com/store/apps/details?id=com.alarmoment.myapp) with the same account in Play Store. Check **Settings → About & privacy** for the installed version.
+
+Share the first link with invited testers. If a chat browser shows a network error, open it in Chrome and check the account in both Chrome and Play Store. The public preview linked above predates build 14.
+
+[Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
 
 ## Set your first alarm
 

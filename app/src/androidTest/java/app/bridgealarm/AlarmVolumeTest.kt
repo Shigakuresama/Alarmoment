@@ -2,7 +2,10 @@ package app.bridgealarm
 
 import android.media.AudioManager
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
@@ -44,9 +47,14 @@ class AlarmVolumeTest : ToolFlow() {
             ready("1% to 100% in 10 s")
             reveal(hasText("Adjust alarm volume"))
             shot("gradual-volume")
-            val pause = hasContentDescription("Pause sound during challenges")
+            val label = "Pause sound during challenges"
+            val pause = hasText(label) and isToggleable()
             reveal(pause)
-            ui.onNode(pause).performClick()
+            ui.onNode(pause)
+                .assertHeightIsAtLeast(48.dp)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            // Hit the actual label rather than invoking the row's accessibility action.
+            ui.onNodeWithText(label, useUnmergedTree = true).performTouchInput { click() }
             ui.waitForIdle()
             assertEquals(!original.quiet, engine.options.read().quiet)
             ui.onNode(pause).performScrollTo().performClick()

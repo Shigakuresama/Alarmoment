@@ -1,6 +1,6 @@
 # Alarmoment on Google Play
 
-The Android release uses **com.alarmoment.myapp**. The preview installs separately. The published preview uses its own signing key, has its own storage, and cannot update an old Beta 10 installation. Existing alarms stay with the app that created them. Tell testers to check that app before scheduling a duplicate wake-up.
+The Android release uses **com.alarmoment.myapp**. The standalone APK appears as **Demo · Alarmoment**. The preview has its own signing key and storage. It cannot update an old Beta 10 installation. Existing alarms stay with the app that created them. Tell testers to check that app before scheduling a duplicate wake-up.
 
 This is a working checklist for the release owner. Google reviews the actual bundle, listing, declarations, behavior and service. A local build or a passing checklist cannot establish approval.
 
@@ -15,13 +15,15 @@ This is a working checklist for the release owner. Google reviews the actual bun
 
 ### Mixed-age testing
 
-Alarmoment is designed for ages 13–15, 16–17 and 18+. The first closed test is limited to invited adults in the United States. The test list, target age groups, content rating and access to online tools are separate decisions. Keep the listing, sample routines and screenshots consistent with the audience. Before expanding beyond the initial California test, review the [regional requirements](https://developer.android.com/distribute/age-appropriate-experiences/regional-protections) and applicable effective dates, including California in January 2027. Review representation and applicable privacy obligations before offering accounts in Europe.
+Alarmoment is designed for ages 13–15, 16–17 and 18+. The closed test is limited to invited adults with a Google Play account in Argentina, Colombia, the United States or Venezuela. Confirm the [Play country](https://support.google.com/googleplay/android-developer/answer/7550024?hl=en) when troubleshooting availability. The test list, target age groups, content rating and access to online tools are separate decisions. Keep the listing, sample routines and screenshots consistent with the audience. For each region, review the [regional requirements](https://developer.android.com/distribute/age-appropriate-experiences/regional-protections) and applicable effective dates, including California in January 2027. Review representation and applicable privacy obligations before offering accounts in Europe.
 
 Personal alarms require neither age entry nor sign-in. On a fresh phone, open Groups and Cloud backup. Neither date form should display an eligibility hint, an online tutorial or a preselected date. Skipping returns to alarms and a later visit asks again. A date indicating a minor locks both features across restarts. Neither path may sign in, restore a session, join a group, request a code or contact the Groups service. Check the in-app privacy notice offline at welcome and on the home screen. After an adult opts in, verify the skippable guides and family control. Before lending a phone, turn off Groups and stop any alarm already ringing. Reopening requires the device lock and a fresh age check. A self-declared date does not verify the person using the phone.
 
 ## 2. Produce the exact upload
 
 Use JDK 17, SDK and Build Tools 36. See [build setup](../CONTRIBUTING.md). Confirm the version code exceeds any previously uploaded version for this package. The project uses API 36 and supports API 28 and later. Check the current [target requirement](https://support.google.com/googleplay/android-developer/answer/16561298?hl=en) and [16 KB page compatibility](https://developer.android.com/guide/practices/page-sizes) at submission time.
+
+The standalone preview uses a separate version code. For a new APK based on the same Play build, increment `demoRevision` in `app/build.gradle.kts` from 1 through 99. The first demo of Play build 14 uses 1401. Reset the revision to 1 when moving to a new Play code. This keeps the previous demo updatable in place and lets Android refresh its launcher entry. Confirm the launcher names and the saved next alarm after updating.
 
 Set `ALARMOMENT_ORIGIN` to the approved public service origin and `ALARMOMENT_SUPPORT` to the public support email before the release build. Check for overriding Gradle properties. Keep database credentials and secrets out of Android and Git. Point `BUNDLETOOL_JAR` to an official [bundletool](https://developer.android.com/tools/bundletool) release.
 
@@ -82,6 +84,10 @@ This worksheet identifies flows to check. The owner must reconcile provider sett
 | Control | Check encryption in transit, account deletion inside and outside the app, optional collection and user choices. Confirm the policy describes when expired records are cleaned and what an offline phone retains. |
 
 ## 5. Verify through Play
+
+For the closed test, send the [opt-in link](https://play.google.com/apps/testing/com.alarmoment.myapp) first. The [Play Store listing](https://play.google.com/store/apps/details?id=com.alarmoment.myapp) is the second step. Both links stay the same across updates. A tester who sees **You are a tester** can go directly to the listing. When the dashboard says **In review**, the previous approved release can still appear in the store.
+
+The [version-specific download](https://developer.android.com/guide/app-bundle/test) in the bundle explorer uses internal app sharing permissions. It does not enroll a tester. Keep internal sharing off for this closed test. Use the opt-in count on the Play dashboard to measure enrollment. Do not publish email lists, private review instructions or account-specific URLs.
 
 1. Add the approved email list to the closed track. Submit the intended bundle and declarations for review. After publication, each tester opens the opt-in link using the Play account on their phone, joins and installs through Play. A listing in the email list does not constitute an opt-in. Check the signed package and Google login with the real Play certificates. Inspect pre-launch reports, app bundle warnings and Android vitals. Repeat two-phone, offline and account tests.
 2. If the dashboard requires the [new personal account closed test](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en), run a closed track with at least 12 testers continuously opted in for 14 days. Collect genuine feedback, address problems and apply for production access. Internal testing does not satisfy that requirement.

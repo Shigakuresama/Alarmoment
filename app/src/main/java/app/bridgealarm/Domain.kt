@@ -45,7 +45,8 @@ object Policy {
         val untouched =
             existing?.phraseStyle == PhraseStyle.CUSTOM &&
                 existing.customPhrase == source.customPhrase
-        return source.customPhrase.isNotBlank() && (untouched || allows(access, Feature.PROFILE))
+        if (untouched) return source.customPhrase.isNotBlank()
+        return allows(access, Feature.PROFILE) && TypedPhrase.custom(source.customPhrase) != null
     }
 }
 
@@ -74,7 +75,7 @@ enum class Task {
 data class Puzzle(val question: String, val answer: String, val phrase: Boolean = true) {
     fun matches(input: String): Boolean =
         answer.isNotBlank() &&
-            if (phrase) PrefixRule.normalize(input) == PrefixRule.normalize(answer)
+            if (phrase) TypedPhrase.text(input) == TypedPhrase.text(answer)
             else input.trim() == answer
 }
 
@@ -82,18 +83,14 @@ data class Puzzle(val question: String, val answer: String, val phrase: Boolean 
 internal fun firstDifference(input: String, expected: String): Int {
     val offset = input.length - input.trimStart().length
     val typed = input.trim()
-    val target = PrefixRule.normalize(expected)
+    val target = TypedPhrase.text(expected)
     val iterator = java.text.BreakIterator.getCharacterInstance().apply { setText(typed) }
     var start = iterator.first()
     var matched = 0
     while (true) {
         val end = iterator.next()
         if (end == java.text.BreakIterator.DONE) return offset + start
-        val cluster =
-            java.text.Normalizer.normalize(
-                typed.substring(start, end),
-                java.text.Normalizer.Form.NFC,
-            )
+        val cluster = TypedPhrase.cluster(typed.substring(start, end))
         if (!target.startsWith(cluster, matched)) return offset + start
         matched += cluster.length
         start = end
@@ -114,7 +111,11 @@ object Challenges {
             Task.PHOTO,
             Task.QR,
             Task.MEMORY -> error("Only text stages have a keyboard puzzle")
-            Task.PHRASE -> Generator { Puzzle(phrase, phrase) }
+            Task.PHRASE ->
+                Generator {
+                    val text = TypedPhrase.prompt(phrase)
+                    Puzzle(text, text)
+                }
             Task.CODE ->
                 Generator {
                     val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

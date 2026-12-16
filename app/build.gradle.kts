@@ -127,6 +127,16 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
+// The standalone demo can ship more than once while a Play build is under review.
+// Keep its installation sequence independent of the Play version code.
+androidComponents.onVariants(androidComponents.selector().withBuildType("demo")) { variant ->
+    val demoRevision = 2
+    require(demoRevision in 1..99)
+    variant.outputs.forEach { output ->
+        output.versionCode.set(output.versionCode.get() * 100 + demoRevision)
+    }
+}
+
 androidComponents.onVariants(androidComponents.selector().withBuildType("beta")) {
     it.applicationId.set("app.bridgealarm")
 }

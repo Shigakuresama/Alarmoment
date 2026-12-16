@@ -93,7 +93,7 @@ class OpeningTipsTest : ToolFlow() {
             tab("Settings")
             ready("Alarm setup")
             skipGuide()
-            val toggle = hasContentDescription("Occasional tips")
+            val toggle = hasText("Occasional tips") and isToggleable()
             reveal(toggle)
             ui.onNode(toggle).assertIsOff().performClick().assertIsOn()
             assertTrue(ui.activity.tips.enabled)

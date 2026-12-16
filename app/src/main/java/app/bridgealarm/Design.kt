@@ -131,11 +131,19 @@ fun Section(title: String) {
 }
 
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(
+    modifier: Modifier = Modifier,
+    compactHeight: Dp? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(modifier.fillMaxWidth(), shape = Shell, color = colors.surface) {
         Column(
-            Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            if (compactHeight != null)
+                Modifier.heightIn(min = compactHeight).padding(horizontal = 14.dp, vertical = 6.dp)
+            else Modifier.padding(18.dp),
+            verticalArrangement =
+                if (compactHeight != null) Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                else Arrangement.spacedBy(12.dp),
             content = content,
         )
     }

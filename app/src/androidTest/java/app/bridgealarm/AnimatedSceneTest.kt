@@ -113,7 +113,7 @@ class AnimatedSceneTest : ToolFlow() {
                 expectMovement()
                 choose("Exit practice")
             }
-            val motion = hasContentDescription("Animate backgrounds")
+            val motion = hasText("Animate backgrounds") and isToggleable()
             reveal(motion)
             ui.onNode(motion).assertIsOn().performClick().assertIsOff()
             shot("motion")

@@ -131,12 +131,12 @@ private fun Destination.steps(): List<String> =
         Destination.CHALLENGES ->
             listOf(
                 tr(
-                    "Practice any challenge silently. Your default applies to new alarms.",
-                    "Practica cualquier reto en silencio. El predeterminado se usa en alarmas nuevas.",
+                    "Tap a card to practice silently. Tap its star to use it for new alarms.",
+                    "Toca una tarjeta para practicar en silencio. Marca la estrella para usar ese reto en nuevas alarmas.",
                 ),
                 tr(
-                    "Flip two cards to match a pair, copy a code, type a phrase or solve a calculation.",
-                    "Voltea dos cartas iguales, copia un código, escribe una frase o resuelve una operación.",
+                    "In Memory, turn over two cards at a time to find three pairs. In My phrases, try your calendar text.",
+                    "En Memoria, busca tres parejas volteando dos cartas a la vez. En Mis frases, prueba el texto de tus calendarios.",
                 ),
                 tr(
                     "For photo and QR challenges, use the camera or choose math instead. No images are saved.",

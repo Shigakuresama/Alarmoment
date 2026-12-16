@@ -59,7 +59,7 @@ object CalendarPhrases {
         fun local(en: String, es: String) = if (spanish) es else en
         val generic = local("I am ready for today", "Estoy listo para hoy")
         when (source.phraseStyle) {
-            PhraseStyle.CUSTOM -> return source.customPhrase.trim().take(60).ifBlank { generic }
+            PhraseStyle.CUSTOM -> return TypedPhrase.custom(source.customPhrase) ?: generic
             PhraseStyle.PRIVATE,
             PhraseStyle.SMART -> return generic
             PhraseStyle.CALENDAR -> Unit
