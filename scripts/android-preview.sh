@@ -34,7 +34,7 @@ if [[ ${1:-} == --lab || ( ${1:-} == --phone && -n "${BRIDGE_TEMP_AVDS:-}" ) ]];
   # No visible window or speaker output when confirming a build on temporary simulators.
   [[ -d "${BRIDGE_TEMP_AVDS:-}" && "$BRIDGE_TEMP_AVDS" == "${TMPDIR%/}/"* ]] || exit 2
   export ANDROID_AVD_HOME="$BRIDGE_TEMP_AVDS"
-  test_options=(-no-window -no-audio -gpu swiftshader_indirect)
+  test_options=(-no-window -no-audio -gpu software)
   choice="${2:-A}"
   port=5584
 else

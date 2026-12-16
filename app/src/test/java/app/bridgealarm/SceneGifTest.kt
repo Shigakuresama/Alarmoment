@@ -72,6 +72,35 @@ class SceneGifTest {
     }
 
     @Test
+    fun rejectIncompleteImageDataEvenAfterAValidFirstFrame() {
+        val clip = gif(notes = false)
+        val noEnd = clip.clone().apply { this[lastIndex - 2] = 0 }
+        val missingColor = clip.clone().apply { this[lastIndex - 3] = 0x54 }
+        val wrongWidth = gif(notes = false, width = 2).apply { this[lastIndex - 10] = 2 }
+        for (invalid in listOf(noEnd, missingColor, wrongWidth)) {
+            assertThrows(IllegalArgumentException::class.java) { clean(invalid) }
+        }
+    }
+
+    @Test
+    fun codesCanCrossDataSubBlocks() {
+        val clip = gif(notes = false)
+        val split = clip.copyOf(clip.size - 5) + byteArrayOf(1, 0x4c, 1, 1, 0, 0x3b)
+        assertArrayEquals(split, clean(split))
+    }
+
+    @Test
+    fun changesCodeWidthAndHandlesAnEarlyDictionaryReset() {
+        // Widths change from 3 to 4 and back. Codes 6 and 8 expand to two and three pixels.
+        val clip = gif(notes = false, frames = 1, width = 8)
+        clip[clip.lastIndex - 10] = 8
+        val full =
+            clip.copyOf(clip.size - 5) +
+                byteArrayOf(4, 68, 0x8c.toByte(), 0x84.toByte(), 2, 0, 0x3b)
+        assertArrayEquals(full, clean(full))
+    }
+
+    @Test
     fun anEndlessCommentCannotExceedTheImportBudget() {
         val prefix = gif().copyOf(21)
         val stream =
