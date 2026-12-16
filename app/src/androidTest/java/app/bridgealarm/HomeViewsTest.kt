@@ -18,6 +18,9 @@ class HomeViewsTest : ToolFlow() {
             ui.onNodeWithContentDescription("Add alarm").performClick()
             ready("Manual alarm")
             fill("Label", label)
+            val field = ui.onNode(hasSetTextAction() and hasText("Label"))
+            field.performImeAction()
+            field.assertIsNotFocused()
             choose("Category")
             // DropdownMenu appears in a separate Android window.
             ready("New category")
