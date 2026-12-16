@@ -547,7 +547,7 @@ class GroupService internal constructor(private val app: Context) {
         app.engine().prefs.edit(commit = true) {
             putString("friend.${row.series}.${row.event}", outcome)
         }
-        app.engine().audio.solved()
+        app.engine().audio.solved(row.id)
         app.engine().complete(row.id)
         if (app.unlocked()) refresh()
     }

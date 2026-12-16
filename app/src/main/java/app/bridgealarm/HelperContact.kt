@@ -121,7 +121,7 @@ internal fun FriendDialer(a: RingActivity, alarm: Alarm, number: String) {
                             if (number.isNotBlank() && dialNumber(number) == number)
                                 dial.data = Uri.fromParts("tel", number, null)
                             a.startActivity(dial)
-                            a.engine().audio.typing(alarm.id, 60)
+                            if (a.engine().options.read().quiet) a.engine().audio.interact(alarm.id)
                         } catch (_: ActivityNotFoundException) {
                             missing = true
                         } catch (_: SecurityException) {

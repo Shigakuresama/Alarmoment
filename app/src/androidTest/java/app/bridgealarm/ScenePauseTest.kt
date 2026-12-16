@@ -80,8 +80,7 @@ class ScenePauseTest {
         ui.onNodeWithText("Alarm active").assertExists()
         val original = control.getUnclippedBoundsInRoot()
         ui.runOnIdle { quiet.value = true }
-        val paused =
-            ui.onNode(hasText("30", substring = true) and hasText("up to", substring = true))
+        val paused = ui.onNodeWithText("Sound paused while answering")
         paused.assertExists()
         ui.onNodeWithText("Alarm active").assertDoesNotExist()
         Assert.assertEquals(original, control.getUnclippedBoundsInRoot())

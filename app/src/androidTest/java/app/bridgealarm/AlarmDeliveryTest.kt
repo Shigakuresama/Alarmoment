@@ -147,11 +147,11 @@ class AlarmDeliveryTest : AlarmPhone() {
             assertTrue("Back must keep the live challenge in front", challengeVisible())
             assertTrue(ringing())
             enterAnswer("0")
-            waitFor { engine.audio.quiet.value && players() == 0 }
+            waitFor { engine.audio.pausedFor(id) && players() == 0 }
             shell("input keyevent 3")
             waitFor(5000) { !challengeVisible() }
             waitFor(5000, { "Leaving should end the typing pause" }) {
-                !engine.audio.quiet.value && ringing()
+                !engine.audio.pausedFor(id) && ringing()
             }
             assertNotNull(foreground())
             shell(
@@ -164,6 +164,10 @@ class AlarmDeliveryTest : AlarmPhone() {
                     liveNode { it.isEditable && it.text?.toString()?.contains("0") == true } != null
             }
             captureScreen("silent-resumed")
+            // Returning to a partly typed answer must allow the next keystroke to pause again.
+            enterAnswer("00")
+            waitFor { engine.audio.pausedFor(id) && players() == 0 }
+            assertTrue(challengeVisible())
             assertEquals(AudioManager.RINGER_MODE_SILENT, audio.ringerMode)
             assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
             enterAnswer(solveEquation(question))

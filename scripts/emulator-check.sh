@@ -131,7 +131,7 @@ if [[ "$camera" == imagefile:* ]]; then
     adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
     run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory
     screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory
-    screens shutter-paused shutter-resumed
+    screens shutter-paused shutter-still-paused answer-start answer-after-minute
   fi
   exit 0
 fi
@@ -212,6 +212,7 @@ adb shell settings put system font_scale 1.0
 adb shell cmd uimode night no
 adb shell cmd locale set-app-locales "$app" --user 0 --locales en
 adb shell cmd connectivity airplane-mode enable
+run_cases AudioSessionTest firstEditCanBeatServiceStartup onlyTheActiveAlarmCanPauseOrResume pendingSaveHasItsOwnShortGuard
 run_cases AlarmDeliveryTest detectsOverlappingAlarmPlayers
 run_cases AlarmDeliveryTest gradualVolumeReachesFullPlayerGainWithoutChangingTheAlarmStream
 run_cases AlarmDeliveryTest silentRingerBackAndHomeKeepOneLiveChallenge

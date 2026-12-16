@@ -100,7 +100,6 @@ data class WakeOptions(
     val vibrate: Boolean = true,
     val quiet: Boolean = true,
     val fadeSeconds: Int = 0,
-    val quietSeconds: Int = 30,
     val face: AlarmFace = AlarmFace.HORIZON,
     val keepScreenOn: Boolean = false,
     val fadeStartPercent: Int = 1,
@@ -189,7 +188,6 @@ class OptionStore(private val prefs: SharedPreferences) {
             prefs.getBoolean("vibrate", true),
             prefs.getBoolean("quiet", true),
             duration,
-            prefs.getInt("quietSeconds", 30).coerceIn(15, 60),
             AlarmFace.entries.find { it.name == prefs.getString("face", "") } ?: AlarmFace.HORIZON,
             prefs.getBoolean("keepScreenOn", false),
             start.takeIf { it in AlarmRamp.starts } ?: 1,
@@ -205,7 +203,6 @@ class OptionStore(private val prefs: SharedPreferences) {
             putBoolean("quiet", o.quiet)
             putInt("fadeSeconds", o.fadeSeconds)
             putInt("fadeStartPercent", o.fadeStartPercent)
-            putInt("quietSeconds", o.quietSeconds)
             putString("face", o.face.name)
             putBoolean("backgroundMotion", o.backgroundMotion)
             putBoolean("keepScreenOn", o.keepScreenOn)

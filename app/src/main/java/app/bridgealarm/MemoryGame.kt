@@ -76,7 +76,7 @@ private fun cardName(face: Int): String =
     }
 
 @Composable
-internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Unit) {
+internal fun MemoryGame(interact: () -> Unit, solved: () -> Unit) {
     val deck = rememberSaveable { memoryDeck() }
     var turn by rememberSaveable(stateSaver = turnSaver) { mutableStateOf(MemoryTurn()) }
     val latestSolved by rememberUpdatedState(solved)
@@ -158,8 +158,7 @@ internal fun MemoryGame(interact: () -> Unit, miss: () -> Unit, solved: () -> Un
                 onClick = {
                     val next = turn.reveal(deck, i)
                     if (next != turn) {
-                        if (turn.first == -1) interact()
-                        if (next.busy && !explore) miss()
+                        interact()
                         if (next.pairs > turn.pairs)
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         turn = next
