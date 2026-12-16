@@ -17,6 +17,9 @@ internal fun AlarmCategoryPicker(
     a: MainActivity,
     view: ViewData,
     selected: String,
+    label: String = tr("Category", "Categoría"),
+    none: String = tr("No category", "Sin categoría"),
+    enabled: Boolean = true,
     change: (String) -> Unit,
 ) {
     val current = view.categories.firstOrNull { it.id == selected }
@@ -24,10 +27,10 @@ internal fun AlarmCategoryPicker(
     var creating by rememberSaveable { mutableStateOf(false) }
     if (creating) CategorySheet(a, view, null, onCreated = { change(it.id) }) { creating = false }
 
-    val none = tr("No category", "Sin categoría")
     Box {
         OutlinedButton(
             onClick = { expanded = true },
+            enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
         ) {
@@ -35,7 +38,7 @@ internal fun AlarmCategoryPicker(
             else Icon(Icons.AutoMirrored.Outlined.Label, null)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                Text(tr("Category", "Categoría"), style = type.labelMedium)
+                Text(label, style = type.labelMedium)
                 Text(current?.name ?: none, style = type.titleSmall)
             }
             Icon(Icons.Outlined.ExpandMore, null)

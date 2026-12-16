@@ -4,7 +4,13 @@ import androidx.compose.runtime.Composable
 
 // Practice is silent. It has no reference to alarm persistence or dismissal.
 @Composable
-fun ChallengePreview(a: MainActivity, phrase: String, task: Task = Task.PHRASE, close: () -> Unit) {
+fun ChallengePreview(
+    a: MainActivity,
+    phrase: String,
+    task: Task = Task.PHRASE,
+    categoryId: String = "",
+    close: () -> Unit,
+) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = close,
         properties =
@@ -13,7 +19,13 @@ fun ChallengePreview(a: MainActivity, phrase: String, task: Task = Task.PHRASE, 
                 decorFitsSystemWindows = false,
             ),
     ) {
-        Challenge(task, phrase, a.time(System.currentTimeMillis()), exit = close) {
+        Challenge(
+            task,
+            phrase,
+            a.time(System.currentTimeMillis()),
+            scene = a.engine().options.scene(categoryId),
+            exit = close,
+        ) {
             android.widget.Toast.makeText(
                     a,
                     tr("Challenge solved", "Reto superado"),

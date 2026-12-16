@@ -102,8 +102,8 @@ internal fun CategorySheet(
             text = {
                 Text(
                     tr(
-                        "Its alarms and calendars will be ungrouped. Their times will stay the same.",
-                        "Sus alarmas y calendarios quedarán sin categoría. Las horas se conservan.",
+                        "Its alarms and calendars will keep their times and use the default background. This category’s private background copy will be deleted.",
+                        "Sus alarmas y calendarios conservarán sus horas y usarán el fondo general. Se borrará la copia privada del fondo de esta categoría.",
                     ),
                 )
             },

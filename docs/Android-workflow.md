@@ -50,6 +50,12 @@ Keep the four names beside their icons. At widths of at least 720 dp use a navig
 
 [Tools](screenshots/tools.png) puts the alarm assistant and reminders first, followed by wake-up choices and setup help. The current tab changes its icon and label together. Back travels in the reverse direction. The [Spanish layout](screenshots/tools-es.png) has the same order.
 
+### Alarm backgrounds
+
+Use **Settings → Alarm screen → Apply to** to choose a default or a named category. A personal alarm uses the category on the alarm. A calendar alarm follows the category of its calendar. Choose Use default to inherit the main background, including its photo. Switching a style keeps the stored image available until you choose Remove photo or remove its category. Renaming a category keeps the choice. Removing it keeps alarm times and removes only its private image and override.
+
+The picker grants access to one image. A scaled copy stays in private storage on the phone, outside device and cloud backups. The image can be visible on a locked phone. Until the first unlock after a reboot, photo backgrounds show Dawn. [Category settings](screenshots/category-choices.png), [saved challenge](screenshots/category-alarm.png) and [live alarm](screenshots/live-math.png) use a synthetic green image so a device test can distinguish it from the red default and blue work images.
+
 ### Occasional tips
 
 After setup and the Alarms guide, the fourth eligible launcher opening may show a [quick tip](screenshots/opening-tip.png). Visits must be at least three hours apart. Wait at least seven days between tips. Keep the counter, two timestamps and next topic on this device. Skip notification links, history restores, blocked alerts, muted alarms, sound tests, snoozes and alarms due within 20 minutes. The tip yields to a live alarm immediately.

@@ -116,8 +116,12 @@ private fun Destination.steps(): List<String> =
         Destination.FACE ->
             listOf(
                 tr(
-                    "Choose a style or pick a photo. Anyone holding your phone may see it when the alarm rings.",
-                    "Elige un estilo o una foto. Quien tenga el teléfono podrá verla cuando suene la alarma.",
+                    "Choose the default background or select a category. Personal alarms and calendars in that category share its background.",
+                    "Elige el fondo general o una categoría. Sus alarmas y calendarios usarán el mismo fondo.",
+                ),
+                tr(
+                    "Choose a style or a photo. It can appear on the lock screen. Use default restores the main background for that category.",
+                    "Elige un estilo o una foto. Puede verse en la pantalla bloqueada. Pulsa Usar fondo general para volver al fondo principal.",
                 ),
                 tr(
                     "Preview the screen and check that the time and challenge are easy to read.",

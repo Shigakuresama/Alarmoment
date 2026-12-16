@@ -16,44 +16,90 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) -> Unit) {
+    val engine = a.engine()
+    val view by engine.data.collectAsStateWithLifecycle()
+    var owner by rememberSaveable { mutableStateOf("") }
     var show by rememberSaveable { mutableStateOf(false) }
-    if (show)
-        Dialog(
-            onDismissRequest = { show = false },
-            properties =
-                DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            Challenge(
-                Task.PHRASE,
-                a.engine().phrase,
-                a.time(System.currentTimeMillis()),
-                face = options.face,
-                exit = { show = false },
-            ) {
-                show = false
-                android.widget.Toast.makeText(
-                        a,
-                        tr("Challenge solved", "Reto superado"),
-                        android.widget.Toast.LENGTH_SHORT,
-                    )
-                    .show()
-            }
-        }
+    var busy by remember { mutableStateOf(false) }
+    val custom = owner.isNotEmpty()
+    val valid = !custom || view.categories.any { it.id == owner }
+    var chosen by remember(owner) { mutableStateOf(engine.options.faceOverride(owner)) }
+    val scope = RingScene.resolve(options.face, owner, chosen)
+    fun select(face: AlarmFace?) {
+        if (!valid) return
+        if (custom) {
+            engine.options.setFaceOverride(owner, face)
+            chosen = face
+        } else update(options.copy(face = face ?: AlarmFace.DAWN))
+    }
+
+    if (show && valid) ChallengePreview(a, engine.phrase, categoryId = owner) { show = false }
+
     Panel {
         Info(
             Icons.Outlined.Fullscreen,
             tr("Full-screen alarm", "Alarma a pantalla completa"),
-            options.face.description(),
+            tr(
+                "Choose a default or a different background for each category.",
+                "Elige un fondo general o uno distinto para cada categoría.",
+            ),
         )
-        SceneGallery(a, options, update)
-        Action(tr("Preview full screen", "Ver a pantalla completa"), Icons.Outlined.Visibility) {
-            show = true
+        AlarmCategoryPicker(
+            a,
+            view,
+            owner,
+            label = tr("Apply to", "Aplicar a"),
+            none = tr("Default background", "Fondo general"),
+            enabled = !busy,
+        ) {
+            owner = it
         }
+        if (!valid) {
+            Hint(tr("Choose an available category.", "Elige una categoría disponible."))
+            TextButton({ owner = "" }) {
+                Text(tr("Back to default", "Volver al fondo general"))
+            }
+        } else {
+            if (custom) {
+                FilterChip(
+                    selected = chosen == null,
+                    onClick = { select(null) },
+                    enabled = !busy,
+                    leadingIcon =
+                        if (chosen == null) ({ Icon(Icons.Outlined.Check, null) }) else null,
+                    label = {
+                        Text(tr("Use default", "Usar fondo general") + " · " + options.face.label())
+                    },
+                )
+            }
+            Text(
+                scope.face.label() + " · " + scope.face.description(),
+                style = type.titleSmall,
+                color = colors.onSurfaceVariant,
+            )
+            Action(
+                tr("Preview full screen", "Ver a pantalla completa"),
+                Icons.Outlined.Visibility,
+            ) {
+                show = true
+            }
+            key(owner) {
+                SceneGallery(
+                    a,
+                    owner,
+                    if (custom) chosen else options.face,
+                    busy = busy,
+                    onBusy = { busy = it },
+                    select = ::select,
+                )
+            }
+        }
+    }
+    Panel {
         Toggle(
             tr("Keep screen on while ringing", "Mantener la pantalla encendida al sonar"),
             options.keepScreenOn,
@@ -70,7 +116,14 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
 }
 
 @Composable
-internal fun FaceOption(a: MainActivity, face: AlarmFace, selected: Boolean, pick: () -> Unit) {
+internal fun FaceOption(
+    a: MainActivity,
+    scene: RingScene,
+    selected: Boolean,
+    enabled: Boolean,
+    pick: () -> Unit,
+) {
+    val face = scene.face
     val background =
         when (face) {
             AlarmFace.DAWN,
@@ -93,7 +146,7 @@ internal fun FaceOption(a: MainActivity, face: AlarmFace, selected: Boolean, pic
     val shape = RoundedCornerShape(18.dp)
     Column(
         Modifier.fillMaxWidth()
-            .selectable(selected, role = Role.RadioButton, onClick = pick)
+            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = pick)
             .border(
                 if (selected) 2.dp else 1.dp,
                 if (selected) colors.primary else colors.outlineVariant,
@@ -109,7 +162,7 @@ internal fun FaceOption(a: MainActivity, face: AlarmFace, selected: Boolean, pic
         ) {
             Box(contentAlignment = Alignment.Center) {
                 if (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
-                    SceneImage(face, Modifier.matchParentSize())
+                    SceneImage(scene, Modifier.matchParentSize(), thumbnail = true)
                 if (face == AlarmFace.HORIZON) {
                     Image(
                         androidx.compose.ui.res.painterResource(R.drawable.sunrise),

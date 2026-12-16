@@ -100,7 +100,11 @@ class RingActivity : ComponentActivity() {
                                 },
                                 wrongAnswer = { engine.audio.resume() },
                                 quiet = quiet,
-                                face = options.face,
+                                scene =
+                                    engine.options.scene(
+                                        view.category(a)?.id.orEmpty(),
+                                        options.face,
+                                    ),
                                 quietSeconds = options.quietSeconds,
                                 footer = { SnoozeAction(a, options) },
                             ) {
@@ -121,7 +125,7 @@ class RingActivity : ComponentActivity() {
 }
 
 @Composable
-fun Challenge(
+internal fun Challenge(
     task: Task,
     phrase: String,
     time: String,
@@ -130,7 +134,7 @@ fun Challenge(
     typing: () -> Unit = {},
     wrongAnswer: () -> Unit = {},
     quiet: Boolean = false,
-    face: AlarmFace = LocalContext.current.engine().options.read().face,
+    scene: RingScene = LocalContext.current.engine().options.scene(),
     quietSeconds: Int = 30,
     footer: @Composable () -> Unit = {},
     exit: () -> Unit = {},
@@ -149,7 +153,7 @@ fun Challenge(
             if (stage + 1 < stages.size) stage++ else onSolved()
         }
         if (!fallback && current !in Task.basics) {
-            AlarmScene(face, time, count) {
+            AlarmScene(scene, time, count) {
                 if (count == 0) practiceGuide()
                 Panel {
                     RingStatus(count, shared)
@@ -185,7 +189,7 @@ fun Challenge(
                 typing,
                 wrongAnswer,
                 quiet,
-                face,
+                scene,
                 quietSeconds,
                 footer,
                 if (fallback) ({}) else practiceGuide,
@@ -207,7 +211,7 @@ private fun Solve(
     typing: () -> Unit,
     wrongAnswer: () -> Unit,
     quiet: Boolean,
-    face: AlarmFace,
+    scene: RingScene,
     quietSeconds: Int,
     footer: @Composable () -> Unit,
     practiceGuide: @Composable () -> Unit,
@@ -248,7 +252,7 @@ private fun Solve(
             wrong = true
         }
     }
-    AlarmScene(face, time, count) {
+    AlarmScene(scene, time, count) {
         if (count == 0 && stage == 0) practiceGuide()
         Panel {
             RingStatus(count, shared)

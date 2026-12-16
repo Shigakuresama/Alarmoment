@@ -218,17 +218,18 @@ private fun AlarmHero(face: AlarmFace, time: String, count: Int, compact: Boolea
 }
 
 @Composable
-fun AlarmScene(
-    face: AlarmFace,
+internal fun AlarmScene(
+    scene: RingScene,
     time: String,
     count: Int,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val face = scene.face
     MaterialTheme(colorScheme = scenePalette(face)) {
         MatchSystemBars()
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             if (face == AlarmFace.DAWN || face == AlarmFace.PHOTO)
-                SceneImage(face, Modifier.fillMaxSize())
+                SceneImage(scene, Modifier.fillMaxSize())
             BoxWithConstraints(
                 Modifier.safeDrawingPadding().imePadding(),
                 contentAlignment = Alignment.Center,

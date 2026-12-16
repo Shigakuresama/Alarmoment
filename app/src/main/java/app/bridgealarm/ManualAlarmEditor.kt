@@ -89,7 +89,7 @@ fun ManualAlarmEditor(
                         }
             }
         }
-    trying?.let { text -> ChallengePreview(a, text) { trying = null } }
+    trying?.let { text -> ChallengePreview(a, text, categoryId = categoryId) { trying = null } }
     AlertDialog(
         modifier = Modifier.safeDrawingPadding().imePadding(),
         properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),

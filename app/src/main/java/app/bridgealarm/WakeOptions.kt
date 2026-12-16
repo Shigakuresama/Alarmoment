@@ -117,7 +117,31 @@ data class WakeOptions(
     }
 }
 
+/** A category without a custom face inherits the default image as well as its palette. */
+internal data class RingScene(val face: AlarmFace, val owner: String = "") {
+    companion object {
+        fun resolve(fallback: AlarmFace, categoryId: String, custom: AlarmFace?): RingScene =
+            if (categoryId.isEmpty() || custom == null) RingScene(fallback)
+            else RingScene(custom, categoryId)
+    }
+}
+
 class OptionStore(private val prefs: SharedPreferences) {
+    internal fun faceOverride(categoryId: String): AlarmFace? {
+        if (categoryId.isEmpty()) return null
+        val value = prefs.getString("screen." + digest(categoryId), null) ?: return null
+        return AlarmFace.entries.firstOrNull { it.name == value }
+    }
+
+    internal fun setFaceOverride(categoryId: String, face: AlarmFace?) {
+        if (categoryId.isEmpty()) return
+        val key = "screen." + digest(categoryId)
+        prefs.edit { if (face == null) remove(key) else putString(key, face.name) }
+    }
+
+    internal fun scene(categoryId: String = "", fallback: AlarmFace = read().face): RingScene =
+        RingScene.resolve(fallback, categoryId, faceOverride(categoryId))
+
     fun read(): WakeOptions {
         val duration =
             prefs.getInt("fadeSeconds", if (prefs.getBoolean("fade", false)) 15 else 0).takeIf {
