@@ -125,9 +125,7 @@ class AlarmDeliveryTest : AlarmPhone() {
             engine.refresh()
             waitFor(6500) { row()?.state == State.ARMED }
             confirmSleepingAfterScheduling()
-            waitFor(17000, { "locked, state=${row()?.state}, streams=${players()}" }) {
-                ringing() && challengeVisible()
-            }
+            waitForRingingWindow(17000)
             assertEquals(AudioManager.RINGER_MODE_SILENT, audio.ringerMode)
             assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
             val note = checkNotNull(foreground())
@@ -136,12 +134,11 @@ class AlarmDeliveryTest : AlarmPhone() {
             assertNotNull(note.fullScreenIntent)
             assertTrue(note.flags and Notification.FLAG_ONGOING_EVENT != 0)
             assertTrue(backup().isEmpty())
-            waitForImmersiveWindow()
             waitFor { shownEquation() != null }
             val question = checkNotNull(shownEquation())
             captureScreen("silent-locked")
             shell("wm dismiss-keyguard")
-            waitForImmersiveWindow()
+            waitForRingingWindow()
             shell("input keyevent 4")
             instrumentation.waitForIdleSync()
             Thread.sleep(600)
@@ -158,9 +155,8 @@ class AlarmDeliveryTest : AlarmPhone() {
             shell(
                 "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n app.bridgealarm.dev/app.bridgealarm.MainActivity",
             )
-            waitFor(8000) { ringing() && challengeVisible() }
+            waitForRingingWindow(8000)
             assertEquals(1, engine.data.value.ringing.size)
-            waitForImmersiveWindow()
             waitFor {
                 shownEquation() == question &&
                     liveNode { it.isEditable && it.text?.toString()?.contains("0") == true } != null

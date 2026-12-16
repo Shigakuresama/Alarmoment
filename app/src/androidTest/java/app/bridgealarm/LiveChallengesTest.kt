@@ -44,10 +44,7 @@ class LiveChallengesTest : AlarmPhone() {
             engine.refresh()
             waitFor(5500) { row()?.state == State.ARMED }
             confirmSleepingAfterScheduling()
-            waitFor(19000, { "$task · ${row()?.state} · ${players()} streams" }) {
-                row()?.state == State.RINGING && players() == 1 && challengeVisible()
-            }
-            waitForImmersiveWindow()
+            waitForRingingWindow(19000)
             if (scene != null) waitFor(5000) { cyclingImageVisible() }
             captureScreen("live-" + task.name.lowercase())
             assertEquals(1, players())
