@@ -40,6 +40,12 @@ The app follows the device language on first launch, using Spanish for Spanish d
 
 Keep the four names beside their icons. At widths of at least 720 dp use a navigation rail, even with large text. On narrower screens arrange the destinations in two rows if width is below 340 dp or text scale exceeds 145%. Otherwise use one row. Welcome shows a rising sun when at least 420 dp of height is available. Below that, keep the mark and both actions and omit the landscape. English and Spanish follow the same paths. A heading, status text and an action accompany meaningful icons. The animations are finite and follow the system motion scale.
 
+### Type and contact
+
+[Manrope](https://fonts.google.com/specimen/Manrope) is bundled in the APK with its [SIL Open Font License](../app/src/main/assets/manrope-license.txt). The variable font supplies every weight we use on the first launch offline. Alarm times request tabular figures. Codes keep a monospace face and expose individual characters for screen readers. The Google button retains Google Sans.
+
+The home header switches to two rows when text or available width would crowd the privacy link. About & privacy shows the developer, a copy action for the public support address, and offline policies and font licenses. Check English and Spanish on a narrow screen, with dark mode and large text.
+
 ## State and boundaries
 
 MainActivity routes external actions and takes a fresh DeviceStatus snapshot on return. SetupPolicy selects the missing alarm steps. SetupAccess holds the explanation paired with its Android action. Setup renders the current step with saved navigation history. The only durable first-run decision is dismissal. Permission flags belong to Android. Closing the program during a first run may restart the guide, and granted steps are rechecked. Settings uses the same access checks. The bottom bar and rail share the Destination list.

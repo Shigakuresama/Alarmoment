@@ -274,7 +274,7 @@ private fun Solve(
                     else Modifier,
                 style = type.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
-                fontFamily = if (task == Task.CODE) FontFamily.Monospace else FontFamily.SansSerif,
+                fontFamily = if (task == Task.CODE) FontFamily.Monospace else AlarmomentFont,
             )
             val keyboard = LocalSoftwareKeyboardController.current
             LaunchedEffect(Unit) {

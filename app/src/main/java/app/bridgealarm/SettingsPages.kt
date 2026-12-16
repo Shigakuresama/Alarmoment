@@ -199,40 +199,7 @@ internal fun LazyListScope.settingsPage(
                 }
             }
         Destination.BUBBLES -> item(key = "bubble-editor") { BubbleSettings(a) }
-        Destination.ABOUT -> {
-            item {
-                Panel {
-                    Info(Icons.Outlined.Info, "Alarmoment", BuildConfig.VERSION_NAME)
-                    Info(
-                        Icons.Outlined.Person,
-                        tr("Developer", "Desarrollador"),
-                        "Sergio Correa Martinengo",
-                    )
-                    androidx.compose.foundation.text.selection.SelectionContainer {
-                        Info(
-                            Icons.Outlined.Email,
-                            tr("Support and privacy", "Soporte y privacidad"),
-                            BuildConfig.SUPPORT_EMAIL.ifBlank { "alarmomentapp@gmail.com" },
-                        )
-                    }
-                    Hint(
-                        tr(
-                            "Only “Scheduled” means Android accepted the alarm. Calendar changes can take time. Repeating events are checked 45 days ahead.",
-                            "Solo «Programada» indica que Android aceptó la alarma. Puede haber retrasos. Las repeticiones se revisan con 45 días de anticipación.",
-                        ),
-                    )
-                    Hint(
-                        tr(
-                            "Manage sharing and delete your account in Groups → Account. Clearing this phone does not delete your account.",
-                            "Gestiona lo que compartes y elimina tu cuenta en Grupos → Cuenta. Borrar los datos del teléfono no elimina tu cuenta.",
-                        ),
-                    )
-                    Privacy(a)
-                    Privacy(a, terms = true)
-                    if (a.groups().access.allowed) WebDeletion()
-                }
-            }
-        }
+        Destination.ABOUT -> aboutAlarmoment(a)
         else -> error("Not a settings page")
     }
 }
