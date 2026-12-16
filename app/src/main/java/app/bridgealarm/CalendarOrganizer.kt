@@ -75,11 +75,19 @@ fun CategoryBadge(entry: Category) {
 }
 
 @Composable
-private fun CategorySheet(a: MainActivity, v: ViewData, original: Category?, close: () -> Unit) {
+internal fun CategorySheet(
+    a: MainActivity,
+    v: ViewData,
+    original: Category?,
+    onCreated: ((Category) -> Unit)? = null,
+    close: () -> Unit,
+) {
     val id = rememberSaveable { original?.id ?: UUID.randomUUID().toString() }
     var name by rememberSaveable { mutableStateOf(original?.name.orEmpty()) }
     var tone by rememberSaveable { mutableIntStateOf(original?.tone ?: 0) }
-    var glyph by rememberSaveable { mutableStateOf(original?.glyph ?: "calendar") }
+    var glyph by rememberSaveable {
+        mutableStateOf(original?.glyph ?: if (onCreated == null) "calendar" else "clock")
+    }
     var sources by rememberSaveable {
         mutableStateOf<List<String>>(v.links.filterValues { it == id }.keys.toList())
     }
@@ -94,8 +102,8 @@ private fun CategorySheet(a: MainActivity, v: ViewData, original: Category?, clo
             text = {
                 Text(
                     tr(
-                        "Its calendars will be ungrouped. Your alarms and events stay unchanged.",
-                        "Sus calendarios quedarán sin categoría. Se conservan tus alarmas y citas.",
+                        "Its alarms and calendars will be ungrouped. Their times will stay the same.",
+                        "Sus alarmas y calendarios quedarán sin categoría. Las horas se conservan.",
                     ),
                 )
             },
@@ -192,28 +200,30 @@ private fun CategorySheet(a: MainActivity, v: ViewData, original: Category?, clo
                         }
                     }
                 }
-                HorizontalDivider()
-                Text(tr("Calendars", "Calendarios"), style = type.titleMedium)
-                Hint(
-                    tr(
-                        "Choose calendars for this category. Times and alarm rules stay the same.",
-                        "Elige calendarios para esta categoría. Se mantienen horas y reglas.",
-                    ),
-                )
-                if (v.choices.isEmpty())
+                if (onCreated == null) {
+                    HorizontalDivider()
+                    Text(tr("Calendars", "Calendarios"), style = type.titleMedium)
                     Hint(
                         tr(
-                            "You can assign calendars later.",
-                            "Puedes asignar calendarios más tarde.",
+                            "Choose calendars for this category. Times and alarm rules stay the same.",
+                            "Elige calendarios para esta categoría. Se mantienen horas y reglas.",
                         ),
                     )
-                v.choices.forEach { choice ->
-                    val old = v.category(choice.id)
-                    ToggleLine(
-                        choice.name + if (old != null && old.id != id) " · " + old.name else "",
-                        choice.id in sources,
-                    ) { on ->
-                        sources = if (on) sources + choice.id else sources - choice.id
+                    if (v.choices.isEmpty())
+                        Hint(
+                            tr(
+                                "You can assign calendars later.",
+                                "Puedes asignar calendarios más tarde.",
+                            ),
+                        )
+                    v.choices.forEach { choice ->
+                        val old = v.category(choice.id)
+                        ToggleLine(
+                            choice.name + if (old != null && old.id != id) " · " + old.name else "",
+                            choice.id in sources,
+                        ) { on ->
+                            sources = if (on) sources + choice.id else sources - choice.id
+                        }
                     }
                 }
                 if (original != null)
@@ -226,6 +236,7 @@ private fun CategorySheet(a: MainActivity, v: ViewData, original: Category?, clo
             TextButton(
                 {
                     engine.saveCategory(entry, sources.toSet())
+                    onCreated?.invoke(entry)
                     close()
                 },
                 enabled = unique && validText(entry.name, 28),

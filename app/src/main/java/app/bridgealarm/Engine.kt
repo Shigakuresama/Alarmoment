@@ -60,6 +60,10 @@ data class ViewData(
     fun category(source: String): Category? =
         links[source]?.let { key -> categories.firstOrNull { it.id == key } }
 
+    fun category(alarm: Alarm): Category? =
+        if (alarm.manual) categories.firstOrNull { it.id == alarm.categoryId }
+        else category(alarm.source)
+
     val ringing
         get() = alarms.filter { it.state == State.RINGING }
 }
@@ -338,6 +342,7 @@ class Engine internal constructor(private val app: Context) {
     fun removeCategory(id: String) = work {
         db.runInTransaction {
             dao.detachCategory(id)
+            dao.ungroupAlarms(id)
             dao.deleteCategory(id)
         }
     }
@@ -399,6 +404,7 @@ class Engine internal constructor(private val app: Context) {
         answer: String,
         scheduledDay: Long = 0,
         reuseFire: Long? = null,
+        categoryId: String = "",
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -434,6 +440,10 @@ class Engine internal constructor(private val app: Context) {
                     phrase = text,
                     phraseMode = mode,
                     scheduledDay = scheduledDay,
+                    categoryId = categoryId.takeIf { id ->
+                        id.isNotBlank() && dao.categories().any { it.id == id }
+                    }.orEmpty(),
+                    completedAt = existing?.completedAt ?: 0L,
                 )
             val updated = timing.applyTo(draft, paused = existing?.state == State.PAUSED)
             save(updated)
@@ -618,6 +628,7 @@ class Engine internal constructor(private val app: Context) {
     private fun schedule() {
         val now = System.currentTimeMillis()
         dao.prune(now - 86400000L)
+        dao.forgetCompletions(now - 86400000L)
         val active =
             dao.alarms()
                 .filter { it.active }
@@ -690,8 +701,18 @@ class Engine internal constructor(private val app: Context) {
     fun complete(id: String) = work {
         val a = dao.alarms().find { it.id == id && it.state == State.RINGING } ?: return@work
         if (a.daily) {
-            val t = a.nextLocal(maxOf(System.currentTimeMillis(), a.fire))
-            dao.put(a.copy(start = t, fire = t, snoozes = 0, state = State.DETECTED, armed = 0))
+            val now = System.currentTimeMillis()
+            val t = a.nextLocal(maxOf(now, a.fire))
+            dao.put(
+                a.copy(
+                    start = t,
+                    fire = t,
+                    completedAt = now,
+                    snoozes = 0,
+                    state = State.DETECTED,
+                    armed = 0,
+                ),
+            )
         } else dao.put(a.copy(state = State.DONE))
         advancePlayback()
         schedule()

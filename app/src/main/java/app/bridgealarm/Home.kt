@@ -293,9 +293,10 @@ private fun AlarmRow(
                 alarm.challengeLabel() +
                 " · " +
                 alarm.statusText() +
-                source?.let { "  ·  " + it }.orEmpty(),
+                (if (alarm.manual) catalog.category(alarm)?.name else source)
+                    ?.let { "  ·  " + it }.orEmpty(),
             alarm.manual,
-            category = catalog.category(alarm.source),
+            category = catalog.category(alarm),
         ) {
             if (alarm.editableFor(null))
                 IconButton({ edit(alarm) }) {
@@ -310,6 +311,7 @@ private fun AlarmRow(
                 tr("Options", "Opciones"),
             )
         }
+        CompletionNote(a, alarm)
         if (alarm.manual && alarm.canUndoSkip(a.wallTime))
             Hint(tr("Next occurrence skipped", "Omitida la próxima repetición"))
         if (!alarm.manual && alarm.active && alarm.lead > 0 && alarm.snoozes == 0) {

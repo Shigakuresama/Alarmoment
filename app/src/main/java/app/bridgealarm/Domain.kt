@@ -217,6 +217,9 @@ data class Alarm(
     @ColumnInfo(defaultValue = "'FIXED'") val phraseMode: ManualPhrase = ManualPhrase.FIXED,
     // Epoch day for an explicitly dated one-off. Zero keeps the original next-available-time rule.
     @ColumnInfo(defaultValue = "0") val scheduledDay: Long = 0,
+    // Calendar categories live on the source. Only personal alarms carry their own category.
+    @ColumnInfo(defaultValue = "''") val categoryId: String = "",
+    @ColumnInfo(defaultValue = "0") val completedAt: Long = 0,
 ) {
     val active
         get() = state in setOf(State.DETECTED, State.QUEUED, State.ARMED, State.ERROR)

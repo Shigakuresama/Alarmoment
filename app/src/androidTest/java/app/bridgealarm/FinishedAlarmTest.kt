@@ -52,6 +52,8 @@ class FinishedAlarmTest : ToolFlow() {
         assertEquals(original.nextLocal(original.fire), next.fire)
         assertEquals(original.id, next.id)
         assertEquals(127, next.days)
+        assertTrue(next.completedAt >= original.fire)
+        ready("Completed today at " + ui.activity.time(next.completedAt))
         reveal(hasText("Edit"))
         shot("daily-again")
         tap("Edit")

@@ -18,6 +18,12 @@ interface Records {
 
     @Query("DELETE FROM Category WHERE id=:id") fun deleteCategory(id: String)
 
+    @Query("UPDATE Alarm SET categoryId = '' WHERE categoryId = :id")
+    fun ungroupAlarms(id: String)
+
+    @Query("UPDATE Alarm SET completedAt = 0 WHERE completedAt > 0 AND completedAt < :before")
+    fun forgetCompletions(before: Long)
+
     @Query("DELETE FROM CategoryLink WHERE category=:id") fun detachCategory(id: String)
 
     @Query("DELETE FROM CategoryLink WHERE source=:source") fun unassign(source: String)
@@ -44,7 +50,7 @@ interface Records {
 
 @Database(
     entities = [Alarm::class, Source::class, Category::class, CategoryLink::class],
-    version = 8,
+    version = 9,
 )
 abstract class Store : RoomDatabase() {
     abstract fun records(): Records
@@ -123,6 +129,14 @@ abstract class Store : RoomDatabase() {
                 }
             }
 
+        private val personalCategories =
+            object : Migration(8, 9) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN categoryId TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN completedAt INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+
         // Alarm responses must survive a sudden restart. The default WAL mode may leave
         // acknowledged changes in memory until its next checkpoint. On older Android
         // use one connection so the same durability setting covers every write.
@@ -151,6 +165,7 @@ abstract class Store : RoomDatabase() {
                     playback,
                     personal,
                     datedAlarms,
+                    personalCategories,
                 )
                 .build()
     }

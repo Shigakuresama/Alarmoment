@@ -56,6 +56,8 @@ class AllMigrationsTest {
 
     @Test fun schema7() = upgrade(7)
 
+    @Test fun schema8() = upgrade(8)
+
     private fun upgrade(version: Int) {
         // The first exported schema is v2. Its only addition over v1 was the armed timestamp.
         val file = "app.bridgealarm.Store/${maxOf(2,version)}.json"
@@ -100,6 +102,8 @@ class AllMigrationsTest {
                 assertEquals(State.ARMED, row.state)
                 assertEquals(whenDue, row.fire)
                 assertEquals(0L, row.scheduledDay)
+                assertEquals("", row.categoryId)
+                assertEquals(0L, row.completedAt)
                 assertEquals(127, row.days)
                 assertEquals("08:10", row.clock)
                 assertEquals(ManualPhrase.FIXED, row.phraseMode)

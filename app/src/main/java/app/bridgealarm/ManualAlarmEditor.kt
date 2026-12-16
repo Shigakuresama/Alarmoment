@@ -35,6 +35,8 @@ fun ManualAlarmEditor(
     close: () -> Unit,
 ) {
     val access by a.engine().access.collectAsStateWithLifecycle()
+    val catalog by a.engine().data.collectAsStateWithLifecycle()
+    var categoryId by rememberSaveable { mutableStateOf(alarm?.categoryId.orEmpty()) }
     var title by rememberSaveable { mutableStateOf(alarm?.title ?: idea?.title.orEmpty()) }
     var clock by rememberSaveable { mutableStateOf(alarm?.clock ?: idea?.clock ?: "07:00") }
     val plan = idea?.let { p -> Pattern.entries.find { it.days == p.days } ?: Pattern.CUSTOM }
@@ -153,6 +155,7 @@ fun ManualAlarmEditor(
                         singleLine = true,
                         label = { Text(tr("Label", "Nombre")) },
                     )
+                    AlarmCategoryPicker(a, catalog, categoryId) { categoryId = it }
                     Text(tr("Repeat", "Repetir"), fontWeight = FontWeight.Medium)
                     Choices(Pattern.entries, repeat, { it.label() }) { repeat = it }
                     if (repeat == Pattern.ONCE) {
@@ -248,6 +251,7 @@ fun ManualAlarmEditor(
                             resolved,
                             scheduledDay,
                             reuseFire = reuseFire,
+                            categoryId = categoryId,
                         )
                 },
                 enabled =

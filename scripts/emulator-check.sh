@@ -126,7 +126,7 @@ else
 fi
 
 run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
-run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 saveAlarmResponsesDurably
+run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 saveAlarmResponsesDurably
 access deny
 run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
 screens welcome timing notifications lock-screen clean-home
@@ -193,6 +193,8 @@ run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed searchForAChalle
 screens toolbox tool-tip tool-replay tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
 run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel
 screens daily-again recent-reuse
+run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar
+screens personal-category
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
 screens group-create group-invite-review group-delivery group-members
 run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
