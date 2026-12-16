@@ -198,7 +198,7 @@ screens personal-category home-compact home-categories home-filter home-filtered
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
 screens group-create group-invite-review group-delivery group-members
 run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
-screens bubbles-list bubbles-style bubble-preview
+screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubble-preview
 run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
 screens smart-draft review-date scheduled-smart-alarm
 run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved

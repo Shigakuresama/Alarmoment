@@ -1,10 +1,19 @@
 package app.bridgealarm
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class StudioBubblesTest : ToolFlow() {
+    private fun assertPreviewVisible(text: String) {
+        val samples = ui.onAllNodesWithText(text).filter(!hasSetTextAction())
+        assertTrue(
+            "The example must stay visible while adjusting opacity",
+            samples.fetchSemanticsNodes().indices.any { samples[it].isDisplayed() },
+        )
+    }
+
     @Test
     fun independentMessagesStylesPauseAndRemoval() {
         val store = ui.activity.bubbles
@@ -20,6 +29,16 @@ class StudioBubblesTest : ToolFlow() {
             choose("XL")
             choose("Shimmer")
             shot("bubbles-style")
+            val opacity = ui.onNodeWithContentDescription("Bubble opacity")
+            opacity.performScrollTo()
+            opacity.performSemanticsAction(SemanticsActions.SetProgress) { it(25f) }
+            shot("bubbles-minimum")
+            assertPreviewVisible(water)
+            opacity.assertIsDisplayed()
+            opacity.performSemanticsAction(SemanticsActions.SetProgress) { it(100f) }
+            shot("bubbles-opaque")
+            assertPreviewVisible(water)
+            opacity.performSemanticsAction(SemanticsActions.SetProgress) { it(25f) }
             tap("Test")
             ready("Bubble preview")
             tap("Replay")
@@ -33,6 +52,7 @@ class StudioBubblesTest : ToolFlow() {
             assertEquals(water, first.rule.text)
             assertEquals(BubbleColor.AURORA, first.rule.color)
             assertEquals(BubbleSize.XL, first.rule.size)
+            assertEquals(25, first.rule.opacity)
             assertEquals(BubbleEffect.SHIMMER, first.rule.effect)
             choose("Add reminder")
             fill("Reminder phrase", walk)

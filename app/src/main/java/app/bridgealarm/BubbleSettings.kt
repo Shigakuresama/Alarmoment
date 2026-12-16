@@ -410,18 +410,27 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                     }
                     Panel {
                         Text(tr("Style", "Estilo"), style = type.titleLarge)
-                        BubbleSwatch(draft.withSample(), animated = true)
-                        ColorChoices(color) { color = it }
+                        ColorChoices(color) {
+                            focus.clearFocus()
+                            color = it
+                        }
                         Text(tr("Size", "Tamaño"), style = type.titleMedium)
                         Choices(BubbleSize.entries, size, { it.label() }) { size = it }
                         Text(tr("Text effect", "Efecto del texto"), style = type.titleMedium)
                         Choices(BubbleEffect.entries, effect, { it.label() }) { effect = it }
                         Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
                         Choices(BubbleFont.entries, font, { it.label() }) { font = it }
-                        Text(tr("Opacity", "Opacidad") + " · $opacity%", style = type.titleMedium)
+                        BubbleSwatch(draft.withSample(), animated = true)
+                        Text(
+                            tr("Background opacity", "Opacidad del fondo") + " · $opacity%",
+                            style = type.titleMedium,
+                        )
                         Slider(
                             opacity.toFloat(),
-                            { opacity = it.toInt() },
+                            {
+                                focus.clearFocus()
+                                opacity = kotlin.math.round(it).toInt()
+                            },
                             valueRange = 25f..100f,
                             steps = 14,
                             modifier =
