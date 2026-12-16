@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -88,6 +89,79 @@ class ScenePauseTest {
         paused.assertDoesNotExist()
         ui.onNodeWithText("Alarm active").assertExists()
         Assert.assertEquals(original, control.getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun shortLandscapeKeepsThePromptAndSoundBesideTheAnswer() {
+        val quiet = mutableStateOf(false)
+        val scale = mutableFloatStateOf(1f)
+        val phrase = "Mi agenda dice Mi alarma"
+        ui.setContent {
+            // The remaining space above the keyboard on a 2:1 phone in landscape.
+            CompositionLocalProvider(LocalDensity provides Density(1f, scale.floatValue)) {
+                BridgeTheme {
+                    Box(
+                        Modifier.requiredSize(
+                                720.dp,
+                                if (scale.floatValue == 1f) 132.dp else 150.dp,
+                            )
+                            .consumeWindowInsets(WindowInsets.safeDrawing)
+                            .testTag("typing-area"),
+                    ) {
+                        Challenge(
+                            Task.PHRASE,
+                            phrase,
+                            "10:44:21 AM",
+                            count = 1,
+                            quiet = quiet.value,
+                            scene = RingScene(AlarmFace.HORIZON),
+                        ) {}
+                    }
+                }
+            }
+        }
+        val area = ui.onNodeWithTag("typing-area").fetchSemanticsNode().boundsInRoot
+        val field = ui.onNode(hasSetTextAction()).assertIsDisplayed()
+        val position = field.fetchSemanticsNode().boundsInRoot
+        val submit =
+            ui.onNodeWithContentDescription(tr("Stop alarm", "Detener alarma"))
+                .assertIsDisplayed()
+                .assertHasClickAction()
+        val button = submit.fetchSemanticsNode().boundsInRoot
+        Assert.assertTrue(button.left >= position.left && button.right <= position.right)
+        val prompt =
+            ui.onNodeWithText(tr("Type this phrase exactly", "Escribe esta frase tal cual"))
+                .assertIsDisplayed()
+        val question = ui.onNodeWithText(phrase).assertIsDisplayed()
+        Assert.assertTrue(
+            "The task belongs beside the input",
+            prompt.fetchSemanticsNode().boundsInRoot.right <= position.left,
+        )
+        Assert.assertTrue(question.fetchSemanticsNode().boundsInRoot.right <= position.left)
+        Assert.assertTrue(
+            position.height >= 52f && position.bottom < area.bottom && position.top >= area.top,
+        )
+        ui.onNodeWithText(tr("Alarm active", "Alarma activa")).assertIsDisplayed()
+        ui.runOnIdle { quiet.value = true }
+        val status =
+            ui.onNodeWithText(tr("Sound paused while answering", "Sonido en pausa durante el reto"))
+                .assertIsDisplayed()
+        val statusBounds = status.fetchSemanticsNode().boundsInRoot
+        Assert.assertTrue(statusBounds.left >= position.left && statusBounds.bottom <= position.top)
+        Assert.assertEquals(position, field.fetchSemanticsNode().boundsInRoot)
+
+        field.performTextReplacement("Mi agenda")
+        ui.runOnIdle { scale.floatValue = 2f }
+        field.assertTextContains("Mi agenda")
+        val shortStatus = ui.onNodeWithText(tr("Sound paused", "Sonido en pausa"))
+        val shortPrompt = ui.onNodeWithText(tr("Copy the phrase", "Copia la frase"))
+        for (control in listOf(question, field, shortStatus, submit, shortPrompt)) {
+            val node = control.assertIsDisplayed().fetchSemanticsNode()
+            Assert.assertTrue(
+                "Clipped at double text size: ${node.boundsInRoot} of ${node.size} (${node.config.getOrElse(SemanticsProperties.Text) { emptyList() }})",
+                node.boundsInRoot.height + 1f >= node.size.height,
+            )
+        }
     }
 
     @Test

@@ -246,13 +246,24 @@ private fun AlarmHero(
 internal fun rememberScenePause(scene: RingScene) =
     rememberSaveable(scene.face, scene.owner) { mutableStateOf(false) }
 
+internal fun sceneCaption(time: String, count: Int): String {
+    val label =
+        when {
+            count == 0 -> tr("Practice", "Práctica")
+            count > 1 -> "Alarmoment × $count"
+            else -> "Alarmoment"
+        }
+    return "$time  ·  $label"
+}
+
 @Composable
 internal fun AlarmScene(
     scene: RingScene,
     time: String,
     count: Int,
     pause: MutableState<Boolean> = rememberScenePause(scene),
-    content: @Composable ColumnScope.() -> Unit,
+    typingPrompt: (@Composable (Dp) -> Unit)? = null,
+    content: @Composable ColumnScope.(typingHeight: Dp?) -> Unit,
 ) {
     val face = scene.face
     MaterialTheme(colorScheme = scenePalette(face)) {
@@ -281,24 +292,38 @@ internal fun AlarmScene(
                 contentAlignment = Alignment.Center,
             ) {
                 val height = maxHeight
-                val wide = maxWidth >= 690.dp
+                // Keep the answer in the same column when the keyboard opens or closes.
+                // A moving scene still needs the clock's pause control.
+                val wide = maxWidth >= (if (typingPrompt != null) 600.dp else 690.dp)
+                val beside = typingPrompt?.takeIf { wide && height < 300.dp && !canMove }
+                // Align the two short panels above the keyboard. Longer text and any secondary
+                // actions can still scroll independently without taking the answer out of focus.
+                val panelHeight = (height - 12.dp).coerceIn(0.dp, 180.dp)
                 val compact =
                     keyboardOpen || maxHeight < 515.dp || LocalDensity.current.fontScale > 1.4f
                 val form: @Composable () -> Unit = {
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth()
+                            .padding(
+                                horizontal = if (beside != null) 12.dp else 18.dp,
+                                vertical = if (beside != null) 6.dp else 12.dp,
+                            ),
                         verticalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 13.dp),
-                        content = content,
-                    )
+                    ) {
+                        content(panelHeight.takeIf { beside != null })
+                    }
                 }
                 if (wide) {
                     Row(
                         Modifier.widthIn(max = 1120.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(36.dp),
+                        horizontalArrangement =
+                            Arrangement.spacedBy(if (beside != null) 0.dp else 36.dp),
                     ) {
                         Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            AlarmHero(face, time, count, height < 280.dp, playback)
+                            if (beside != null)
+                                Box(Modifier.padding(start = 12.dp)) { beside(panelHeight) }
+                            else AlarmHero(face, time, count, height < 280.dp, playback)
                         }
                         Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { form() }
                     }
@@ -324,14 +349,8 @@ internal fun AlarmScene(
                                 horizontalArrangement = Arrangement.End,
                             ) {
                                 if (height >= 340.dp) {
-                                    val label =
-                                        when {
-                                            count == 0 -> tr("Practice", "Práctica")
-                                            count > 1 -> "Alarmoment × $count"
-                                            else -> "Alarmoment"
-                                        }
                                     Text(
-                                        "$time  ·  $label",
+                                        sceneCaption(time, count),
                                         Modifier.weight(1f),
                                         textAlign = TextAlign.Center,
                                         style = type.titleMedium,
