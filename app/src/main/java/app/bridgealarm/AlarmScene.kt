@@ -243,10 +243,15 @@ private fun AlarmHero(
 }
 
 @Composable
+internal fun rememberScenePause(scene: RingScene) =
+    rememberSaveable(scene.face, scene.owner) { mutableStateOf(false) }
+
+@Composable
 internal fun AlarmScene(
     scene: RingScene,
     time: String,
     count: Int,
+    pause: MutableState<Boolean> = rememberScenePause(scene),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val face = scene.face
@@ -256,7 +261,7 @@ internal fun AlarmScene(
             val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
             val animated = face.landscape || (scene.playGif && LocalContext.current.unlocked())
             val canMove = scene.motion && animated && !keyboardOpen && sceneCanMove()
-            var paused by rememberSaveable(scene.face, scene.owner) { mutableStateOf(false) }
+            var paused by pause
             val playback: @Composable () -> Unit = {
                 if (canMove) {
                     IconButton({ paused = !paused }) {
@@ -312,21 +317,30 @@ internal fun AlarmScene(
                         // A single line still identifies a second simultaneous alarm.
                         if (!keyboardOpen && height >= 515.dp)
                             AlarmHero(face, time, count, compact, playback)
-                        else if (height >= 340.dp) {
-                            val label =
-                                when {
-                                    count == 0 -> tr("Practice", "Práctica")
-                                    count > 1 -> "Alarmoment × $count"
-                                    else -> "Alarmoment"
+                        else if (height >= 340.dp || canMove) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                if (height >= 340.dp) {
+                                    val label =
+                                        when {
+                                            count == 0 -> tr("Practice", "Práctica")
+                                            count > 1 -> "Alarmoment × $count"
+                                            else -> "Alarmoment"
+                                        }
+                                    Text(
+                                        "$time  ·  $label",
+                                        Modifier.weight(1f),
+                                        textAlign = TextAlign.Center,
+                                        style = type.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.onBackground,
+                                    )
                                 }
-                            Text(
-                                "$time  ·  $label",
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                textAlign = TextAlign.Center,
-                                style = type.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.onBackground,
-                            )
+                                playback()
+                            }
                         }
                         form()
                     }
