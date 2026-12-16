@@ -14,7 +14,9 @@ internal object AssistantAdvance {
             "|" +
             AssistantDuration.minuteUnit +
             """|seconds?|segundos?|secs?|segs?|s)"""
-    private val part = """$value\s*$unit"""
+    private val halfHour = Regex(AssistantDuration.halfHour)
+    private val quarterHour = Regex(AssistantDuration.quarterHour)
+    private val part = """(?:${halfHour.pattern}|${quarterHour.pattern}|$value\s*$unit)"""
     private val component = Regex("""($value)\s*($unit)""")
     private val clause =
         Regex(
@@ -29,6 +31,8 @@ internal object AssistantAdvance {
             RegexOption.IGNORE_CASE,
         )
 
+    fun startsClause(text: String) = clause.find(text.trimStart())?.range?.first == 0
+
     data class Request(val text: String, val seconds: Int?)
 
     fun read(input: String): Request? {
@@ -40,8 +44,13 @@ internal object AssistantAdvance {
         }
         if (pieces.isEmpty()) return Request(input, null)
         val match = pieces.singleOrNull() ?: return null
+        if (AssistantDuration.hasAmountPrefix(input.substring(0, match.range.first))) return null
         val rest = input.mask(match)
-        val amount = match.groupValues[1].lowercase(Locale.ROOT)
+        val amount =
+            match.groupValues[1]
+                .lowercase(Locale.ROOT)
+                .replace(halfHour, "30 minutes")
+                .replace(quarterHour, "15 minutes")
         val parts = component.findAll(amount).toList()
         var total = 0
         var previous = Int.MAX_VALUE

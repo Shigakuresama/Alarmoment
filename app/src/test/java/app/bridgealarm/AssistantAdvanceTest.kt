@@ -79,4 +79,34 @@ class AssistantAdvanceTest {
                 "in 10 minutes 15 minutes early",
             )) assertNull(text, parse(text))
     }
+
+    @Test
+    fun advancesConsumeWholeAmountsAndNeverGuessFromTheLastWord() {
+        for ((phrase, seconds) in
+            mapOf(
+                "with half an hour early" to 1800,
+                "con media hora antes" to 1800,
+                "con un cuarto de hora de anticipación" to 900,
+                "a quarter of an hour early" to 900,
+                "twenty five minutes early" to 1500,
+                "twenty-five minutes in advance" to 1500,
+                "con veinticinco minutos antes" to 1500,
+                "with half an hour and ten seconds early" to 1810,
+            )) {
+            val request = "Tomorrow at 7 am $phrase"
+            assertEquals(request, seconds, parse(request)?.leadSeconds)
+            assertEquals(request, "07:00", parse(request)?.clock)
+        }
+        for (phrase in
+            listOf(
+                "one hundred five minutes early",
+                "three quarters of an hour early",
+                "one and a half hours early",
+                "an hour and twenty minutes and ten minutes early",
+                "half an hour early and a quarter of an hour early",
+                "one hour and thirty",
+                "1.5 minutes early",
+                "thirteen minutes early",
+            )) assertNull(phrase, parse("Tomorrow at 7 am with $phrase"))
+    }
 }
