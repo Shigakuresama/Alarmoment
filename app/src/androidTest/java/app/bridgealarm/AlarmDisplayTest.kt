@@ -35,7 +35,15 @@ class AlarmDisplayTest : AlarmPhone() {
             shell("wm dismiss-keyguard")
             if (inApp) {
                 shell("am start -W -n app.bridgealarm.dev/app.bridgealarm.MainActivity")
-                waitFor { liveNode { it.text?.toString() == "Skip for now" } != null }
+                // An earlier return to a ringing alarm can already have finished onboarding.
+                // Verify the foreground activity and its window on either starting page.
+                waitFor {
+                    var resumed = false
+                    instrumentation.runOnMainSync { resumed = engine.delivery.mainResumed }
+                    resumed &&
+                        instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() ==
+                            app.packageName
+                }
             } else {
                 shell("am start -W -a android.settings.DISPLAY_SETTINGS")
                 waitFor {
