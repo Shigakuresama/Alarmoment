@@ -22,6 +22,8 @@ class BackupArchiveTest {
             BubbleRule(
                 text = "PRIVATE_STRETCH",
                 enabled = true,
+                textOpacity = 55,
+                speedPercent = 150,
                 color = BubbleColor.AURORA,
                 effect = BubbleEffect.SHIMMER,
             ),

@@ -6,8 +6,9 @@ import java.util.Locale
 
 /** Home shows the calendar name once. Account names stay in the calendar picker. */
 internal fun ViewData.alarmSourceText(row: Alarm, groupedByCategory: Boolean = false): String? {
-    val tag = if (groupedByCategory) null else category(row)?.name
+    val tag = category(row)?.name
     val calendar = calendarLabels[row.source]?.title
+    if (groupedByCategory) return calendar?.takeUnless { it == tag }
     return listOfNotNull(tag, calendar).distinct().joinToString(" · ").ifEmpty { null }
 }
 
@@ -96,6 +97,10 @@ internal data class AlarmSection(
 )
 
 internal data class HomePresentation(
+    // A lazy list can be measured again before its parent recomposes. Keep the grouping
+    // and its display settings together so item keys always describe these sections.
+    val options: HomeOptions,
+    val showRepeats: Boolean,
     val schedule: HomeSchedule,
     val upcoming: List<AlarmSection>,
     val paused: List<Alarm>,
@@ -179,6 +184,8 @@ internal fun presentHome(
             else -> if (sorted.isEmpty()) emptyList() else listOf(AlarmSection(sorted))
         }
     return HomePresentation(
+        options = prefs,
+        showRepeats = showRepeats,
         schedule = schedule,
         upcoming = sections,
         paused = view.alarms.filter { it.state == State.PAUSED && accepts(it) }.sortedWith(order),

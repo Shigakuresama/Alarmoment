@@ -59,16 +59,18 @@ internal fun LazyListScope.home(
     practice: () -> Unit,
     rehearse: (String) -> Unit,
     model: HomePresentation,
-    options: HomeOptions,
+    folds: CategoryFolds,
+    list: LazyListState,
     update: (HomeOptions) -> Unit,
-    showRepeats: Boolean,
     toggleRepeats: () -> Unit,
     tools: () -> Unit,
 ) {
+    val options = model.options
+    val showRepeats = model.showRepeats
     val schedule = model.schedule
     val next = schedule.next
-    val nextSource =
-        next?.takeIf { it.source in view.calendarLabels }?.let { view.alarmSourceText(it) }
+    // NextActions already displays the illustrated category beside the calendar.
+    val nextSource = next?.let { view.calendarLabels[it.source]?.title }
     item(key = "brand") { BrandHeader(a, tools) { edit(null) } }
     if (view.ready) guideItem(a, Destination.ALARMS)
     // Never tell a returning user their alarms disappeared while Room is opening.
@@ -226,13 +228,41 @@ internal fun LazyListScope.home(
                     )
                 }
             }
+        val grouped = options.layout == AlarmLayout.CATEGORY
+        if (grouped && model.upcoming.size > 1) {
+            val ids = model.upcoming.mapTo(mutableSetOf()) { it.category?.id.orEmpty() }
+            item(key = "category-controls") {
+                CategoryControls(ids.size, folds.ids.containsAll(ids)) { folds.toggleAll(ids) }
+            }
+        }
         for (section in model.upcoming) {
-            if (options.layout == AlarmLayout.CATEGORY || options.layout == AlarmLayout.EVENT)
-                item(key = "group:" + (section.eventDay ?: section.category?.id ?: "none")) {
-                    HomeSectionHeading(section)
+            if (grouped) {
+                val id = section.category?.id.orEmpty()
+                val collapsed = id in folds.ids
+                stickyHeader(key = "category:$id") { index ->
+                    CategoryHeading(a, section, collapsed) {
+                        // Keep a pinned heading in place when its visible rows disappear.
+                        if (index < list.firstVisibleItemIndex) list.requestScrollToItem(index)
+                        folds.toggle(id)
+                    }
                 }
+                if (collapsed) continue
+            } else if (options.layout == AlarmLayout.EVENT) {
+                item(key = "event:${section.eventDay}") {
+                    EventHeading(section)
+                }
+            }
             homeRows(a, section.rows, options, view, edit, rehearse, next?.id)
         }
+        // Release the last sticky heading before unrelated alarms and history.
+        if (
+            grouped &&
+                model.upcoming.isNotEmpty() &&
+                (model.excluded.isNotEmpty() ||
+                    model.paused.isNotEmpty() ||
+                    model.recent.isNotEmpty())
+        )
+            stickyHeader(key = "category-end") { Spacer(Modifier) }
     }
     if (model.excluded.isNotEmpty()) {
         item(key = "excluded-heading") { Section(tr("Excluded events", "Eventos excluidos")) }

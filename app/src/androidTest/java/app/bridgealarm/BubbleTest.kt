@@ -88,6 +88,33 @@ class BubbleTest : ToolFlow() {
     }
 
     @Test
+    fun backgroundedDuringAnotherBubbleSkipsTheReservedReminder() = isolated { store ->
+        val scenario = ui.activityRule.scenario
+        val second = "isolated-following"
+        check(store.current(second) == null)
+        try {
+            scenario.moveToState(Lifecycle.State.CREATED)
+            val now = System.currentTimeMillis()
+            val start = now - 10_000
+            // The slow first bubble leaves a 21-second gap before another one can appear.
+            store.update(example, sample.copy(speedPercent = 50))
+            store.update(second, sample.copy(text = "Read a page"))
+            store.record(BubbleHistory(start))
+            store.record(second, BubbleHistory(start + 3_000))
+            assertEquals(example, store.tick(true, start)?.id)
+            assertEquals(start + 21_000, store.current(second)!!.history.next)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            val next = store.current(second)!!.history
+            assertEquals(0L, next.shown)
+            assertTrue("Do not show the missed reminder on return", next.next > now + 45_000)
+            assertEquals(next, BubbleStore(ui.activity.applicationContext).current(second)?.history)
+        } finally {
+            store.delete(second)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+        }
+    }
+
+    @Test
     fun previewAndPause() = isolated { store ->
         ui.runOnIdle { store.update(example, sample.copy(enabled = false)) }
         tab("Settings")

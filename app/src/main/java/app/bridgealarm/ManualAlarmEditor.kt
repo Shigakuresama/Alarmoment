@@ -49,7 +49,7 @@ fun ManualAlarmEditor(
     a: MainActivity,
     alarm: Alarm?,
     idea: AlarmIdea? = null,
-    onSaved: () -> Unit = {},
+    onSaved: (String) -> Unit = {},
     close: () -> Unit,
 ) {
     val catalog by a.engine().data.collectAsStateWithLifecycle()
@@ -97,7 +97,7 @@ fun ManualAlarmEditor(
     val saving = current?.pending == true
     if (current?.stored == true)
         LaunchedEffect(request) {
-            onSaved()
+            onSaved(alarm?.id ?: request)
             close()
         }
     val answer =

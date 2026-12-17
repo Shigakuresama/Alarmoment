@@ -38,7 +38,20 @@ class StudioBubblesTest : ToolFlow() {
             opacity.performSemanticsAction(SemanticsActions.SetProgress) { it(100f) }
             shot("bubbles-opaque")
             assertPreviewVisible(water)
-            opacity.performSemanticsAction(SemanticsActions.SetProgress) { it(25f) }
+            val textOpacity = ui.onNodeWithContentDescription("Text opacity")
+            textOpacity.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) {
+                it(35f)
+            }
+            assertPreviewVisible(water)
+            shot("bubbles-faded-text")
+            textOpacity.performSemanticsAction(SemanticsActions.SetProgress) { it(70f) }
+            opacity.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) {
+                it(25f)
+            }
+            val speed = ui.onNodeWithContentDescription("Animation speed")
+            speed.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(50f) }
+            assertPreviewVisible(water)
+            shot("bubbles-speed")
             tap("Test")
             ready("Bubble preview")
             tap("Replay")
@@ -53,16 +66,24 @@ class StudioBubblesTest : ToolFlow() {
             assertEquals(BubbleColor.AURORA, first.rule.color)
             assertEquals(BubbleSize.XL, first.rule.size)
             assertEquals(25, first.rule.opacity)
+            assertEquals(70, first.rule.textOpacity)
+            assertEquals(50, first.rule.speedPercent)
+            assertEquals(first.rule, BubbleStore(ui.activity).current(first.id)!!.rule)
             assertEquals(BubbleEffect.SHIMMER, first.rule.effect)
             choose("Add reminder")
             fill("Reminder phrase", walk)
             ui.onNodeWithContentDescription("Ocean").performScrollTo().performClick()
             choose("Small")
             choose("Pulse")
+            speed.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) {
+                it(200f)
+            }
             tap("Save and enable")
             ready("2 active")
             val second = store.reminders.value.single { it.id != first.id }
             assertEquals(BubbleColor.OCEAN, second.rule.color)
+            assertEquals(100, second.rule.textOpacity)
+            assertEquals(200, second.rule.speedPercent)
             assertEquals(BubbleSize.SMALL, second.rule.size)
             assertEquals(BubbleEffect.PULSE, second.rule.effect)
             ui.activityRule.scenario.recreate()

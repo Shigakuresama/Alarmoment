@@ -73,7 +73,11 @@ internal fun AlarmFilterDialog(
                     OptionChip(category == null, tr("All categories", "Todas las categorías")) {
                         category = null
                     }
-                    for (entry in view.categories) OptionChip(category == entry.id, entry.name) {
+                    for (entry in view.categories) OptionChip(
+                        category == entry.id,
+                        entry.name,
+                        leading = { Illustration(entry.icon.art, Modifier.size(26.dp)) },
+                    ) {
                         category = entry.id
                     }
                     OptionChip(category == "", tr("No category", "Sin categoría")) { category = "" }

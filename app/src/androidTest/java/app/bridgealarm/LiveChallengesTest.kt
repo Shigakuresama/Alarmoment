@@ -140,6 +140,7 @@ class LiveChallengesTest : AlarmPhone() {
         do {
             assertTrue("The alarm must still be pending", row()?.state == State.RINGING)
             assertTrue("Sound returned before the answer was finished", engine.audio.pausedFor(id))
+            assertFalse("Typing must not hold the save lock", engine.audio.holdingCompletionLock)
             assertEquals(0, players())
             Thread.sleep(200)
         } while (android.os.SystemClock.elapsedRealtime() < until)

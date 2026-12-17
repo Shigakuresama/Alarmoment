@@ -163,6 +163,7 @@ run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
 run_cases RingLoadTest aReadFailureOffersRetryAndCloseWithoutDismissingAnAlarm
 screens ring-retry
 run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
+run_cases SeriesReadTest aClockEditWithOneReportedDatePreservesTheRestUntilSync aFailedReadPreservesDatesAndAShorterRuleActuallyRemovesThem aCancelledOccurrenceWinsOverItsSeries
 access deny
 run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
 screens welcome timing notifications lock-screen clean-home
@@ -179,7 +180,7 @@ screens next-personal skipped
 screens setup-summary calendar-consent first-launch settings test-active typo offline-groups draft-retry
 run_cases NavigationTest groupCountFollowsTheSelectedDestinationOnFoldAndUnfold
 screens badge-0 badge-1 badge-2
-run_cases BubbleTest dueOnlyWhenInUse previewAndPause randomIntervalSurvivesReopen
+run_cases BubbleTest dueOnlyWhenInUse backgroundedDuringAnotherBubbleSkipsTheReservedReminder previewAndPause randomIntervalSurvivesReopen
 run_cases GroupReviewTest accountCreationNeedsAgreementAndGoogleIsOptional uncertainSubmissionAndRevisionConflictKeepTheReviewedEdit sharingRestrictionLeavesAccountControlsAvailable restoredIdentityMustReauthenticateForAccountChanges
 screens consent check-result stale-review
 run_cases FamilyModeTest refusesNetworkBeforeAChoiceAndKeepsPersonalModeAcrossRestart
@@ -206,7 +207,7 @@ adb shell cmd uimode night yes
 adb shell cmd locale set-app-locales "$app" --user 0 --locales es
 sleep 1
 run_cases DisplayTest spanishDarkAndLargeType
-screens es-home es-calendars es-groups es-settings es-welcome es-summary
+screens es-home es-calendars es-groups es-settings es-welcome es-welcome-end es-summary
 adb shell wm size reset
 adb shell settings put system font_scale 1.0
 adb shell cmd uimode night no
@@ -267,11 +268,12 @@ screens advance-picker advance-editor advance-home
 run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
 screens gradual-volume alarm-muted challenge-pause
 run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation
-screens personal-category home-compact home-categories home-filter home-filtered home-events
+screens category-icons personal-category home-compact home-categories home-filter home-filtered home-events
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
 screens group-create group-invite-review group-delivery group-members
 run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
-screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubble-preview
+screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubbles-faded-text bubbles-speed bubble-preview
+run_cases BubbleMotionTest liveAndPreviewCrossTheSameFractionAtEachSpeed textOpacityFadesOutlineAndLettersTogether
 run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
 screens smart-draft review-date scheduled-smart-alarm
 run_cases SmartDraftTest spokenTimeWarnsOfAnOverlapAndKeepsItsExactAdvanceThroughSave
@@ -336,4 +338,28 @@ adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 access allow
 run_cases GroupReminderFlowTest oneGuestChangesAndRestoresOnlyThisPhonesNextAlert
 screens group-local-time group-local-saved group-expired
+# Large category sections on a separate fixture, including queued alarms beyond the phone limit.
+is_ours || exit 1
+adb shell pm clear "$app"
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+access allow
+run_cases CategoryFoldTest collapseALongSectionKeepTheNextAlarmAndFindHiddenMatches
+screens categories-expanded categories-pinned categories-collapsed categories-all category-search
+# Verify Spanish first launch with no app grants, then honor the system's reduced motion setting.
+is_ours || exit 1
+adb shell pm clear "$app"
+adb shell cmd locale set-app-locales "$app" --user 0 --locales es
+run_cases SpanishWelcomeTest skipTheIntroductionAndCreateASilentReminder
+screens welcome-es bubble-controls-es bubble-preview-es
+adb shell cmd locale set-app-locales "$app" --user 0 --locales en
+adb shell settings put global animator_duration_scale 0
+run_cases ReducedBubbleTest reducedMotionKeepsTheReminderVisibleWithoutDriftingOrPulsing
+# Only the developer build has the optional overlay. Exercise it on the isolated launcher.
+is_ours || exit 1
+adb shell pm clear "$app"
+adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
+adb shell appops set "$app" GET_USAGE_STATS allow
+run_cases BubbleWindowTest overlayRespectsTextAndBackgroundOpacityIndependently
+adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
+adb shell appops set "$app" GET_USAGE_STATS default
 echo "Android journeys passed on the disposable API 36 emulator."

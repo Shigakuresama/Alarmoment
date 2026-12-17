@@ -28,6 +28,7 @@ The Node suite uses disposable PostgreSQL test storage. It covers independent fu
 
 | Journey | What to observe |
 | --- | --- |
+| Daily calendar edits | With a category closed, change just the time of a daily series. If Android returns only the first occurrence, check the new time on the heading and the other dates already scheduled. A partial read must keep sharing paused. Verify that a full read clears the warning, a shorter rule removes the extra dates and an explicit cancellation stays canceled. |
 | Fresh phone | Start immediately, skip, close and reopen. The first launch never opens an Android permission dialog without a tap. Home has no permission checklist. An optional tip can appear on later visits. The guide remains in Settings. |
 | Access | Run the guide again. Deny and revisit each grant, return from Android settings, rotate, and disable a notification channel. Android 9 skips the newer special-access screens. Use my calendar has its own disclosure. |
 | Alarm timing | Exercise once, daily, weekdays, custom days and time-zone changes. Rename a skipped repeat and a paused alarm. Check the real next date and paused state. Withdraw exact access. Pending entries cannot replace the confirmed headline. |
@@ -61,6 +62,9 @@ On a new install, open Groups. No date should be preselected. Skip the question,
 
 ## Tools and larger groups
 
+- Open **By category** with a large category, a second group and unassigned alarms. Scroll into the first group, collapse it from its pinned heading, then collapse all and reopen the app. Search for one of the hidden alarms, clear the search and edit an alarm into the closed group. Confirm the group's count and next time, the underlying alarm times, and Android's next alarm. Switch directly to **By event** and back.
+- Update from 14 with a custom bubble. Confirm its message, background and next appearance survive and its text opacity is 100% at 1×. Change just the text to 65% and motion to 1.5×. Compare the pinned preview, full test and next actual reminder. The trip takes six seconds. Check reduced motion and confirm the next scheduled time is unchanged.
+- Replay the introduction in **Settings → Alarm setup → Run setup guide**. Check both languages with Android's largest text, skipping before any permissions are requested. An in-place upgrade with existing alarms should go directly to Home.
 - Follow the initial guide to the phone’s Do Not Disturb controls, return, skip a guide, switch the app language, and reopen the same guide from Tutorials. Check both English and Spanish.
 - Connect two independent synthetic calendars. Give one a 15-minute lead, hide the other and reopen Agenda. Confirm the hidden calendar’s alarm still appears at its original time in Alarms. Show it again and compare both times. A failed read must preserve existing rows.
 - Create two reminders with different intervals, sizes, colors and text effects. Pause or delete one, restart and check the other. Try a full-screen picture and restore the default. Try every challenge silently. Decline the camera, try the fallback, then capture a photo and scan a test QR on a camera-capable device. No image or decoded link should leave the phone.

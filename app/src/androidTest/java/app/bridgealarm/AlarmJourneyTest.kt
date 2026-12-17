@@ -291,9 +291,11 @@ class AlarmJourneyTest : PhoneFlow() {
         shot("why-calendar")
         choose("Hide details")
         choose("Events")
-        ui.onNodeWithContentDescription("Close").assertExists()
-        ui.onNodeWithText("Studio").assertExists()
-        ui.onNodeWithContentDescription("Close").performClick()
+        // Home and the event sheet both show the calendar name. Check the sheet itself.
+        val close = hasContentDescription("Close")
+        val sheet = hasAnyAncestor(hasAnyDescendant(close))
+        ui.onNode(hasText("Studio") and sheet).assertIsDisplayed()
+        ui.onNode(close).assertIsDisplayed().performClick()
         ready("Scheduled on this phone")
         val manager = ui.activity.getSystemService(NotificationManager::class.java)
         val receipt = manager.activeNotifications.first { it.notification.channelId == "schedule" }
@@ -307,7 +309,7 @@ class AlarmJourneyTest : PhoneFlow() {
                 .isNotEmpty()
         }
         ui.onNodeWithText(title).assertIsDisplayed()
-        ui.onNodeWithText(event.title).assertIsDisplayed()
+        ui.onNode(hasText(event.title) and hasAnyAncestor(isDialog())).assertIsDisplayed()
         shot("current-status")
         tap("Done")
     }

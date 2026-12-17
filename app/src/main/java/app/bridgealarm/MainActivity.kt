@@ -216,6 +216,7 @@ fun App(a: MainActivity) {
         remember(view, options, showRepeats, a.wallTime / 60_000L, BridgeLanguage.locale) {
             presentHome(view, options, showRepeats, a.wallTime, BridgeLanguage.locale)
         }
+    val folds = rememberCategoryFolds(e.prefs, view, home.options)
     var hiddenCalendars by remember {
         mutableStateOf(e.prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty().toSet())
     }
@@ -412,10 +413,11 @@ fun App(a: MainActivity) {
                     a,
                     edit,
                     suggestion,
-                    onSaved = {
+                    onSaved = { savedId ->
+                        val saved = e.data.value.alarms.find { it.id == savedId }
+                        if (options.layout == AlarmLayout.CATEGORY && saved != null)
+                            folds.reveal(saved.categoryId)
                         if (options.filtered) {
-                            // The editor may still hold the old title or category after a write.
-                            val saved = e.data.value.alarms.find { it.id == editId }
                             options =
                                 if (saved == null) options.clearFilter()
                                 else options.afterPersonalEdit(saved, System.currentTimeMillis())
@@ -448,7 +450,7 @@ fun App(a: MainActivity) {
                     guide = SetupStep.WELCOME
                 }
             },
-        ) { p, large ->
+        ) { p, large, list ->
             when (p) {
                 Destination.ALARMS ->
                     home(
@@ -469,9 +471,9 @@ fun App(a: MainActivity) {
                         { practice = e.defaultTask },
                         { rehearsal = it },
                         home,
-                        options,
+                        folds,
+                        list,
                         { options = it },
-                        showRepeats,
                         { showRepeats = !showRepeats },
                         { navigate(Destination.TOOLS) },
                     )

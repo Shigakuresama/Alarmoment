@@ -20,6 +20,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.LinearInterpolator
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.toArgb
@@ -170,7 +171,7 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
 
     private fun dp(value: Int) = (value * density).toInt()
 
-    private var content: TextView? = null
+    private var content: View? = null
     private var animation: ValueAnimator? = null
     private var block: BubbleResult? = null
 
@@ -200,7 +201,7 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
         }
         if (!allowed()) return BubbleResult.LOCKED
         val bounds = wm.currentWindowMetrics.bounds
-        val view =
+        val label =
             TextView(ui).apply {
                 text = rule.text
                 setTextColor(Color.WHITE)
@@ -221,6 +222,16 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
                         Typeface.BOLD,
                     )
                 maxWidth = minOf(dp(340), bounds.width() - dp(36))
+            }
+        val view =
+            FrameLayout(ui).apply {
+                addView(
+                    label,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
                 background =
                     GradientDrawable().apply {
                         cornerRadius = dp(26).toFloat()
@@ -279,14 +290,20 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
                         .getSystemService(InputManager::class.java)
                         .maximumObscuringOpacityForTouch
                 else 0.8f
-            params.alpha = minOf(rule.opacity / 100f, ceiling, .8f)
+            // Android limits the whole overlay. Apply the two independent fades inside that limit.
+            params.alpha = minOf(ceiling, .8f)
+            if (params.alpha <= 0f) return BubbleResult.UNAVAILABLE
+            label.alpha = (rule.textAlpha / params.alpha).coerceAtMost(1f)
+            val surfaceAlpha = (rule.opacity / 100f / params.alpha).coerceAtMost(1f)
+            (view.background as GradientDrawable).alpha = (surfaceAlpha * 255).toInt()
             view.alpha = 1f
             val dx = ((bounds.width() - view.width) / 2 - dp(18)).coerceAtLeast(0)
             val dy = ((bounds.height() - view.height) / 2 - dp(96)).coerceAtLeast(0)
             val direction = rule.direction.pick(!ValueAnimator.areAnimatorsEnabled())
+            val colorEvaluator = android.animation.ArgbEvaluator()
             fun move(factor: Float) {
                 if (content !== view || !view.isAttachedToWindow) return
-                val phase = (factor + 1f) / 2f
+                val phase = ((factor + 1f) * .5f * rule.travelMillis / rule.cycleMillis) % 1f
                 if (rule.color == BubbleColor.AURORA)
                     (view.background as GradientDrawable).setColor(rule.color.tint(phase).toArgb())
                 if (rule.effect == BubbleEffect.PULSE) {
@@ -294,10 +311,8 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
                     view.scaleY = view.scaleX
                 } else if (rule.effect == BubbleEffect.SHIMMER) {
                     val shine = (pulseScale(phase) - .91f) / .09f
-                    view.setTextColor(
-                        android.animation
-                            .ArgbEvaluator()
-                            .evaluate(shine, Color.WHITE, 0xffffce81.toInt()) as Int,
+                    label.setTextColor(
+                        colorEvaluator.evaluate(shine, Color.WHITE, 0xffffce81.toInt()) as Int,
                     )
                 }
                 when (direction) {
@@ -322,13 +337,13 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
             ) {
                 animation =
                     ValueAnimator.ofFloat(-1f, 1f).apply {
-                        duration = 9000
+                        duration = rule.travelMillis.toLong()
                         interpolator = LinearInterpolator()
                         addUpdateListener { move(it.animatedValue as Float) }
                         start()
                     }
             }
-            val until = android.os.SystemClock.elapsedRealtime() + 9500
+            val until = android.os.SystemClock.elapsedRealtime() + rule.travelMillis + 500
             while (android.os.SystemClock.elapsedRealtime() < until && content === view) {
                 if (
                     !allowed() ||

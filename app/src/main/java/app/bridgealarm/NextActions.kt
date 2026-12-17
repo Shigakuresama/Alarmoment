@@ -55,18 +55,22 @@ internal fun NextActions(
                     null,
                     tint = colors.primary,
                 )
-            Text(
-                if (alarm.manual)
-                    listOfNotNull(alarm.repeatLabel(), category?.name).joinToString(" · ")
-                else source ?: tr("Calendar", "Calendario"),
-                Modifier.weight(1f),
-                fontWeight = FontWeight.SemiBold,
-                style = type.titleMedium,
-            )
+            val schedule =
+                if (alarm.manual) alarm.repeatLabel() else source ?: tr("Calendar", "Calendario")
+            Column(Modifier.weight(1f)) {
+                Text(
+                    category?.name ?: schedule,
+                    fontWeight = FontWeight.SemiBold,
+                    style = type.titleMedium,
+                )
+                if (category != null && category.name != schedule) Hint(schedule)
+            }
             if (alarm.manual)
                 TextButton(edit) {
-                    Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(7.dp))
+                    if (category == null) {
+                        Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(7.dp))
+                    }
                     Text(tr("Edit", "Editar"))
                 }
             else if (openSource != null)

@@ -50,10 +50,20 @@ class FindAlarmTest : ToolFlow() {
             fill("Nombre de la alarma", "otra")
             ui.onNode(label).performImeAction()
             androidx.test.espresso.Espresso.pressBack()
+            // The list behind the sheet already says “Todas”. Wait for the sheet and its
+            // keyboard window to give Home control before triggering the language change.
+            ui.waitUntil("The search field closes on Back", 10000L) {
+                ui.onAllNodes(label).fetchSemanticsNodes().isEmpty()
+            }
+            awaitMainWindow(ui.activity)
             ready("Todas")
             ui.onNodeWithContentDescription("Quitar filtros").assertDoesNotExist()
             switchLocale("")
-            ready("Tools")
+            // At 200% text the restored list can start at the filter, below the header.
+            ready("All alarms")
+            ui.onNodeWithContentDescription("Clear filters").assertDoesNotExist()
+            reveal(hasText("Tools"))
+            ui.onNodeWithText("Tools").assertIsDisplayed()
         } finally {
             engine.modify(row.id, true)
             waitFor { engine.data.value.alarms.none { it.id == row.id } }

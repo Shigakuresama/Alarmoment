@@ -41,6 +41,8 @@ class StudioBackupTest : ToolFlow() {
                 BubbleRule(
                     "Stretch",
                     enabled = true,
+                    textOpacity = 55,
+                    speedPercent = 150,
                     color = BubbleColor.FOREST,
                     effect = BubbleEffect.PULSE,
                 ),

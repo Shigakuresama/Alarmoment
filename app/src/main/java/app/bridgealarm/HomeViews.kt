@@ -220,6 +220,14 @@ private fun ViewDialog(current: HomeOptions, apply: (HomeOptions) -> Unit, close
                         }
                     }
                 }
+                AnimatedVisibility(layout == AlarmLayout.CATEGORY) {
+                    Hint(
+                        tr(
+                            "Tap a category to collapse or expand it. Your alarms still ring.",
+                            "Toca una categoría para plegarla o desplegarla. Las alarmas seguirán sonando.",
+                        ),
+                    )
+                }
                 AnimatedVisibility(layout == AlarmLayout.EVENT) {
                     Hint(
                         tr(

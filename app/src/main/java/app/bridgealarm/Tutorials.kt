@@ -150,12 +150,12 @@ private fun Destination.steps(): List<String> =
                     "Dale a cada recordatorio un mensaje, un intervalo y un horario. Puedes crear varios.",
                 ),
                 tr(
-                    "Try a color, size and text effect. Test the bubble before saving.",
-                    "Elige el color, el tamaño y el efecto de texto. Prueba la burbuja antes de guardar.",
+                    "Set text and background opacity separately. Tap Test to preview the speed and effects.",
+                    "Ajusta por separado la opacidad del texto y del fondo. Pulsa Probar para ver la velocidad y los efectos.",
                 ),
                 tr(
-                    "Pause one without affecting the others. Reminders shown only in the app wait until you’re here.",
-                    "Pausa uno sin cambiar los demás. Los recordatorios internos solo aparecen mientras usas la app.",
+                    "Pause one without affecting the others. Missed reminders are skipped.",
+                    "Pausa uno sin cambiar los demás. Los avisos perdidos se omiten.",
                 ),
             )
         Destination.ASSISTANT ->

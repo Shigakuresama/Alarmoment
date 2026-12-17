@@ -173,8 +173,16 @@ internal fun LazyListScope.settingsPage(
             item(key = "catalog") { TutorialCatalog(a, open, manual, agenda, practice) }
         Destination.SETUP -> {
             item {
-                Action(tr("Run setup guide", "Abrir la guía"), Icons.Outlined.AutoAwesome) {
-                    guide(SetupStep.WELCOME)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Action(tr("Run setup guide", "Abrir la guía"), Icons.Outlined.AutoAwesome) {
+                        guide(SetupStep.WELCOME)
+                    }
+                    Hint(
+                        tr(
+                            "Replay the introduction and check alarm permissions.",
+                            "Vuelve a ver la introducción y revisa los permisos de alarma.",
+                        ),
+                    )
                 }
             }
             item { QuietHours(a) }

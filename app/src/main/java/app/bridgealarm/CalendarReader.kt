@@ -94,8 +94,8 @@ internal class CalendarReader(
             if (reads.any { it.scan.seriesUnavailable })
                 error =
                     tr(
-                        "Repeating events unavailable. Other events were checked.",
-                        "No se pudieron leer las series. Se revisaron las demás citas.",
+                        "Couldn’t verify every repeat. Check calendar sync.",
+                        "No se pudo verificar cada repetición. Revisa la sincronización del calendario.",
                     )
             return CalendarBatch(checked, choices, reports, automaticSync, changes, error)
         } catch (e: Exception) {

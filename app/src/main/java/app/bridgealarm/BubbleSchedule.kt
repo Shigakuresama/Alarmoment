@@ -24,7 +24,7 @@ internal data class BubbleEntry(
                 rule.every == clean.every &&
                 rule.minimum == clean.minimum &&
                 rule.maximum == clean.maximum
-        val plan = if (keep) history else history.copy(next = 0)
+        val plan = if (keep) history else BubbleHistory(shown = history.shown)
         return copy(rule = clean, history = BubblePolicy.evaluate(clean, plan, now, false).history)
     }
 }
@@ -42,27 +42,55 @@ internal fun scheduleBubbles(
     zone: ZoneId = ZoneId.systemDefault(),
 ): BubbleBatch {
     if (entries.isEmpty()) return BubbleBatch(entries, null)
-    val ticks = entries.map { BubblePolicy.evaluate(it.rule, it.history, now, eligible, zone) }
+    val ticks = entries.map {
+        BubblePolicy.evaluate(it.rule, it.history.checked(now, eligible), now, eligible, zone)
+    }
     val due =
         entries.indices
             .filter { ticks[it].show }
             .sortedWith(
                 compareBy({ entries[it].history.shown }, { entries[it].history.next }, { it }),
             )
-    val gap = 12_000L
-    val last = entries.maxOf { it.history.shown }.takeIf { it in 1..now } ?: 0
-    var free = if (last > 0) maxOf(now, last + gap) else now
+    // Preserve the original spacing at 1×. A slower bubble needs space to finish.
+    fun BubbleEntry.slot() = maxOf(12_000L, rule.travelMillis + 3_000L)
+    var free =
+        entries.fold(now) { available, entry ->
+            val last = entry.history.shown
+            if (last in 1..now) maxOf(available, last + entry.slot()) else available
+        }
     val selected = due.firstOrNull()?.takeIf { free == now }
     val plans = ticks.map { it.history }.toMutableList()
+    fun defer(i: Int, following: BubbleHistory) {
+        val item = entries[i]
+        val local = Instant.ofEpochMilli(free).atZone(zone)
+        val retry = free < following.next && item.rule.inWindow(local.hour * 60 + local.minute)
+        plans[i] =
+            BubbleHistory(
+                next = if (retry) free else following.next,
+                shown = item.history.shown,
+                reservedFrom =
+                    if (retry && item.history.checkAt > now) item.history.checkAt else 0L,
+            )
+        if (retry) free += item.slot()
+    }
     for (i in due) {
-        if (i != selected) {
-            val event = entries[i]
-            val time = Instant.ofEpochMilli(free).atZone(zone)
-            val retry = free < plans[i].next && event.rule.inWindow(time.hour * 60 + time.minute)
-            plans[i] = event.history.copy(next = if (retry) free else plans[i].next)
-            if (!retry) continue
+        if (i == selected) free += entries[i].slot() else defer(i, plans[i])
+    }
+    if (selected != null) {
+        // Both renderers wait for the visible message to finish before polling again.
+        // Reserve a slot for a different reminder due during this trip, before it goes stale.
+        val end = now + entries[selected].slot()
+        val upcoming =
+            entries.indices
+                .filter { entries[it].active && entries[it].history.next in (now + 1) until end }
+                .sortedBy { entries[it].history.next }
+        for (i in upcoming) {
+            val item = entries[i]
+            val planned =
+                BubblePolicy.evaluate(item.rule, item.history, item.history.next, false, zone)
+                    .history
+            defer(i, planned)
         }
-        free += gap
     }
     val next = entries.mapIndexed { i, item ->
         if (item.history == plans[i]) item else item.copy(history = plans[i])
@@ -79,6 +107,8 @@ internal object BubbleCodec {
             .put("until", r.until)
             .put("font", r.font.name)
             .put("opacity", r.opacity)
+            .put("textOpacity", r.textOpacity)
+            .put("speedPercent", r.speedPercent)
             .put("direction", r.direction.name)
             .put("frequency", r.frequency.name)
             .put("every", r.every)
@@ -95,6 +125,11 @@ internal object BubbleCodec {
                 until = o.getInt("until"),
                 font = BubbleFont.valueOf(o.getString("font")),
                 opacity = o.getInt("opacity"),
+                textOpacity =
+                    o.optInt("textOpacity", 100).takeIf { it in BubbleRule.textOpacityRange }
+                        ?: 100,
+                speedPercent =
+                    o.optInt("speedPercent", 100).takeIf { it in BubbleRule.speedRange } ?: 100,
                 direction = BubbleDirection.valueOf(o.getString("direction")),
                 frequency = BubbleFrequency.valueOf(o.getString("frequency")),
                 every = o.getInt("every"),
@@ -115,6 +150,7 @@ internal object BubbleCodec {
                         .put("id", id)
                         .put("enabled", rule.enabled)
                         .put("next", history.next)
+                        .put("reservedFrom", history.reservedFrom)
                         .put("shown", history.shown),
                 )
             }
@@ -127,7 +163,11 @@ internal object BubbleCodec {
             BubbleEntry(
                 item.getString("id"),
                 decode(item, item.getBoolean("enabled")),
-                BubbleHistory(item.getLong("next"), item.getLong("shown")),
+                BubbleHistory(
+                    item.getLong("next"),
+                    item.getLong("shown"),
+                    item.optLong("reservedFrom", 0),
+                ),
             )
         }
     }

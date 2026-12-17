@@ -22,6 +22,10 @@ Share the first link with invited testers. If a chat browser shows a network err
 
 [Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
 
+### What's new in Android build 15
+
+Tap a category heading to collapse a long list. Keep the count and next time in view, or open all categories again with a single tap. Each reminder now has its own text opacity and animation speed. See the [illustrated guide in English](docs/releases/0.5.4-alarmoment.md#english) or [la guía en español](docs/releases/0.5.4-alarmoment.md#español). Check your installed build in **Settings → About & privacy**. Play availability depends on the closed test rollout.
+
 ## Set your first alarm
 
 1. Tap **Set up alarms** and follow the Android prompts. In **Do Not Disturb**, allow alarms in the sound filters for any modes you use at night. Return to **Settings → Alarm setup** whenever you need to check access.

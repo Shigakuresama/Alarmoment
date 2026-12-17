@@ -27,7 +27,12 @@ class HomeViewsTest : ToolFlow() {
             ui.onNodeWithText("New category").assertIsDisplayed().performClick()
             fill("Category name", category)
             ui.onNodeWithContentDescription("Leaf").performScrollTo().performClick()
+            ui.onNodeWithContentDescription("Leaf").assertIsSelected()
             ui.onNodeWithContentDescription("Mint").performScrollTo().performClick()
+            ui.onNodeWithContentDescription("Red panda").performScrollTo().performClick()
+            ui.onNodeWithContentDescription("Red panda").assertIsSelected()
+            ui.onNodeWithContentDescription("Leaf").assertIsNotSelected()
+            shot("category-icons")
             tap("Save category")
             waitFor { entry() != null }
             ready("Manual alarm")
@@ -38,6 +43,7 @@ class HomeViewsTest : ToolFlow() {
             waitFor { row()?.state == State.ARMED }
             val alarm = checkNotNull(row())
             val assigned = checkNotNull(entry())
+            assertEquals("panda", assigned.glyph)
             assertEquals(assigned, engine.data.value.category(alarm))
             assertEquals(original, engine.data.value.sources)
             reveal(hasText(category, substring = true))
@@ -115,6 +121,16 @@ class HomeViewsTest : ToolFlow() {
             ui.onNodeWithContentDescription("Edit Morning train").assertDoesNotExist()
             shot("home-filtered")
             ui.onNodeWithContentDescription("Clear filters").performClick()
+            // Multiple categories share one day. Changing the layout must replace the
+            // grouping and its sticky keys together, without losing the collapsed set.
+            ready("Collapse all")
+            tap("Collapse all")
+            ready("Expand all")
+            change("By event")
+            ui.onNodeWithContentDescription("Edit Morning train").assertExists()
+            change("By category")
+            ready("Expand all")
+            ui.onNodeWithContentDescription("Edit Morning train").assertDoesNotExist()
             change("By event")
             shot("home-events")
             ui.activityRule.scenario.recreate()

@@ -187,8 +187,8 @@ fun EventsSheet(
                                 if (report.seriesUnavailable)
                                     Hint(
                                         tr(
-                                            "Repeating events could not be expanded.",
-                                            "No se pudieron calcular las repeticiones.",
+                                            "The calendar didn’t return every repeat. Check the next dates before sharing.",
+                                            "El calendario no devolvió todas las repeticiones. Revisa las próximas fechas antes de compartir.",
                                         ),
                                     )
                                 if (report.reduced)

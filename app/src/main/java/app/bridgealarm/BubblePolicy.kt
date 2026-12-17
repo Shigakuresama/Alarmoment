@@ -114,7 +114,24 @@ data class BubbleRule(
     val color: BubbleColor = BubbleColor.NIGHT,
     val size: BubbleSize = BubbleSize.MEDIUM,
     val effect: BubbleEffect = BubbleEffect.PLAIN,
+    val textOpacity: Int = 100,
+    val speedPercent: Int = 100,
 ) {
+    companion object {
+        val textOpacityRange = 20..100
+        val speedRange = 50..200
+    }
+
+    // Scale the old nine-second trip and the color/text animation together.
+    val travelMillis
+        get() = 9_000 * 100 / speedPercent.coerceIn(speedRange)
+
+    val cycleMillis
+        get() = 7_200 * 100 / speedPercent.coerceIn(speedRange)
+
+    val textAlpha
+        get() = textOpacity.coerceIn(textOpacityRange) / 100f
+
     val validTiming
         get() =
             when (frequency) {
@@ -128,6 +145,8 @@ data class BubbleRule(
                 from in 0..1439 &&
                 until in 0..1439 &&
                 opacity in 25..100 &&
+                textOpacity in textOpacityRange &&
+                speedPercent in speedRange &&
                 validTiming
 
     fun cadence() =
@@ -145,7 +164,21 @@ data class BubbleRule(
         }
 }
 
-data class BubbleHistory(val next: Long = 0, val shown: Long = 0)
+data class BubbleHistory(
+    val next: Long = 0,
+    val shown: Long = 0,
+    // A collision can give an upcoming reminder a later slot before it falls due.
+    val reservedFrom: Long = 0,
+) {
+    internal val checkAt
+        get() = reservedFrom.takeIf { it > 0 && it < next } ?: next
+
+    /** A return from the background must count a missed occurrence at its original time. */
+    internal fun checked(now: Long, eligible: Boolean): BubbleHistory {
+        if (checkAt == next || now < checkAt) return this
+        return BubbleHistory(if (eligible) next else checkAt, shown)
+    }
+}
 
 data class BubbleTick(val history: BubbleHistory, val show: Boolean = false)
 
@@ -162,7 +195,7 @@ object BubblePolicy {
         zone: ZoneId = ZoneId.systemDefault(),
         random: Random = Random.Default,
     ): BubbleTick {
-        if (!rule.enabled || !rule.valid) return BubbleTick(old.copy(next = 0))
+        if (!rule.enabled || !rule.valid) return BubbleTick(BubbleHistory(shown = old.shown))
         fun inside(at: Long): Boolean {
             val local = Instant.ofEpochMilli(at).atZone(zone)
             return rule.inWindow(local.hour * 60 + local.minute)

@@ -1,77 +1,22 @@
 package app.bridgealarm
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.DialogProperties
 import java.util.UUID
-
-private data class CalendarTone(val name: String, val ink: Color, val surface: Color)
-
-private fun tones() =
-    listOf(
-        CalendarTone(tr("Mint", "Menta"), Color(0xff07584b), Color(0xffc9f1e0)),
-        CalendarTone(tr("Sky", "Cielo"), Color(0xff1d4b82), Color(0xffdceaff)),
-        CalendarTone(tr("Coral", "Coral"), Color(0xff84342f), Color(0xffffded4)),
-        CalendarTone(tr("Lilac", "Lila"), Color(0xff5c348c), Color(0xffecdeff)),
-        CalendarTone(tr("Amber", "Ámbar"), Color(0xff724207), Color(0xffffe6b9)),
-        CalendarTone(tr("Rose", "Rosa"), Color(0xff812859), Color(0xffffd7ea)),
-    )
-
-private data class Glyph(val id: String, val name: String, val image: ImageVector)
-
-private fun glyphs() =
-    listOf(
-        Glyph("work", tr("Work", "Trabajo"), Icons.Outlined.WorkOutline),
-        Glyph("sun", tr("Routine", "Rutina"), Icons.Outlined.WbSunny),
-        Glyph("home", tr("Home", "Casa"), Icons.Outlined.Home),
-        Glyph("heart", tr("Health", "Salud"), Icons.Outlined.FavoriteBorder),
-        Glyph("plane", tr("Travel", "Viajes"), Icons.Outlined.Flight),
-        Glyph("book", tr("Study", "Estudio"), Icons.AutoMirrored.Outlined.MenuBook),
-        Glyph("leaf", tr("Leaf", "Hoja"), Icons.Outlined.Eco),
-        Glyph("music", tr("Music", "Música"), Icons.Outlined.MusicNote),
-        Glyph("friends", tr("Family", "Familia"), Icons.Outlined.Group),
-        Glyph("sport", tr("Activity", "Ejercicio"), Icons.AutoMirrored.Outlined.DirectionsRun),
-        Glyph("clock", tr("Alarm", "Alarma"), Icons.Outlined.Alarm),
-        Glyph("calendar", tr("Calendar", "Calendario"), Icons.Outlined.CalendarToday),
-    )
-
-@Composable
-fun CategoryBadge(entry: Category) {
-    val tone = tones().getOrElse(entry.tone) { tones().first() }
-    val glyph = glyphs().firstOrNull { it.id == entry.glyph } ?: glyphs().last()
-    val night = isSystemInDarkTheme()
-    val ink = if (night) tone.surface else tone.ink
-    val background = if (night) tone.ink else tone.surface
-    Surface(
-        color = background,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.size(46.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Crossfade(entry.glyph, animationSpec = tween(150), label = "Calendar icon") { id ->
-                Icon(glyphs().firstOrNull { it.id == id }?.image ?: glyph.image, null, tint = ink)
-            }
-        }
-    }
-}
 
 @Composable
 internal fun CategorySheet(
@@ -120,6 +65,8 @@ internal fun CategorySheet(
     }
     AlertDialog(
         onDismissRequest = close,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 446.dp).fillMaxWidth(),
         title = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -129,6 +76,8 @@ internal fun CategorySheet(
                 Text(
                     name.trim().ifBlank { tr("New category", "Nueva categoría") },
                     style = type.titleLarge,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         },
@@ -147,58 +96,7 @@ internal fun CategorySheet(
                 )
                 if (!unique)
                     Text(tr("Choose a different name", "Elige otro nombre"), color = colors.error)
-                val palette = tones()
-                Text(tr("Color", "Color") + " · " + palette[tone].name, style = type.labelLarge)
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    FlowRow(
-                        Modifier.fillMaxWidth(),
-                        maxItemsInEachRow = if (maxWidth >= 288.dp) 6 else 3,
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        palette.forEachIndexed { i, color ->
-                            FilledIconToggleButton(
-                                tone == i,
-                                { tone = i },
-                                Modifier.size(48.dp).semantics { contentDescription = color.name },
-                                colors =
-                                    IconButtonDefaults.filledIconToggleButtonColors(
-                                        containerColor = color.surface,
-                                        contentColor = color.ink,
-                                        checkedContainerColor = color.ink,
-                                        checkedContentColor = color.surface,
-                                    ),
-                            ) {
-                                Icon(
-                                    if (tone == i) Icons.Outlined.Check else Icons.Outlined.Circle,
-                                    null,
-                                    Modifier.size(if (tone == i) 24.dp else 14.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-                Text(
-                    tr("Icon", "Icono") + " · " + glyphs().first { it.id == glyph }.name,
-                    style = type.labelLarge,
-                )
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    FlowRow(
-                        Modifier.fillMaxWidth(),
-                        maxItemsInEachRow =
-                            if (maxWidth >= 288.dp) 6 else if (maxWidth >= 192.dp) 4 else 3,
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        glyphs().forEach { shape ->
-                            FilledTonalIconToggleButton(
-                                glyph == shape.id,
-                                { glyph = shape.id },
-                                Modifier.size(48.dp),
-                            ) {
-                                Icon(shape.image, shape.name)
-                            }
-                        }
-                    }
-                }
+                CategoryStylePicker(entry, { tone = it }, { glyph = it })
                 if (onCreated == null) {
                     HorizontalDivider()
                     Text(tr("Calendars", "Calendarios"), style = type.titleMedium)
