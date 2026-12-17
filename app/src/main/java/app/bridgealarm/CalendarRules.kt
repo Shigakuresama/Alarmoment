@@ -62,6 +62,22 @@ object CalendarPhrases {
         return words.any { it in visitCalendars } || Appointments.isMedical(words)
     }
 
+    internal fun neutral(spanish: Boolean) =
+        if (spanish) "Estoy listo para hoy" else "I am ready for today"
+
+    internal fun suggest(
+        title: String,
+        spanish: Boolean,
+        appointmentCalendar: Boolean,
+        model: TitleGenerator?,
+    ): String? =
+        runCatching { model?.generate(title, spanish, appointmentCalendar) }
+            .getOrNull()
+            ?.takeIf { validText(it, 60) }
+            ?: if (Appointments.isMedical(TitleWords.clean(title).map(TitleWords::fold)))
+                Appointments.text(spanish)
+            else null
+
     fun text(
         source: Source,
         calendarName: String,
@@ -69,7 +85,7 @@ object CalendarPhrases {
         eventTitle: String? = null,
     ): String {
         fun local(en: String, es: String) = if (spanish) es else en
-        val generic = local("I am ready for today", "Estoy listo para hoy")
+        val generic = neutral(spanish)
         when (source.phraseStyle) {
             PhraseStyle.EVENT_TITLE -> return eventTitle?.let(TitleWords::literal) ?: generic
             PhraseStyle.CALENDAR_NAME -> return TitleWords.literal(calendarName) ?: generic
@@ -194,24 +210,14 @@ data class ReadCalendar(val source: Source, val calendar: CalendarChoice, val sc
             else source.task
         if (task != Task.PHRASE && task != Task.RANDOM) return phrase
         if (!selected && old?.state == State.DONE && old.start == item.start) return old.phrase
-        return runCatching {
-            model?.generate(
-                source.promptTitle(item.title),
-                BridgeLanguage.spanish,
-                appointmentCalendar,
-            )
-        }
-            .getOrNull()
-            ?.takeIf { it.isNotBlank() && it.length <= 60 }
-            ?: if (
-                Appointments.isMedical(
-                    TitleWords.clean(source.promptTitle(item.title)).map(TitleWords::fold),
-                )
-            ) {
-                Appointments.text(BridgeLanguage.spanish)
-            } else
-                old?.takeIf { it.title == item.title && it.source == source.id && it.active }
-                    ?.phrase ?: phrase
+        return CalendarPhrases.suggest(
+            source.promptTitle(item.title),
+            BridgeLanguage.spanish,
+            appointmentCalendar,
+            model,
+        )
+            ?: old?.takeIf { it.title == item.title && it.source == source.id && it.active }?.phrase
+            ?: phrase
     }
 }
 

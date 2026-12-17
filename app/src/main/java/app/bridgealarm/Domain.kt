@@ -276,17 +276,28 @@ object Rules {
             else old
         }
         if (item.excluded) return old?.copy(state = State.CANCELLED, missingSince = 0)
-        if (old != null && old.snoozes > 0 && old.start == item.start && old.active)
+        if (old != null && old.snoozes > 0 && old.start == item.start && old.active) {
+            val refresh =
+                when (src.phraseStyle) {
+                    PhraseStyle.EVENT_TITLE,
+                    PhraseStyle.CALENDAR_NAME,
+                    PhraseStyle.PRIVATE -> true
+                    PhraseStyle.SMART ->
+                        old.phrase == CalendarPhrases.neutral(false) ||
+                            old.phrase == CalendarPhrases.neutral(true)
+                    else -> false
+                }
             return old.copy(
                 title = item.title,
-                // A rename changes a literal answer together with its title, never the snooze time.
-                phrase = if (src.phraseStyle == PhraseStyle.EVENT_TITLE) phrase else old.phrase,
+                // Keep the snooze time, refresh literal names and retry unavailable suggestions.
+                phrase = if (refresh) phrase else old.phrase,
                 missingSince = 0,
                 series = item.series,
                 event = item.event,
                 rowId = item.rowId,
                 transfer = item.transfer,
             )
+        }
         if (src.mode == Mode.PREFIX && !src.acceptsTitle(item.title) && old?.custom != true) {
             if (old?.state == State.DONE && old.start == item.start) return old
             return old?.copy(state = State.CANCELLED)

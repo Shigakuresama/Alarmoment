@@ -371,14 +371,17 @@ class Engine internal constructor(private val app: Context) {
         if (expected != null && existing != expected) return@work
         if (!Policy.canConfigure(access.value, s, existing)) return@work
         val name = data.value.choices.firstOrNull { it.id == s.id }?.name.orEmpty()
+        // Resolve text on the serialized worker before taking the Room write lock.
+        val answers =
+            if (s.phraseStyle != existing?.phraseStyle || s.customPhrase != existing.customPhrase) {
+                val spanish = BridgeLanguage.spanish
+                dao.alarms().mapNotNull { old ->
+                    StoredPrompt.applyRule(old, s, name, spanish, smart).takeUnless { it === old }
+                }
+            } else emptyList()
         db.runInTransaction {
             dao.put(s)
-            if (s.phraseStyle != existing?.phraseStyle || s.customPhrase != existing.customPhrase) {
-                dao.alarms().forEach { old ->
-                    val next = StoredPrompt.applyRule(old, s, name, BridgeLanguage.spanish)
-                    if (next !== old) dao.put(next)
-                }
-            }
+            answers.forEach { dao.put(it) }
         }
         if (s.phraseStyle != PhraseStyle.SMART) smart.clear()
         enqueue(ScanRequest(askAdapter = true))

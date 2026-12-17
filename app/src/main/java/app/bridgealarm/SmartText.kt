@@ -164,9 +164,25 @@ internal object StoredPrompt {
 
     // A saved rule can change while the calendar provider is unavailable. Update the
     // pending answers in the same transaction, including snoozes. Never edit a live puzzle.
-    fun applyRule(alarm: Alarm, source: Source, name: String, spanish: Boolean): Alarm {
-        if (alarm.manual || alarm.shared || !alarm.active || alarm.source != source.id) return alarm
-        val next = CalendarPhrases.text(source, name, spanish, alarm.title)
+    fun applyRule(
+        alarm: Alarm,
+        source: Source,
+        name: String,
+        spanish: Boolean,
+        model: TitleGenerator? = null,
+    ): Alarm {
+        if (alarm.manual || alarm.shared || alarm.source != source.id) return alarm
+        // Excluded and paused rows can be re-enabled without another provider read.
+        if (!alarm.active && alarm.state != State.SKIP && alarm.state != State.PAUSED) return alarm
+        val next =
+            if (source.phraseStyle == PhraseStyle.SMART && alarm.task.canAskForText)
+                CalendarPhrases.suggest(
+                    source.promptTitle(alarm.title),
+                    spanish,
+                    CalendarPhrases.forAppointments(name),
+                    model,
+                ) ?: CalendarPhrases.neutral(spanish)
+            else CalendarPhrases.text(source, name, spanish, alarm.title)
         return if (alarm.phrase == next) alarm else alarm.copy(phrase = next)
     }
 

@@ -125,6 +125,50 @@ class CalendarTitleChallengeTest {
     }
 
     @Test
+    fun smartTextReplacesSnoozedTitlesAndRetriesWhenTheFirstSuggestionIsUnavailable() {
+        val smart = source.copy(phraseStyle = PhraseStyle.SMART)
+        val snoozed = saved.copy(snoozes = 1, fire = 700_000L)
+        val model = TitleGenerator { title, spanish, medical ->
+            if (title == item.title && medical) {
+                if (spanish) "Es hora de ir" else "Time to go"
+            } else null
+        }
+        val updated = StoredPrompt.applyRule(snoozed, smart, calendar.name, true, model)
+        assertEquals(snoozed.copy(phrase = "Es hora de ir"), updated)
+        val waiting = StoredPrompt.applyRule(snoozed, smart, calendar.name, true, null)
+        assertNotEquals(item.title, waiting.phrase)
+        val reads = listOf(read(rule = smart))
+        val retry = CalendarPlanner.changes(reads, listOf(waiting), 100, model = model)
+        val suggestion = if (BridgeLanguage.spanish) "Es hora de ir" else "Time to go"
+        assertEquals(snoozed.copy(phrase = suggestion), retry.single().next)
+        assertTrue(CalendarPlanner.changes(reads, listOf(updated), 100, model = model).isEmpty())
+    }
+
+    @Test
+    fun anOverlongTitleStaysIneligibleWhenTheCalendarGoesOffline() {
+        val title = TitleWords.displayTitle("a".repeat(159) + "🌄 hike")
+        assertTrue(title.endsWith("🌄…"))
+        val old = saved.copy(title = title)
+        val updated = StoredPrompt.applyRule(old, source, calendar.name, false)
+        assertEquals("I am ready for today", updated.phrase)
+        assertNull(TitleWords.literal(TitleWords.displayTitle("a" + " ".repeat(170) + "meeting")))
+        assertEquals("a".repeat(160), TitleWords.literal("a".repeat(160)))
+    }
+
+    @Test
+    fun reEnablingAnExcludedEventOfflineNeverRestoresTheOldLiteralAnswer() {
+        val privateRule = source.copy(phraseStyle = PhraseStyle.PRIVATE)
+        for (literal in listOf(item.title, calendar.name)) {
+            val excluded = saved.copy(state = State.SKIP, custom = true, phrase = literal)
+            val safe = StoredPrompt.applyRule(excluded, privateRule, calendar.name, false)
+            assertEquals(excluded.copy(phrase = "I am ready for today"), safe)
+            assertSame(safe, StoredPrompt.applyRule(safe, privateRule, calendar.name, false))
+            val enabled = safe.copy(state = State.DETECTED)
+            assertFalse(Challenges.create(enabled.challenge(), enabled.phrase).matches(literal))
+        }
+    }
+
+    @Test
     fun changingTheRuleWithoutACalendarReadProtectsFutureAndSnoozedAlarms() {
         val topic = saved.copy(phrase = "Time for my appointment")
         assertEquals(saved, StoredPrompt.applyRule(topic, source, "Doctor", false))

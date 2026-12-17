@@ -190,7 +190,7 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                         str(E.ORIGINAL_SYNC_ID),
                         num(E.ORIGINAL_INSTANCE_TIME),
                         recurrence,
-                        str(E.TITLE).take(160).ifBlank {
+                        TitleWords.displayTitle(str(E.TITLE)).ifBlank {
                             tr("Untitled event", "Evento sin título")
                         },
                         start,
