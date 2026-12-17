@@ -6,6 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
@@ -64,19 +66,20 @@ fun BubbleSettings(a: MainActivity) {
                 }
             }
         else {
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 val count = items.count { it.active }
                 Text(
                     tr("$count active", "$count en uso"),
-                    Modifier.weight(1f),
+                    Modifier.align(Alignment.CenterVertically).padding(end = 10.dp),
                     style = type.titleMedium,
                 )
                 Button({ editing = java.util.UUID.randomUUID().toString() }) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(tr("Add reminder", "Añadir recordatorio"))
                 }
             }
@@ -305,7 +308,12 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                             { text = it.take(80) },
                             Modifier.fillMaxWidth(),
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                            keyboardOptions =
+                                KeyboardOptions(
+                                    autoCorrectEnabled = false,
+                                    imeAction = ImeAction.Done,
+                                ),
+                            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                             label = { Text(tr("Reminder phrase", "Frase de aviso")) },
                             placeholder = {
                                 Text(tr("Take a stretch", "Estírate un poco"))

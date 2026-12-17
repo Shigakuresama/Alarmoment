@@ -6,6 +6,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioBubblesTest : ToolFlow() {
+    private fun setMessageAndColor(text: String, color: String) {
+        val label = "Reminder phrase"
+        fill(label, text)
+        // Finish text entry before scrolling. The keyboard and the pinned sample resize the
+        // editor, so verify the actual selection separately from the subsequent save.
+        val field = ui.onNode(hasSetTextAction() and hasText(label))
+        field.performImeAction()
+        field.assertTextContains(text).assertIsNotFocused()
+        val choice = ui.onNodeWithContentDescription(color)
+        choice.performScrollTo().assertIsDisplayed().assertIsNotSelected()
+        choice.performClick().assertIsSelected()
+        ui.onNodeWithText("Color · $color").assertExists()
+    }
+
     private fun assertPreviewVisible(text: String) {
         val samples = ui.onAllNodesWithText(text).filter(!hasSetTextAction())
         assertTrue(
@@ -24,8 +38,7 @@ class StudioBubblesTest : ToolFlow() {
             openTool("Bubble reminder")
             skipGuide()
             choose("Create reminder")
-            fill("Reminder phrase", water)
-            ui.onNodeWithContentDescription("Color cycle").performScrollTo().performClick()
+            setMessageAndColor(water, "Color cycle")
             choose("XL")
             choose("Shimmer")
             shot("bubbles-style")
@@ -71,23 +84,26 @@ class StudioBubblesTest : ToolFlow() {
             assertEquals(first.rule, BubbleStore(ui.activity).current(first.id)!!.rule)
             assertEquals(BubbleEffect.SHIMMER, first.rule.effect)
             choose("Add reminder")
-            fill("Reminder phrase", walk)
-            ui.onNodeWithContentDescription("Ocean").performScrollTo().performClick()
+            setMessageAndColor(walk, "Ocean")
             choose("Small")
             choose("Pulse")
             speed.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) {
                 it(200f)
             }
+            ui.onNodeWithContentDescription("Ocean").assertIsSelected()
             tap("Save and enable")
             ready("2 active")
             val second = store.reminders.value.single { it.id != first.id }
             assertEquals(BubbleColor.OCEAN, second.rule.color)
+            assertEquals(second.rule, BubbleStore(ui.activity).current(second.id)!!.rule)
             assertEquals(100, second.rule.textOpacity)
             assertEquals(200, second.rule.speedPercent)
             assertEquals(BubbleSize.SMALL, second.rule.size)
             assertEquals(BubbleEffect.PULSE, second.rule.effect)
             ui.activityRule.scenario.recreate()
             ready("2 active")
+            fits("2 active", 1)
+            fits("Add reminder", 2)
             shot("bubbles-list")
             ui.onAllNodesWithText("Show reminders")[0].performScrollTo().performClick()
             ready("1 active")
