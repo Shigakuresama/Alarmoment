@@ -15,7 +15,9 @@ class HomeViewsTest : ToolFlow() {
         check(row() == null && entry() == null)
         try {
             skipGuide()
-            ui.onNodeWithContentDescription("Add alarm").performClick()
+            // Skipping the guide may have scrolled the top bar off a short screen.
+            reveal(hasContentDescription("Add alarm"))
+            ui.onNodeWithContentDescription("Add alarm").assertIsDisplayed().performClick()
             ready("Manual alarm")
             fill("Label", label)
             val field = ui.onNode(hasSetTextAction() and hasText("Label"))

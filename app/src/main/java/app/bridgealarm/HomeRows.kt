@@ -137,7 +137,7 @@ internal fun CategoryHeading(
         else tr("Collapse category", "Plegar categoría")
     val angle by
         animateFloatAsState(if (collapsed) -90f else 0f, tween(180), label = "Category disclosure")
-    Row(
+    BoxWithConstraints(
         Modifier.fillMaxWidth()
             .background(colors.background)
             .clip(RoundedCornerShape(18.dp))
@@ -148,44 +148,57 @@ internal fun CategoryHeading(
             }
             .heightIn(min = 56.dp)
             .padding(vertical = 5.dp, horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (category != null) CategoryBadge(category)
-        else
-            Box(
-                Modifier.size(46.dp).background(colors.surface, RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center,
+        // A sticky header must leave room for the count and still show the next time.
+        val stacked = maxWidth / LocalDensity.current.fontScale < 268.dp
+        val next =
+            if (collapsed) a.stamp(remember(section.rows) { section.rows.minOf { it.fire } })
+            else null
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Illustration(Artwork.CLOCK, Modifier.size(38.dp))
+                if (category != null) CategoryBadge(category)
+                else
+                    Box(
+                        Modifier.size(46.dp).background(colors.surface, RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Illustration(Artwork.CLOCK, Modifier.size(38.dp))
+                    }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        category?.name ?: tr("No category", "Sin categoría"),
+                        style = type.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!stacked && next != null) CategoryTime(next)
+                }
+                Text(
+                    section.rows.size.toString(),
+                    Modifier.background(colors.secondaryContainer, RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                    color = colors.onSecondaryContainer,
+                    style = type.labelLarge,
+                )
+                Icon(
+                    Icons.Outlined.ExpandMore,
+                    null,
+                    Modifier.graphicsLayer { rotationZ = angle },
+                    tint = colors.primary,
+                )
             }
-        Column(Modifier.weight(1f)) {
-            Text(
-                category?.name ?: tr("No category", "Sin categoría"),
-                style = type.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (collapsed) {
-                val first = remember(section.rows) { section.rows.minOf { it.fire } }
-                Text(a.stamp(first), color = colors.onSurfaceVariant, style = type.bodySmall)
-            }
+            if (stacked && next != null) CategoryTime(next)
         }
-        Text(
-            section.rows.size.toString(),
-            Modifier.background(colors.secondaryContainer, RoundedCornerShape(50))
-                .padding(horizontal = 10.dp, vertical = 3.dp),
-            color = colors.onSecondaryContainer,
-            style = type.labelLarge,
-        )
-        Icon(
-            Icons.Outlined.ExpandMore,
-            null,
-            Modifier.graphicsLayer { rotationZ = angle },
-            tint = colors.primary,
-        )
     }
+}
+
+@Composable
+private fun CategoryTime(stamp: String) {
+    Text(stamp, color = colors.onSurfaceVariant, style = type.bodySmall)
 }
 
 @Composable
