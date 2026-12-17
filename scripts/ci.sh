@@ -44,8 +44,14 @@ if [[ "$*" == "--bundle" ]]; then
     echo 'Expected a distinct launcher label for the side-by-side preview.' >&2
     exit 1
   }
-  if grep -Eq 'SYSTEM_ALERT_WINDOW|PACKAGE_USAGE_STATS|FOREGROUND_SERVICE_SPECIAL_USE|com.android.vending.BILLING|permission.AD_ID' <<<"$badging"; then
-    echo 'A development permission leaked into the Play preview.' >&2
+  # Only the standalone trial offers optional full-screen alarms over another app.
+  # verify-play.py enforces the separate release allowlist on the actual bundle.
+  grep -Fq "uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'" <<<"$badging" || {
+    echo 'Missing the optional alarm presentation permission in Demo.' >&2
+    exit 1
+  }
+  if grep -Eq 'PACKAGE_USAGE_STATS|FOREGROUND_SERVICE_SPECIAL_USE|com.android.vending.BILLING|permission.AD_ID' <<<"$badging"; then
+    echo 'A development permission leaked into the standalone preview.' >&2
     exit 1
   fi
 fi

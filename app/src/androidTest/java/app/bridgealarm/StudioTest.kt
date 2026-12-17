@@ -47,6 +47,33 @@ open class ToolFlow : PhoneFlow() {
 
 class StudioTest : ToolFlow() {
     @Test
+    fun openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff() {
+        val label = "Open over other apps"
+        val prefs = engine.prefs
+        fun enabled() = prefs.getBoolean(AlarmDisplay.PREFERENCE, false)
+        assertTrue(AlarmDisplay.granted(ui.activity))
+        assertFalse(enabled())
+        openTool("Alarm setup")
+        skipGuide()
+        reveal(hasText(label))
+        ui.onNodeWithText(label).assertIsOff().performClick()
+        ready("Leave off")
+        assertFalse(enabled())
+        shot("alarm-interrupt-consent")
+        tap("Leave off")
+        ui.onNodeWithText(label).assertIsOff().performClick()
+        ready("Turn on")
+        tap("Turn on")
+        waitFor { enabled() }
+        ui.activityRule.scenario.recreate()
+        reveal(hasText(label))
+        ui.onNodeWithText(label).assertIsOn().performClick()
+        waitFor { !enabled() }
+        ui.onNodeWithText(label).assertIsOff()
+        assertTrue(AlarmDisplay.granted(ui.activity))
+    }
+
+    @Test
     fun firstGuideCanBeSkippedCompletedAndReplayed() {
         engine.prefs.edit().remove("guide.v1.BUBBLES").apply()
         openTool("Bubble reminder")

@@ -1,0 +1,123 @@
+package app.bridgealarm
+
+import android.app.Notification
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.content.edit
+import org.junit.Assert.*
+import org.junit.Test
+
+/**
+ * Only the disposable lab grants display access. A grant alone must never interrupt another app.
+ */
+class AlarmDisplayTest : AlarmPhone() {
+    private fun alert() =
+        manager.activeNotifications.singleOrNull { it.id == Notices.RINGING_ID }?.notification
+
+    private fun pressChallenge() {
+        shell("cmd statusbar expand-notifications")
+        waitFor(8000, { "Open challenge missing from the alarm alert" }) {
+            var action = liveNode { it.text?.toString() == "Open challenge" }
+            while (action != null && !action.isClickable) action = action.parent
+            action?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+    }
+
+    private fun ringWhileUnlocked(optedIn: Boolean, inApp: Boolean = false) {
+        val title = "Morning walk"
+        val original = engine.prefs.getBoolean(AlarmDisplay.PREFERENCE, false)
+        val db = Store.open(app.createDeviceProtectedStorageContext())
+        val dao = db.records()
+        try {
+            check(dao.alarms().isEmpty() && manager.areNotificationsEnabled() && app.full())
+            check(AlarmDisplay.granted(app))
+            engine.prefs.edit(commit = true) { putBoolean(AlarmDisplay.PREFERENCE, optedIn) }
+            shell("input keyevent 224")
+            shell("wm dismiss-keyguard")
+            if (inApp) {
+                shell("am start -W -n app.bridgealarm.dev/app.bridgealarm.MainActivity")
+                waitFor { liveNode { it.text?.toString() == "Skip for now" } != null }
+            } else {
+                shell("am start -W -a android.settings.DISPLAY_SETTINGS")
+                waitFor {
+                    instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() ==
+                        "com.android.settings"
+                }
+            }
+            val at = System.currentTimeMillis() + 8000
+            dao.put(Alarm(id, title, at, Task.PHRASE, phrase = title, clock = "08:00"))
+            engine.refresh()
+            waitFor(6500) { row()?.state == State.ARMED }
+            waitFor(17500) { row()?.state == State.RINGING && players() == 1 && alert() != null }
+            if (!optedIn && !inApp) {
+                val note = checkNotNull(alert())
+                assertEquals(Notification.CATEGORY_ALARM, note.category)
+                assertEquals(note.fullScreenIntent, note.actions.single().actionIntent)
+                assertFalse(
+                    note.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains(title),
+                )
+                waitFor {
+                    shell("dumpsys window displays").lineSequence().any {
+                        "mCurrentFocus=" in it && "com.android.settings" in it
+                    }
+                }
+                assertFalse(challengeVisible())
+                // The OS posts the notification before animating the banner into view.
+                Thread.sleep(1450)
+                assertFalse(challengeVisible())
+                captureScreen("alarm-banner")
+                pressChallenge()
+            }
+            waitForRingingWindow()
+            waitFor {
+                liveNode { it.text?.toString() == title } != null &&
+                    liveNode { it.isEditable } != null
+            }
+            if (optedIn || inApp) {
+                waitFor {
+                    alert()?.let {
+                        it.fullScreenIntent == null &&
+                            it.actions.single().actionIntent == it.contentIntent
+                    } == true
+                }
+            }
+            assertEquals(1, engine.data.value.ringing.size)
+            assertEquals(1, players())
+            Thread.sleep(850)
+            assertTrue(challengeVisible())
+            captureScreen(
+                if (inApp) "alarm-in-app"
+                else if (optedIn) "alarm-over-apps" else "alarm-from-alert",
+            )
+            if (optedIn) {
+                shell("input keyevent 3")
+                waitFor { !challengeVisible() }
+                instrumentation.waitForIdleSync()
+                assertNotNull(alert())
+                assertEquals(1, players())
+                pressChallenge()
+                waitForRingingWindow()
+            }
+            enterAnswer(title)
+            waitFor {
+                row()?.state == State.DONE &&
+                    players() == 0 &&
+                    alert() == null &&
+                    !challengeVisible()
+            }
+        } finally {
+            engine.prefs.edit(commit = true) { putBoolean(AlarmDisplay.PREFERENCE, original) }
+            if (row()?.state == State.RINGING) engine.complete(id)
+            if (row()?.active == true) engine.enabled(id, false)
+            waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
+            dao.get(id)?.let(dao::remove)
+            engine.load()
+            db.close()
+        }
+    }
+
+    @Test fun systemGrantAloneLeavesTheAlertInFront() = ringWhileUnlocked(false)
+
+    @Test fun optedInChallengeOpensOnceAndCanBeReopened() = ringWhileUnlocked(true)
+
+    @Test fun visibleAppAlwaysOpensTheChallenge() = ringWhileUnlocked(false, inApp = true)
+}

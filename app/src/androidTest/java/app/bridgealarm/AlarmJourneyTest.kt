@@ -34,6 +34,8 @@ class AlarmJourneyTest : PhoneFlow() {
         ready("Alarm setup")
         shot("settings")
         choose("Alarm setup")
+        ready("Full-screen alarms")
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Test in 2 minutes"))
         choose("Test in 2 minutes")
         val row = { engine.data.value.alarms.singleOrNull { it.soundTest } }
         waitFor { row()?.state == State.ARMED }

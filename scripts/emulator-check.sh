@@ -223,6 +223,17 @@ for check in independentAlertRecoversOnce independentAlertClearsOnSnooze indepen
   run_cases AlarmDeliveryTest "$check"
 done
 screens backup-alarm
+# The system grant and the user's in-app switch are independent. Exercise both on an empty phone.
+is_ours || exit 1
+adb shell pm clear "$app"
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+access allow
+adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
+run_cases AlarmDisplayTest systemGrantAloneLeavesTheAlertInFront optedInChallengeOpensOnceAndCanBeReopened visibleAppAlwaysOpensTheChallenge
+screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
+run_cases StudioTest openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff
+screens alarm-interrupt-consent
+adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
 # The earlier journeys use one six-event calendar and a restricted profile.
 # Start a fresh app profile on this same owned, offline emulator for the multi-account checks.
 is_ours || exit 1

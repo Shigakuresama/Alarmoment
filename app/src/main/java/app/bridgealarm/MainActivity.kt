@@ -16,7 +16,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     internal val groupDraft by viewModels<GroupDraft>()
@@ -129,6 +135,20 @@ class MainActivity : ComponentActivity() {
         val transparent = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(transparent, transparent))
         Notices.channels(this)
+        // A banner is not a substitute for the challenge when this activity is already open.
+        // Observe on every resume, including a return from an Android settings or picker screen.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                engine()
+                    .data
+                    .map { it.ringing.firstOrNull()?.id }
+                    .distinctUntilChanged()
+                    .collect { id ->
+                        if (id != null && engine().data.value.ringing.firstOrNull()?.id == id)
+                            startActivity(RingActivity.intent(this@MainActivity, direct = true))
+                    }
+            }
+        }
         if (savedInstanceState == null) route(intent)
         else receipt = savedInstanceState.getStringArrayList(Notices.RECEIPT_ROWS).orEmpty()
         setContent { BridgeTheme { Box(Modifier.fillMaxSize()) { App(this@MainActivity) } } }
@@ -186,12 +206,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        engine().delivery.mainResumed = false
         bubbles.inBridge = false
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        engine().delivery.mainResumed = true
         alarmLevel.read()
         groups().restoreOnLaunch()
         bubbles.inBridge = true
@@ -297,19 +319,12 @@ fun App(a: MainActivity) {
         open = ::navigate,
     )
     if (view.ringing.isNotEmpty()) {
-        // Reopening from the launcher resumes the existing singleTask instead of a second puzzle.
-        LaunchedEffect(view.ringing.first().id, a.tick) {
+        LaunchedEffect(view.ringing.first().id) {
             rehearsal = null
             practice = null
-            if (
-                a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
-                    e.data.value.ringing.isNotEmpty()
-            ) {
-                a.startActivity(Intent(a, RingActivity::class.java))
-            }
         }
         Box(Modifier.fillMaxSize().background(Ink), Alignment.Center) {
-            Button({ a.startActivity(Intent(a, RingActivity::class.java)) }) {
+            Button({ a.startActivity(RingActivity.intent(a)) }) {
                 Text(tr("Open challenge", "Abrir reto"))
             }
         }

@@ -27,6 +27,7 @@ android {
         buildConfigField("String", "SUPPORT_EMAIL", "\"" + supportEmail + "\"")
         buildConfigField("String", "SHARING_ORIGIN", "\"" + sharingOrigin + "\"")
         buildConfigField("boolean", "EXTERNAL_BUBBLES", "false")
+        buildConfigField("boolean", "ALARM_OVER_APPS", "false")
         minSdk = 28
         targetSdk = 36
         versionCode = 15
@@ -47,23 +48,26 @@ android {
                 "proguard-rules.pro",
             )
         }
-        // A side-by-side preview exercises the same features and permissions as release.
-        // It can never collide with the Play signing identity or the existing beta's data.
+        // Test optional unlocked-screen alarm access separately from the Play permission list.
+        // The side-by-side preview never shares the Play signing identity or beta data.
         create("demo") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             applicationIdSuffix = ".preview"
+            buildConfigField("boolean", "ALARM_OVER_APPS", "true")
             versionNameSuffix = "-preview"
             signingConfig = signingConfigs.getByName("debug")
         }
         create("beta") {
             initWith(getByName("release"))
+            buildConfigField("boolean", "ALARM_OVER_APPS", "true")
             matchingFallbacks += listOf("release")
             versionNameSuffix = "-beta10"
             buildConfigField("boolean", "EXTERNAL_BUBBLES", "true")
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
         debug {
+            buildConfigField("boolean", "ALARM_OVER_APPS", "true")
             versionNameSuffix = "-beta10"
             buildConfigField("boolean", "EXTERNAL_BUBBLES", "true")
             buildConfigField("boolean", "PRO_PREVIEW", "true")
@@ -130,7 +134,7 @@ dependencies {
 // The standalone demo can ship more than once while a Play build is under review.
 // Keep its installation sequence independent of the Play version code.
 androidComponents.onVariants(androidComponents.selector().withBuildType("demo")) { variant ->
-    val demoRevision = 3
+    val demoRevision = 4
     require(demoRevision in 1..99)
     variant.outputs.forEach { output ->
         output.versionCode.set(output.versionCode.get() * 100 + demoRevision)

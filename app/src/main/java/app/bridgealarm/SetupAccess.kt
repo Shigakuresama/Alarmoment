@@ -52,8 +52,8 @@ internal fun SetupStep.access(d: DeviceStatus): SetupAccess =
                     SetupAccess(
                         tr("Show alarm alerts", "Mostrar avisos"),
                         tr(
-                            "Set alarm notifications to high priority so you can open a ringing alarm.",
-                            "Dales prioridad alta a las notificaciones para abrir la alarma cuando suene.",
+                            "Choose Alerting and turn on Pop on screen for alarms. Your phone may call it a banner.",
+                            "Selecciona Alertas y activa Mostrar en pantalla para las alarmas. Tu teléfono puede llamarlo aviso emergente.",
                         ),
                         tr("Review alarm alerts", "Revisar avisos"),
                     ) {
@@ -76,8 +76,8 @@ internal fun SetupStep.access(d: DeviceStatus): SetupAccess =
             SetupAccess(
                 tr("Wake the screen", "Enciende la pantalla"),
                 tr(
-                    "Allow full-screen alarms to see your challenge over the lock screen. If you skip this, you may need to unlock the phone and open Alarmoment.",
-                    "Permite la pantalla completa para ver el reto al sonar la alarma con el teléfono bloqueado. Si omites este paso, quizá tengas que desbloquearlo y abrir Alarmoment.",
+                    "Allow full-screen alarms to wake the lock screen and open your challenge. While you use another app, Android may show an alert you can tap.",
+                    "Permite la pantalla completa para encender el teléfono bloqueado y abrir el reto. Si usas otra app, Android puede mostrar un aviso que puedes tocar.",
                 ),
                 tr("Allow full-screen alarms", "Permitir pantalla completa"),
             ) { a ->
