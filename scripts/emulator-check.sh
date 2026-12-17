@@ -163,7 +163,7 @@ run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
 run_cases RingLoadTest aReadFailureOffersRetryAndCloseWithoutDismissingAnAlarm
 screens ring-retry
 run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
-run_cases SeriesReadTest aClockEditWithOneReportedDatePreservesTheRestUntilSync aFailedReadPreservesDatesAndAShorterRuleActuallyRemovesThem aCancelledOccurrenceWinsOverItsSeries
+run_cases SeriesReadTest aClockEditWithOneReportedDatePreservesTheRestUntilSync aFailedReadPreservesDatesAndAShorterRuleActuallyRemovesThem aCancelledOccurrenceWinsOverItsSeries providerNeverTurnsAnOverlongTitleIntoAPartialAnswer
 access deny
 run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
 screens welcome timing notifications lock-screen clean-home
@@ -196,7 +196,7 @@ adb shell wm size 1080x1780
 run_cases AlarmJourneyTest aSectionRetainsScrollAndReselectingItReturnsToTheTop
 adb shell wm size reset
 if [[ -z "$previous" ]]; then run_cases SetupJourneyTest upgradeWithHistoryDoesNotCoverExistingAlarms; fi
-screens category prefix confirm calendars agenda smart fixed personal-home defaults-confirm lead-review advance-calendar gemini-verified calendar-home current-status
+screens category calendar-title prefix confirm calendars agenda smart fixed personal-home defaults-confirm lead-review advance-calendar gemini-verified calendar-home current-status
 access deny
 run_cases AlarmJourneyTest accessDeniedNeverShowsAnArmedTime
 screens needs-access pending-alarms why-calendar
@@ -223,6 +223,20 @@ for check in independentAlertRecoversOnce independentAlertClearsOnSnooze indepen
   run_cases AlarmDeliveryTest "$check"
 done
 screens backup-alarm
+# The system grant and the user's in-app switch are independent. Exercise both on an empty phone.
+is_ours || exit 1
+adb shell pm clear "$app"
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+access allow
+adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
+run_cases AlarmDisplayTest systemGrantAloneLeavesTheAlertInFront optedInChallengeOpensOnceAndCanBeReopened visibleAppAlwaysOpensTheChallenge
+screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
+run_cases AlarmDisplayConsentTest openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff
+screens alarm-interrupt-consent
+adb shell appops set "$app" USE_FULL_SCREEN_INTENT deny
+run_cases AlarmDisplayConsentTest losingFullScreenAccessDoesNotPreventTurningOffInterruptions
+adb shell appops set "$app" USE_FULL_SCREEN_INTENT allow
+adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
 # The earlier journeys use one six-event calendar and a restricted profile.
 # Start a fresh app profile on this same owned, offline emulator for the multi-account checks.
 is_ours || exit 1

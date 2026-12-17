@@ -12,7 +12,7 @@ If the shell lacks `shasum`, use `sha256sum -c SHA256SUMS.txt`. Run `./scripts/c
 
 | Gradle variant | Application ID | Intended use |
 | --- | --- | --- |
-| `demo` | `com.alarmoment.myapp.preview` | Side-by-side APK with the release features and development signing key |
+| `demo` | `com.alarmoment.myapp.preview` | Side-by-side APK with optional unlocked-screen alarm access, no app usage access, and a separate signing identity |
 | `release` | `com.alarmoment.myapp` | Google Play bundle, no checkout, ads, cross-app overlays or usage access |
 | `debug` | `app.bridgealarm.dev` | Legacy development upgrades, synthetic calendar, optional cross-app reminders, Pro preview, device tests |
 | `beta` | `app.bridgealarm` | Earlier beta identity with the development features, unsigned by default |

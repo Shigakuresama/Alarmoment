@@ -38,7 +38,9 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     var leadSeconds by rememberSaveable(current) { mutableIntStateOf(current?.leadSeconds ?: 0) }
     var task by rememberSaveable(current) { mutableStateOf(current?.task ?: e.defaultTask) }
     var style by
-        rememberSaveable(current) { mutableStateOf(current?.phraseStyle ?: PhraseStyle.CALENDAR) }
+        rememberSaveable(current) {
+            mutableStateOf(current?.phraseStyle ?: PhraseStyle.EVENT_TITLE)
+        }
     var custom by rememberSaveable(current) { mutableStateOf(current?.customPhrase.orEmpty()) }
     var remove by remember { mutableStateOf(false) }
     var confirmPrimary by rememberSaveable(c.id) { mutableStateOf(false) }
@@ -50,7 +52,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
             mode,
             leadSeconds,
             task,
-            style,
+            if (task.canAskForText) style else current?.phraseStyle ?: PhraseStyle.CALENDAR,
             if (custom == current?.customPhrase) custom else TypedPhrase.text(custom),
             sound,
             prefix
@@ -83,8 +85,9 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     val smartAllowed = Policy.canUsePhrase(access, PhraseStyle.SMART, current)
     val invalid =
         (mode == Mode.PREFIX && !PrefixRule.valid(prefix)) ||
-            (style == PhraseStyle.CUSTOM && !Policy.canConfigure(access, updated, current)) ||
-            (style == PhraseStyle.SMART && !smartAllowed)
+            (updated.phraseStyle == PhraseStyle.CUSTOM &&
+                !Policy.canConfigure(access, updated, current)) ||
+            (updated.phraseStyle == PhraseStyle.SMART && !smartAllowed)
     val save: () -> Unit = {
         review = false
         e.connect(updated)
@@ -172,8 +175,8 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                     if (current.leadSeconds > 0) earlyLabel(current.leadSeconds)
                     else tr("At event time", "A la hora de la cita")
                 val rule =
-                    if (current.task == Task.PHRASE && current.phraseStyle == PhraseStyle.SMART)
-                        tr("Smart text", "Texto inteligente")
+                    if (current.task.canAskForText)
+                        current.task.label() + " · " + current.phraseStyle.label()
                     else current.task.label()
                 Hint(rule + " · " + offset)
             }
@@ -256,7 +259,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         fontWeight = FontWeight.Medium,
                     )
                     TaskPicker(task) { task = it }
-                    AnimatedVisibility(task == Task.PHRASE || task == Task.RANDOM) {
+                    AnimatedVisibility(task.canAskForText) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 tr("Phrase on the lock screen", "Frase en pantalla bloqueada"),
@@ -278,44 +281,25 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                             }
                             if (style == PhraseStyle.CUSTOM && customAllowed)
                                 PhraseField(custom, tr("Your phrase", "Tu frase")) { custom = it }
+                            val example =
+                                impact?.times?.firstOrNull()?.event?.title
+                                    ?: if (impact == null)
+                                        v.alarms
+                                            .filter { it.source == c.id && it.active }
+                                            .minByOrNull { it.fire }
+                                            ?.title
+                                    else null
                             if (style == PhraseStyle.SMART) {
                                 SmartPreview(
                                     a,
                                     smartAllowed,
-                                    v.reports[c.id]
-                                        ?.upcoming
-                                        ?.firstOrNull { updated.acceptsTitle(it.title) }
-                                        ?.title
-                                        ?.let(updated::promptTitle),
+                                    example?.let(updated::promptTitle),
                                     CalendarPhrases.forAppointments(c.name),
                                 ) {
                                     practicing = it
                                 }
-                            } else if (!invalid) {
-                                val phrase = CalendarPhrases.text(updated, c.name)
-                                Surface(shape = Shell, color = colors.secondaryContainer) {
-                                    Column(
-                                        Modifier.fillMaxWidth()
-                                            .padding(start = 18.dp, end = 18.dp, top = 15.dp),
-                                    ) {
-                                        Text(
-                                            phrase,
-                                            color = colors.onSecondaryContainer,
-                                            style = type.titleMedium,
-                                        )
-                                        TextButton({ practicing = phrase }) {
-                                            Text(tr("Try this phrase", "Probar esta frase"))
-                                        }
-                                    }
-                                }
-                            }
-                            if (style != PhraseStyle.SMART)
-                                Hint(
-                                    tr(
-                                        "Calendar suggests a phrase from its name. Private hides the topic. Neither uses event titles.",
-                                        "Calendario usa una frase basada en el nombre. Privada oculta el tema. El título de la cita no se muestra en el reto.",
-                                    ),
-                                )
+                            } else if (!invalid && task.canAskForText)
+                                CalendarPhrasePreview(updated, c.name, example) { practicing = it }
                         }
                     }
                     SoundChoice(a, sound) { sound = it }

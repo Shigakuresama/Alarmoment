@@ -166,7 +166,9 @@ object Notices {
         }
     }
 
-    fun ringing(c: Context, backup: Boolean = false): Notification {
+    const val RINGING_ID = 78
+
+    fun ringing(c: Context, backup: Boolean = false, onScreen: Boolean = false): Notification {
         channels(c)
         // Remove obsolete receipts before Android groups the urgent alert into a silent summary.
         val manager = c.getSystemService(NotificationManager::class.java)
@@ -176,31 +178,35 @@ object Notices {
             PendingIntent.getActivity(
                 c,
                 91,
-                Intent(c, RingActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                RingActivity.intent(c),
                 PendingIntent.FLAG_IMMUTABLE,
             )
         return NotificationCompat.Builder(c, if (backup) BackupAlert.CHANNEL else "wake")
             .setGroup("bridge.waking")
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
             .setSmallIcon(R.drawable.notice)
-            .setContentTitle("Alarmoment")
+            .setContentTitle(tr("Alarm ringing", "Alarma sonando"))
             .setContentText(
                 if (backup)
                     tr(
                         "Playback failed. Open the backup alarm.",
                         "Falló el audio. Abre la alarma de respaldo.",
                     )
-                else tr("Solve the challenge to stop", "Resuelve el reto para detenerla"),
+                else
+                    tr(
+                        "Tap to solve it in full screen",
+                        "Toca para resolver el reto a pantalla completa",
+                    ),
             )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
-            .setSilent(false)
+            .setSilent(onScreen)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
-            .setFullScreenIntent(open, true)
+            .apply { if (!onScreen) setFullScreenIntent(open, true) }
+            .addAction(R.drawable.notice, tr("Open challenge", "Abrir reto"), open)
             .setOnlyAlertOnce(true)
             .build()
     }
@@ -213,7 +219,10 @@ class SoundService : Service() {
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         try {
-            startForeground(78, Notices.ringing(this))
+            startForeground(
+                Notices.RINGING_ID,
+                Notices.ringing(this, onScreen = engine().delivery.showing),
+            )
         } catch (_: RuntimeException) {
             engine().delivery.warn()
             stopSelf(startId)

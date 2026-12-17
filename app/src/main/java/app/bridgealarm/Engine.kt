@@ -365,21 +365,23 @@ class Engine internal constructor(private val app: Context) {
         }
     }
 
-    fun connect(s: Source) = work {
+    fun connect(s: Source, expected: Source? = null) = work {
         if (s.leadSeconds !in 0..MAX_ADVANCE_SECONDS) return@work
         val existing = dao.sources().firstOrNull { it.id == s.id }
+        if (expected != null && existing != expected) return@work
         if (!Policy.canConfigure(access.value, s, existing)) return@work
-        // Switching to Private also updates saved alarms if Google Calendar
-        // is temporarily unavailable. The active puzzle is never changed.
+        val name = data.value.choices.firstOrNull { it.id == s.id }?.name.orEmpty()
+        // Resolve text on the serialized worker before taking the Room write lock.
+        val answers =
+            if (s.phraseStyle != existing?.phraseStyle || s.customPhrase != existing.customPhrase) {
+                val spanish = BridgeLanguage.spanish
+                dao.alarms().mapNotNull { old ->
+                    StoredPrompt.applyRule(old, s, name, spanish, smart).takeUnless { it === old }
+                }
+            } else emptyList()
         db.runInTransaction {
             dao.put(s)
-            if (s.phraseStyle == PhraseStyle.PRIVATE) {
-                val now = System.currentTimeMillis()
-                dao.alarms().forEach { old ->
-                    val safe = StoredPrompt.makePrivate(old, s, now, BridgeLanguage.spanish)
-                    if (safe !== old) dao.put(safe)
-                }
-            }
+            answers.forEach { dao.put(it) }
         }
         if (s.phraseStyle != PhraseStyle.SMART) smart.clear()
         enqueue(ScanRequest(askAdapter = true))

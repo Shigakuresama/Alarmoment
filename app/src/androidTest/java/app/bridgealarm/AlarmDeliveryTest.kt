@@ -134,6 +134,17 @@ class AlarmDeliveryTest : AlarmPhone() {
             assertEquals(Notification.CATEGORY_ALARM, note.category)
             assertNotNull(note.contentIntent)
             assertNotNull(note.fullScreenIntent)
+            val action = note.actions.single()
+            assertEquals("Open challenge", action.title.toString())
+            assertEquals(note.contentIntent, action.actionIntent)
+            assertEquals(note.fullScreenIntent, action.actionIntent)
+            if (android.os.Build.VERSION.SDK_INT >= 31) assertTrue(action.actionIntent.isActivity)
+            assertFalse(
+                note.extras
+                    .getCharSequence(Notification.EXTRA_TEXT)
+                    .toString()
+                    .contains("Studio alarm"),
+            )
             assertTrue(note.flags and Notification.FLAG_ONGOING_EVENT != 0)
             assertTrue(backup().isEmpty())
             waitFor { shownEquation() != null }

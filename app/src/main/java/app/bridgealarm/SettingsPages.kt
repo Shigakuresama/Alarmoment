@@ -185,6 +185,7 @@ internal fun LazyListScope.settingsPage(
                     )
                 }
             }
+            item { AlarmDisplaySettings(a, device) }
             item { QuietHours(a) }
             item { SoundTest(a, view, device) }
             if (device.muted) item { VolumeWarning(a, device) }

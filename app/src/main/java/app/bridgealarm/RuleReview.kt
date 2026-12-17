@@ -151,6 +151,8 @@ fun ReviewCalendarRule(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(localName, style = type.titleMedium)
+                    if (updated.task.canAskForText && updated.phraseStyle.showsLiteralText)
+                        Hint(updated.phraseStyle.lockScreenNotice())
                     Hint(
                         updated.mode.label() +
                             if (updated.mode == Mode.PREFIX) " · " + updated.prefixLabel() else "",

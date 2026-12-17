@@ -193,21 +193,25 @@ private fun CalendarExamples(a: MainActivity, snapshot: ViewData) {
     val phrases =
         snapshot.choices.mapNotNull { calendar ->
             snapshot.sources
-                .find { it.id == calendar.id && it.task in listOf(Task.PHRASE, Task.RANDOM) }
+                .find { it.id == calendar.id && it.task.canAskForText }
                 ?.let { source ->
-                    val example =
-                        snapshot.alarms.firstOrNull {
-                            it.active && it.source == source.id && it.challenge() == Task.PHRASE
-                        }
-                    if (source.phraseStyle == PhraseStyle.SMART)
-                        example?.let {
-                            (snapshot.labelFor(calendar).full +
-                                " · " +
-                                source.phraseStyle.label()) to it.phrase
-                        }
-                    else
-                        snapshot.labelFor(calendar).full to
-                            CalendarPhrases.text(source, calendar.name)
+                    val name = snapshot.labelFor(calendar).full
+                    if (
+                        source.phraseStyle == PhraseStyle.SMART ||
+                            source.phraseStyle == PhraseStyle.EVENT_TITLE
+                    ) {
+                        // An event override can leave a connected rule without a typing example.
+                        val example =
+                            snapshot.alarms
+                                .asSequence()
+                                .filter {
+                                    it.active &&
+                                        it.source == source.id &&
+                                        it.challenge() == Task.PHRASE
+                                }
+                                .minByOrNull { it.fire }
+                        (name + " · " + source.phraseStyle.label()) to example?.phrase
+                    } else name to CalendarPhrases.text(source, calendar.name)
                 }
         }
     if (phrases.isNotEmpty())
@@ -216,6 +220,15 @@ private fun CalendarExamples(a: MainActivity, snapshot: ViewData) {
             phrases.forEach { (name, phrase) ->
                 HorizontalDivider()
                 Text(name, style = type.labelLarge, color = colors.primary)
+                if (phrase == null) {
+                    Hint(
+                        tr(
+                            "No upcoming typing challenges on this calendar.",
+                            "No hay próximos retos de escritura en este calendario.",
+                        ),
+                    )
+                    return@forEach
+                }
                 Text(phrase, style = type.bodyLarge)
                 OutlinedButton({ trying = phrase }, Modifier.fillMaxWidth()) {
                     Text(tr("Try this phrase", "Probar esta frase"))

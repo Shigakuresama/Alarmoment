@@ -9,9 +9,9 @@ import androidx.test.runner.lifecycle.Stage
 import org.junit.Assert.*
 import org.junit.Test
 
-internal fun PhoneFlow.fits(value: String, lines: Int) {
+internal fun PhoneFlow.fits(value: String, lines: Int, matcher: SemanticsMatcher = hasText(value)) {
     val results = mutableListOf<TextLayoutResult>()
-    ui.onNodeWithText(value, useUnmergedTree = true).performSemanticsAction(
+    ui.onNode(matcher, useUnmergedTree = true).performSemanticsAction(
         SemanticsActions.GetTextLayoutResult,
     ) {
         it(results)

@@ -39,45 +39,56 @@ internal fun NextActions(
     val undo = alarm.manual && alarm.canUndoSkip(a.wallTime)
     val canSkip = alarm.manual && alarm.daily && alarm.snoozes == 0
     Panel {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (category != null) CategoryBadge(category)
-            else
-                Icon(
-                    when {
-                        !alarm.manual -> Icons.Outlined.DateRange
-                        alarm.daily -> Icons.Outlined.Repeat
-                        else -> Icons.Outlined.Alarm
-                    },
-                    null,
-                    tint = colors.primary,
-                )
-            val schedule =
-                if (alarm.manual) alarm.repeatLabel() else source ?: tr("Calendar", "Calendario")
-            Column(Modifier.weight(1f)) {
-                Text(
-                    category?.name ?: schedule,
-                    fontWeight = FontWeight.SemiBold,
-                    style = type.titleMedium,
-                )
-                if (category != null && category.name != schedule) Hint(schedule)
-            }
-            if (alarm.manual)
-                TextButton(edit) {
-                    if (category == null) {
-                        Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(7.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Give the name the whole first line before moving the action to its own line.
+            val narrow = maxWidth / LocalDensity.current.fontScale < 253.dp
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                maxItemsInEachRow = if (narrow) 1 else 2,
+            ) {
+                Row(
+                    Modifier.weight(1f).align(Alignment.CenterVertically),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (category != null) CategoryBadge(category)
+                    else
+                        Icon(
+                            when {
+                                !alarm.manual -> Icons.Outlined.DateRange
+                                alarm.daily -> Icons.Outlined.Repeat
+                                else -> Icons.Outlined.Alarm
+                            },
+                            null,
+                            tint = colors.primary,
+                        )
+                    val schedule =
+                        if (alarm.manual) alarm.repeatLabel()
+                        else source ?: tr("Calendar", "Calendario")
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            category?.name ?: schedule,
+                            fontWeight = FontWeight.SemiBold,
+                            style = type.titleMedium,
+                        )
+                        if (category != null && category.name != schedule) Hint(schedule)
                     }
-                    Text(tr("Edit", "Editar"))
                 }
-            else if (openSource != null)
-                TextButton(openSource) {
-                    Text(tr("Events", "Citas"))
-                    Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp))
-                }
+                if (alarm.manual)
+                    TextButton(edit, Modifier.align(Alignment.CenterVertically)) {
+                        if (category == null) {
+                            Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(7.dp))
+                        }
+                        Text(tr("Edit", "Editar"))
+                    }
+                else if (openSource != null)
+                    TextButton(openSource, Modifier.align(Alignment.CenterVertically)) {
+                        Text(tr("Events", "Citas"))
+                        Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp))
+                    }
+            }
         }
         CompletionNote(a, alarm)
         AnimatedVisibility(undo) {

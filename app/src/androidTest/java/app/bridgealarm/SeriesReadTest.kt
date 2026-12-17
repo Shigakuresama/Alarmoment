@@ -25,6 +25,7 @@ class SeriesReadTest {
 
     private class Table(var start: Long) : ContentProvider() {
         var rule = "FREQ=DAILY;COUNT=3"
+        var title = "Sketch"
         var dates = listOf<Long>()
         var failure = false
         var skip = 0L
@@ -42,7 +43,7 @@ class SeriesReadTest {
                     .add(Events._ID, 1L)
                     .add(Events._SYNC_ID, "classes")
                     .add(Events.DTSTART, start)
-                    .add(Events.TITLE, "Sketch")
+                    .add(Events.TITLE, title)
                     .add(Events.EVENT_TIMEZONE, "UTC")
                     .add(Events.RRULE, rule)
                 if (skip != 0L)
@@ -106,6 +107,26 @@ class SeriesReadTest {
             CalendarPlanner.changes(listOf(ReadCalendar(source, calendar, scan)), saved, now)
         saved = (saved + changes.map { it.next }).associateBy { it.id }.values.toList()
         return scan
+    }
+
+    @Test
+    fun providerNeverTurnsAnOverlongTitleIntoAPartialAnswer() {
+        val literal = source.copy(task = Task.PHRASE, phraseStyle = PhraseStyle.EVENT_TITLE)
+        fun read(title: String, previous: List<Alarm>): List<Alarm> {
+            table.title = title
+            table.dates = List(3) { table.start + it * day }
+            val results = ReadCalendar(literal, calendar, feed.read(calendar, now, previous))
+            return CalendarPlanner.changes(listOf(results), previous, now).map { it.next }
+        }
+        val accepted = "a".repeat(160)
+        val first = read(accepted, emptyList())
+        assertEquals(3, first.size)
+        assertTrue(first.all { it.phrase == accepted })
+        val oversized = "a".repeat(158) + " meeting"
+        val updated = read(oversized, first)
+        assertEquals(first.map { it.id }, updated.map { it.id })
+        assertTrue(updated.all { it.phrase == CalendarPhrases.text(literal, calendar.name) })
+        assertTrue(read(oversized, updated).isEmpty())
     }
 
     @Test

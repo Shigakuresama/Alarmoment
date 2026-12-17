@@ -1,5 +1,7 @@
 package app.bridgealarm
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
@@ -33,11 +35,26 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class RingActivity : ComponentActivity() {
+    companion object {
+        /** Every alarm entry point resumes the same single-task challenge and its typed answer. */
+        fun intent(context: Context, direct: Boolean = false) =
+            Intent(context, RingActivity::class.java)
+                .putExtra("direct", direct)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    }
+
     override fun attachBaseContext(base: android.content.Context) =
         super.attachBaseContext(AppLocale.wrap(base))
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Reusing the challenge preserves typed input. Its latest entry point owns the alert.
+        setIntent(intent)
+    }
+
     override fun onPostResume() {
         super.onPostResume()
+        if (intent.getBooleanExtra("direct", false)) engine().delivery.showControls(true)
         // A swipe always restores the system controls. Leave them visible for touch exploration.
         if (!getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) {
             WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -49,6 +66,7 @@ class RingActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        engine().delivery.showControls(false)
         // Home, screen off or a different app should never extend a typing pause.
         if (!isChangingConfigurations) engine().audio.leftChallenge()
         super.onStop()

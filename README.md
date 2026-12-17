@@ -24,6 +24,8 @@ Share the first link with invited testers. If a chat browser shows a network err
 
 ### What's new in Android build 15
 
+Calendar alarms can ask you to type the event title or calendar name. Expand an existing alarm and choose **Use event titles** to preview the change. **Settings → Alarm setup** checks lock screen access. When Android displays an alert, tap **Open challenge**.
+
 Tap a category heading to collapse a long list. Keep the count and next time in view, or open all categories again with a single tap. Each reminder now has its own text opacity and animation speed. See the [illustrated guide in English](docs/releases/0.5.4-alarmoment.md#english) or [la guía en español](docs/releases/0.5.4-alarmoment.md#español). Check your installed build in **Settings → About & privacy**. Play availability depends on the closed test rollout.
 
 ## Set your first alarm

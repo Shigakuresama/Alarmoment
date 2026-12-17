@@ -385,7 +385,7 @@ private fun SetupCheck(
                 tr("Notifications and backup sound", "Avisos y sonido de respaldo"),
                 SetupStep.ALERTS.ready(status),
             )
-            CheckLine(tr("Lock screen", "Pantalla bloqueada"), status.full)
+            CheckLine(tr("Lock screen", "Pantalla bloqueada"), status.canShowAlarmScreen)
             if (missing.isNotEmpty()) {
                 Hint(
                     if (!status.exact)
@@ -404,6 +404,7 @@ private fun SetupCheck(
                 }
             }
         }
+        AlarmDisplaySettings(a, status)
         QuietHours(a)
         VolumeWarning(a, status)
         if (status.exact || data.alarms.any { it.soundTest }) SoundTest(a, data, status)

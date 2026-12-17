@@ -26,7 +26,10 @@ data class DeviceStatus(
     val background: BackgroundAccess,
     val backup: Boolean = true,
     val totalSilence: Boolean = false,
-)
+) {
+    val canShowAlarmScreen
+        get() = notifications && !disabledChannel && full
+}
 
 fun MainActivity.readDeviceStatus() =
     DeviceStatus(
@@ -51,7 +54,7 @@ fun MainActivity.readDeviceStatus() =
                 NotificationManager.INTERRUPTION_FILTER_NONE,
     )
 
-private fun MainActivity.channelOff() =
+internal fun Context.channelOff() =
     getSystemService(NotificationManager::class.java)
         .getNotificationChannel("wake")
         ?.importance

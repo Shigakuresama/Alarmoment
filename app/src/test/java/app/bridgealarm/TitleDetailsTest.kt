@@ -114,17 +114,22 @@ class TitleDetailsTest {
                 state = State.ARMED,
                 phrase = smart("Charlie Black Psychiatrist"),
             )
-        val updated = StoredPrompt.makePrivate(tagged, privateSource, 100, false)
+        val updated = StoredPrompt.applyRule(tagged, privateSource, "", false)
         assertEquals(tagged.copy(phrase = "I am ready for today"), updated)
-        assertSame(updated, StoredPrompt.makePrivate(updated, privateSource, 100, false))
+        assertSame(updated, StoredPrompt.applyRule(updated, privateSource, "", false))
         assertSame(updated, StoredPrompt.repair(updated, privateSource, 100, false, model))
         for (other in
             listOf(
                 tagged.copy(state = State.RINGING),
                 tagged.copy(source = "B"),
                 tagged.copy(source = ""),
-                tagged.copy(snoozes = 1),
-            )) assertSame(other, StoredPrompt.makePrivate(other, privateSource, 100, false))
+                tagged.copy(state = State.DONE),
+            )) assertSame(other, StoredPrompt.applyRule(other, privateSource, "", false))
+        val snoozed = tagged.copy(snoozes = 1)
+        assertEquals(
+            updated.copy(snoozes = 1),
+            StoredPrompt.applyRule(snoozed, privateSource, "", false),
+        )
     }
 
     @Test

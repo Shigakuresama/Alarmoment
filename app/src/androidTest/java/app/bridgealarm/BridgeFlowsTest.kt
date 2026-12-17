@@ -125,9 +125,23 @@ class BridgeFlowsTest : PhoneFlow() {
             viewFor()
             choose("Prefix")
             ready("3 matching alarms")
+            choose("Phrase")
+            ui.onNodeWithText("Event title").performScrollTo().assertIsSelected()
+            choose("Private")
+            ui.onNodeWithText("I am ready for today").performScrollTo().assertIsDisplayed()
+            choose("Event title")
+            ui.onNode(hasText("Alarmoment Morning run") and hasAnySibling(hasText("Next event")))
+                .performScrollTo()
+                .assertIsDisplayed()
+            shot("calendar-title")
             viewFor(720)
             choose("Connect calendar")
             ui.onNodeWithText("Add · 3").assertExists()
+            ui.onNode(
+                    hasText(PhraseStyle.EVENT_TITLE.lockScreenNotice()) and
+                        hasAnyAncestor(isDialog()),
+                )
+                .assertIsDisplayed()
             viewFor()
             tap("Confirm rule")
             waitFor { engine.data.value.alarms.count { it.source == id && it.active } == 3 }
@@ -150,10 +164,14 @@ class BridgeFlowsTest : PhoneFlow() {
             tap("Confirm rule")
         }
         waitFor { engine.data.value.alarms.count { it.source == id && it.active } == 2 }
+        assertEquals(
+            PhraseStyle.EVENT_TITLE,
+            engine.data.value.sources.single { it.id == id }.phraseStyle,
+        )
         assertTrue(
             engine.data.value.alarms
                 .filter { it.source == id && it.active }
-                .all { it.title.startsWith("Focus ") },
+                .all { it.title.startsWith("Focus ") && it.phrase == it.title },
         )
         ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         shot("calendars")

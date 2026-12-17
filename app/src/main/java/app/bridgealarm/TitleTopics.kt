@@ -7,6 +7,7 @@ import java.util.Locale
 // Never guess a topic from a person's name. Require whole words or phrases
 // reviewed for that topic. The model still chooses the wording, not the subject.
 internal object TitleWords {
+    private const val MAX_TITLE = 160
     private val contacts = Regex("""(?i)\S*(?:@|://|www\.|\.[a-z]{2,}\b)\S*|\S*\d\S*""")
     private val sensitiveSuffix =
         Regex(
@@ -15,9 +16,36 @@ internal object TitleWords {
     private val marks = Regex("\\p{M}+")
     private val word = Regex("[A-Za-zÀ-ÖØ-öø-ÿ]+")
 
+    private val sensitiveText =
+        Regex(
+            """(?i)@|://|www\.|\b[\w-]+\.[a-z]{2,}\b|(?:\p{N}[ .()\-]*){6}""",
+        )
+
+    // Keep display text bounded in Room. An overlong title stays over the literal limit even
+    // after a restart or a rule change while the provider is offline.
+    fun displayTitle(value: String): String {
+        if (value.length <= MAX_TITLE) return value
+        val end = if (value[MAX_TITLE - 1].isHighSurrogate()) MAX_TITLE + 1 else MAX_TITLE
+        return value.take(end) + "…"
+    }
+
+    /** Preserve the title shown on Home, including a prefix. Never clip an answer mid-word. */
+    fun literal(value: String): String? {
+        if (value.length > MAX_TITLE) return null
+        val text = TypedPhrase.text(value)
+        if (!validText(text, MAX_TITLE)) return null
+        val folded = Normalizer.normalize(text, Normalizer.Form.NFKC)
+        if (sensitiveSuffix.containsMatchIn(folded) || sensitiveText.containsMatchIn(folded))
+            return null
+        return text
+    }
+
     fun clean(title: String): List<String> {
         val text =
-            PrefixRule.content(Normalizer.normalize(title.take(160), Normalizer.Form.NFKC), null)
+            PrefixRule.content(
+                    Normalizer.normalize(title.take(MAX_TITLE), Normalizer.Form.NFKC),
+                    null,
+                )
                 .replace(contacts, " ")
                 .replace(sensitiveSuffix, " ")
         return word.findAll(text).map { it.value }.filter { it.length <= 24 }.toList()

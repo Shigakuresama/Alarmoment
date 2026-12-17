@@ -91,6 +91,13 @@ class CategoryFoldTest : PhoneFlow() {
         heading(studio.name, true)
         ui.onNodeWithContentDescription(firstEdit).assertDoesNotExist()
         find(hasContentDescription(tr("Edit $walk", "Editar $walk"))).assertIsDisplayed()
+        val nextTime = ui.activity.stamp(first.fire)
+        val folded =
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                tr("Collapsed", "Plegada"),
+            )
+        fits(nextTime, 2, hasText(nextTime) and hasAnyAncestor(folded))
         shot("categories-pinned")
         list().performScrollToIndex(0)
         ui.onNodeWithText(tr("Next on this phone", "Próxima en este teléfono")).assertExists()

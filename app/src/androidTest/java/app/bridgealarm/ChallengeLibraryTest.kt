@@ -114,6 +114,11 @@ class ChallengeLibraryTest : ToolFlow() {
         for (account in listOf("River", "Forest")) {
             reveal(hasText("Plans · $account@example.invalid", substring = true))
         }
+        // The River event now uses Code + math. Only Forest has an answer to rehearse.
+        reveal(hasText("No upcoming typing challenges on this calendar."))
+        reveal(hasText("Alarmoment Forest hike"))
+        ui.onNodeWithText("Alarmoment River hike").assertDoesNotExist()
+        ui.onAllNodesWithText("Try this phrase").assertCountEquals(1)
         shot("calendar-phrases")
         reveal(hasText("Challenges"))
         tap("Challenges")

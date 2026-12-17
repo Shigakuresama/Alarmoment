@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -73,12 +74,15 @@ internal fun CategorySheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CategoryBadge(entry)
-                Text(
-                    name.trim().ifBlank { tr("New category", "Nueva categoría") },
-                    style = type.titleLarge,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val compact = maxWidth / LocalDensity.current.fontScale < 133.dp
+                    Text(
+                        name.trim().ifBlank { tr("New category", "Nueva categoría") },
+                        style = if (compact) type.titleMedium else type.titleLarge,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
             }
         },
         text = {

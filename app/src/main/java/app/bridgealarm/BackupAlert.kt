@@ -24,6 +24,21 @@ internal class BackupAlert(private val app: Context) {
         get() = app.engine()
 
     private var attached = false
+    var mainResumed = false
+    var showing = false
+        private set
+
+    fun showControls(visible: Boolean) {
+        if (showing == visible) return
+        showing = visible
+        if (!visible || !attached || engine.data.value.ringing.isEmpty()) return
+        // Keep the notification available for a return from Home. The visible activity is
+        // already handling this alarm and no longer needs a persistent heads-up prompt.
+        runCatching {
+            notifications.notify(Notices.RINGING_ID, Notices.ringing(app, onScreen = true))
+        }
+    }
+
     val failed = MutableStateFlow(false)
     private val timeout = Runnable { warn() }
 
@@ -41,6 +56,10 @@ internal class BackupAlert(private val app: Context) {
             } catch (_: RuntimeException) {
                 warn()
             }
+            // Only a fresh, validated alarm can request the optional one-time interruption.
+            // Service restarts, periodic checks and leaving the challenge never bring it back.
+            if (!mainResumed && engine.data.value.ringing.isNotEmpty())
+                AlarmDisplay.openIfAllowed(app)
         }
     }
 

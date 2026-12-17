@@ -31,6 +31,8 @@ Wait for the first successful local read before deciding whether to show Welcome
 
 ### Calendars with the same name
 
+For new typing rules, a local preview shows the next event's title. **Calendar name** is a separate choice. The stored `CALENDAR` value on existing calendars means **By topic** and leaves event titles out of the challenge until the owner switches it. **Use event titles** asks for confirmation on that calendar and shows a sample. Manual text, custom text, private mode and active puzzles retain their saved answers. When one occurrence has a different challenge, the phrase library continues showing both accounts and offers practice for actual typing examples.
+
 Connect each calendar separately and check its account before confirming the times. In **Create a category**, [calendars with identical names](screenshots/calendar-names.png) show their accounts under the name. If the same account contains more than one calendar with that name, each has a number. Reordering the provider rows leaves their numbers unchanged. The app still saves the category against each calendar’s original identifier.
 
 The [Agenda](screenshots/names-in-agenda.png), event list and local group confirmation also distinguish duplicate names. People in a group receive the times they agreed to share. The local account label stays on the device. **Manage calendars** hides an entry from Calendars and Agenda. Its alarms remain on Alarms.
@@ -112,6 +114,8 @@ The action opens a local feature. It never requests a permission, signs in or sa
 The home header switches to two rows when text or available width would crowd the privacy link. About & privacy shows the developer, a copy action for the public support address, and offline policies and font licenses. Check English and Spanish on a narrow screen, with dark mode and large text.
 
 ## State and boundaries
+
+The Android alarm notification is the shared entry point for a locked or sleeping device. With an unlocked screen, the foreground app observes ringing alarms on resume and opens a single challenge. While another app is open, Android normally displays a generic **Open challenge** alert without the calendar title. Only Demo and development builds can opt in to a one-time launch over another app. It needs both the in-app switch and Android access. The app checks access, screen state, notifications and audio mode again when the alarm arrives. Leaving the challenge keeps the alert available and ends a typing pause. A periodic refresh cannot repeatedly reopen the screen.
 
 MainActivity routes external actions and takes a fresh DeviceStatus snapshot on return. SetupPolicy selects the missing alarm steps. SetupAccess holds the explanation paired with its Android action. Setup renders the current step with saved navigation history. The only durable first-run decision is dismissal. Permission flags belong to Android. Closing the program during a first run may restart the guide, and granted steps are rechecked. Settings uses the same access checks. The bottom bar and rail share the Destination list.
 
