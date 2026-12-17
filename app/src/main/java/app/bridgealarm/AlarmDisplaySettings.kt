@@ -125,6 +125,7 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
         )
     if (!confirm) return
     val granted = AlarmDisplay.granted(a)
+    val appName = a.getString(R.string.app_name)
     AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text(label) },
@@ -142,8 +143,8 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
                         )
                     else
                         tr(
-                            "Select Alarmoment in Android settings and allow access. If you leave it off, tap the alarm alert to open the challenge.",
-                            "Elige Alarmoment en los ajustes de Android y permite el acceso. Si lo dejas desactivado, toca el aviso para abrir el reto.",
+                            "Choose $appName in Android settings and allow access. If you leave it off, tap the alarm alert to open the challenge.",
+                            "Elige $appName en los ajustes de Android y permite el acceso. Si lo dejas desactivado, toca el aviso para abrir el reto.",
                         ),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             )
