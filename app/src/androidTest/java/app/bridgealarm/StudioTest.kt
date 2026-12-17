@@ -45,7 +45,8 @@ open class ToolFlow : PhoneFlow() {
     }
 }
 
-class StudioTest : ToolFlow() {
+/** Run in the separate profile that explicitly granted display access. */
+class AlarmDisplayConsentTest : ToolFlow() {
     @Test
     fun openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff() {
         val label = "Open over other apps"
@@ -72,7 +73,9 @@ class StudioTest : ToolFlow() {
         ui.onNodeWithText(label).assertIsOff()
         assertTrue(AlarmDisplay.granted(ui.activity))
     }
+}
 
+class StudioTest : ToolFlow() {
     @Test
     fun firstGuideCanBeSkippedCompletedAndReplayed() {
         engine.prefs.edit().remove("guide.v1.BUBBLES").apply()

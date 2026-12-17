@@ -231,7 +231,7 @@ access allow
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
 run_cases AlarmDisplayTest systemGrantAloneLeavesTheAlertInFront optedInChallengeOpensOnceAndCanBeReopened visibleAppAlwaysOpensTheChallenge
 screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
-run_cases StudioTest openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff
+run_cases AlarmDisplayConsentTest openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff
 screens alarm-interrupt-consent
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
 # The earlier journeys use one six-event calendar and a restricted profile.
