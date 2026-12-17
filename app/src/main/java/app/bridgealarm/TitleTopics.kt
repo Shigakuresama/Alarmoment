@@ -15,6 +15,21 @@ internal object TitleWords {
     private val marks = Regex("\\p{M}+")
     private val word = Regex("[A-Za-zÀ-ÖØ-öø-ÿ]+")
 
+    private val sensitiveText =
+        Regex(
+            """(?i)@|://|www\.|\b[\w-]+\.[a-z]{2,}\b|(?:\p{N}[ .()\-]*){6}""",
+        )
+
+    /** Preserve the title shown on Home, including a prefix. Never clip an answer mid-word. */
+    fun literal(value: String): String? {
+        val text = TypedPhrase.text(value)
+        if (!validText(text, 160)) return null
+        val folded = Normalizer.normalize(text, Normalizer.Form.NFKC)
+        if (sensitiveSuffix.containsMatchIn(folded) || sensitiveText.containsMatchIn(folded))
+            return null
+        return text
+    }
+
     fun clean(title: String): List<String> {
         val text =
             PrefixRule.content(Normalizer.normalize(title.take(160), Normalizer.Form.NFKC), null)

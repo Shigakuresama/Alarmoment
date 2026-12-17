@@ -196,7 +196,7 @@ adb shell wm size 1080x1780
 run_cases AlarmJourneyTest aSectionRetainsScrollAndReselectingItReturnsToTheTop
 adb shell wm size reset
 if [[ -z "$previous" ]]; then run_cases SetupJourneyTest upgradeWithHistoryDoesNotCoverExistingAlarms; fi
-screens category prefix confirm calendars agenda smart fixed personal-home defaults-confirm lead-review advance-calendar gemini-verified calendar-home current-status
+screens category calendar-title prefix confirm calendars agenda smart fixed personal-home defaults-confirm lead-review advance-calendar gemini-verified calendar-home current-status
 access deny
 run_cases AlarmJourneyTest accessDeniedNeverShowsAnArmedTime
 screens needs-access pending-alarms why-calendar

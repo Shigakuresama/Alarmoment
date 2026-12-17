@@ -1,21 +1,32 @@
 package app.bridgealarm
 
 enum class PhraseStyle {
+    EVENT_TITLE,
+    CALENDAR_NAME,
     CALENDAR,
     PRIVATE,
     SMART,
     CUSTOM;
 
+    val showsLiteralText
+        get() = this == EVENT_TITLE || this == CALENDAR_NAME
+
     fun label() =
         when (this) {
-            CALENDAR -> tr("Calendar", "Calendario")
+            EVENT_TITLE -> tr("Event title", "Título del evento")
+            CALENDAR_NAME -> tr("Calendar name", "Nombre del calendario")
+            CALENDAR -> tr("By topic", "Por tema")
             PRIVATE -> tr("Private", "Privada")
             SMART -> tr("Smart text · Pro", "Texto inteligente · Pro")
             CUSTOM -> tr("My own", "Personal")
         }
 }
 
-// Templates run entirely on the phone. Never use an event title, attendee or description here.
+internal val Task.canAskForText
+    get() = this == Task.PHRASE || this == Task.RANDOM
+
+// Only explicitly selected literal modes may copy visible text into a lock-screen challenge.
+// CALENDAR is the original topic-based setting on existing phones.
 object CalendarPhrases {
     private val separator = Regex("[^a-z]+")
     private val safeName = Regex("[A-Za-zÀ-ÖØ-öø-ÿ ]{2,22}")
@@ -55,10 +66,13 @@ object CalendarPhrases {
         source: Source,
         calendarName: String,
         spanish: Boolean = BridgeLanguage.spanish,
+        eventTitle: String? = null,
     ): String {
         fun local(en: String, es: String) = if (spanish) es else en
         val generic = local("I am ready for today", "Estoy listo para hoy")
         when (source.phraseStyle) {
+            PhraseStyle.EVENT_TITLE -> return eventTitle?.let(TitleWords::literal) ?: generic
+            PhraseStyle.CALENDAR_NAME -> return TitleWords.literal(calendarName) ?: generic
             PhraseStyle.CUSTOM -> return TypedPhrase.custom(source.customPhrase) ?: generic
             PhraseStyle.PRIVATE,
             PhraseStyle.SMART -> return generic
@@ -163,6 +177,8 @@ data class ReadCalendar(val source: Source, val calendar: CalendarChoice, val sc
         selected: Boolean,
         model: TitleGenerator?,
     ): String {
+        if (source.phraseStyle == PhraseStyle.EVENT_TITLE)
+            return CalendarPhrases.text(source, calendar.name, eventTitle = item.title)
         if (source.phraseStyle != PhraseStyle.SMART) return phrase
         if (
             item.missing ||

@@ -158,7 +158,7 @@ class TitleIntentTest {
         val privateSource = source.copy(phraseStyle = PhraseStyle.PRIVATE)
         assertEquals(
             "Estoy listo para hoy",
-            StoredPrompt.makePrivate(fixed, privateSource, 100, true).phrase,
+            StoredPrompt.applyRule(fixed, privateSource, "", true).phrase,
         )
     }
 }

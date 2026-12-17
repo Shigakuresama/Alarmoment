@@ -426,11 +426,9 @@ internal fun Options(
         if (rehearse != null && alarm.active) {
             if (alarm.challenge() == Task.PHRASE) {
                 val view by e.data.collectAsStateWithLifecycle()
+                val rule = view.sources.firstOrNull { it.id == alarm.source }
                 val smart =
-                    alarm.phraseMode == ManualPhrase.SMART ||
-                        view.sources.any {
-                            it.id == alarm.source && it.phraseStyle == PhraseStyle.SMART
-                        }
+                    alarm.phraseMode == ManualPhrase.SMART || rule?.phraseStyle == PhraseStyle.SMART
                 if (smart) {
                     Surface(color = colors.secondaryContainer, shape = Shell) {
                         Column(
@@ -454,8 +452,17 @@ internal fun Options(
                             )
                         }
                     }
-                } else
+                } else {
+                    if (rule != null)
+                        Hint(
+                            tr("Typing challenge", "Reto de escritura") +
+                                " · " +
+                                rule.phraseStyle.label(),
+                        )
                     Text(alarm.phrase, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (rule?.phraseStyle == PhraseStyle.CALENDAR)
+                        UseEventTitles(e, rule, alarm.title)
+                }
             }
             OutlinedButton({ rehearse(alarm.id) }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.Extension, null)

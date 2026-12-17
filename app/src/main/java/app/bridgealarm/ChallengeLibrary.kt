@@ -193,13 +193,18 @@ private fun CalendarExamples(a: MainActivity, snapshot: ViewData) {
     val phrases =
         snapshot.choices.mapNotNull { calendar ->
             snapshot.sources
-                .find { it.id == calendar.id && it.task in listOf(Task.PHRASE, Task.RANDOM) }
+                .find { it.id == calendar.id && it.task.canAskForText }
                 ?.let { source ->
                     val example =
-                        snapshot.alarms.firstOrNull {
-                            it.active && it.source == source.id && it.challenge() == Task.PHRASE
-                        }
-                    if (source.phraseStyle == PhraseStyle.SMART)
+                        snapshot.alarms
+                            .filter {
+                                it.active && it.source == source.id && it.challenge() == Task.PHRASE
+                            }
+                            .minByOrNull { it.fire }
+                    if (
+                        source.phraseStyle == PhraseStyle.SMART ||
+                            source.phraseStyle == PhraseStyle.EVENT_TITLE
+                    )
                         example?.let {
                             (snapshot.labelFor(calendar).full +
                                 " · " +

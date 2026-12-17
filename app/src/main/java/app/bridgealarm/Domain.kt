@@ -29,6 +29,8 @@ object Policy {
 
     fun canUsePhrase(access: Access, style: PhraseStyle, existing: Source?): Boolean =
         when (style) {
+            PhraseStyle.EVENT_TITLE,
+            PhraseStyle.CALENDAR_NAME,
             PhraseStyle.CALENDAR,
             PhraseStyle.PRIVATE -> true
             PhraseStyle.SMART ->
@@ -277,6 +279,8 @@ object Rules {
         if (old != null && old.snoozes > 0 && old.start == item.start && old.active)
             return old.copy(
                 title = item.title,
+                // A rename changes a literal answer together with its title, never the snooze time.
+                phrase = if (src.phraseStyle == PhraseStyle.EVENT_TITLE) phrase else old.phrase,
                 missingSince = 0,
                 series = item.series,
                 event = item.event,
