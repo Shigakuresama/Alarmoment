@@ -84,8 +84,7 @@ internal fun OpeningTips(
         homeVisible &&
             tips.enabled &&
             phone.exact &&
-            phone.notifications &&
-            !phone.disabledChannel &&
+            phone.canShowAlarmScreen &&
             !phone.muted &&
             !phone.totalSilence &&
             view.freeForTip(a.wallTime)

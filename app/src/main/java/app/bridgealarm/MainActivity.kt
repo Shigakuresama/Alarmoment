@@ -461,9 +461,7 @@ fun App(a: MainActivity) {
             sharing.view?.pending() ?: 0,
             ::navigate,
             groups = {
-                GroupPage(a, view, device, { navigate(Destination.ALARMS) }) {
-                    guide = SetupStep.WELCOME
-                }
+                GroupPage(a, view, device) { navigate(Destination.ALARMS) }
             },
         ) { p, large, list ->
             when (p) {

@@ -27,8 +27,21 @@ data class DeviceStatus(
     val backup: Boolean = true,
     val totalSilence: Boolean = false,
 ) {
+    // A scheduled time and an alarm that can take over the lock screen are separate facts.
+    // Backup audio is optional for presenting the challenge.
+    internal val screenStep: SetupStep?
+        get() =
+            when {
+                !notifications || disabledChannel -> SetupStep.ALERTS
+                !full -> SetupStep.LOCK_SCREEN
+                else -> null
+            }
+
     val canShowAlarmScreen
-        get() = notifications && !disabledChannel && full
+        get() = screenStep == null
+
+    internal val groupAlarmStep: SetupStep?
+        get() = if (!exact) SetupStep.TIMING else screenStep
 }
 
 fun MainActivity.readDeviceStatus() =

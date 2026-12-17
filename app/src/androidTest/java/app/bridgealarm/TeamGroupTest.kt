@@ -93,6 +93,49 @@ class TeamGroupTest : PhoneFlow() {
     }
 
     @Test
+    fun scheduledGroupExplainsLocalScreenAccessWithoutChangingReceipts() {
+        val activity = ui.activity
+        val readyPhone =
+            activity
+                .readDeviceStatus()
+                .copy(
+                    exact = true,
+                    full = true,
+                    notifications = true,
+                    disabledChannel = false,
+                )
+        var phone by mutableStateOf(readyPhone.copy(full = false))
+        render {
+            LazyColumn(
+                Modifier.safeDrawingPadding().padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 18.dp),
+            ) {
+                item { Heading(group.name, "Alarmoment") }
+                localGroupAccess(activity, phone)
+                item { DeliverySummary(activity, group, time) }
+            }
+        }
+        ready("Allow full-screen alarms")
+        ready("Scheduled on 3 phones")
+        ui.onNodeWithText("On this phone").assertIsDisplayed()
+        shot("group-screen-access")
+        ui.runOnIdle { phone = readyPhone.copy(disabledChannel = true, full = false) }
+        ready("Review alarm alerts")
+        ui.onNodeWithText("Default or Alerting", substring = true).assertExists()
+        ui.onNodeWithText("Allow full-screen alarms").assertDoesNotExist()
+        ui.runOnIdle { phone = readyPhone.copy(notifications = false, disabledChannel = true) }
+        ready("Allow notifications")
+        ui.runOnIdle { phone = readyPhone.copy(exact = false, full = false) }
+        ready("Allow exact alarms")
+        ui.runOnIdle { phone = readyPhone.copy(backup = false) }
+        ui.waitForIdle()
+        ui.onNodeWithText("On this phone").assertDoesNotExist()
+        ui.onNodeWithText("Scheduled on 3 phones").assertIsDisplayed()
+        assertTrue(group.allScheduled(time, activity.wallTime))
+    }
+
+    @Test
     fun oneGroupHasOneAlarmAndSeparateParticipantControls() {
         val activity = ui.activity
         var editor by mutableStateOf<GroupForm?>(null)

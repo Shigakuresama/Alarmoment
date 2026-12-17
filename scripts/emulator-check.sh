@@ -235,6 +235,8 @@ run_cases AlarmDisplayConsentTest openingOverAppsRequiresSeparateConsentAndCanBe
 screens alarm-interrupt-consent
 adb shell appops set "$app" USE_FULL_SCREEN_INTENT deny
 run_cases AlarmDisplayConsentTest losingFullScreenAccessDoesNotPreventTurningOffInterruptions
+run_cases AlarmDisplayConsentTest scheduledTestWarnsBeforeAskingToLockAndCanStillBeCancelled
+screens test-screen-access
 adb shell appops set "$app" USE_FULL_SCREEN_INTENT allow
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
 # The earlier journeys use one six-event calendar and a restricted profile.
@@ -283,7 +285,8 @@ run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisible
 screens gradual-volume alarm-muted challenge-pause
 run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation
 screens category-icons personal-category home-compact home-categories home-filter home-filtered home-events
-run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls
+run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls scheduledGroupExplainsLocalScreenAccessWithoutChangingReceipts
+screens group-screen-access
 screens group-create group-invite-review group-delivery group-members
 run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
 screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubbles-faded-text bubbles-speed bubble-preview

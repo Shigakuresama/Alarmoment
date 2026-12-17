@@ -39,8 +39,8 @@ internal fun SetupStep.access(d: DeviceStatus): SetupAccess =
                     SetupAccess(
                         tr("See your alerts", "Recibe avisos"),
                         tr(
-                            "Get a confirmation when an alarm is set and open the challenge when it rings. Notifications also let Android play a backup sound if playback fails.",
-                            "Recibe confirmaciones y abre el reto cuando suene la alarma. Las notificaciones también permiten a Android emitir un sonido de respaldo si falla el audio.",
+                            "An alarm can sound without a visible alert. Allow notifications to see the challenge and let Android play a backup sound if needed.",
+                            "La alarma puede sonar sin mostrar un aviso. Permite las notificaciones para ver el reto y usar el sonido de respaldo si hace falta.",
                         ),
                         tr("Allow notifications", "Permitir notificaciones"),
                     ) { a ->
@@ -52,8 +52,8 @@ internal fun SetupStep.access(d: DeviceStatus): SetupAccess =
                     SetupAccess(
                         tr("Show alarm alerts", "Mostrar avisos"),
                         tr(
-                            "Choose Alerting and turn on Pop on screen for alarms. Your phone may call it a banner.",
-                            "Selecciona Alertas y activa Mostrar en pantalla para las alarmas. Tu teléfono puede llamarlo aviso emergente.",
+                            "Choose Default or Alerting, then turn on Pop on screen. Your phone may call it a banner.",
+                            "Elige Predeterminada o Alertas y activa Mostrar en la pantalla. Puede llamarse aviso emergente.",
                         ),
                         tr("Review alarm alerts", "Revisar avisos"),
                     ) {
@@ -76,8 +76,8 @@ internal fun SetupStep.access(d: DeviceStatus): SetupAccess =
             SetupAccess(
                 tr("Wake the screen", "Enciende la pantalla"),
                 tr(
-                    "Allow full-screen alarms to wake the lock screen and open your challenge. While you use another app, Android may show an alert you can tap.",
-                    "Permite la pantalla completa para encender el teléfono bloqueado y abrir el reto. Si usas otra app, Android puede mostrar un aviso que puedes tocar.",
+                    "Without full-screen access, an alarm can sound while the screen stays dark. In another app, tap the alarm alert to open the challenge.",
+                    "Sin acceso a pantalla completa, la alarma puede sonar sin encender la pantalla. Si usas otra app, toca el aviso para abrir el reto.",
                 ),
                 tr("Allow full-screen alarms", "Permitir pantalla completa"),
             ) { a ->

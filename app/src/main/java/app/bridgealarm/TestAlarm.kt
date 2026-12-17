@@ -19,6 +19,8 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
     val test = view.alarms.find { it.soundTest }
     val pending = test?.active == true
     val finished = test?.state == State.DONE || test?.state == State.MISSED
+    val scheduled = pending && test.state == State.ARMED
+    val access = if (scheduled) device.screenStep?.access(device) else null
     val failed =
         remember(a.tick, pending, finished) { engine.prefs.getBoolean("audioStartFailed", false) }
     var last by
@@ -28,12 +30,19 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
             Icons.AutoMirrored.Outlined.VolumeUp,
             when {
                 finished -> tr("Did you hear it?", "¿La escuchaste?")
-                pending && test.state == State.ARMED ->
-                    tr("Lock your screen", "Bloquea la pantalla")
+                access != null -> tr("Test scheduled", "Prueba programada")
+                scheduled -> tr("Lock your screen", "Bloquea la pantalla")
                 pending -> tr("Test isn’t scheduled", "Prueba sin programar")
                 else -> tr("Sound check", "Prueba de sonido")
             },
             when {
+                scheduled && access != null ->
+                    a.time(test.fire) +
+                        " · " +
+                        tr(
+                            "If the challenge doesn’t appear, open Alarmoment to stop the test.",
+                            "Si no aparece el reto, abre Alarmoment para apagar la prueba.",
+                        )
                 failed ->
                     tr(
                         "Normal audio couldn’t start. Review the backup alert and test again.",
@@ -44,7 +53,7 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                         "Only your answer confirms you heard the alarm.",
                         "Solo tu respuesta confirma que escuchaste la alarma.",
                     )
-                pending && test.state == State.ARMED ->
+                scheduled ->
                     tr("A real alarm will ring at ", "Sonará una alarma real a las ") +
                         a.time(test.fire)
                 pending -> checkNotNull(test).state.label()
@@ -72,6 +81,11 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                 OutlinedButton({ response(false) }, Modifier.weight(1f)) { Text(tr("No", "No")) }
             }
         } else if (pending) {
+            if (access != null) {
+                Button({ access.request(a) }, Modifier.fillMaxWidth()) {
+                    Text(tr("Check screen access", "Revisar acceso de pantalla"))
+                }
+            }
             OutlinedButton({ engine.cancelSoundTest() }, Modifier.fillMaxWidth()) {
                 Text(tr("Cancel test", "Cancelar prueba"))
             }
