@@ -59,7 +59,9 @@ class AlarmDisplayTest : AlarmPhone() {
             if (!optedIn && !inApp) {
                 val note = checkNotNull(alert())
                 assertEquals(Notification.CATEGORY_ALARM, note.category)
-                assertEquals(note.fullScreenIntent, note.actions.single().actionIntent)
+                assertNotNull(note.fullScreenIntent)
+                assertEquals(note.contentIntent, note.actions.single().actionIntent)
+                assertNotEquals(note.fullScreenIntent, note.contentIntent)
                 assertFalse(
                     note.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains(title),
                 )
@@ -80,13 +82,13 @@ class AlarmDisplayTest : AlarmPhone() {
                 liveNode { it.text?.toString() == title } != null &&
                     liveNode { it.isEditable } != null
             }
-            if (optedIn || inApp) {
-                waitFor {
-                    alert()?.let {
-                        it.fullScreenIntent == null &&
-                            it.actions.single().actionIntent == it.contentIntent
-                    } == true
-                }
+            // A heads-up banner can cover the prompt even after tapping Open challenge.
+            // Retire its full-screen request while keeping a way back from the notification.
+            waitFor(5000, { "Alarm banner still covers the active challenge" }) {
+                alert()?.let {
+                    it.fullScreenIntent == null &&
+                        it.actions.single().actionIntent == it.contentIntent
+                } == true
             }
             assertEquals(1, engine.data.value.ringing.size)
             assertEquals(1, players())
@@ -97,8 +99,7 @@ class AlarmDisplayTest : AlarmPhone() {
                 else if (optedIn) "alarm-over-apps" else "alarm-from-alert",
             )
             if (!optedIn && !inApp) {
-                // Reuse the notification-launched window through the launcher. The new direct
-                // request must retire the full-screen notification, preserving the typed answer.
+                // Reopening from the launcher must preserve the typed answer and quiet alert.
                 enterAnswer("Morning")
                 waitFor { liveNode { it.isEditable && it.text?.toString() == "Morning" } != null }
                 shell("input keyevent 3")

@@ -1,6 +1,7 @@
 package app.bridgealarm
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -98,9 +99,14 @@ class AlarmDeliveryTest : AlarmPhone() {
         waitFor { players() == 0 }
     }
 
-    @Test
-    fun silentRingerBackAndHomeKeepOneLiveChallenge() {
-        // Isolated API 36 AVD only. Never touch a real phone or its alarm volume.
+    @Test fun silentRingerBackAndHomeKeepOneLiveChallenge() = mutedPhone(alarmsOnly = false)
+
+    @Test fun alarmsOnlyDoNotDisturbAllowsTheChallenge() = mutedPhone(alarmsOnly = true)
+
+    private fun mutedPhone(alarmsOnly: Boolean) {
+        // Only disposable emulators. A silent ringer and Do Not Disturb are different settings.
+        val capture = if (alarmsOnly) "dnd" else "silent"
+        check(manager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL)
         check(app.full() && manager.areNotificationsEnabled())
         check(audio.ringerMode == AudioManager.RINGER_MODE_NORMAL)
         val level = audio.getStreamVolume(AudioManager.STREAM_ALARM)
@@ -117,8 +123,14 @@ class AlarmDeliveryTest : AlarmPhone() {
                         it.active && it.fire < System.currentTimeMillis() + 60_000
                 },
             )
-            shell("cmd audio set-ringer-mode SILENT")
-            waitFor { audio.ringerMode == AudioManager.RINGER_MODE_SILENT }
+            if (alarmsOnly) shell("cmd notification set_dnd alarms")
+            else shell("cmd audio set-ringer-mode SILENT")
+            waitFor {
+                audio.ringerMode == AudioManager.RINGER_MODE_SILENT &&
+                    (!alarmsOnly ||
+                        manager.currentInterruptionFilter ==
+                            NotificationManager.INTERRUPTION_FILTER_ALARMS)
+            }
             assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
             engine.options.save(original.copy(fadeSeconds = 15, quiet = true))
             sleepBeforeScheduling()
@@ -137,8 +149,11 @@ class AlarmDeliveryTest : AlarmPhone() {
             val action = note.actions.single()
             assertEquals("Open challenge", action.title.toString())
             assertEquals(note.contentIntent, action.actionIntent)
-            assertEquals(note.fullScreenIntent, action.actionIntent)
-            if (android.os.Build.VERSION.SDK_INT >= 31) assertTrue(action.actionIntent.isActivity)
+            assertNotEquals(note.fullScreenIntent, action.actionIntent)
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                assertTrue(action.actionIntent.isActivity)
+                assertTrue(note.fullScreenIntent.isActivity)
+            }
             assertFalse(
                 note.extras
                     .getCharSequence(Notification.EXTRA_TEXT)
@@ -149,7 +164,7 @@ class AlarmDeliveryTest : AlarmPhone() {
             assertTrue(backup().isEmpty())
             waitFor { shownEquation() != null }
             val question = checkNotNull(shownEquation())
-            captureScreen("silent-locked")
+            captureScreen("$capture-locked")
             shell("wm dismiss-keyguard")
             waitForRingingWindow()
             shell("input keyevent 4")
@@ -174,7 +189,7 @@ class AlarmDeliveryTest : AlarmPhone() {
                 shownEquation() == question &&
                     liveNode { it.isEditable && it.text?.toString()?.contains("0") == true } != null
             }
-            captureScreen("silent-resumed")
+            captureScreen("$capture-resumed")
             // Returning to a partly typed answer must allow the next keystroke to pause again.
             enterAnswer("00")
             waitFor { engine.audio.pausedFor(id) && players() == 0 }
@@ -188,13 +203,18 @@ class AlarmDeliveryTest : AlarmPhone() {
             if (row()?.state == State.RINGING) engine.complete(id)
             if (row()?.active == true) engine.enabled(id, false)
             engine.options.save(original)
-            shell("cmd audio set-ringer-mode NORMAL")
+            if (alarmsOnly) shell("cmd notification set_dnd off")
+            else shell("cmd audio set-ringer-mode NORMAL")
             shell("input keyevent 224")
             shell("wm dismiss-keyguard")
             waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
             dao.get(id)?.let(dao::remove)
             engine.load()
             db.close()
+            waitFor {
+                audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+                    manager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
+            }
         }
     }
 

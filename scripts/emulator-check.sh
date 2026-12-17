@@ -218,6 +218,8 @@ run_cases AlarmDeliveryTest detectsOverlappingAlarmPlayers
 run_cases AlarmDeliveryTest gradualVolumeReachesFullPlayerGainWithoutChangingTheAlarmStream
 run_cases AlarmDeliveryTest silentRingerBackAndHomeKeepOneLiveChallenge
 screens silent-locked silent-resumed
+run_cases AlarmDeliveryTest alarmsOnlyDoNotDisturbAllowsTheChallenge
+screens dnd-locked dnd-resumed
 for check in independentAlertRecoversOnce independentAlertClearsOnSnooze independentAlertClearsOnStop blockedNotificationsDoNotClaimBackupSound; do
   if [[ "$check" == blocked* ]]; then adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS; fi
   run_cases AlarmDeliveryTest "$check"
