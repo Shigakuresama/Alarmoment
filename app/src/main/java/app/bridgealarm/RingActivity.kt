@@ -46,6 +46,12 @@ class RingActivity : ComponentActivity() {
     override fun attachBaseContext(base: android.content.Context) =
         super.attachBaseContext(AppLocale.wrap(base))
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Reusing the challenge preserves typed input. Its latest entry point owns the alert.
+        setIntent(intent)
+    }
+
     override fun onPostResume() {
         super.onPostResume()
         if (intent.getBooleanExtra("direct", false)) engine().delivery.showControls(true)

@@ -63,6 +63,13 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
             },
             warm = !device.canShowAlarmScreen,
         )
+        // Missing access blocks opt-in. It must never prevent withdrawing earlier consent.
+        if (AlarmDisplay.available && (checked || device.canShowAlarmScreen)) {
+            OverAppsSwitch(a, checked) { on ->
+                checked = on && device.canShowAlarmScreen && AlarmDisplay.granted(a)
+                prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, checked) }
+            }
+        }
         when {
             !device.notifications ->
                 OutlinedButton({
@@ -82,16 +89,10 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
                 }) {
                     Text(tr("Allow full-screen alarms", "Permitir pantalla completa"))
                 }
-            else -> {
-                if (AlarmDisplay.available)
-                    OverAppsSwitch(a, checked) { on ->
-                        checked = on && AlarmDisplay.granted(a)
-                        prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, checked) }
-                    }
+            else ->
                 TextButton({ a.openAlarmChannel() }) {
                     Text(tr("Review alarm alerts", "Revisar avisos"))
                 }
-            }
         }
     }
 }

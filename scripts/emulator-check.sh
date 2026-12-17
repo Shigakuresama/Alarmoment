@@ -233,6 +233,9 @@ run_cases AlarmDisplayTest systemGrantAloneLeavesTheAlertInFront optedInChalleng
 screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
 run_cases AlarmDisplayConsentTest openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff
 screens alarm-interrupt-consent
+adb shell appops set "$app" USE_FULL_SCREEN_INTENT deny
+run_cases AlarmDisplayConsentTest losingFullScreenAccessDoesNotPreventTurningOffInterruptions
+adb shell appops set "$app" USE_FULL_SCREEN_INTENT allow
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
 # The earlier journeys use one six-event calendar and a restricted profile.
 # Start a fresh app profile on this same owned, offline emulator for the multi-account checks.

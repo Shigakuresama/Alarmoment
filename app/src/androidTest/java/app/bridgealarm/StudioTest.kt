@@ -48,6 +48,27 @@ open class ToolFlow : PhoneFlow() {
 /** Run in the separate profile that explicitly granted display access. */
 class AlarmDisplayConsentTest : ToolFlow() {
     @Test
+    fun losingFullScreenAccessDoesNotPreventTurningOffInterruptions() {
+        val label = "Open over other apps"
+        val prefs = engine.prefs
+        assertTrue(AlarmDisplay.granted(ui.activity))
+        assertFalse(ui.activity.full())
+        prefs.edit().putBoolean(AlarmDisplay.PREFERENCE, true).commit()
+        try {
+            openTool("Alarm setup")
+            skipGuide()
+            reveal(hasText("Allow full-screen alarms"))
+            reveal(hasText(label))
+            ui.onNodeWithText(label).assertIsOn().performClick()
+            waitFor { !prefs.getBoolean(AlarmDisplay.PREFERENCE, false) }
+            ui.onNodeWithText(label).assertDoesNotExist()
+            ui.onNodeWithText("Allow full-screen alarms").assertExists()
+        } finally {
+            prefs.edit().remove(AlarmDisplay.PREFERENCE).commit()
+        }
+    }
+
+    @Test
     fun openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff() {
         val label = "Open over other apps"
         val prefs = engine.prefs

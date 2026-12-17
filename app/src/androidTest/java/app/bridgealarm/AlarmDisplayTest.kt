@@ -88,6 +88,22 @@ class AlarmDisplayTest : AlarmPhone() {
                 if (inApp) "alarm-in-app"
                 else if (optedIn) "alarm-over-apps" else "alarm-from-alert",
             )
+            if (!optedIn && !inApp) {
+                // Reuse the notification-launched window through the launcher. The new direct
+                // request must retire the full-screen notification, preserving the typed answer.
+                enterAnswer("Morning")
+                waitFor { liveNode { it.isEditable && it.text?.toString() == "Morning" } != null }
+                shell("input keyevent 3")
+                waitFor { !challengeVisible() }
+                shell("am start -W -n app.bridgealarm.dev/app.bridgealarm.MainActivity")
+                waitFor { challengeVisible() }
+                waitFor {
+                    liveNode { it.isEditable && it.text?.toString() == "Morning" } != null
+                }
+                waitFor { alert()?.let { it.fullScreenIntent == null } == true }
+                assertEquals(1, engine.data.value.ringing.size)
+                waitFor { players() == if (engine.audio.pausedFor(id)) 0 else 1 }
+            }
             if (optedIn) {
                 shell("input keyevent 3")
                 waitFor { !challengeVisible() }
