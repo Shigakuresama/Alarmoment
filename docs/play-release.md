@@ -21,6 +21,8 @@ Personal alarms require neither age entry nor sign-in. On a fresh phone, open Gr
 
 ## 2. Produce the exact upload
 
+The standalone **Demo · Alarmoment** APK can request Display over other apps for an optional interruption while unlocked. Its installer and screenshots of that switch belong to Demo testing. The Play build omits `SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS` and the cross-app reminder service. Keep the listing and review videos consistent with the uploaded bundle. If that scope changes, revisit [Google Play’s permission requirements](https://support.google.com/googleplay/android-developer/answer/16558241?hl=en), the disclosure and listing before uploading.
+
 Use JDK 17, SDK and Build Tools 36. See [build setup](../CONTRIBUTING.md). Confirm the version code exceeds any previously uploaded version for this package. The project uses API 36 and supports API 28 and later. Check the current [target requirement](https://support.google.com/googleplay/android-developer/answer/16561298?hl=en) and [16 KB page compatibility](https://developer.android.com/guide/practices/page-sizes) at submission time.
 
 The standalone preview uses a separate version code. For a new APK based on the same Play build, increment `demoRevision` in `app/build.gradle.kts` from 1 through 99. The first demo of Play build 14 uses 1401. Reset the revision to 1 when moving to a new Play code. This keeps the previous demo updatable in place and lets Android refresh its launcher entry. Confirm the launcher names and the saved next alarm after updating.
