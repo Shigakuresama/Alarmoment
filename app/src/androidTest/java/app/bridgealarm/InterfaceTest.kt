@@ -36,9 +36,10 @@ internal fun PhoneFlow.fits(value: String, lines: Int) {
 internal fun PhoneFlow.switchLocale(code: String) {
     val before = ui.activity
     ui.runOnUiThread { AppLocale.apply(before, code) }
-    // Avoid waiting for a Compose frame on the window Android just detached.
-    // Find the replacement activity through the platform first, with a timeout.
-    waitFor {
+    // Like awaitMainWindow, allow for Android to restore focus. Check the new activity
+    // through the platform without requesting a frame from the detached Compose window.
+    val language = code.ifBlank { "device default" }
+    ui.waitUntil("A new Alarmoment window has focus in $language", 20000L) {
         ui.runOnUiThread {
             ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(Stage.RESUMED)
