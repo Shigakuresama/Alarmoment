@@ -130,12 +130,18 @@ class BridgeFlowsTest : PhoneFlow() {
             choose("Private")
             ui.onNodeWithText("I am ready for today").performScrollTo().assertIsDisplayed()
             choose("Event title")
-            ui.onNodeWithText("Alarmoment Morning run").performScrollTo().assertIsDisplayed()
+            ui.onNode(hasText("Alarmoment Morning run") and hasAnySibling(hasText("Next event")))
+                .performScrollTo()
+                .assertIsDisplayed()
             shot("calendar-title")
             viewFor(720)
             choose("Connect calendar")
             ui.onNodeWithText("Add · 3").assertExists()
-            ui.onNodeWithText(PhraseStyle.EVENT_TITLE.lockScreenNotice()).assertExists()
+            ui.onNode(
+                    hasText(PhraseStyle.EVENT_TITLE.lockScreenNotice()) and
+                        hasAnyAncestor(isDialog()),
+                )
+                .assertIsDisplayed()
             viewFor()
             tap("Confirm rule")
             waitFor { engine.data.value.alarms.count { it.source == id && it.active } == 3 }
