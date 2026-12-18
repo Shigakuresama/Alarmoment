@@ -10,7 +10,7 @@ import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Only run with overlay and usage access on the empty emulator's launcher. */
+/** Only run with overlay access on the empty emulator's launcher. */
 @SdkSuppress(minSdkVersion = 30)
 class BubbleWindowTest : ToolFlow() {
     @Test
@@ -21,7 +21,7 @@ class BubbleWindowTest : ToolFlow() {
         }
         runBlocking(Dispatchers.Main) {
             withTimeout(6_000) {
-                while (BubbleForeground(context).check() != null) delay(100)
+                while (ui.activity.hasWindowFocus()) delay(100)
             }
             for ((text, background) in listOf(50 to 25, 20 to 100, 100 to 60)) {
                 val rule =

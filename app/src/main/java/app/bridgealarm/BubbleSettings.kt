@@ -54,8 +54,8 @@ fun BubbleSettings(a: MainActivity) {
                 Text(tr("A little nudge", "Un pequeño impulso"), style = type.titleLarge)
                 Hint(
                     tr(
-                        "Create a message that floats across the screen while you use Alarmoment.",
-                        "Crea un mensaje que flote en la pantalla mientras usas Alarmoment.",
+                        "Create a message that floats across your phone screen while you use other apps.",
+                        "Crea un mensaje que flote en la pantalla del teléfono mientras usas otras apps.",
                     ),
                 )
                 Action(tr("Create reminder", "Crear recordatorio"), Icons.Outlined.Add) {
@@ -94,17 +94,7 @@ fun BubbleSettings(a: MainActivity) {
                     )
                 }
             }
-            if (BuildConfig.EXTERNAL_BUBBLES)
-                Panel {
-                    BubbleAccessSettings(a, (items.firstOrNull { it.active } ?: items.first()).rule)
-                }
-            else
-                Hint(
-                    tr(
-                        "Reminders appear inside Alarmoment. Missed reminders are skipped.",
-                        "Los avisos se muestran en Alarmoment. Se omiten los avisos perdidos.",
-                    ),
-                )
+            Panel { BubbleAccessSettings(a, (items.firstOrNull { it.active } ?: items.first()).rule) }
         }
     }
     editing?.let { id ->

@@ -20,10 +20,13 @@ class BubbleSafetyTest {
     }
 
     @Test
-    fun skipGamesUnknownAndRestrictedContexts() {
-        assertTrue(allowBubbleOverApp(false, true, false))
-        assertFalse(allowBubbleOverApp(true, true, false))
-        assertFalse(allowBubbleOverApp(false, false, false))
-        assertFalse(allowBubbleOverApp(false, true, true))
+    fun fullScreenPausesUnlessThePersonAllowsIt() {
+        val fullScreen = BubbleScreen(true, true, false, false, barsVisible = false, typing = false)
+        assertFalse(fullScreen.safe)
+        assertTrue(fullScreen.copy(pauseFullScreen = false).safe)
+        // Allowing full screen never overrides the other protections.
+        assertFalse(fullScreen.copy(pauseFullScreen = false, typing = true).safe)
+        assertFalse(fullScreen.copy(pauseFullScreen = false, inCall = true).safe)
+        assertFalse(fullScreen.copy(pauseFullScreen = false, unlocked = false).safe)
     }
 }

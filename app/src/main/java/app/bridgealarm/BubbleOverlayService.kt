@@ -183,7 +183,7 @@ class BubbleOverlayService : Service() {
         while (currentCoroutineContext().isActive && active()) {
             val now = System.currentTimeMillis()
             if (store.inBridge) {
-                // While Alarmoment is active its own non-overlay renderer owns the same clock.
+                // While Alarmoment is open its screen owns the clock and skips the occurrence.
                 delay(1000)
                 continue
             }
@@ -191,6 +191,7 @@ class BubbleOverlayService : Service() {
             val entry = store.tick(test?.isActive != true && canDisplayBubble(), now)
             if (entry != null) {
                 val result = display(entry)
+                if (result == BubbleResult.SHOWN) store.counted(entry.id, now)
                 val latest = store.current(entry.id)
                 if (result != BubbleResult.SHOWN && latest?.history?.shown == now)
                     store.record(entry.id, latest.history.copy(shown = entry.history.shown))

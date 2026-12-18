@@ -20,6 +20,7 @@ REQUIRED = {
     "CAMERA", "READ_CALENDAR", "READ_SYNC_SETTINGS", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM",
     "USE_FULL_SCREEN_INTENT", "RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE",
     "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "VIBRATE", "WAKE_LOCK", "INTERNET", "SYSTEM_ALERT_WINDOW",
+    "FOREGROUND_SERVICE_SPECIAL_USE",
 }
 
 
@@ -46,10 +47,14 @@ def check_manifest(xml):
     for key in ("allowBackup", "usesCleartextTraffic", "fullBackupContent", "debuggable", "testOnly"):
         default = "false" if key in ("debuggable", "testOnly") else None
         check(app.get(ANDROID + key, default) == "false", "Review " + key)
-    services = [s for s in app.findall("service") if ANDROID + "foregroundServiceType" in s.attrib]
-    check(len(services) == 1 and services[0].get(ANDROID + "name") == "app.bridgealarm.SoundService"
-          and services[0].get(ANDROID + "foregroundServiceType") in ("mediaPlayback", "0x00000002")
-          and services[0].get(ANDROID + "exported") == "false", "Review foreground services")
+    services = {s.get(ANDROID + "name"): s for s in app.findall("service")
+                if ANDROID + "foregroundServiceType" in s.attrib}
+    expected = {"app.bridgealarm.SoundService": ("mediaPlayback", "0x00000002"),
+                "app.bridgealarm.BubbleOverlayService": ("specialUse", "0x40000000")}
+    check(set(services) == set(expected) and all(
+        services[name].get(ANDROID + "foregroundServiceType") in types
+        and services[name].get(ANDROID + "exported") == "false"
+        for name, types in expected.items()), "Review foreground services")
     print(APP, "version", root.get(ANDROID + "versionName"), "code", root.get(ANDROID + "versionCode"),
           "target", sdk.get(ANDROID + "targetSdkVersion"), "merged manifest checked")
 

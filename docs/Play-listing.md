@@ -22,7 +22,7 @@ Connect several calendars that sync to your Android phone. Filter events by titl
 
 Make it yours
 
-Choose a full-screen picture. Give each in-app reminder bubble its own message, timing, color, size and text effect. Open Tools to replay a tutorial whenever you need it. Alarmoment follows the phone’s language in English or Spanish, and you can change it in the app.
+Choose a full-screen picture. Give each reminder bubble that floats over your other apps its own message, timing, color, size and text effect. Open Tools to replay a tutorial whenever you need it. Alarmoment follows the phone’s language in English or Spanish, and you can change it in the app.
 
 Check the sound
 
@@ -56,7 +56,7 @@ Conecta varios calendarios sincronizados con tu teléfono Android. Filtra las ci
 
 Dale tu estilo
 
-Elige una imagen de pantalla completa. Personaliza el mensaje, la frecuencia, el color, el tamaño y el efecto de texto de cada burbuja de recordatorio dentro de la app. Abre Herramientas para repetir cualquier tutorial. Alarmoment usa el idioma del teléfono, en español o inglés. También puedes cambiarlo en la app.
+Elige una imagen de pantalla completa. Personaliza el mensaje, la frecuencia, el color, el tamaño y el efecto de texto de cada burbuja de recordatorio que flota sobre tus otras apps. Abre Herramientas para repetir cualquier tutorial. Alarmoment usa el idioma del teléfono, en español o inglés. También puedes cambiarlo en la app.
 
 Comprueba el sonido
 

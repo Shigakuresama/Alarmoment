@@ -377,8 +377,6 @@ run_cases ReducedBubbleTest reducedMotionKeepsTheReminderVisibleWithoutDriftingO
 is_ours || exit 1
 adb shell pm clear "$app"
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
-adb shell appops set "$app" GET_USAGE_STATS allow
 run_cases BubbleWindowTest overlayRespectsTextAndBackgroundOpacityIndependently
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
-adb shell appops set "$app" GET_USAGE_STATS default
 echo "Android journeys passed on the disposable API 36 emulator."
