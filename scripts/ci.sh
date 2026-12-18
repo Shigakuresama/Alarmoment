@@ -44,8 +44,8 @@ if [[ "$*" == "--bundle" ]]; then
     echo 'Expected a distinct launcher label for the side-by-side preview.' >&2
     exit 1
   }
-  # Only the standalone trial offers optional full-screen alarms over another app.
-  # verify-play.py enforces the separate release allowlist on the actual bundle.
+  # Demo and Play both offer the opt-in alarm screen over another app.
+  # verify-play.py enforces the release allowlist on the actual bundle.
   grep -Fq "uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'" <<<"$badging" || {
     echo 'Missing the optional alarm presentation permission in Demo.' >&2
     exit 1

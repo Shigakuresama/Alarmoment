@@ -17,8 +17,20 @@ internal object AlarmDisplay {
     fun granted(context: Context) =
         available && runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
+    /**
+     * Returns whether the person opted in and Android still allows it. Revoked access also
+     * withdraws the opt-in, so granting it again later never resumes takeovers silently.
+     */
+    fun optedIn(context: Context): Boolean {
+        val prefs = context.engine().prefs
+        if (!available || !prefs.getBoolean(PREFERENCE, false)) return false
+        if (granted(context)) return true
+        prefs.edit().remove(PREFERENCE).apply()
+        return false
+    }
+
     fun openIfAllowed(context: Context) {
-        if (!available || !context.engine().prefs.getBoolean(PREFERENCE, false)) return
+        if (!optedIn(context)) return
         // Losing access while the alarm starts must never affect the alert or its audio.
         runCatching {
             if (!context.unlocked() || !granted(context) || !context.full()) return
