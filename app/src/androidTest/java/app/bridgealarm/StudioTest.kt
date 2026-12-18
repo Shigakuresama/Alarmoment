@@ -103,14 +103,21 @@ class AlarmDisplayConsentTest : ToolFlow() {
         fun enabled() = prefs.getBoolean(AlarmDisplay.PREFERENCE, false)
         assertTrue(AlarmDisplay.granted(ui.activity))
         assertFalse(enabled())
+        // A tap can be lost while a closing guide or dialog still holds the window.
+        fun dialogGone(button: String) {
+            ui.waitUntil(10000) { ui.onAllNodesWithText(button).fetchSemanticsNodes().isEmpty() }
+            awaitMainWindow(ui.activity)
+        }
         openTool("Alarm setup")
         skipGuide()
         reveal(hasText(label))
+        awaitMainWindow(ui.activity)
         ui.onNodeWithText(label).assertIsOff().performClick()
         ready("Leave off")
         assertFalse(enabled())
         shot("alarm-interrupt-consent")
         tap("Leave off")
+        dialogGone("Leave off")
         ui.onNodeWithText(label).assertIsOff().performClick()
         ready("Turn on")
         tap("Turn on")
