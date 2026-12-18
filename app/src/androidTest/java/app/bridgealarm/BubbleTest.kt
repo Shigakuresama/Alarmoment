@@ -77,14 +77,21 @@ class BubbleTest : ToolFlow() {
             ui.runOnUiThread { cover.dismiss() }
         }
         awaitMainWindow(activity)
-        ui.runOnIdle { store.record(BubbleHistory(System.currentTimeMillis() + 400)) }
-        ready(sample.text, 5000)
-        assertTrue(store.history.shown > 0)
+        val before = store.shownToday.value.on(System.currentTimeMillis())[example] ?: 0
+        val due = System.currentTimeMillis() + 400
+        ui.runOnIdle { store.record(BubbleHistory(due)) }
+        waitFor { store.history.next > due }
+        if (BubbleAccess.supported) {
+            // Bubbles belong on the phone screen. Alarmoment itself skips the occurrence.
+            ui.onNodeWithText(sample.text).assertDoesNotExist()
+            assertEquals(0L, store.history.shown)
+            assertEquals(before, store.shownToday.value.on(System.currentTimeMillis())[example] ?: 0)
+        } else {
+            ready(sample.text, 5000)
+            assertTrue(store.history.shown > 0)
+            waitFor { (store.shownToday.value.on(System.currentTimeMillis())[example] ?: 0) == before + 1 }
+        }
         shot("bubble-due")
-        ui.onNodeWithContentDescription("Pause reminders").performClick()
-        waitFor { !store.sampleRule.enabled }
-        ui.onNodeWithText(sample.text).assertDoesNotExist()
-        assertEquals(0L, store.history.next)
     }
 
     @Test

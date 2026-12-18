@@ -46,8 +46,7 @@ internal fun BubbleControls(
             letters,
         )
         if (
-            BuildConfig.EXTERNAL_BUBBLES &&
-                android.os.Build.VERSION.SDK_INT >= 30 &&
+            BubbleAccess.supported &&
                 (draft.opacity > 80 || draft.textOpacity > 80)
         ) {
             Hint(

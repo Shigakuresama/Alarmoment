@@ -26,14 +26,13 @@ android {
         applicationId = "com.alarmoment.myapp"
         buildConfigField("String", "SUPPORT_EMAIL", "\"" + supportEmail + "\"")
         buildConfigField("String", "SHARING_ORIGIN", "\"" + sharingOrigin + "\"")
-        buildConfigField("boolean", "EXTERNAL_BUBBLES", "false")
         // Opt-in: lets a ringing alarm open its own screen while the phone is unlocked.
         buildConfigField("boolean", "ALARM_OVER_APPS", "true")
         minSdk = 28
         targetSdk = 36
-        versionCode = 16
+        versionCode = 17
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.5.5"
+        versionName = "0.5.6"
         buildConfigField("String", "PLAY_KEY", "\"\"")
         buildConfigField("boolean", "CHECKOUT", "false")
         buildConfigField("boolean", "PRO_PREVIEW", "false")
@@ -62,12 +61,10 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             versionNameSuffix = "-beta10"
-            buildConfigField("boolean", "EXTERNAL_BUBBLES", "true")
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
         debug {
             versionNameSuffix = "-beta10"
-            buildConfigField("boolean", "EXTERNAL_BUBBLES", "true")
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
     }

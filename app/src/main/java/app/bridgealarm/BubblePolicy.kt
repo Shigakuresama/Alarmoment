@@ -237,7 +237,10 @@ object BubblePolicy {
     }
 }
 
-/** A foreground app must be confidently identified. No app identifier is saved. */
+/**
+ * Screen state only. No app identifier is read or saved. Hidden system bars mean a game, video or
+ * other full-screen view, which pauses bubbles unless the person allows them there.
+ */
 internal data class BubbleScreen(
     val interactive: Boolean,
     val unlocked: Boolean,
@@ -245,13 +248,14 @@ internal data class BubbleScreen(
     val ringing: Boolean,
     val barsVisible: Boolean,
     val typing: Boolean,
+    val pauseFullScreen: Boolean = true,
 ) {
     val safe
-        get() = interactive && unlocked && !inCall && !ringing && barsVisible && !typing
+        get() =
+            interactive &&
+                unlocked &&
+                !inCall &&
+                !ringing &&
+                (barsVisible || !pauseFullScreen) &&
+                !typing
 }
-
-internal fun allowBubbleOverApp(
-    game: Boolean,
-    identifiedNonGame: Boolean,
-    restricted: Boolean,
-) = !game && identifiedNonGame && !restricted

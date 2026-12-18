@@ -1,14 +1,13 @@
 package app.bridgealarm
 
 import android.Manifest
-import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.Process
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,23 +30,11 @@ internal object BubbleAccess {
                 NotificationManager.IMPORTANCE_NONE
     }
 
-    fun usage(c: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 30) return false
-        return runCatching {
-                val manager = c.getSystemService(AppOpsManager::class.java)
-                val op = AppOpsManager.OPSTR_GET_USAGE_STATS
-                @Suppress("DEPRECATION")
-                val result =
-                    if (Build.VERSION.SDK_INT >= 36)
-                        manager.checkOpNoThrow(op, Process.myUid(), c.packageName)
-                    else manager.unsafeCheckOpNoThrow(op, Process.myUid(), c.packageName)
-                result == AppOpsManager.MODE_ALLOWED
-            }
-            .getOrDefault(false)
-    }
+    /** Android 11+ can draw a bubble over other apps. Older phones show it inside Alarmoment. */
+    val supported
+        get() = Build.VERSION.SDK_INT >= 30
 
-    fun ready(c: Context) =
-        Build.VERSION.SDK_INT >= 30 && Settings.canDrawOverlays(c) && notifications(c) && usage(c)
+    fun ready(c: Context) = supported && Settings.canDrawOverlays(c) && notifications(c)
 
     fun start(c: Context, store: BubbleStore, test: Boolean = false) {
         if (!store.outside.value || store.firstActive == null || !store.inBridge || !ready(c))
@@ -100,30 +87,54 @@ internal fun BubbleAccessSettings(a: MainActivity, rule: BubbleRule) {
     }
     val grants = remember(tick, setup, outside, running) { BubbleAccess.ready(a) }
     val active = running && grants && outside && rule.enabled
-    Text(tr("Where to show", "Dónde mostrar"), style = type.titleSmall)
+    val pauseFullScreen by store.pauseFullScreen.collectAsStateWithLifecycle()
+    Text(tr("On your phone screen", "En la pantalla del teléfono"), style = type.titleSmall)
     Hint(
         when {
-            !outside -> tr("Inside Alarmoment only", "Solo dentro de Alarmoment")
-            !grants ->
+            !outside || !grants ->
                 tr(
-                    "Inside Alarmoment only · Check permissions",
-                    "Solo en Alarmoment · Revisa los permisos",
+                    "Not showing yet. Allow Alarmoment to display over other apps.",
+                    "Aún no se muestran. Permite que Alarmoment se muestre sobre otras apps.",
                 )
-            !rule.enabled ->
-                tr("Also over other apps when resumed", "También sobre otras apps al reanudar")
+            !rule.enabled -> tr("Shows again when resumed", "Se mostrarán al reanudar")
             active ->
                 tr(
-                    "Alarmoment and other apps · Unlocked only",
-                    "Alarmoment y otras apps · Solo al desbloquear",
+                    "Over your other apps while unlocked · Not inside Alarmoment",
+                    "Sobre tus otras apps al desbloquear · No dentro de Alarmoment",
                 )
             else -> tr("Waiting to start", "Esperando para iniciar")
         },
     )
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(pauseFullScreen, role = androidx.compose.ui.semantics.Role.Switch) {
+                store.setPauseFullScreen(it)
+            },
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(tr("Pause in full-screen apps", "Pausar en apps a pantalla completa"))
+            Hint(
+                if (pauseFullScreen)
+                    tr(
+                        "No bubbles over games, videos or anything that hides the status bar.",
+                        "Sin burbujas sobre juegos, videos ni nada que oculte la barra de estado.",
+                    )
+                else
+                    tr(
+                        "Bubbles can also appear over games and videos.",
+                        "Las burbujas también pueden aparecer sobre juegos y videos.",
+                    ),
+            )
+        }
+        Switch(pauseFullScreen, null)
+    }
     if (!outside || !grants || (rule.enabled && !running)) {
         OutlinedButton({ setup = true }, Modifier.fillMaxWidth()) {
             Text(
                 if (outside) tr("Check permissions", "Revisar permisos")
-                else tr("Show over other apps", "Mostrar sobre otras apps"),
+                else tr("Show on my phone screen", "Mostrar en la pantalla del teléfono"),
             )
         }
     }
@@ -153,14 +164,14 @@ internal fun BubbleAccessSettings(a: MainActivity, rule: BubbleRule) {
         }
         Hint(
             tr(
-                "After tapping Test, go Home or switch apps within 8 seconds. Games and full-screen views are skipped.",
-                "Tras pulsar Probar, ve al inicio o cambia de app en 8 segundos. Se omiten los juegos y las vistas a pantalla completa.",
+                "After tapping Test, go Home or switch apps within 8 seconds.",
+                "Tras pulsar Probar, ve al inicio o cambia de app en 8 segundos.",
             ),
         )
     }
     if (outside) {
         TextButton({ store.setOutside(false) }) {
-            Text(tr("Use inside Alarmoment only", "Usar solo en Alarmoment"))
+            Text(tr("Stop showing on my phone", "Dejar de mostrar en el teléfono"))
         }
     }
     notice?.let { Hint(it) }
@@ -171,8 +182,7 @@ internal fun BubbleAccessSettings(a: MainActivity, rule: BubbleRule) {
 private fun BubbleSetup(a: MainActivity, tick: Int, close: () -> Unit) {
     val notifications = remember(tick) { BubbleAccess.notifications(a) }
     val overlay = remember(tick) { Settings.canDrawOverlays(a) }
-    val usage = remember(tick) { BubbleAccess.usage(a) }
-    val ready = notifications && overlay && usage
+    val ready = notifications && overlay
     FormSheet(
         tr("Over other apps", "Sobre otras apps"),
         tr("Enable", "Activar"),
@@ -191,14 +201,14 @@ private fun BubbleSetup(a: MainActivity, tick: Int, close: () -> Unit) {
         )
         Hint(
             tr(
-                "Display access draws a bubble without taking taps. Usage access checks the foreground app to avoid games. Alarmoment never saves or sends app names or reads screen content.",
-                "El permiso de superposición permite que los toques pasen. El acceso de uso identifica la app activa para evitar juegos. Alarmoment no guarda ni envía nombres de apps ni lee la pantalla.",
+                "Display access draws a bubble that your taps pass through. Alarmoment doesn't read your screen or check which app is open.",
+                "El permiso de superposición dibuja una burbuja que deja pasar tus toques. Alarmoment no lee tu pantalla ni revisa qué app está abierta.",
             ),
         )
         Hint(
             tr(
-                "A silent notification lets you pause. Skip full-screen views, calls, typing and unrecognized apps. Return here after each step.",
-                "Una notificación silenciosa permite pausar. Se omiten la pantalla completa, las llamadas, la escritura y apps no identificadas. Vuelve tras cada paso.",
+                "A silent notification lets you pause. Bubbles skip calls, typing and, if you choose, full-screen apps. Return here after each step.",
+                "Una notificación silenciosa permite pausar. Las burbujas se omiten en llamadas, al escribir y, si lo eliges, en pantalla completa. Vuelve tras cada paso.",
             ),
         )
         PermissionStep(notifications, tr("Notifications", "Notificaciones")) {
@@ -217,9 +227,6 @@ private fun BubbleSetup(a: MainActivity, tick: Int, close: () -> Unit) {
         }
         PermissionStep(overlay, tr("Display over other apps", "Mostrar sobre otras apps")) {
             BubbleAccess.settings(a, Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-        }
-        PermissionStep(usage, tr("Usage access", "Acceso de uso")) {
-            BubbleAccess.settings(a, Settings.ACTION_USAGE_ACCESS_SETTINGS)
         }
         if (!ready)
             Hint(

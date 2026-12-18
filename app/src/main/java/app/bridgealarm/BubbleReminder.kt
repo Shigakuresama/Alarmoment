@@ -107,6 +107,11 @@ class BubbleStore(private val app: Context) {
     internal fun unchanged(item: BubbleEntry) = current(item.id)?.rule == item.rule
 
     val outside = MutableStateFlow(saved.getBoolean("outside", false))
+    /** Games, videos and other views that hide the system bars pause bubbles unless allowed. */
+    val pauseFullScreen = MutableStateFlow(saved.getBoolean("pauseFullScreen", true))
+    private val todayKey = "shown.today"
+    private val today = MutableStateFlow(BubbleDay.read(saved.getString(todayKey, null)))
+    internal val shownToday = today.asStateFlow()
     val running = MutableStateFlow(false)
     val countdown = MutableStateFlow(0)
     val notice = MutableStateFlow<String?>(null)
@@ -134,6 +139,11 @@ class BubbleStore(private val app: Context) {
     @Synchronized
     fun delete(id: String) {
         replace(entries.value.filterNot { it.id == id })
+        val next = today.value.without(id)
+        if (next != today.value) {
+            saved.edit { putString(todayKey, next.write()) }
+            today.value = next
+        }
         syncService()
     }
 
@@ -184,6 +194,19 @@ class BubbleStore(private val app: Context) {
         return true
     }
 
+    fun setPauseFullScreen(on: Boolean) {
+        saved.edit { putBoolean("pauseFullScreen", on) }
+        pauseFullScreen.value = on
+    }
+
+    /** Counts a bubble the person could actually see. Tests and previews never count. */
+    @Synchronized
+    internal fun counted(id: String, now: Long = System.currentTimeMillis()) {
+        val next = today.value.plus(id, now)
+        saved.edit { putString(todayKey, next.write()) }
+        today.value = next
+    }
+
     fun setOutside(on: Boolean) {
         if (on && !BubbleAccess.ready(app)) return
         saved.edit { putBoolean("outside", on) }
@@ -193,7 +216,6 @@ class BubbleStore(private val app: Context) {
     }
 
     fun syncService() {
-        if (!BuildConfig.EXTERNAL_BUBBLES) return
         if (!outside.value || firstActive == null || !BubbleAccess.ready(app)) {
             if (running.value)
                 app.stopService(android.content.Intent(app, BubbleOverlayService::class.java))
@@ -205,6 +227,8 @@ class BubbleStore(private val app: Context) {
 
 internal fun Context.canDisplayBubble(barsVisible: Boolean = true, typing: Boolean = false) =
     BubbleScreen(
+            pauseFullScreen =
+                (applicationContext as BridgeApp).bubbles.pauseFullScreen.value,
             interactive = getSystemService(PowerManager::class.java).isInteractive,
             unlocked =
                 unlocked() && !getSystemService(KeyguardManager::class.java).isKeyguardLocked,
@@ -250,7 +274,9 @@ internal fun BubbleHost(a: MainActivity) {
                 while (isActive) {
                     val now = System.currentTimeMillis()
                     if (current == null && store.waitIfEarly(now, 15000L)) continue
-                    val eligible = safeForCue(a, v)
+                    // Android 11+ shows bubbles on the phone screen, never inside Alarmoment.
+                    // Older phones cannot draw them over other apps and keep the in-app bubble.
+                    val eligible = !BubbleAccess.supported && safeForCue(a, v)
                     if (!eligible || current?.let { !store.unchanged(it) } == true) current = null
                     if (current == null) current = store.tick(eligible, now)
                     delay(if (current == null) 500 else 200)
@@ -262,6 +288,11 @@ internal fun BubbleHost(a: MainActivity) {
     }
     current?.let { message ->
         key(message.id) {
+            // Count once the bubble has drawn its first frame, on the day it appeared.
+            LaunchedEffect(Unit) {
+                withFrameNanos {}
+                store.counted(message.id)
+            }
             DriftingBubble(
                 message.rule,
                 sample = false,

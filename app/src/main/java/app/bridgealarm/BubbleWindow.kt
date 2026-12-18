@@ -1,12 +1,7 @@
 package app.bridgealarm
 
 import android.animation.ValueAnimator
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.content.Context
-import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -24,16 +19,11 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.net.toUri
-import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 internal enum class BubbleResult {
     SHOWN,
     SWITCH,
-    GAME,
     UNKNOWN,
     LOCKED,
     FULL,
@@ -52,12 +42,10 @@ internal enum class BubbleResult {
                     "Go Home or open another app before the test ends.",
                     "Ve al inicio o abre otra app antes de que termine la prueba.",
                 )
-            GAME ->
-                tr("Skipped because a game was open.", "Se omitió porque había un juego abierto.")
             UNKNOWN ->
                 tr(
-                    "Skipped because Alarmoment couldn't verify the app. Try the Home screen.",
-                    "No se pudo identificar la app. Prueba en la pantalla de inicio.",
+                    "Android didn't report the screen layout. Try again on the Home screen.",
+                    "Android no informó el diseño de la pantalla. Prueba en la pantalla de inicio.",
                 )
             LOCKED ->
                 tr(
@@ -66,87 +54,17 @@ internal enum class BubbleResult {
                 )
             FULL ->
                 tr(
-                    "Skipped while the system bars were hidden. Leave full screen to try again.",
-                    "Se omitió con las barras ocultas. Sal de pantalla completa para volver a probar.",
+                    "Paused in a full-screen app or game. Leave full screen, or allow bubbles there.",
+                    "En pausa en una app o juego a pantalla completa. Sal de esa vista o permite burbujas ahí.",
                 )
             TYPING ->
                 tr("Skipped while the keyboard was open.", "Se omitió con el teclado abierto.")
             UNAVAILABLE ->
                 tr(
-                    "Check display and usage access, then try again.",
-                    "Revisa los permisos de superposición y uso e inténtalo de nuevo.",
+                    "Check Display over other apps, then try again.",
+                    "Revisa el permiso Mostrar sobre otras apps e inténtalo de nuevo.",
                 )
         }
-}
-
-/** Kept in memory only for the lifetime of one bubble. Never collects titles or view content. */
-@RequiresApi(30)
-internal class BubbleForeground(private val context: Context) {
-    private val pm = context.packageManager
-    private val usage = context.getSystemService(UsageStatsManager::class.java)
-    private var since = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(2)
-    private var foreground: String? = null
-    private var verified: String? = null
-    private val home by lazy {
-        pm.resolveActivity(
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-                PackageManager.MATCH_DEFAULT_ONLY,
-            )
-            ?.activityInfo
-            ?.packageName
-    }
-    private val browser by lazy {
-        pm.resolveActivity(
-                Intent(Intent.ACTION_VIEW, "https://example.org/".toUri())
-                    .addCategory(Intent.CATEGORY_BROWSABLE),
-                PackageManager.MATCH_DEFAULT_ONLY,
-            )
-            ?.activityInfo
-            ?.packageName
-    }
-
-    suspend fun check(): BubbleResult? =
-        withContext(Dispatchers.IO) {
-            runCatching { checkNow() }.getOrElse { BubbleResult.UNKNOWN }
-        }
-
-    @Suppress("DEPRECATION")
-    private fun checkNow(): BubbleResult? {
-        val end = System.currentTimeMillis() + 1
-        val events = usage.queryEvents(since, end) ?: return BubbleResult.UNKNOWN
-        // Include a short overlap in case Android reports a transition a little late.
-        since = end - 2000
-        val event = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> foreground = event.packageName
-                UsageEvents.Event.ACTIVITY_PAUSED ->
-                    if (event.packageName == foreground) foreground = null
-                UsageEvents.Event.DEVICE_SHUTDOWN -> foreground = null
-            }
-        }
-        val name = foreground ?: return BubbleResult.UNKNOWN
-        if (name == context.packageName) return BubbleResult.SWITCH
-        if (verified != null) return if (name == verified) null else BubbleResult.UNKNOWN
-        val info = pm.getApplicationInfo(name, 0)
-        val game =
-            info.category == ApplicationInfo.CATEGORY_GAME ||
-                info.flags and ApplicationInfo.FLAG_IS_GAME != 0
-        val identified =
-            info.category != ApplicationInfo.CATEGORY_UNDEFINED || name == home || name == browser
-        val restricted =
-            name == "android" ||
-                name == "com.android.settings" ||
-                name == "com.android.systemui" ||
-                name.endsWith(".permissioncontroller") ||
-                name.endsWith(".packageinstaller") ||
-                name.endsWith(".incallui")
-        if (!allowBubbleOverApp(game, identified, restricted))
-            return if (game) BubbleResult.GAME else BubbleResult.UNKNOWN
-        verified = name
-        return null
-    }
 }
 
 internal fun interface ActiveBubble {
@@ -155,7 +73,11 @@ internal fun interface ActiveBubble {
 
 /** One small non-touchable window. Keep it transparent until Android reports the actual insets. */
 @RequiresApi(30)
-internal class BubbleWindow(private val context: Context) : ActiveBubble {
+internal class BubbleWindow(
+    private val context: Context,
+    private val pauseFullScreen: Boolean =
+        (context.applicationContext as BridgeApp).bubbles.pauseFullScreen.value,
+) : ActiveBubble {
     private val display =
         checkNotNull(
             context
@@ -189,16 +111,12 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
         val visible =
             insets.isVisible(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
         val typing = insets.isVisible(WindowInsets.Type.ime())
-        if (!visible) return BubbleResult.FULL
+        if (!visible && pauseFullScreen) return BubbleResult.FULL
         if (typing) return BubbleResult.TYPING
         return null
     }
 
     suspend fun show(rule: BubbleRule, allowed: () -> Boolean): BubbleResult {
-        val app = BubbleForeground(context)
-        app.check()?.let {
-            return it
-        }
         if (!allowed()) return BubbleResult.LOCKED
         val bounds = wm.currentWindowMetrics.bounds
         val label =
@@ -274,10 +192,6 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
             }
             if (view.width == 0 || view.height == 0 || !allowed() || content !== view)
                 return BubbleResult.LOCKED
-            app.check()?.let {
-                return it
-            }
-            if (!allowed() || content !== view) return BubbleResult.LOCKED
             blocked(view.rootWindowInsets)?.let {
                 return it
             }
@@ -353,7 +267,6 @@ internal class BubbleWindow(private val context: Context) : ActiveBubble {
                         blocked(wm.currentWindowMetrics.windowInsets) != null
                 )
                     break
-                if (app.check() != null) break
                 delay(250)
             }
             return BubbleResult.SHOWN
