@@ -9,6 +9,8 @@ import androidx.activity.*
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
@@ -312,6 +314,12 @@ private fun Solve(
                     keyboard?.show()
                 }
             }
+            // A tap on a field that already has focus changes no focus, so watch the press.
+            val taps = remember { MutableInteractionSource() }
+            val onTap by rememberUpdatedState { if (!answered) interact() }
+            LaunchedEffect(taps) {
+                taps.interactions.collect { if (it is PressInteraction.Press) onTap() }
+            }
             OutlinedTextField(
                 answer,
                 { next ->
@@ -331,6 +339,7 @@ private fun Solve(
                     }
                 },
                 singleLine = true,
+                interactionSource = taps,
                 label = { Text(tr("Your answer", "Respuesta")) },
                 isError = wrong,
                 trailingIcon =

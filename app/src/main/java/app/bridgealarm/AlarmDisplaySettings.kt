@@ -150,7 +150,13 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
             }
         },
         dismissButton = {
-            TextButton({ confirm = false }) { Text(tr("Not now", "Ahora no")) }
+            // An explicit off survives a later grant, for example one made for bubbles.
+            TextButton({
+                confirm = false
+                setEnabled(false)
+            }) {
+                Text(tr("Keep off", "Mantener desactivado"))
+            }
         },
     )
 }
