@@ -161,7 +161,7 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
     )
 }
 
-/** Home asks once Android access is missing. Not now records an explicit off. */
+/** Home asks once Android access is missing. Notifications only records an explicit off. */
 @Composable
 internal fun OverAppsPrompt(a: MainActivity) {
     var cannotOpen by rememberSaveable { mutableStateOf(false) }
@@ -194,7 +194,7 @@ internal fun OverAppsPrompt(a: MainActivity) {
                 a.engine().prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, false) }
                 a.tick++
             }) {
-                Text(tr("Not now", "Ahora no"))
+                Text(tr("Notifications only", "Solo notificaciones"))
             }
         }
     }
