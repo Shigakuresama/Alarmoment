@@ -50,4 +50,12 @@ class BubbleDayTest {
         assertEquals("7", items[2].letter)
         assertEquals(0, items[2].count)
     }
+
+    @Test
+    fun deletingABubbleRemovesOnlyItsCountToday() {
+        val now = 1_766_000_000_000L
+        val day = BubbleDay().plus("water", now, zone).plus("stretch", now, zone)
+        assertEquals(mapOf("stretch" to 1), day.without("water").on(now, zone))
+        assertEquals(day, day.without("missing"))
+    }
 }

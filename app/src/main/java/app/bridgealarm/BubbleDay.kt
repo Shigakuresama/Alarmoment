@@ -14,6 +14,8 @@ internal data class BubbleDay(val day: String = "", val counts: Map<String, Int>
         return BubbleDay(today, base + (id to (base[id] ?: 0) + 1))
     }
 
+    fun without(id: String) = if (id in counts) copy(counts = counts - id) else this
+
     fun write() = buildString {
         append(day)
         counts.forEach { (id, count) -> append('\n').append(id).append('\t').append(count) }

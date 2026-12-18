@@ -77,6 +77,7 @@ class BubbleTest : ToolFlow() {
             ui.runOnUiThread { cover.dismiss() }
         }
         awaitMainWindow(activity)
+        val before = store.shownToday.value.on(System.currentTimeMillis())[example] ?: 0
         val due = System.currentTimeMillis() + 400
         ui.runOnIdle { store.record(BubbleHistory(due)) }
         waitFor { store.history.next > due }
@@ -84,11 +85,11 @@ class BubbleTest : ToolFlow() {
             // Bubbles belong on the phone screen. Alarmoment itself skips the occurrence.
             ui.onNodeWithText(sample.text).assertDoesNotExist()
             assertEquals(0L, store.history.shown)
-            assertNull(store.shownToday.value.on(System.currentTimeMillis())[example])
+            assertEquals(before, store.shownToday.value.on(System.currentTimeMillis())[example] ?: 0)
         } else {
             ready(sample.text, 5000)
             assertTrue(store.history.shown > 0)
-            assertEquals(1, store.shownToday.value.on(System.currentTimeMillis())[example])
+            waitFor { (store.shownToday.value.on(System.currentTimeMillis())[example] ?: 0) == before + 1 }
         }
         shot("bubble-due")
     }

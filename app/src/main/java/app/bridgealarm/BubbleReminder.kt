@@ -139,6 +139,11 @@ class BubbleStore(private val app: Context) {
     @Synchronized
     fun delete(id: String) {
         replace(entries.value.filterNot { it.id == id })
+        val next = today.value.without(id)
+        if (next != today.value) {
+            saved.edit { putString(todayKey, next.write()) }
+            today.value = next
+        }
         syncService()
     }
 
@@ -273,10 +278,7 @@ internal fun BubbleHost(a: MainActivity) {
                     // Older phones cannot draw them over other apps and keep the in-app bubble.
                     val eligible = !BubbleAccess.supported && safeForCue(a, v)
                     if (!eligible || current?.let { !store.unchanged(it) } == true) current = null
-                    if (current == null) {
-                        current = store.tick(eligible, now)
-                        current?.let { store.counted(it.id, now) }
-                    }
+                    if (current == null) current = store.tick(eligible, now)
                     delay(if (current == null) 500 else 200)
                 }
             } finally {
@@ -286,6 +288,11 @@ internal fun BubbleHost(a: MainActivity) {
     }
     current?.let { message ->
         key(message.id) {
+            // Count once the bubble has drawn its first frame, on the day it appeared.
+            LaunchedEffect(Unit) {
+                withFrameNanos {}
+                store.counted(message.id)
+            }
             DriftingBubble(
                 message.rule,
                 sample = false,

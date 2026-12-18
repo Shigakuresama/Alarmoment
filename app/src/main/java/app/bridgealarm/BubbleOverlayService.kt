@@ -191,7 +191,7 @@ class BubbleOverlayService : Service() {
             val entry = store.tick(test?.isActive != true && canDisplayBubble(), now)
             if (entry != null) {
                 val result = display(entry)
-                if (result == BubbleResult.SHOWN) store.counted(entry.id, now)
+                if (result == BubbleResult.SHOWN) store.counted(entry.id)
                 val latest = store.current(entry.id)
                 if (result != BubbleResult.SHOWN && latest?.history?.shown == now)
                     store.record(entry.id, latest.history.copy(shown = entry.history.shown))
