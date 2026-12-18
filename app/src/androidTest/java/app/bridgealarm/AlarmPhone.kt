@@ -102,6 +102,9 @@ abstract class AlarmPhone {
 
     protected fun liveNode(where: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            // UiAutomation caches nodes. A ticking clock can delay the event that would
+            // update the cached text field, so read each node's current state.
+            node.refresh()
             if (where(node)) return node
             for (i in 0 until node.childCount) {
                 val child = node.getChild(i) ?: continue
