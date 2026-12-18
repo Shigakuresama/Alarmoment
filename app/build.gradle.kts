@@ -27,12 +27,13 @@ android {
         buildConfigField("String", "SUPPORT_EMAIL", "\"" + supportEmail + "\"")
         buildConfigField("String", "SHARING_ORIGIN", "\"" + sharingOrigin + "\"")
         buildConfigField("boolean", "EXTERNAL_BUBBLES", "false")
-        buildConfigField("boolean", "ALARM_OVER_APPS", "false")
+        // Opt-in: lets a ringing alarm open its own screen while the phone is unlocked.
+        buildConfigField("boolean", "ALARM_OVER_APPS", "true")
         minSdk = 28
         targetSdk = 36
-        versionCode = 15
+        versionCode = 16
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.5.4"
+        versionName = "0.5.5"
         buildConfigField("String", "PLAY_KEY", "\"\"")
         buildConfigField("boolean", "CHECKOUT", "false")
         buildConfigField("boolean", "PRO_PREVIEW", "false")
@@ -54,20 +55,17 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             applicationIdSuffix = ".preview"
-            buildConfigField("boolean", "ALARM_OVER_APPS", "true")
             versionNameSuffix = "-preview"
             signingConfig = signingConfigs.getByName("debug")
         }
         create("beta") {
             initWith(getByName("release"))
-            buildConfigField("boolean", "ALARM_OVER_APPS", "true")
             matchingFallbacks += listOf("release")
             versionNameSuffix = "-beta10"
             buildConfigField("boolean", "EXTERNAL_BUBBLES", "true")
             buildConfigField("boolean", "PRO_PREVIEW", "true")
         }
         debug {
-            buildConfigField("boolean", "ALARM_OVER_APPS", "true")
             versionNameSuffix = "-beta10"
             buildConfigField("boolean", "EXTERNAL_BUBBLES", "true")
             buildConfigField("boolean", "PRO_PREVIEW", "true")
@@ -134,7 +132,7 @@ dependencies {
 // The standalone demo can ship more than once while a Play build is under review.
 // Keep its installation sequence independent of the Play version code.
 androidComponents.onVariants(androidComponents.selector().withBuildType("demo")) { variant ->
-    val demoRevision = 9
+    val demoRevision = 1
     require(demoRevision in 1..99)
     variant.outputs.forEach { output ->
         output.versionCode.set(output.versionCode.get() * 100 + demoRevision)
