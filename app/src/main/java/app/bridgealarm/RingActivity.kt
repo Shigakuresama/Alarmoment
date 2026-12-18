@@ -37,7 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 class RingActivity : ComponentActivity() {
     companion object {
         /** Every alarm entry point resumes the same single-task challenge and its typed answer. */
-        fun intent(context: Context, direct: Boolean = false) =
+        fun intent(context: Context, direct: Boolean) =
             Intent(context, RingActivity::class.java)
                 .putExtra("direct", direct)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

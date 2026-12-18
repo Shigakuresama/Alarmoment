@@ -1,7 +1,6 @@
 package app.bridgealarm
 
 import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +22,7 @@ import androidx.core.net.toUri
 
 @Composable
 internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
+    val access = device.screenStep?.access(device)
     val prefs = a.engine().prefs
     var checked by
         remember(a.tick) {
@@ -35,21 +35,7 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
             Icons.Outlined.PhonelinkLock,
             tr("Full-screen alarms", "Alarmas a pantalla completa"),
             when {
-                !device.notifications ->
-                    tr(
-                        "Notifications are off. An alarm may sound without a visible alert.",
-                        "Las notificaciones están desactivadas. Una alarma puede sonar sin que veas el aviso.",
-                    )
-                device.disabledChannel ->
-                    tr(
-                        "Set alarms to Alerting and enable Pop on screen so the challenge can appear.",
-                        "Elige Alertas y activa Mostrar en pantalla para que aparezca el reto.",
-                    )
-                !device.full ->
-                    tr(
-                        "Allow full-screen alarms to open the challenge on your lock screen.",
-                        "Permite la pantalla completa para abrir el reto en la pantalla bloqueada.",
-                    )
+                access != null -> access.explanation
                 checked ->
                     tr(
                         "Your challenge can open on the lock screen or while you’re using another app. Calls stay in front.",
@@ -70,29 +56,12 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
                 prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, checked) }
             }
         }
-        when {
-            !device.notifications ->
-                OutlinedButton({
-                    if (Build.VERSION.SDK_INT >= 33)
-                        a.ask(android.Manifest.permission.POST_NOTIFICATIONS)
-                    else a.settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                }) {
-                    Text(tr("Allow notifications", "Permitir notificaciones"))
-                }
-            device.disabledChannel ->
-                OutlinedButton({ a.openAlarmChannel() }) {
-                    Text(tr("Review alarm alerts", "Revisar avisos"))
-                }
-            !device.full && Build.VERSION.SDK_INT >= 34 ->
-                OutlinedButton({
-                    a.settings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
-                }) {
-                    Text(tr("Allow full-screen alarms", "Permitir pantalla completa"))
-                }
-            else ->
-                TextButton({ a.openAlarmChannel() }) {
-                    Text(tr("Review alarm alerts", "Revisar avisos"))
-                }
+        if (access != null) {
+            OutlinedButton({ access.request(a) }) { Text(access.action) }
+        } else {
+            TextButton({ a.openAlarmChannel() }) {
+                Text(tr("Review alarm alerts", "Revisar avisos"))
+            }
         }
     }
 }

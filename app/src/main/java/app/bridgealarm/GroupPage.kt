@@ -17,13 +17,32 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+/** This warning belongs to the current device. It never changes anyone’s schedule receipt. */
+internal fun LazyListScope.localGroupAccess(a: MainActivity, device: DeviceStatus) {
+    val step = device.groupAlarmStep ?: return
+    val access = step.access(device)
+    item(key = "local-alarm-access") {
+        Panel {
+            Info(
+                if (step == SetupStep.TIMING) Icons.Outlined.AlarmOff
+                else Icons.Outlined.PhonelinkLock,
+                tr("On this phone", "En este teléfono"),
+                access.explanation,
+                warm = true,
+            )
+            OutlinedButton({ access.request(a) }, Modifier.fillMaxWidth()) {
+                Text(access.action)
+            }
+        }
+    }
+}
+
 @Composable
 internal fun GroupPage(
     a: MainActivity,
     data: ViewData,
     device: DeviceStatus,
     toAlarms: () -> Unit,
-    setup: () -> Unit,
 ) {
     val service = a.groups()
     val mode by service.access.mode.collectAsStateWithLifecycle()
@@ -166,12 +185,7 @@ internal fun GroupPage(
                                 a.stamp(state.lastUpdate),
                         )
                     }
-                if (!device.notifications || !device.exact || device.disabledChannel)
-                    item {
-                        OutlinedButton(setup, Modifier.fillMaxWidth()) {
-                            Text(tr("Review alarm setup", "Revisar configuración de alarmas"))
-                        }
-                    }
+                localGroupAccess(a, device)
                 if (group != null) {
                     groupDetails(a, view, group, data, state, open, change)
                 } else {

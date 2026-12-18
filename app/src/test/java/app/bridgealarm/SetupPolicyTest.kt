@@ -60,6 +60,26 @@ class SetupPolicyTest {
     }
 
     @Test
+    fun screenAccessAndSchedulingAreIndependentOnEveryPermissionCombination() {
+        for (flags in 0..31) {
+            val device =
+                ready.copy(
+                    notifications = flags and 1 != 0,
+                    disabledChannel = flags and 2 != 0,
+                    full = flags and 4 != 0,
+                    exact = flags and 8 != 0,
+                    backup = flags and 16 != 0,
+                )
+            // The backup sound may need attention, but it cannot prevent a visible alarm.
+            val steps = SetupStep.outstanding(device.copy(backup = true))
+            val screen = steps.firstOrNull { it != SetupStep.TIMING }
+            assertEquals(screen, device.screenStep)
+            assertEquals(screen == null, device.canShowAlarmScreen)
+            assertEquals(steps.firstOrNull(), device.groupAlarmStep)
+        }
+    }
+
+    @Test
     fun returningFromSettingsReadsTheNewStatusWithoutInventingOtherGrants() {
         val denied = ready.copy(exact = false, full = false)
         assertEquals(SetupStep.TIMING, SetupStep.WELCOME.next(denied))

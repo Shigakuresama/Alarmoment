@@ -324,7 +324,7 @@ fun App(a: MainActivity) {
             practice = null
         }
         Box(Modifier.fillMaxSize().background(Ink), Alignment.Center) {
-            Button({ a.startActivity(RingActivity.intent(a)) }) {
+            Button({ a.startActivity(RingActivity.intent(a, direct = true)) }) {
                 Text(tr("Open challenge", "Abrir reto"))
             }
         }
@@ -461,9 +461,7 @@ fun App(a: MainActivity) {
             sharing.view?.pending() ?: 0,
             ::navigate,
             groups = {
-                GroupPage(a, view, device, { navigate(Destination.ALARMS) }) {
-                    guide = SetupStep.WELCOME
-                }
+                GroupPage(a, view, device) { navigate(Destination.ALARMS) }
             },
         ) { p, large, list ->
             when (p) {

@@ -168,19 +168,26 @@ object Notices {
 
     const val RINGING_ID = 78
 
+    // Android ignores extras when matching PendingIntents. Keep a tap distinct from the
+    // automatic lock-screen launch so only the tap retires the heads-up banner.
+    private const val WAKE_SCREEN = 91
+    private const val OPEN_CHALLENGE = 92
+
+    private fun challenge(c: Context, direct: Boolean): PendingIntent =
+        PendingIntent.getActivity(
+            c,
+            if (direct) OPEN_CHALLENGE else WAKE_SCREEN,
+            RingActivity.intent(c, direct),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+
     fun ringing(c: Context, backup: Boolean = false, onScreen: Boolean = false): Notification {
         channels(c)
         // Remove obsolete receipts before Android groups the urgent alert into a silent summary.
         val manager = c.getSystemService(NotificationManager::class.java)
         manager.cancel(RECEIPT_ID)
         manager.cancel(GroupNotices.GROUP)
-        val open =
-            PendingIntent.getActivity(
-                c,
-                91,
-                RingActivity.intent(c),
-                PendingIntent.FLAG_IMMUTABLE,
-            )
+        val open = challenge(c, direct = true)
         return NotificationCompat.Builder(c, if (backup) BackupAlert.CHANNEL else "wake")
             .setGroup("bridge.waking")
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
@@ -205,7 +212,7 @@ object Notices {
             .setSilent(onScreen)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
-            .apply { if (!onScreen) setFullScreenIntent(open, true) }
+            .apply { if (!onScreen) setFullScreenIntent(challenge(c, direct = false), true) }
             .addAction(R.drawable.notice, tr("Open challenge", "Abrir reto"), open)
             .setOnlyAlertOnce(true)
             .build()

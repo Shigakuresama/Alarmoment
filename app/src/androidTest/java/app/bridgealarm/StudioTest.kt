@@ -48,6 +48,34 @@ open class ToolFlow : PhoneFlow() {
 /** Run in the separate profile that explicitly granted display access. */
 class AlarmDisplayConsentTest : ToolFlow() {
     @Test
+    fun scheduledTestWarnsBeforeAskingToLockAndCanStillBeCancelled() {
+        assertTrue(ui.activity.exact())
+        assertFalse(ui.activity.full())
+        assertTrue(engine.data.value.alarms.none { it.soundTest })
+        openTool("Alarm setup")
+        skipGuide()
+        reveal(hasText("Test in 2 minutes"))
+        try {
+            tap("Test in 2 minutes")
+            waitFor { engine.data.value.alarms.any { it.soundTest && it.state == State.ARMED } }
+            val alarm = engine.data.value.alarms.single { it.soundTest }
+            reveal(hasText("Cancel test"))
+            ui.onNodeWithText("Lock your screen").assertDoesNotExist()
+            reveal(hasText("Test scheduled"))
+            ui.onNodeWithText(ui.activity.time(alarm.fire), substring = true).assertExists()
+            reveal(hasText("Check screen access"))
+            shot("test-screen-access")
+            assertEquals(alarm.fire, engine.data.value.alarms.single { it.soundTest }.fire)
+            reveal(hasText("Cancel test"))
+            tap("Cancel test")
+            waitFor { engine.data.value.alarms.none { it.soundTest } }
+        } finally {
+            engine.cancelSoundTest()
+            waitFor { engine.data.value.alarms.none { it.soundTest } }
+        }
+    }
+
+    @Test
     fun losingFullScreenAccessDoesNotPreventTurningOffInterruptions() {
         val label = "Open over other apps"
         val prefs = engine.prefs
