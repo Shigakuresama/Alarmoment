@@ -133,6 +133,25 @@ abstract class AlarmPhone {
         ?.text
         ?.toString()
 
+    /** What UiAutomation can read right now, for failure messages. */
+    protected fun describeWindows(): String {
+        val automation = instrumentation.uiAutomation
+        fun fields(node: AccessibilityNodeInfo?, out: MutableList<String>) {
+            node ?: return
+            node.refresh()
+            if (node.isEditable) out += "field='${node.text}' focused=${node.isFocused}"
+            for (i in 0 until node.childCount) fields(node.getChild(i), out)
+        }
+        val active = automation.rootInActiveWindow
+        val lines = mutableListOf("active=${active?.packageName}")
+        fields(active, lines)
+        automation.windows.forEach { w ->
+            lines += "window type=${w.type} active=${w.isActive} focused=${w.isFocused} pkg=${w.root?.packageName}"
+            if (w.root?.packageName == app.packageName) fields(w.root, lines)
+        }
+        return lines.joinToString("; ")
+    }
+
     protected fun enterAnswer(answer: String) {
         val field = checkNotNull(liveNode { it.isEditable })
         assertTrue(

@@ -101,13 +101,21 @@ class AlarmDisplayTest : AlarmPhone() {
             if (!optedIn && !inApp) {
                 // Reopening from the launcher must preserve the typed answer and quiet alert.
                 enterAnswer("Morning")
-                waitFor { liveNode { it.isEditable && it.text?.toString() == "Morning" } != null }
+                try {
+                    waitFor { liveNode { it.isEditable && it.text?.toString() == "Morning" } != null }
+                } catch (e: IllegalStateException) {
+                    throw AssertionError("Typed answer missing: ${describeWindows()}", e)
+                }
                 shell("input keyevent 3")
                 waitFor { !challengeVisible() }
                 shell("am start -W -n app.bridgealarm.dev/app.bridgealarm.MainActivity")
                 waitFor { challengeVisible() }
-                waitFor {
-                    liveNode { it.isEditable && it.text?.toString() == "Morning" } != null
+                try {
+                    waitFor {
+                        liveNode { it.isEditable && it.text?.toString() == "Morning" } != null
+                    }
+                } catch (e: IllegalStateException) {
+                    throw AssertionError("Reopened answer missing: ${describeWindows()}", e)
                 }
                 waitFor { alert()?.let { it.fullScreenIntent == null } == true }
                 assertEquals(1, engine.data.value.ringing.size)
