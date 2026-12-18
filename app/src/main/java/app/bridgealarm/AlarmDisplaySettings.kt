@@ -26,9 +26,7 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
     val prefs = a.engine().prefs
     var checked by
         remember(a.tick) {
-            mutableStateOf(
-                prefs.getBoolean(AlarmDisplay.PREFERENCE, false) && AlarmDisplay.granted(a),
-            )
+            mutableStateOf(AlarmDisplay.optedIn(a))
         }
     Panel {
         Info(
