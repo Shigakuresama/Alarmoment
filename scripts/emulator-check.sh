@@ -231,9 +231,9 @@ adb shell pm clear "$app"
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 access allow
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
-run_cases AlarmDisplayTest systemGrantAloneLeavesTheAlertInFront optedInChallengeOpensOnceAndCanBeReopened visibleAppAlwaysOpensTheChallenge
+run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront grantedAccessOpensTheChallengeOnceByDefault visibleAppAlwaysOpensTheChallenge
 screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
-run_cases AlarmDisplayConsentTest openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff
+run_cases AlarmDisplayConsentTest grantedAccessIsOnByDefaultAndCanBeTurnedOff
 screens alarm-interrupt-consent
 adb shell appops set "$app" USE_FULL_SCREEN_INTENT deny
 run_cases AlarmDisplayConsentTest losingFullScreenAccessDoesNotPreventTurningOffInterruptions

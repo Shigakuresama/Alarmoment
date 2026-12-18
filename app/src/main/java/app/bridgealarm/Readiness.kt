@@ -26,6 +26,9 @@ data class DeviceStatus(
     val background: BackgroundAccess,
     val backup: Boolean = true,
     val totalSilence: Boolean = false,
+    /** Android hasn't allowed Display over other apps, and the person hasn't turned it off. */
+    val overAppsWanted: Boolean = false,
+    val overAppsGranted: Boolean = false,
 ) {
     // A scheduled time and an alarm that can take over the lock screen are separate facts.
     // Backup audio is optional for presenting the challenge.
@@ -65,6 +68,8 @@ fun MainActivity.readDeviceStatus() =
         totalSilence =
             getSystemService(NotificationManager::class.java).currentInterruptionFilter ==
                 NotificationManager.INTERRUPTION_FILTER_NONE,
+        overAppsWanted = AlarmDisplay.wanted(this),
+        overAppsGranted = AlarmDisplay.granted(this),
     )
 
 internal fun Context.channelOff() =

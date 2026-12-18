@@ -7,7 +7,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Only the disposable lab grants display access. A grant alone must never interrupt another app.
+ * Only the disposable lab grants display access. Once Android allows it, the challenge opens over
+ * another app by default, like other alarm clocks. Turning it off leaves only the alert.
  */
 class AlarmDisplayTest : AlarmPhone() {
     private fun alert() =
@@ -22,15 +23,22 @@ class AlarmDisplayTest : AlarmPhone() {
         }
     }
 
-    private fun ringWhileUnlocked(optedIn: Boolean, inApp: Boolean = false) {
+    private fun ringWhileUnlocked(setting: Boolean?, inApp: Boolean = false) {
+        val optedIn = setting != false
         val title = "Morning walk"
-        val original = engine.prefs.getBoolean(AlarmDisplay.PREFERENCE, false)
+        val original =
+            engine.prefs.takeIf { it.contains(AlarmDisplay.PREFERENCE) }
+                ?.getBoolean(AlarmDisplay.PREFERENCE, true)
         val db = Store.open(app.createDeviceProtectedStorageContext())
         val dao = db.records()
         try {
             check(dao.alarms().isEmpty() && manager.areNotificationsEnabled() && app.full())
             check(AlarmDisplay.granted(app))
-            engine.prefs.edit(commit = true) { putBoolean(AlarmDisplay.PREFERENCE, optedIn) }
+            engine.prefs.edit(commit = true) {
+                if (setting == null) remove(AlarmDisplay.PREFERENCE)
+                else putBoolean(AlarmDisplay.PREFERENCE, setting)
+            }
+            assertEquals(optedIn, AlarmDisplay.enabled(app))
             shell("input keyevent 224")
             shell("wm dismiss-keyguard")
             if (inApp) {
@@ -138,7 +146,10 @@ class AlarmDisplayTest : AlarmPhone() {
                     !challengeVisible()
             }
         } finally {
-            engine.prefs.edit(commit = true) { putBoolean(AlarmDisplay.PREFERENCE, original) }
+            engine.prefs.edit(commit = true) {
+                if (original == null) remove(AlarmDisplay.PREFERENCE)
+                else putBoolean(AlarmDisplay.PREFERENCE, original)
+            }
             if (row()?.state == State.RINGING) engine.complete(id)
             if (row()?.active == true) engine.enabled(id, false)
             waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
@@ -148,9 +159,9 @@ class AlarmDisplayTest : AlarmPhone() {
         }
     }
 
-    @Test fun systemGrantAloneLeavesTheAlertInFront() = ringWhileUnlocked(false)
+    @Test fun turnedOffLeavesTheAlertInFront() = ringWhileUnlocked(false)
 
-    @Test fun optedInChallengeOpensOnceAndCanBeReopened() = ringWhileUnlocked(true)
+    @Test fun grantedAccessOpensTheChallengeOnceByDefault() = ringWhileUnlocked(null)
 
     @Test fun visibleAppAlwaysOpensTheChallenge() = ringWhileUnlocked(false, inApp = true)
 }

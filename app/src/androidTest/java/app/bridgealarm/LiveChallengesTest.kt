@@ -150,6 +150,11 @@ class LiveChallengesTest : AlarmPhone() {
     fun livePhrase() =
         ring(Task.PHRASE) {
             waitFor { liveNode { it.isEditable } != null }
+            assertEquals(1, players())
+            // Tapping into the answer box quiets the alarm before the first letter.
+            checkNotNull(liveNode { it.isEditable })
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            waitFor { engine.audio.pausedFor(id) && players() == 0 }
             enterAnswer("Cloud")
             waitFor { engine.audio.pausedFor(id) && players() == 0 }
             waitFor { liveNode { it.text?.toString() == "Sound paused while answering" } != null }

@@ -18,19 +18,18 @@ internal object AlarmDisplay {
         available && runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
     /**
-     * Returns whether the person opted in and Android still allows it. Revoked access also
-     * withdraws the opt-in, so granting it again later never resumes takeovers silently.
+     * Opening over other apps is on by default once Android allows Display over other apps,
+     * like other alarm clocks. Only an explicit choice in Alarm setup turns it off.
      */
-    fun optedIn(context: Context): Boolean {
-        val prefs = context.engine().prefs
-        if (!available || !prefs.getBoolean(PREFERENCE, false)) return false
-        if (granted(context)) return true
-        prefs.edit().remove(PREFERENCE).apply()
-        return false
-    }
+    fun enabled(context: Context) =
+        available && context.engine().prefs.getBoolean(PREFERENCE, true) && granted(context)
+
+    /** Android access is missing and the person has not turned the takeover off. */
+    fun wanted(context: Context) =
+        available && context.engine().prefs.getBoolean(PREFERENCE, true) && !granted(context)
 
     fun openIfAllowed(context: Context) {
-        if (!optedIn(context)) return
+        if (!enabled(context)) return
         // Losing access while the alarm starts must never affect the alert or its audio.
         runCatching {
             if (!context.unlocked() || !granted(context) || !context.full()) return

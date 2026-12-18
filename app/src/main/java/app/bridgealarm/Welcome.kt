@@ -96,8 +96,8 @@ internal fun WelcomeStory(modifier: Modifier) {
                     compact,
                     tr("Try a quieter reminder", "Prueba un aviso silencioso"),
                     tr(
-                        "Let a bubble drift across Alarmoment at your own pace, without a sound.",
-                        "Elige a qué velocidad pasa tu recordatorio por la pantalla de Alarmoment.",
+                        "Let a bubble drift across your screen at your own pace, without a sound.",
+                        "Elige a qué velocidad pasa tu recordatorio por la pantalla, sin sonido.",
                     ),
                 )
             }

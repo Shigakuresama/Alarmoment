@@ -302,8 +302,12 @@ private fun Solve(
                 Question(task, puzzle, type.headlineMedium)
             } else if (soundPaused != null) SoundStatus(soundPaused, largeText)
             val keyboard = LocalSoftwareKeyboardController.current
+            // Restoring a partly typed answer refocuses the field without a tap. Only the
+            // person's own tap or keystroke may quiet the alarm.
+            var restoring by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 if (input.isNotEmpty() && !answered) {
+                    restoring = true
                     requester.requestFocus()
                     keyboard?.show()
                 }
@@ -320,7 +324,12 @@ private fun Solve(
                         if (puzzle.matches(next.text)) check(next.text)
                     }
                 },
-                Modifier.fillMaxWidth().focusRequester(requester),
+                Modifier.fillMaxWidth().focusRequester(requester).onFocusChanged {
+                    // Quiet the alarm as soon as the person taps into the answer box.
+                    if (it.isFocused && !answered) {
+                        if (restoring) restoring = false else interact()
+                    }
+                },
                 singleLine = true,
                 label = { Text(tr("Your answer", "Respuesta")) },
                 isError = wrong,

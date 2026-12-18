@@ -24,10 +24,7 @@ import androidx.core.net.toUri
 internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
     val access = device.screenStep?.access(device)
     val prefs = a.engine().prefs
-    var checked by
-        remember(a.tick) {
-            mutableStateOf(AlarmDisplay.optedIn(a))
-        }
+    var checked by remember(a.tick) { mutableStateOf(AlarmDisplay.enabled(a)) }
     Panel {
         Info(
             Icons.Outlined.PhonelinkLock,
@@ -36,22 +33,22 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
                 access != null -> access.explanation
                 checked ->
                     tr(
-                        "Your challenge can open on the lock screen or while you’re using another app. Calls stay in front.",
-                        "El reto puede abrirse con el teléfono bloqueado o mientras usas otra app. Las llamadas siguen en primer plano.",
+                        "Your challenge opens full screen on the lock screen and while you’re using another app. Calls stay in front.",
+                        "El reto se abre a pantalla completa con el teléfono bloqueado y mientras usas otra app. Las llamadas siguen en primer plano.",
                     )
                 else ->
                     tr(
-                        "Your challenge opens when the screen is locked. In another app, tap Open challenge on the alarm alert.",
-                        "El reto se abre con la pantalla bloqueada. Si usas otra app, toca Abrir reto en el aviso de alarma.",
+                        "Your challenge opens when the screen is locked. While you use another app, Android shows only an alert until you allow Display over other apps.",
+                        "El reto se abre con la pantalla bloqueada. Mientras usas otra app, Android solo muestra un aviso hasta que permitas Mostrar sobre otras apps.",
                     )
             },
-            warm = !device.canShowAlarmScreen,
+            warm = !device.canShowAlarmScreen || device.overAppsWanted,
         )
-        // Missing access blocks opt-in. It must never prevent withdrawing earlier consent.
+        // Missing access blocks turning it on. It must never prevent turning it off.
         if (AlarmDisplay.available && (checked || device.canShowAlarmScreen)) {
             OverAppsSwitch(a, checked) { on ->
+                prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, on) }
                 checked = on && device.canShowAlarmScreen && AlarmDisplay.granted(a)
-                prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, checked) }
             }
         }
         if (access != null) {
@@ -64,19 +61,56 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
     }
 }
 
+internal val overAppsLabel
+    get() = tr("Open over other apps", "Abrir sobre otras apps")
+
+/**
+ * Opens Android's Display over other apps page for this app. [done] receives whether access was
+ * granted on return. Returns a launcher; null result means the page could not open.
+ */
+@Composable
+internal fun rememberOverAppsRequest(
+    a: MainActivity,
+    done: (Boolean) -> Unit,
+): () -> Boolean {
+    val grant =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            done(AlarmDisplay.granted(a))
+        }
+    return {
+        runCatching {
+                grant.launch(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        "package:${a.packageName}".toUri(),
+                    ),
+                )
+            }
+            .isSuccess
+    }
+}
+
+internal val overAppsExplanation
+    get() =
+        tr(
+            "Android only lets an alarm open full screen over the app you’re using after you allow Display over other apps. Calls stay in front. Alarmoment doesn’t read your screen or track which app is open.",
+            "Android solo permite que una alarma se abra a pantalla completa sobre la app que usas si permites Mostrar sobre otras apps. Las llamadas siguen en primer plano. Alarmoment no lee tu pantalla ni registra qué app está abierta.",
+        )
+
 @Composable
 private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boolean) -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     var cannotOpen by rememberSaveable { mutableStateOf(false) }
-    val grant =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            setEnabled(AlarmDisplay.granted(a))
-        }
-    val label = tr("Open over other apps", "Abrir sobre otras apps")
+    val request = rememberOverAppsRequest(a) { granted -> if (granted) setEnabled(true) }
+    val label = overAppsLabel
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch) {
             cannotOpen = false
-            if (it) confirm = true else setEnabled(false)
+            when {
+                !it -> setEnabled(false)
+                AlarmDisplay.granted(a) -> setEnabled(true)
+                else -> confirm = true
+            }
         },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -92,56 +126,70 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
             ),
         )
     if (!confirm) return
-    val granted = AlarmDisplay.granted(a)
     val appName = a.getString(R.string.app_name)
     AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text(label) },
         text = {
             Text(
-                tr(
-                    "With Display over other apps, a ringing alarm can interrupt the app you’re using. This feature doesn’t read your screen or track which app is open.",
-                    "Con Mostrar sobre otras apps, una alarma puede interrumpir la app que usas. Esta función no lee la pantalla ni registra qué app está abierta.",
-                ) +
+                overAppsExplanation +
                     "\n\n" +
-                    if (granted)
-                        tr(
-                            "You can turn this off at any time in Alarm setup.",
-                            "Puedes desactivarlo en cualquier momento en Configurar alarmas.",
-                        )
-                    else
-                        tr(
-                            "Choose $appName in Android settings and allow access. If you leave it off, tap the alarm alert to open the challenge.",
-                            "Elige $appName en los ajustes de Android y permite el acceso. Si lo dejas desactivado, toca el aviso para abrir el reto.",
-                        ),
+                    tr(
+                        "Choose $appName in Android settings and allow access.",
+                        "Elige $appName en los ajustes de Android y permite el acceso.",
+                    ),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             )
         },
         confirmButton = {
             TextButton({
                 confirm = false
-                if (granted) setEnabled(true)
-                else
-                    runCatching {
-                        grant.launch(
-                            Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                "package:${a.packageName}".toUri(),
-                            ),
-                        )
-                    }
-                        .onFailure {
-                            setEnabled(false)
-                            cannotOpen = true
-                        }
+                if (!request()) cannotOpen = true
             }) {
-                Text(
-                    if (granted) tr("Turn on", "Activar") else tr("Open settings", "Abrir ajustes"),
-                )
+                Text(tr("Open settings", "Abrir ajustes"))
             }
         },
         dismissButton = {
-            TextButton({ confirm = false }) { Text(tr("Leave off", "Dejar desactivado")) }
+            TextButton({ confirm = false }) { Text(tr("Not now", "Ahora no")) }
         },
     )
+}
+
+/** Home asks once Android access is missing. Not now records an explicit off. */
+@Composable
+internal fun OverAppsPrompt(a: MainActivity) {
+    var cannotOpen by rememberSaveable { mutableStateOf(false) }
+    val request = rememberOverAppsRequest(a) { granted ->
+        if (granted) a.engine().prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, true) }
+        a.tick++
+    }
+    Panel {
+        Info(
+            Icons.Outlined.PhonelinkLock,
+            tr("Let alarms open full screen", "Abre las alarmas a pantalla completa"),
+            tr(
+                "While you use your phone, Android shows only a notification unless you allow Display over other apps.",
+                "Mientras usas el teléfono, Android solo muestra una notificación si no permites Mostrar sobre otras apps.",
+            ),
+            warm = true,
+        )
+        if (cannotOpen)
+            Hint(
+                tr(
+                    "This phone couldn’t open Display over other apps. Tap Open challenge on the alarm alert instead.",
+                    "Este teléfono no pudo abrir Mostrar sobre otras apps. Toca Abrir reto en el aviso de alarma.",
+                ),
+            )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({ if (!request()) cannotOpen = true }) {
+                Text(tr("Allow", "Permitir"))
+            }
+            TextButton({
+                a.engine().prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, false) }
+                a.tick++
+            }) {
+                Text(tr("Not now", "Ahora no"))
+            }
+        }
+    }
 }
