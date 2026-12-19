@@ -48,7 +48,9 @@ internal fun LazyListScope.calendars(
         calendarAgenda(a, visible, browse)
         return
     }
-    if (mode == CalendarView.EVENTS) {
+    // Without a readable calendar list every event alarm would look unlinked. Show the same
+    // permission, progress or setup state as the other views until the list is in.
+    if (mode == CalendarView.EVENTS && device.calendar && v.calendarReady && v.choices.isNotEmpty()) {
         calendarEvents(a, visible, device, browse) { select(CalendarView.CATEGORIES) }
         return
     }

@@ -53,8 +53,13 @@ internal fun eventGroups(alarms: List<Alarm>, calendars: Set<String>): EventGrou
         known
             .groupBy { it.source to it.event.ifEmpty { it.id } }
             .map { (key, rows) ->
-                val next = rows.minWith(compareBy(Alarm::fire, Alarm::id))
-                val occurrence = rows.filter { it.slot == next.slot && it.start == next.start }
+                // The next occurrence is the earliest event start, not the earliest alarm:
+                // a later occurrence with a longer advance can ring first.
+                val next = rows.minWith(compareBy(Alarm::start, Alarm::slot, Alarm::id))
+                val occurrence =
+                    rows
+                        .filter { it.slot == next.slot && it.start == next.start }
+                        .sortedWith(compareBy(Alarm::fire, Alarm::id))
                 EventGroup(
                     source = key.first,
                     event = key.second,

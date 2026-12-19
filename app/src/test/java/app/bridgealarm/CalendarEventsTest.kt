@@ -61,6 +61,24 @@ class CalendarEventsTest {
     }
 
     @Test
+    fun theNextOccurrenceIsTheEarliestEventEvenIfALaterOneRingsFirst() {
+        // Tomorrow's 10:00 standup has no advance; a later one moved to 11:00 rings two hours early.
+        val tenNoAdvance = standup.copy(fire = standup.start, leadSeconds = 0)
+        val elevenEarly =
+            standup.copy(
+                id = "standup-moved",
+                start = now + 11 * hour,
+                slot = now + 11 * hour,
+                fire = now + 9 * hour,
+                leadSeconds = 7200,
+            )
+        val series = eventGroups(listOf(elevenEarly, tenNoAdvance), setOf("studio")).linked.single()
+        assertEquals(tenNoAdvance.start, series.start)
+        assertEquals(listOf(tenNoAdvance), series.rows)
+        assertEquals(1, series.later)
+    }
+
+    @Test
     fun alarmsWhoseEventOrCalendarIsGoneStayVisible() {
         val removed = dentist.copy(missingSince = now)
         val groups = eventGroups(listOf(standup, removed), setOf("studio"))
