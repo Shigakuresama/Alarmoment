@@ -52,6 +52,7 @@ internal fun manualTiming(
     zone: ZoneId = ZoneId.systemDefault(),
     scheduledDay: Long = if (days == 0) previous?.scheduledDay ?: 0L else 0L,
     leadSeconds: Int = previous?.leadSeconds ?: 0,
+    notBefore: Long = 0L,
 ): ManualTiming {
     require(leadSeconds in 0..MAX_ADVANCE_SECONDS)
     val same =
@@ -81,7 +82,7 @@ internal fun manualTiming(
     val pause = previous?.pausedUntil?.takeIf { days > 0 && it > now.localDay(zone) } ?: 0L
     val target =
         if (days > 0) nextRepeat(days, clock, now + advance, pause, zone)
-        else datedOrNext(days, clock, scheduledDay, now + advance, zone)
+        else datedOrNext(days, clock, scheduledDay, now + advance, zone, notBefore)
     return ManualTiming(target - advance, 0, 0, pause)
 }
 

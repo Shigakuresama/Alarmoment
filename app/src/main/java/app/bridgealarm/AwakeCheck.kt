@@ -64,10 +64,27 @@ internal fun Alarm.awakeFollowUp(now: Long): Alarm? {
 
 /**
  * Only a waiting check can be withdrawn with "I'm up". Once it has rung, even if it was snoozed
- * since, only its challenge stops it.
+ * or a restart put it back to wait for its ring, only its challenge stops it.
  */
 internal val Alarm.awakeConfirmable: Boolean
-    get() = awakeRecheck && active && snoozes == 0
+    get() = awakeRecheck && active && snoozes == 0 && !awakeRang
+
+/**
+ * A check row never carries the "Still awake?" switch itself (it cannot be edited and never
+ * schedules another check), so on a check the stored flag records that it has rung.
+ */
+internal val Alarm.awakeRang: Boolean
+    get() = awakeRecheck && awakeCheck
+
+/** [this] row as it starts ringing. A check remembers that it rang, across restarts too. */
+internal fun Alarm.ringing(): Alarm =
+    copy(state = State.RINGING, awakeCheck = awakeCheck || awakeRecheck)
+
+/** A ring cut short by a restart rings again through an exact alarm [RING_RECOVERY_MS] later. */
+internal const val RING_RECOVERY_MS = 4000L
+
+internal fun Alarm.recoveredRing(now: Long): Alarm =
+    copy(fire = now + RING_RECOVERY_MS, state = State.DETECTED)
 
 /**
  * Spanish says "a la 1:05" but "a las 2:05". [hour] is 0..23; a 12-hour clock reads 13:05 as 1:05.

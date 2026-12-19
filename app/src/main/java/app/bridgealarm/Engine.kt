@@ -206,7 +206,7 @@ class Engine internal constructor(private val app: Context) {
                     } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
                     else if (reset && a.state == State.RINGING) {
                         // Re-enter via an exact alarm, never start media playback directly at boot.
-                        dao.put(a.copy(fire = now + 4000, state = State.DETECTED))
+                        dao.put(a.recoveredRing(now))
                     }
                     // A restart clears notifications. A check between its prompt and its ring
                     // asks again, so I'm up stays available.
@@ -433,6 +433,7 @@ class Engine internal constructor(private val app: Context) {
         categoryId: String = "",
         leadSeconds: Int = 0,
         awakeCheck: Boolean = false,
+        notBefore: Long = 0L,
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -463,6 +464,7 @@ class Engine internal constructor(private val app: Context) {
                     leadSeconds,
                     System.currentTimeMillis(),
                     awakeCheck,
+                    notBefore,
                 ) ?: return@work
             save(updated)
             // Editing the alarm shows the person is up: a waiting check is withdrawn.
@@ -488,6 +490,7 @@ class Engine internal constructor(private val app: Context) {
         leadSeconds: Int,
         now: Long,
         awakeCheck: Boolean = false,
+        notBefore: Long = 0L,
     ): Alarm? {
         val text = answer.trim()
         if (!validText(text, 60) && !(text == existing?.phrase && text.isNotBlank())) return null
@@ -501,6 +504,7 @@ class Engine internal constructor(private val app: Context) {
                 now,
                 scheduledDay = scheduledDay,
                 leadSeconds = leadSeconds,
+                notBefore = notBefore,
             )
         if (timing.at <= now) return null
         val draft =
@@ -930,7 +934,7 @@ class Engine internal constructor(private val app: Context) {
                 AwakeNotice.show(app, waiting)
             }
             ringers.forEach {
-                dao.put(it.copy(state = State.RINGING))
+                dao.put(it.ringing())
                 cancel(it)
                 if (it.awakeRecheck) AwakeNotice.clear(app, it.id)
             }

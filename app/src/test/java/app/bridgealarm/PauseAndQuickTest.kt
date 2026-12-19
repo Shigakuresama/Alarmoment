@@ -308,6 +308,29 @@ class PauseAndQuickTest {
     }
 
     @Test
+    fun aCheckThatRangStaysUnconfirmableAfterARestart() {
+        val check = checked.awakeFollowUp(stopped)!!
+        // A restart while it rings puts it back to wait for an exact re-ring, snoozes still 0.
+        val rang = check.afterAwakePrompt(check.fire).ringing()
+        assertTrue(rang.awakeRang)
+        val recovered = rang.recoveredRing(rang.fire + 30_000L)
+        assertTrue(recovered.active)
+        assertEquals(0, recovered.snoozes)
+        assertEquals(rang.fire + 30_000L + RING_RECOVERY_MS, recovered.fire)
+        assertFalse(recovered.awakeConfirmable)
+        assertFalse(recovered.awakePromptShowing(recovered.fire - 1_000L))
+        // A check still waiting, or restored between its prompt and its ring, stays confirmable.
+        assertTrue(check.awakeConfirmable)
+        val prompted = check.afterAwakePrompt(check.fire)
+        assertTrue(prompted.awakeConfirmable)
+        assertTrue(prompted.awakePromptShowing(prompted.fire - 30_000L))
+        // An ordinary alarm's switch is not a ring mark, and ringing does not turn it on.
+        assertFalse(checked.awakeRang)
+        assertFalse(weekdays.ringing().awakeCheck)
+        assertTrue(checked.ringing().awakeCheck)
+    }
+
+    @Test
     fun notificationLinksNameTheCheckAndItsRound() {
         val check = checked.awakeFollowUp(stopped)!!
         assertEquals(check.id to check.detected, awakeTarget(awakeLink(check)))
@@ -360,21 +383,67 @@ class PauseAndQuickTest {
 
     // Quick reminders
 
+    private fun QuickTime.shown() = clock to day
+
     @Test
     fun quickTimesRoundUpToTheNextWholeMinute() {
         val base = at("2026-12-19T10:07:40-08:00[America/Los_Angeles]")
-        assertEquals(QuickTime("10:23", day("2026-12-19")), quickTime(15, base, zone))
-        assertEquals(QuickTime("10:38", day("2026-12-19")), quickTime(30, base, zone))
-        assertEquals(QuickTime("11:08", day("2026-12-19")), quickTime(60, base, zone))
+        assertEquals("10:23" to day("2026-12-19"), quickTime(15, base, zone).shown())
+        assertEquals("10:38" to day("2026-12-19"), quickTime(30, base, zone).shown())
+        assertEquals("11:08" to day("2026-12-19"), quickTime(60, base, zone).shown())
+        assertEquals(base + 60 * 60_000L, quickTime(60, base, zone).notBefore)
         val exact = at("2026-12-19T10:07:00-08:00[America/Los_Angeles]")
-        assertEquals(QuickTime("10:22", day("2026-12-19")), quickTime(15, exact, zone))
+        assertEquals("10:22" to day("2026-12-19"), quickTime(15, exact, zone).shown())
+    }
+
+    private fun quickAt(minutes: Int, start: Long): Long {
+        val quick = quickTime(minutes, start, zone)
+        return manualTiming(
+                null,
+                quick.clock,
+                0,
+                start,
+                zone,
+                scheduledDay = quick.day,
+                notBefore = quick.floorFor(quick.clock, quick.day),
+            )
+            .at
+    }
+
+    @Test
+    fun aQuickReminderAcrossTheRepeatedHourKeepsItsInstant() {
+        // Clocks fall back at 02:00 PDT on 1 November 2026, so 01:00 to 01:59 happens twice.
+        val tap = at("2026-11-01T01:10:40-07:00[America/Los_Angeles]")
+        // +1 h is 01:10:40 PST. The first 01:11 (PDT) is only 20 seconds away.
+        assertEquals(at("2026-11-01T01:11-08:00[America/Los_Angeles]"), quickAt(60, tap))
+        // +15 min stays in the first 01:26 (PDT): the earlier time is the one asked for.
+        assertEquals(at("2026-11-01T01:26-07:00[America/Los_Angeles]"), quickAt(15, tap))
+        assertEquals(at("2026-11-01T01:41-07:00[America/Los_Angeles]"), quickAt(30, tap))
+        // Without the quick instant the shown time keeps its ordinary meaning.
+        val quick = quickTime(60, tap, zone)
+        assertEquals(0L, quick.floorFor("01:12", quick.day))
+        assertEquals(
+            at("2026-11-01T01:11-07:00[America/Los_Angeles]"),
+            manualTiming(null, quick.clock, 0, tap, zone, scheduledDay = quick.day).at,
+        )
+    }
+
+    @Test
+    fun quickRemindersOnOrdinaryAndSpringForwardDays() {
+        val ordinary = at("2026-12-19T10:07:40-08:00[America/Los_Angeles]")
+        assertEquals(at("2026-12-19T11:08-08:00[America/Los_Angeles]"), quickAt(60, ordinary))
+        assertEquals(at("2026-12-19T10:23-08:00[America/Los_Angeles]"), quickAt(15, ordinary))
+        // 01:50:30 PST + 15 min falls in the skipped hour: it rings at 03:06 PDT, 15.5 min later.
+        val gap = at("2026-03-08T01:50:30-08:00[America/Los_Angeles]")
+        assertEquals(at("2026-03-08T03:06-07:00[America/Los_Angeles]"), quickAt(15, gap))
+        assertEquals(at("2026-03-08T03:51-07:00[America/Los_Angeles]"), quickAt(60, gap))
     }
 
     @Test
     fun aLateNightReminderKeepsItsDate() {
         val late = at("2026-12-19T23:50:10-08:00[America/Los_Angeles]")
         val quick = quickTime(15, late, zone)
-        assertEquals(QuickTime("00:06", day("2026-12-20")), quick)
+        assertEquals("00:06" to day("2026-12-20"), quick.shown())
         val timing = manualTiming(null, quick.clock, 0, late, zone, scheduledDay = quick.day)
         assertEquals(at("2026-12-20T00:06-08:00[America/Los_Angeles]"), timing.at)
     }
@@ -391,10 +460,12 @@ class PauseAndQuickTest {
                 at("2026-11-01T01:50:00-07:00[America/Los_Angeles]"),
                 at("2026-11-01T01:15:00-08:00[America/Los_Angeles]"),
                 at("2026-11-01T00:40:00-07:00[America/Los_Angeles]"),
+                at("2026-11-01T01:10:40-07:00[America/Los_Angeles]"),
+                at("2026-11-01T00:59:50-07:00[America/Los_Angeles]"),
+                at("2026-11-01T01:30:30-08:00[America/Los_Angeles]"),
             )
         for (start in instants) for (minutes in QUICK_MINUTES) {
-            val quick = quickTime(minutes, start, zone)
-            val at = manualTiming(null, quick.clock, 0, start, zone, scheduledDay = quick.day).at
+            val at = quickAt(minutes, start)
             assertTrue("$minutes at $start", at >= start + minutes * 60_000L)
             assertTrue("$minutes at $start", at < start + (minutes + 1) * 60_000L)
         }

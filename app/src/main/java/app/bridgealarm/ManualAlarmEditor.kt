@@ -76,6 +76,11 @@ fun ManualAlarmEditor(
     var leadSeconds by rememberSaveable {
         mutableIntStateOf(alarm?.leadSeconds ?: idea?.leadSeconds ?: 0)
     }
+    // The last quick reminder's exact instant, while its clock and date are still shown.
+    var quickClock by rememberSaveable { mutableStateOf("") }
+    var quickDay by rememberSaveable { mutableLongStateOf(0L) }
+    var quickAt by rememberSaveable { mutableLongStateOf(0L) }
+    val notBefore = QuickTime(quickClock, quickDay, quickAt).floorFor(clock, scheduledDay)
     fun timingFor(advance: Int) =
         manualTiming(
             alarm,
@@ -84,6 +89,7 @@ fun ManualAlarmEditor(
             a.wallTime,
             scheduledDay = scheduledDay,
             leadSeconds = advance,
+            notBefore = notBefore,
         )
     val timing = timingFor(leadSeconds)
     a.RefreshDraftAt(timing.at)
@@ -148,6 +154,7 @@ fun ManualAlarmEditor(
                         categoryId = categoryId,
                         leadSeconds = leadSeconds,
                         awakeCheck = awakeCheck,
+                        notBefore = notBefore,
                     )
             },
         close = close,
@@ -165,6 +172,9 @@ fun ManualAlarmEditor(
                     clock = quick.clock
                     repeat = Pattern.ONCE
                     selectedDay = quick.day
+                    quickClock = quick.clock
+                    quickDay = quick.day
+                    quickAt = quick.notBefore
                     leadSeconds = 0
                     if (title.isBlank()) {
                         title = tr("Quick reminder", "Recordatorio rápido")

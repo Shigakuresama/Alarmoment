@@ -13,8 +13,15 @@ import java.time.ZoneId
 /** The +15 min, +30 min and +1 h shortcuts in a new alarm. */
 internal val QUICK_MINUTES = listOf(15, 30, 60)
 
-/** A one-time alarm's clock and date, as the editor stores them. */
-internal data class QuickTime(val clock: String, val day: Long)
+/**
+ * A one-time alarm's clock and date, as the editor stores them. [notBefore] is the exact instant
+ * asked for: when clocks fall back it picks which of the repeated times is meant.
+ */
+internal data class QuickTime(val clock: String, val day: Long, val notBefore: Long = 0L) {
+    /** The floor to resolve with, only while the editor still shows this clock and date. */
+    fun floorFor(clock: String, day: Long) =
+        if (clock == this.clock && day == this.day) notBefore else 0L
+}
 
 /**
  * [minutes] from [now], rounded up to the next whole minute so it never rings early. The date is
@@ -22,12 +29,14 @@ internal data class QuickTime(val clock: String, val day: Long)
  */
 internal fun quickTime(minutes: Int, now: Long, zone: ZoneId = ZoneId.systemDefault()): QuickTime {
     require(minutes > 0)
-    val exact = Instant.ofEpochMilli(now + minutes * 60_000L).atZone(zone)
+    val target = now + minutes * 60_000L
+    val exact = Instant.ofEpochMilli(target).atZone(zone)
     val whole = exact.withSecond(0).withNano(0)
     val at = if (whole.toInstant() == exact.toInstant()) whole else whole.plusMinutes(1)
     return QuickTime(
         String.format(java.util.Locale.ROOT, "%02d:%02d", at.hour, at.minute),
         at.toLocalDate().toEpochDay(),
+        target,
     )
 }
 
