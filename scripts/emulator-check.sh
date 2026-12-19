@@ -231,11 +231,9 @@ adb shell pm clear "$app"
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 access allow
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
-run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge
-# Play installs on Android 14+ often lack full-screen access. Display over other apps alone must still open it.
-adb shell appops set "$app" USE_FULL_SCREEN_INTENT deny
-run_cases AlarmDisplayTest overAppsAccessAloneOpensTheChallenge
-adb shell appops set "$app" USE_FULL_SCREEN_INTENT allow
+# The whole class runs. overAppsAccessAloneOpensTheChallenge denies full-screen access itself and
+# restores it: Play installs on Android 14+ often lack it, and Display over other apps must suffice.
+run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge
 screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
 run_cases AlarmDisplayConsentTest grantedAccessStaysOffUntilTurnedOnAndCanBeTurnedOff
 screens alarm-interrupt-consent
