@@ -302,6 +302,10 @@ fun App(a: MainActivity) {
         if (!a.newAlarm) return@LaunchedEffect
         endGuide()
         navigate(Destination.ALARMS)
+        // Silent practice would otherwise cover the editor that + asked for. A real ringing
+        // alarm still comes first: it is drawn before both.
+        practice = null
+        rehearsal = null
         // Never replace a draft that is already open.
         if (!showAdd) {
             suggestion = null

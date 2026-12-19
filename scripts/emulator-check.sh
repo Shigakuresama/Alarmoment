@@ -301,7 +301,7 @@ screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubbles-faded-
 run_cases BubbleMotionTest liveAndPreviewCrossTheSameFractionAtEachSpeed textOpacityFadesOutlineAndLettersTogether
 # Home-screen widget text and its + button, and the Quick Settings tile. The tile case sets and
 # restores its own Display over other apps access.
-run_cases HomeShortcutsFlowTest widgetFollowsTheScheduleAndPlusOpensANewAlarm tileSharesThePauseAndResumesOnlyThoseReminders aServiceStartCancelledBeforeItRunsDoesNotCrash
+run_cases HomeShortcutsFlowTest widgetFollowsTheScheduleAndPlusOpensANewAlarm tileSharesThePauseAndResumesOnlyThoseReminders aServiceStartCancelledBeforeItRunsDoesNotCrash plusLeavesSilentPracticeForTheEditor widgetLayoutsKeepTheAlarmVisibleAtEverySize
 screens widget-new-alarm
 run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
 screens smart-draft review-date scheduled-smart-alarm
