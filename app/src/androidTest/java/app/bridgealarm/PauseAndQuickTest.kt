@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.Intent
 import androidx.compose.ui.test.*
@@ -39,6 +40,7 @@ class PauseAndQuickTest : ToolFlow() {
     private fun seeded(vararg seeds: Alarm, made: Set<String> = emptySet(), action: () -> Unit) {
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
         val ids = seeds.map { it.id }.toSet()
+        val before = manager().nextAlarmClock?.triggerTime
         try {
             seeds.forEach { db.records().put(it) }
             engine.refresh()
@@ -54,6 +56,19 @@ class PauseAndQuickTest : ToolFlow() {
             waitFor { rows().none { it.id in created } }
             db.close()
         }
+        // Later classes share this device without clearing it. Leave no alarm armed with Android.
+        assertEquals(before, manager().nextAlarmClock?.triggerTime)
+    }
+
+    private fun manager() = ui.activity.getSystemService(AlarmManager::class.java)
+
+    /**
+     * Puts [row] in the ringing state. A real ring arrives through Android, which has already
+     * delivered the armed registration and the engine cancels it, so release it here too.
+     */
+    private fun ring(row: Alarm) {
+        manager().cancel(engine.operation(row))
+        put(row.copy(state = State.RINGING))
     }
 
     /** A listed alarm has an Edit icon. The featured next alarm has an Edit button instead. */
@@ -172,12 +187,7 @@ class PauseAndQuickTest : ToolFlow() {
             tap("Cancel")
             readyHome()
             // Stop it as the ringing screen would: one check is waiting, quietly, 5 minutes later.
-            val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
-            try {
-                db.records().put(saved.copy(state = State.RINGING))
-            } finally {
-                db.close()
-            }
+            ring(rows().single { it.id == saved.id })
             val stopped = System.currentTimeMillis()
             engine.complete(saved.id)
             val checkId = awakeIdFor(saved.id)
@@ -212,7 +222,7 @@ class PauseAndQuickTest : ToolFlow() {
     }
 
     private fun stop(alarm: Alarm): Alarm {
-        put(rows().single { it.id == alarm.id }.copy(state = State.RINGING))
+        ring(rows().single { it.id == alarm.id })
         val before = rows().singleOrNull { it.id == awakeIdFor(alarm.id) }?.detected
         engine.complete(alarm.id)
         waitFor {
