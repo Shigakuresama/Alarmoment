@@ -1,6 +1,14 @@
 <resources>
     <string name="app_name" translatable="false">Alarmoment</string>
     <string name="notices">Confirmations</string>
+    <!-- Home-screen widget and Quick Settings tile. The app replaces these with tr() text once it draws. -->
+    <string name="widget_name">Next alarm</string>
+    <string name="widget_description">Your next alarm and today\'s bubble reminders</string>
+    <string name="widget_label">Next alarm</string>
+    <string name="widget_new_alarm">New alarm</string>
+    <string name="widget_sample_time">7:00</string>
+    <string name="widget_sample_detail">Tomorrow · Bring the water</string>
+    <string name="tile_bubbles">Bubble reminders</string>
     <style name="BridgeTheme" parent="AlarmomentBase"/>
     <style name="AlarmomentBase" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">false</item>

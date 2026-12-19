@@ -1,3 +1,12 @@
 <resources>
     <color name="bridge_ring_start">#201F4C</color>
+    <!-- Home-screen widget, day. Night values follow the phone's dark theme. -->
+    <color name="widget_surface">#F6F3FF</color>
+    <color name="widget_text">#201F4C</color>
+    <color name="widget_muted">#4D4A73</color>
+    <color name="widget_accent">#5B3FC4</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_count">#201F4C</color>
+    <color name="widget_ripple">#335B3FC4</color>
+    <color name="widget_dot_ring">#00000000</color>
 </resources>

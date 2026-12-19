@@ -178,6 +178,8 @@ class Engine internal constructor(private val app: Context) {
                 dao.categories(),
                 dao.links().associate { it.source to it.category },
             )
+        // The home-screen widget redraws only if what it shows changed.
+        AlarmWidget.refresh(app)
     }
 
     fun refresh(
@@ -932,7 +934,7 @@ class Engine internal constructor(private val app: Context) {
         return result
     }
 
-    fun load() = work {
+    fun load(done: () -> Unit = {}) = work(done) {
         // A retry should return to the loading state only until the first successful read.
         val previous = data.value
         if (!previous.ready && previous.error.isNotBlank()) data.value = previous.copy(error = "")

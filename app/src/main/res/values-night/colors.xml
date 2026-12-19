@@ -1,0 +1,10 @@
+<resources>
+    <color name="widget_surface">#201F4C</color>
+    <color name="widget_text">#FFFFFF</color>
+    <color name="widget_muted">#D4CBFF</color>
+    <color name="widget_accent">#FFB587</color>
+    <color name="widget_on_accent">#201F4C</color>
+    <color name="widget_count">#000000</color>
+    <color name="widget_ripple">#33FFB587</color>
+    <color name="widget_dot_ring">#99D4CBFF</color>
+</resources>

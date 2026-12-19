@@ -42,6 +42,22 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled reminder bubbles at chosen intervals while using other apps. Floating bubbles take no taps; an optional small persistent circle can be tapped to read, dragged or closed. No wakeups. An ongoing notification pauses reminders."/>
         </service>
+        <!-- Quick Settings tile: pauses or resumes bubble reminders, or opens their screen. -->
+        <service android:name=".BubbleTileService" android:exported="true" android:label="@string/tile_bubbles"
+            android:icon="@drawable/tile_bubbles" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true"/>
+        </service>
+        <!-- Home-screen widget. Updated by the app when data changes, never on a timer. -->
+        <receiver android:name=".AlarmWidgetProvider" android:exported="true" android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/alarm_widget"/>
+        </receiver>
         <service android:name=".GroupJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <receiver android:name=".HelperReceiver" android:directBootAware="true" android:exported="false"/>
         <service android:name=".FeedJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
