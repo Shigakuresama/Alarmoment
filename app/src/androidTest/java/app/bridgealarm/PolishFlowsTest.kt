@@ -102,7 +102,7 @@ class PolishFlowsTest : ToolFlow() {
             shell("appops set $app USE_FULL_SCREEN_INTENT deny")
             try {
                 ui.activityRule.scenario.recreate()
-                ready("Tools")
+                readyHome()
                 reveal(hasText(warning))
                 ui.onNodeWithText(
                         "With the phone locked, the alarm may sound without lighting up the screen.",
@@ -114,7 +114,7 @@ class PolishFlowsTest : ToolFlow() {
                 shell("appops set $app USE_FULL_SCREEN_INTENT allow")
                 ui.activityRule.scenario.recreate()
             }
-            ready("Tools")
+            readyHome()
             ui.onNodeWithText(warning).assertDoesNotExist()
         }
     }

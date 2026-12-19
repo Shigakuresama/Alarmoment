@@ -43,7 +43,7 @@ class StudioAssistantTest : ToolFlow() {
             assertEquals(Task.MEMORY, saved.task)
             assertEquals(target, saved.scheduledDay)
             assertEquals(target, saved.fire.localDay())
-            ready("Tools")
+            readyHome()
             shot("scheduled-smart-alarm")
         } finally {
             engine.enabled(saved.id, false)

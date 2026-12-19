@@ -9,7 +9,7 @@ import org.junit.Test
 /** Uses system app locales, night mode and text scaling on the isolated profile. */
 class DisplayTest : PhoneFlow() {
     private fun labels() {
-        for (label in listOf("Alarmas", "Calendarios", "Grupos", "Ajustes")) ui.onNode(
+        for (label in listOf("Alarmas", "Burbujas", "Calendarios", "Grupos", "Ajustes")) ui.onNode(
                 hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab),
             )
             .assertIsDisplayed()
@@ -36,8 +36,16 @@ class DisplayTest : PhoneFlow() {
         ui.onNodeWithContentDescription("Añadir alarma").assertIsDisplayed()
         shot("es-home")
         fits("Alarmoment", 1)
-        fits("Herramientas", 1)
         fits("Política de privacidad", 2)
+        // Five tabs at 200%: every label stays on one line and nothing is clipped.
+        for (label in listOf("Alarmas", "Burbujas", "Calendarios", "Grupos", "Ajustes"))
+            fits(label, 1)
+        ui.onNodeWithContentDescription("Practicar retos").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Asistente de alarmas").assertIsDisplayed()
+        tab("Burbujas")
+        labels()
+        reach("Crear recordatorio")
+        shot("es-bubbles")
         tab("Calendarios")
         labels()
         ui.onNode(hasScrollToIndexAction())
@@ -61,6 +69,8 @@ class DisplayTest : PhoneFlow() {
         reach("Configurar alarmas")
         shot("es-settings")
         choose("Configurar alarmas")
+        // Five stacked tabs take three rows at 200%; the guide button starts below the fold.
+        reach("Abrir la guía")
         choose("Abrir la guía")
         ready("Ahora no")
         ui.onNodeWithText("Configurar alarmas").assertIsDisplayed()

@@ -87,16 +87,21 @@ internal fun ViewTabs(
     second: String,
     showSecond: Boolean,
     select: (Boolean) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(colors.surfaceVariant)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        listOf(first, second).forEachIndexed { i, title ->
-            val selected = (i == 1) == showSecond
+) = ViewTabs(listOf(first, second), if (showSecond) 1 else 0) { select(it == 1) }
+
+/** Three or more views stack when large text would split a word across lines. */
+@Composable
+internal fun ViewTabs(titles: List<String>, current: Int, select: (Int) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stack = titles.size > 2 && maxWidth / LocalDensity.current.fontScale < 330.dp
+        val shell =
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(colors.surfaceVariant)
+                .padding(4.dp)
+        @Composable
+        fun cell(i: Int, title: String, modifier: Modifier) {
+            val selected = i == current
             val bg by
                 animateColorAsState(
                     if (selected) colors.surface else Color.Transparent,
@@ -104,8 +109,8 @@ internal fun ViewTabs(
                     label = "View",
                 )
             Surface(
-                onClick = { select(i == 1) },
-                modifier = Modifier.weight(1f).semantics { this.selected = selected },
+                onClick = { select(i) },
+                modifier = modifier.semantics { this.selected = selected },
                 color = Color.Transparent,
                 shape = RoundedCornerShape(16.dp),
             ) {
@@ -121,5 +126,13 @@ internal fun ViewTabs(
                 }
             }
         }
+        if (stack)
+            Column(shell, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                titles.forEachIndexed { i, title -> cell(i, title, Modifier.fillMaxWidth()) }
+            }
+        else
+            Row(shell, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                titles.forEachIndexed { i, title -> cell(i, title, Modifier.weight(1f)) }
+            }
     }
 }

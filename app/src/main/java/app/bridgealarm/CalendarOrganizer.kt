@@ -183,10 +183,12 @@ fun ToggleLine(
 }
 
 @Composable
-fun CalendarHeading(agenda: Boolean, select: (Boolean) -> Unit) {
+internal fun CalendarHeading(mode: CalendarView, select: (CalendarView) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Heading(tr("Calendars", "Calendarios"))
-        ViewTabs(tr("Categories", "Categorías"), tr("Agenda", "Agenda"), agenda, select)
+        ViewTabs(CalendarView.entries.map { it.label() }, mode.ordinal) {
+            select(CalendarView.entries[it])
+        }
     }
 }
 

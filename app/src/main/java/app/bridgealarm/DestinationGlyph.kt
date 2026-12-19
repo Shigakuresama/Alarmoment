@@ -9,7 +9,7 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 
-/** A shared 32-unit grid keeps the four destinations crisp at navigation size. */
+/** A shared 32-unit grid keeps the five destinations crisp at navigation size. */
 @Composable
 internal fun DestinationGlyph(item: Destination, selected: Boolean, modifier: Modifier) {
     val active =
@@ -31,6 +31,7 @@ internal fun DestinationGlyph(item: Destination, selected: Boolean, modifier: Mo
             scale(.93f + .07f * progress, pivot = Offset(16f, 16f)) {
                 when (item) {
                     Destination.ALARMS -> clockGlyph(line, accent, progress)
+                    Destination.BUBBLES -> bubbleGlyph(line, accent, progress)
                     Destination.CALENDARS -> calendarGlyph(line, accent, progress)
                     Destination.GROUPS -> peopleGlyph(line, accent, progress)
                     Destination.SETTINGS -> settingsGlyph(line, accent, progress)
@@ -86,6 +87,31 @@ private fun DrawScope.clockGlyph(ink: Color, accent: Color, t: Float) {
         drawLine(ink, hub, Offset(16f, 10.7f), 2.25f, StrokeCap.Round)
     }
     drawCircle(accent, 1.7f, hub)
+}
+
+private val note =
+    Path().apply {
+        moveTo(9.2f, 5.2f)
+        lineTo(22.8f, 5.2f)
+        cubicTo(26.3f, 5.2f, 28.6f, 7.5f, 28.6f, 11f)
+        lineTo(28.6f, 16.2f)
+        cubicTo(28.6f, 19.7f, 26.3f, 22f, 22.8f, 22f)
+        lineTo(14.2f, 22f)
+        lineTo(8.4f, 26.9f)
+        lineTo(9f, 22f)
+        cubicTo(5.6f, 21.8f, 3.4f, 19.5f, 3.4f, 16.2f)
+        lineTo(3.4f, 11f)
+        cubicTo(3.4f, 7.5f, 5.7f, 5.2f, 9.2f, 5.2f)
+        close()
+    }
+
+private fun DrawScope.bubbleGlyph(ink: Color, accent: Color, t: Float) {
+    drawPath(note, ink.copy(alpha = .1f))
+    drawPath(note, ink, style = Outline)
+    drawLine(ink, Offset(9.4f, 11.6f), Offset(22.6f, 11.6f), 2.25f, StrokeCap.Round)
+    drawLine(ink, Offset(9.4f, 15.9f), Offset(17.6f, 15.9f), 2.25f, StrokeCap.Round)
+    // The small circle that stays after a bubble leaves the screen.
+    drawCircle(accent, 2.6f + .5f * t, Offset(25.7f, 26.4f - 1.2f * t))
 }
 
 private fun DrawScope.calendarGlyph(ink: Color, accent: Color, t: Float) {

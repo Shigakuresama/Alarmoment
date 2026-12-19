@@ -23,8 +23,8 @@ private fun Destination.steps(): List<String> =
         Destination.ALARMS ->
             listOf(
                 tr(
-                    "Tap + for an alarm, or open Tools for reminders and the alarm assistant.",
-                    "Pulsa + para crear una alarma. En Herramientas tienes recordatorios y el asistente.",
+                    "Tap + for an alarm. The buttons beside it open the alarm assistant and challenge practice.",
+                    "Pulsa + para crear una alarma. Los botones de al lado abren el asistente y la práctica de retos.",
                 ),
                 tr(
                     "Pick a time, days and a challenge. Check the next ring time before saving.",
@@ -78,17 +78,6 @@ private fun Destination.steps(): List<String> =
                 tr(
                     "Language follows your device. Choose English or Spanish here to override it.",
                     "El idioma sigue al dispositivo. Aquí puedes elegir español o inglés.",
-                ),
-            )
-        Destination.TOOLS ->
-            listOf(
-                tr(
-                    "Choose a tool to personalize your alarms or set up a reminder.",
-                    "Elige una herramienta para personalizar tus alarmas o crear un recordatorio.",
-                ),
-                tr(
-                    "Any time you need help, open Tutorials and replay just the guide you need.",
-                    "Si necesitas ayuda, abre Tutoriales y repite la guía que te interese.",
                 ),
             )
         Destination.SETUP ->

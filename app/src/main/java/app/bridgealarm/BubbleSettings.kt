@@ -51,11 +51,36 @@ fun BubbleSettings(a: MainActivity) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<BubbleRule?>(null) }
+    var guide by rememberSaveable { mutableStateOf(false) }
+    // The tab shows its own guide card until it is skipped or finished. Follow that preference so
+    // the replay button appears as soon as the card closes, not on the next visit.
+    val prefs = a.engine().prefs
+    val lessonKey = Destination.BUBBLES.lesson().key
+    var seen by remember(prefs, lessonKey) { mutableStateOf(prefs.getBoolean(lessonKey, false)) }
+    DisposableEffect(prefs, lessonKey) {
+        // SharedPreferences holds listeners weakly; this effect keeps the strong reference.
+        val listener =
+            android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+                if (key == lessonKey) seen = p.getBoolean(lessonKey, false)
+            }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    // A replayed guide belongs to the empty state only. Creating a reminder closes it.
+    LaunchedEffect(items.isNotEmpty()) { if (items.isNotEmpty()) guide = false }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (items.isEmpty() && guide)
+            GuideCard(a, Destination.BUBBLES.lesson()) { guide = false }
         if (items.isEmpty())
             Panel {
-                Illustration(Artwork.BUBBLES, Modifier.size(64.dp))
-                Text(tr("A little nudge", "Un pequeño impulso"), style = type.titleLarge)
+                Illustration(
+                    Artwork.BUBBLES,
+                    Modifier.size(64.dp).align(Alignment.CenterHorizontally),
+                )
+                Text(
+                    tr("Repeat a short floating note", "Repite una nota breve en pantalla"),
+                    style = type.titleLarge,
+                )
                 Hint(
                     if (BubbleAccess.supported)
                         tr(
@@ -74,6 +99,10 @@ fun BubbleSettings(a: MainActivity) {
                 OutlinedButton({ preview = BubbleRule().withSample() }, Modifier.fillMaxWidth()) {
                     Text(tr("Test bubble", "Probar burbuja"))
                 }
+                if (!guide && seen)
+                    TextButton({ guide = true }, Modifier.fillMaxWidth()) {
+                        Text(tr("Quick guide", "Guía rápida"))
+                    }
             }
         else {
             FlowRow(

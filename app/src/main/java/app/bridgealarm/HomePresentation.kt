@@ -12,18 +12,15 @@ internal fun ViewData.alarmSourceText(row: Alarm, groupedByCategory: Boolean = f
     return listOfNotNull(tag, calendar).distinct().joinToString(" · ").ifEmpty { null }
 }
 
+/** Row style only. Grouping by category is a separate choice; events are grouped in Calendars. */
 internal enum class AlarmLayout {
     CARDS,
-    COMPACT,
-    CATEGORY,
-    EVENT;
+    COMPACT;
 
     fun label() =
         when (this) {
             CARDS -> tr("Cards", "Tarjetas")
             COMPACT -> tr("Compact", "Compacta")
-            CATEGORY -> tr("By category", "Por categoría")
-            EVENT -> tr("By event", "Por evento")
         }
 }
 
@@ -58,12 +55,13 @@ internal data class HomeOptions(
     val category: String? = null,
     val query: String = "",
     val completedToday: Boolean = false,
+    val grouped: Boolean = false,
 ) {
     val filtered
         get() =
             category != null || origin != AlarmOrigin.ALL || query.isNotBlank() || completedToday
 
-    fun clearFilter() = HomeOptions(layout, byName)
+    fun clearFilter() = HomeOptions(layout, byName, grouped = grouped)
 
     /** An edit should not take the user back to an unrelated alarm at the top of the list. */
     fun afterPersonalEdit(
@@ -94,11 +92,7 @@ internal fun Alarm.completedOn(day: Long, zone: ZoneId = ZoneId.systemDefault())
 internal fun Alarm.stoppedToday(now: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean =
     manual && daily && active && completedOn(now.localDay(zone), zone)
 
-internal data class AlarmSection(
-    val rows: List<Alarm>,
-    val category: Category? = null,
-    val eventDay: Long? = null,
-)
+internal data class AlarmSection(val rows: List<Alarm>, val category: Category? = null)
 
 internal data class HomePresentation(
     // A lazy list can be measured again before its parent recomposes. Keep the grouping
@@ -149,7 +143,9 @@ internal fun presentHome(
     val schedule = homeSchedule(view.alarms)
     val next = schedule.next
     val outside = next != null && !accepts(next)
-    val featured = next == null || (prefs.layout == AlarmLayout.CARDS && !outside)
+    // Category headings keep the next alarm in its own section, with a strip above the list.
+    val featured =
+        next == null || (prefs.layout == AlarmLayout.CARDS && !prefs.grouped && !outside)
     val matching = schedule.later.filter(::accepts)
     val collapsed = schedule.summary.filter(::accepts)
     val later = if (showRepeats) matching else collapsed
@@ -157,15 +153,14 @@ internal fun presentHome(
 
     val alpha = Collator.getInstance(locale).apply { strength = Collator.SECONDARY }
     val chronological = compareBy(Alarm::fire, Alarm::id)
-    val eventOrder = compareBy(Alarm::start, Alarm::fire, Alarm::id)
     val order =
         if (prefs.byName) compareBy<Alarm, String>(alpha) { it.title }.then(chronological)
-        else if (prefs.layout == AlarmLayout.EVENT) eventOrder else chronological
+        else chronological
 
     val sorted = visible.sortedWith(order)
     val sections =
-        when (prefs.layout) {
-            AlarmLayout.CATEGORY ->
+        when {
+            prefs.grouped ->
                 sorted
                     .groupBy(::categoryOf)
                     .entries
@@ -180,11 +175,6 @@ internal fun presentHome(
                         }
                     }
                     .map { AlarmSection(it.value, category = it.key) }
-            AlarmLayout.EVENT ->
-                sorted
-                    .groupBy { it.start.localDay(zone) }
-                    .toSortedMap()
-                    .map { (date, rows) -> AlarmSection(rows, eventDay = date) }
             else -> if (sorted.isEmpty()) emptyList() else listOf(AlarmSection(sorted))
         }
     return HomePresentation(
@@ -205,3 +195,24 @@ internal fun presentHome(
         nextOutside = outside,
     )
 }
+
+/** The saved Alarms view after an update. [eventsMoved] asks Home to say where By event went. */
+internal data class SavedHomeView(
+    val layout: AlarmLayout,
+    val byName: Boolean,
+    val grouped: Boolean,
+    val eventsMoved: Boolean = false,
+)
+
+/**
+ * Until 0.5.9 one layout key held CARDS, COMPACT, CATEGORY or EVENT. Both grouped layouts drew
+ * compact rows, so they keep that row style. "By event" sorted by event time when Name was off;
+ * that becomes the ring time, and a Name sort is kept. Returns null when nothing needs to change,
+ * so running it again is harmless.
+ */
+internal fun migrateHomeView(layout: String?, byName: Boolean, grouped: Boolean): SavedHomeView? =
+    when (layout) {
+        "CATEGORY" -> SavedHomeView(AlarmLayout.COMPACT, byName, grouped = true)
+        "EVENT" -> SavedHomeView(AlarmLayout.COMPACT, byName, grouped = false, eventsMoved = true)
+        else -> null
+    }

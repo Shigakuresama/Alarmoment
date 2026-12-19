@@ -8,24 +8,23 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 
 @Composable
-internal fun BrandHeader(a: MainActivity, tools: () -> Unit, add: () -> Unit) {
+internal fun BrandHeader(a: MainActivity, open: (Destination) -> Unit, add: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Spanish actions and large accessibility text need their own line.
+        // Spanish actions and large accessibility text need their own line. Two shortcut
+        // buttons sit beside +, so narrow phones move them under the name.
         val scale = LocalDensity.current.fontScale
         val separate = maxWidth.value / scale < 172f || maxWidth < 255.dp
-        val stacked = maxWidth < 325.dp || maxWidth.value / scale < 310f
+        val stacked = maxWidth < 350.dp || maxWidth.value / scale < 340f
         Privacy(a) { label, show ->
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(
@@ -68,7 +67,7 @@ internal fun BrandHeader(a: MainActivity, tools: () -> Unit, add: () -> Unit) {
                         )
                         if (!stacked) PrivacyLabel(label)
                     }
-                    if (!stacked) ToolShortcut(tools)
+                    if (!stacked) Shortcuts(open)
                     FilledIconButton(add, Modifier.size(50.dp), shape = CircleShape) {
                         Icon(
                             Icons.Outlined.Add,
@@ -91,7 +90,12 @@ internal fun BrandHeader(a: MainActivity, tools: () -> Unit, add: () -> Unit) {
                             PrivacyLabel(label)
                         }
                     }
-                    ToolShortcut(tools, Modifier.fillMaxWidth(), stacked = true)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    ) {
+                        Shortcuts(open)
+                    }
                 } else if (stacked) {
                     Row(
                         Modifier.height(IntrinsicSize.Min),
@@ -115,7 +119,13 @@ internal fun BrandHeader(a: MainActivity, tools: () -> Unit, add: () -> Unit) {
                                 )
                             }
                         }
-                        ToolShortcut(tools, Modifier.weight(1f).fillMaxHeight(), stacked = true)
+                        Row(
+                            Modifier.fillMaxHeight(),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Shortcuts(open)
+                        }
                     }
                 }
             }
@@ -140,34 +150,16 @@ private fun PrivacyLabel(label: String, showSymbol: Boolean = true) {
     }
 }
 
+/** One tap to practice a challenge or describe an alarm. Settings keeps both pages too. */
 @Composable
-private fun ToolShortcut(
-    open: () -> Unit,
-    modifier: Modifier = Modifier,
-    stacked: Boolean = false,
-) {
-    Surface(open, modifier, shape = RoundedCornerShape(17.dp), color = colors.secondaryContainer) {
-        Column(
-            Modifier.widthIn(min = 54.dp)
-                .heightIn(min = 50.dp)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (!stacked)
-                Icon(Icons.Outlined.Widgets, null, Modifier.size(22.dp), tint = colors.primary)
-            BasicText(
-                Destination.TOOLS.label,
-                maxLines = 1,
-                softWrap = false,
-                autoSize = TextAutoSize.StepBased(10.sp, if (stacked) 14.sp else 11.sp, .5.sp),
-                style =
-                    type.labelLarge.copy(
-                        color = colors.onSecondaryContainer,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 1.28.em,
-                    ),
-            )
+private fun Shortcuts(open: (Destination) -> Unit) {
+    for ((page, description) in
+        listOf(
+            Destination.CHALLENGES to tr("Practice challenges", "Practicar retos"),
+            Destination.ASSISTANT to tr("Alarm assistant", "Asistente de alarmas"),
+        )) {
+        FilledTonalIconButton({ open(page) }, Modifier.size(48.dp)) {
+            Icon(page.icon, description, Modifier.size(24.dp), tint = colors.primary)
         }
     }
 }

@@ -32,20 +32,20 @@ Tap a category heading to collapse a long list. Keep the count and next time in 
 
 1. Tap **Set up alarms** and follow the Android prompts. In **Do Not Disturb**, allow alarms in the sound filters for any modes you use at night. Return to **Settings → Alarm setup** whenever you need to check access.
 2. Tap **Test in 15 seconds** and lock the screen right away. Listen for the alarm and type the phrase. **Test in 2 minutes** checks that it also rings once the screen is asleep. Answer the hearing question on your phone. Check volume, battery restrictions and notification channels before relying on the alarm. A powered-off or force-stopped phone cannot ring.
-3. Tap **+** to choose a time. For a suggestion, open **Tools → Alarm assistant** and type “Tomorrow at 7:30 am with memory” or “Mañana a las 7:30 con memoria”. Review the draft and save it. One request can also make several alarms, for example “Weekdays 6:00 with math, 6:15 with QR and 6:30 with memory”; review the list and tap **Create 3 alarms**. Look for **Scheduled on this phone**.
-4. Open **Tools** for bubbles, challenges, sound, a full-screen photo or a backup. Each quick guide can be skipped and replayed from **Tutorials**. The device language selects English or Spanish by default. You can also choose either language manually.
+3. Tap **+** to choose a time. For a suggestion, tap the sparkle button beside **+** (Alarm assistant) and type “Tomorrow at 7:30 am with memory” or “Mañana a las 7:30 con memoria”. Review the draft and save it. One request can also make several alarms, for example “Weekdays 6:00 with math, 6:15 with QR and 6:30 with memory”; review the list and tap **Create 3 alarms**. Look for **Scheduled on this phone**.
+4. Open the **Bubbles** tab for floating reminders. **Settings** holds sound, challenges, the full-screen photo, the assistant, backup and language. Each quick guide can be skipped and replayed from **Settings → Tutorials**. The device language selects English or Spanish by default. You can also choose either language manually.
 
 ## Find a daily alarm you already stopped
 
 A repeating alarm you stopped today stays in the list at its next time, marked **Stopped today · Next: …**. Tap the pencil to edit it. You can also use **Filter alarms → Completed today** or search by name. In build 13, expand the upcoming row first. **Ring early** lets you enter hours, minutes and seconds and check the next ring time before saving.
 
-Switch between cards, compact rows, categories and events. The filter only changes what you see. In **Tools → Alarm screen**, assign a background to one category or keep the default for all alarms.
+Switch between cards and compact rows, group them by category and sort by next ring time or name. Calendar alarms grouped by event are in **Calendars → By event**. The filter only changes what you see. In **Settings → Alarm screen**, assign a background to one category or keep the default for all alarms.
 
 ## Choose your calendars
 
 On **Calendars**, connect each calendar synced to Android and give it a rule. Use **Manage calendars** to hide calendars from the list and Agenda. Hidden calendars keep ringing. **Hidden** lets you show them again. Disconnecting removes the rule and its alarms. Alarmoment never edits events. Adding an account to Android and signing in to Alarmoment are separate choices.
 
-Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorrow at 8 AM. In **Tools → Tutorials → Test a Gemini request** (an optional voice-assistant check), check the calendar, title and confirmed time. With a 15-minute warning, the alarm is at 7:45. If sync finishes between 7:45 and 8:00, the alarm can fall back to 8:00. The built-in alarm assistant works locally and needs no external AI key.
+Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorrow at 8 AM. In **Settings → Tutorials → Test a Gemini request** (an optional voice-assistant check), check the calendar, title and confirmed time. With a 15-minute warning, the alarm is at 7:45. If sync finishes between 7:45 and 8:00, the alarm can fall back to 8:00. The built-in alarm assistant works locally and needs no external AI key.
 
 ## Share an alarm or back up your settings
 
@@ -54,7 +54,7 @@ Alarmoment is designed for ages 13+. People under 18 and anyone who skips the on
 - **Sign in.** Adults can create an Alarmoment username with a password or use Google in the connected beta. Google sign-in is in testing. Use a separate account and phone for each person.
 - **Alarm groups.** Choose **New group**, enter a username and tap **Add another person** for each additional guest. Review up to nine guests. Only the organizer sees the whole list and manages a larger group’s alarms. Each guest accepts separately. Check how many phones scheduled the same time. Everyone snoozes or stops independently.
 - **Two-person groups.** Use a separate pair to share selected calendar times or request a friend check-in. Only the requesting phone rings for a check-in. The helper accepts in advance and supplies a single-use six-digit code when due.
-- **Manual backups.** Under **Tools → Cloud backup**, save an encrypted copy of personal alarms and reminders to your account or to a file. Keep the passphrase. It cannot be recovered. Review the restored items and turn them on when ready. Your calendars, groups, imported sounds and photos stay out of the copy.
+- **Manual backups.** Under **Settings → Cloud backup**, save an encrypted copy of personal alarms and reminders to your account or to a file. Keep the passphrase. It cannot be recovered. Review the restored items and turn them on when ready. Your calendars, groups, imported sounds and photos stay out of the copy.
 
 This Android revision builds on [Beta 10](docs/releases/0.5.0-beta10.md). The iPhone source pilot remains separate. Builds without an HTTPS service still support the personal tools.
 

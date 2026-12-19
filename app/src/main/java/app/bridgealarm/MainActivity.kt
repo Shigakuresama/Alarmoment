@@ -237,6 +237,7 @@ fun App(a: MainActivity) {
     val view by e.data.collectAsStateWithLifecycle()
     var showRepeats by rememberSaveable { mutableStateOf(false) }
     var options by rememberHomeOptions(e.prefs, view)
+    var eventsMoved by rememberEventsMovedNotice(e.prefs)
     val home =
         remember(view, options, showRepeats, a.wallTime / 60_000L, BridgeLanguage.locale) {
             presentHome(view, options, showRepeats, a.wallTime, BridgeLanguage.locale)
@@ -245,7 +246,7 @@ fun App(a: MainActivity) {
     var hiddenCalendars by remember {
         mutableStateOf(e.prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty().toSet())
     }
-    var agenda by rememberSaveable { mutableStateOf(false) }
+    var calendarView by rememberSaveable { mutableStateOf(CalendarView.CATEGORIES) }
     var page by rememberSaveable { mutableStateOf(Destination.ALARMS) }
     var trail by rememberSaveable { mutableStateOf(emptyList<Destination>()) }
     var backwards by remember { mutableStateOf(false) }
@@ -468,7 +469,7 @@ fun App(a: MainActivity) {
                     suggestion,
                     onSaved = { savedId ->
                         val saved = e.data.value.alarms.find { it.id == savedId }
-                        if (options.layout == AlarmLayout.CATEGORY && saved != null)
+                        if (options.grouped && saved != null)
                             folds.reveal(saved.categoryId)
                         if (options.filtered) {
                             options =
@@ -519,7 +520,7 @@ fun App(a: MainActivity) {
                             reuseFire = alarm?.takeIf { it.reusable }?.fire
                         },
                         {
-                            agenda = false
+                            calendarView = CalendarView.CATEGORIES
                             navigate(Destination.CALENDARS)
                         },
                         browse,
@@ -530,7 +531,16 @@ fun App(a: MainActivity) {
                         list,
                         { options = it },
                         { showRepeats = !showRepeats },
-                        { navigate(Destination.TOOLS) },
+                        ::navigate,
+                        {
+                            calendarView = CalendarView.EVENTS
+                            navigate(Destination.CALENDARS)
+                        },
+                        eventsMoved,
+                        {
+                            eventsMoved = false
+                            e.prefs.edit { putBoolean(EVENTS_MOVED, false) }
+                        },
                     )
                 Destination.CALENDARS ->
                     calendars(
@@ -538,16 +548,17 @@ fun App(a: MainActivity) {
                         view,
                         device,
                         browse,
-                        agenda,
+                        calendarView,
                         hiddenCalendars,
                         { hidden ->
                             hiddenCalendars = hidden
                             e.prefs.edit { putStringSet(HIDDEN_CALENDARS, hidden) }
                         },
                     ) {
-                        agenda = it
+                        calendarView = it
                     }
                 Destination.SETTINGS -> preferences(a, device, ::navigate)
+                Destination.BUBBLES -> bubbleReminders(a)
                 Destination.GROUPS -> Unit
                 else ->
                     settingsPage(
@@ -569,8 +580,8 @@ fun App(a: MainActivity) {
                             suggestion = null
                             showAdd = true
                         },
-                        {
-                            agenda = true
+                        { view ->
+                            calendarView = view
                             navigate(Destination.CALENDARS)
                         },
                     ) {
