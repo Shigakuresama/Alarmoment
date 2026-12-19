@@ -425,7 +425,8 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
                 OutlinedTextField(
                     value = input,
                     onValueChange = {
-                        input = it.take(240)
+                        // Leave room for the AM or PM the choice buttons add (parser limit 240).
+                        input = it.take(236)
                         unclear = false
                         choices = null
                     },

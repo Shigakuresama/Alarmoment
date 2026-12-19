@@ -528,11 +528,14 @@ internal fun Options(
             if (alarm.duplicable) {
                 // One copy per tap, even if the person taps again before the first is saved.
                 var copying by remember(alarm.id) { mutableStateOf(false) }
+                var copyFailed by remember(alarm.id) { mutableStateOf(false) }
                 OutlinedButton(
                     {
                         copying = true
+                        copyFailed = false
                         e.duplicate(alarm.id) { copy ->
                             copying = false
+                            copyFailed = copy == null
                             e.data.value.alarms.find { it.id == copy }?.let(edit)
                         }
                     },
@@ -543,6 +546,15 @@ internal fun Options(
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Duplicate", "Duplicar"))
                 }
+                if (copyFailed)
+                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Hint(
+                            tr(
+                                "Couldn’t make a copy. Your alarms didn’t change. Try again.",
+                                "No se pudo duplicar. Tus alarmas no cambiaron. Inténtalo de nuevo.",
+                            ),
+                        )
+                    }
             }
         } else {
             if (!alarm.active || alarm.leadSeconds == 0 || alarm.snoozes > 0)
