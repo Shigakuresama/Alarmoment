@@ -198,7 +198,7 @@ class FindAlarmTest : ToolFlow() {
             reveal(target)
             ui.onNodeWithContentDescription("Edit Café en casa").assertDoesNotExist()
             ui.onNodeWithContentDescription("Edit Walking").assertDoesNotExist()
-            ui.onNodeWithText("Completed today at ", substring = true).assertExists()
+            ui.onNodeWithText("Stopped today · Next: ", substring = true).assertExists()
             fits("cafe · Completed today", 3)
             shot("find-completed")
             ui.onNode(target).performClick()

@@ -55,6 +55,8 @@ fun ManualAlarmEditor(
     val catalog by a.engine().data.collectAsStateWithLifecycle()
     var categoryId by rememberSaveable { mutableStateOf(alarm?.categoryId.orEmpty()) }
     var title by rememberSaveable { mutableStateOf(alarm?.title ?: idea?.title.orEmpty()) }
+    // True only while the title came from "Describe it" and the person hasn't typed over it.
+    var titleFromDescription by rememberSaveable { mutableStateOf(false) }
     var clock by rememberSaveable { mutableStateOf(alarm?.clock ?: idea?.clock ?: "07:00") }
     val plan = idea?.let { p -> Pattern.entries.find { it.days == p.days } ?: Pattern.CUSTOM }
     var repeat by rememberSaveable { mutableStateOf(alarm?.pattern() ?: plan ?: Pattern.ONCE) }
@@ -154,6 +156,21 @@ fun ManualAlarmEditor(
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
             if (alarm == null) GuideCard(a, manualLesson())
+            // Only a blank new personal alarm. Assistant drafts and edits keep their own values.
+            if (alarm == null && idea == null)
+                DescribeAlarm(a, catalog) { draft ->
+                    // A second description replaces the first one's title, never a typed one.
+                    if (title.isBlank() || titleFromDescription) {
+                        title = draft.title
+                        titleFromDescription = draft.title.isNotBlank()
+                    }
+                    clock = draft.clock
+                    repeat = Pattern.entries.find { it.days == draft.days } ?: Pattern.CUSTOM
+                    custom = draft.days
+                    selectedDay = draft.scheduledDay
+                    leadSeconds = draft.leadSeconds
+                    if (draft.explicitTask) task = draft.task
+                }
             if (reuseFire != null)
                 Hint(
                     tr(
@@ -207,7 +224,10 @@ fun ManualAlarmEditor(
                 val focus = LocalFocusManager.current
                 OutlinedTextField(
                     title,
-                    { title = it.take(70) },
+                    {
+                        title = it.take(70)
+                        titleFromDescription = false
+                    },
                     Modifier.fillMaxWidth().revealEditorInput(),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

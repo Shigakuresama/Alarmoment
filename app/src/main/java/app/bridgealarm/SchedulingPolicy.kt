@@ -69,3 +69,41 @@ internal fun manualTiming(
     val target = datedOrNext(days, clock, scheduledDay, now + advance, zone)
     return ManualTiming(target - advance, 0, 0)
 }
+
+/** Only personal alarms are copied. Calendar, group, friend and sound-test rows have an owner. */
+internal val Alarm.duplicable: Boolean
+    get() = manual && !shared && !soundTest && clock.isNotBlank()
+
+/**
+ * A new, enabled personal alarm with the same settings, saved like one made with +. History,
+ * snoozes and skipped dates stay with the original. A date that has passed rings next instead.
+ */
+internal fun Alarm.duplicate(
+    newId: String,
+    now: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Alarm? {
+    if (!duplicable || newId == id || leadSeconds !in 0..MAX_ADVANCE_SECONDS) return null
+    val suffix = tr(" (copy)", " (copia)")
+    val name = title.trim().ifEmpty { "Alarmoment" }.take(70 - suffix.length).trimEnd()
+    fun timing(day: Long) = manualTiming(null, clock, days, now, zone, day, leadSeconds)
+    val dated = if (days == 0 && scheduledDay != 0L && timing(scheduledDay).at > now) scheduledDay else 0L
+    val next = timing(dated)
+    val draft =
+        Alarm(
+            newId,
+            name + suffix,
+            next.at + leadSeconds * 1_000L,
+            task,
+            leadSeconds = leadSeconds,
+            daily = days > 0,
+            days = days,
+            clock = clock,
+            sound = sound,
+            phrase = phrase,
+            phraseMode = phraseMode,
+            scheduledDay = dated,
+            categoryId = categoryId,
+        )
+    return next.applyTo(draft, paused = false)
+}

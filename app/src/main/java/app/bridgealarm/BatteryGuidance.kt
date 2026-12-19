@@ -23,6 +23,21 @@ import androidx.compose.ui.window.DialogProperties
 private val galaxy
     get() = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
 
+/** Android 9–11 list battery optimization separately; later versions keep it in App info. */
+internal fun BackgroundAccess.legacyBatteryList() = Build.VERSION.SDK_INT < 31 && !restricted
+
+/** The button text that matches the screen [openBatterySettings] opens. */
+internal fun BackgroundAccess.batterySettingsLabel() =
+    if (legacyBatteryList()) tr("Battery optimization", "Optimización de batería")
+    else tr("App info & battery", "Información y batería")
+
+internal fun MainActivity.openBatterySettings(background: BackgroundAccess) =
+    settings(
+        if (background.legacyBatteryList())
+            Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+        else Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+    )
+
 // Samsung publishes this optional shortcut for Device Care. Older or carrier
 // versions may not provide it. Never try to modify a user's exception list.
 private fun MainActivity.openNeverSleeping() = runCatching {
@@ -185,15 +200,7 @@ private fun BatterySteps(
             ),
         )
     }
-    OutlinedButton(
-        {
-            a.settings(
-                if (legacyList) Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
-                else Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            )
-        },
-        Modifier.fillMaxWidth(),
-    ) {
+    OutlinedButton({ a.openBatterySettings(background) }, Modifier.fillMaxWidth()) {
         Text(
             if (legacyList) tr("Battery optimization", "Optimización de batería")
             else tr("App info & battery", "Información y batería"),

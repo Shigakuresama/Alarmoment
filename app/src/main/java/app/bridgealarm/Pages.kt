@@ -92,8 +92,6 @@ fun LazyListScope.calendars(
                     ),
                 )
             }
-        if (visible.sources.isNotEmpty())
-            item(key = "calendar-check") { CalendarCheck(a, visible, device.exact) }
         groupedCalendars(a, visible, browse)
         item(key = "calendar-category") { AddCategory(a, visible) }
         if (v.sources.isNotEmpty())
