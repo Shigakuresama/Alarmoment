@@ -89,33 +89,41 @@ class BubbleOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (Build.VERSION.SDK_INT < 30) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        if (Build.VERSION.SDK_INT < 30) return stopEarly(intent)
         return startReminders(intent)
+    }
+
+    private fun enterForeground() {
+        if (Build.VERSION.SDK_INT >= 34)
+            startForeground(752, controls(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else startForeground(752, controls())
+    }
+
+    /**
+     * Bubbles can be paused, switched off or lose access between asking Android for the service and
+     * the service starting. A start made with startForegroundService must still call
+     * startForeground before stopping, or Android stops the whole app.
+     */
+    private fun stopEarly(intent: Intent?): Int {
+        if (intent?.getBooleanExtra(BubbleAccess.PROMISED, false) == true && !store.running.value)
+            runCatching {
+                enterForeground()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
+        stopSelf()
+        return START_NOT_STICKY
     }
 
     @RequiresApi(30)
     private fun startReminders(intent: Intent?): Int {
         if (intent?.action == BubbleAccess.PAUSE) {
             store.pauseAll()
-            stopSelf()
-            return START_NOT_STICKY
+            return stopEarly(intent)
         }
-        if (!active()) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        if (!active()) return stopEarly(intent)
         if (!store.running.value) {
             try {
-                if (Build.VERSION.SDK_INT >= 34)
-                    startForeground(
-                        752,
-                        controls(),
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-                    )
-                else startForeground(752, controls())
+                enterForeground()
                 ContextCompat.registerReceiver(
                     this,
                     screen,

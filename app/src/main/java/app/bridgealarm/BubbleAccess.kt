@@ -22,6 +22,11 @@ internal object BubbleAccess {
     const val CHANNEL = "floating_reminders"
     const val PAUSE = "app.bridgealarm.PAUSE_BUBBLES"
     const val TEST = "app.bridgealarm.TEST_BUBBLE"
+    /** Marks a start made with startForegroundService, which the service must always honor. */
+    const val PROMISED = "app.bridgealarm.FOREGROUND_PROMISED"
+
+    fun service(c: Context): Intent =
+        Intent(c, BubbleOverlayService::class.java).putExtra(PROMISED, true)
 
     fun notifications(c: Context): Boolean {
         val manager = c.getSystemService(NotificationManager::class.java)
@@ -40,7 +45,7 @@ internal object BubbleAccess {
         if (!store.outside.value || store.firstActive == null || !store.inBridge || !ready(c))
             return
         runCatching {
-            val intent = Intent(c, BubbleOverlayService::class.java)
+            val intent = service(c)
             if (test) intent.action = TEST
             ContextCompat.startForegroundService(c, intent)
         }
@@ -51,6 +56,19 @@ internal object BubbleAccess {
                         "Android no pudo iniciar las burbujas. Abre Alarmoment e inténtalo de nuevo.",
                     )
             }
+    }
+
+    /**
+     * The Quick Settings tile is a direct user action outside Alarmoment. Returns false if Android
+     * refuses to start the service from there, so the tile can open Alarmoment instead.
+     */
+    fun startFromTile(c: Context, store: BubbleStore): Boolean {
+        if (!store.outside.value || store.firstActive == null || !ready(c)) return false
+        // Ask even if the old service is still winding down after a pause; a repeat is harmless.
+        return runCatching {
+                ContextCompat.startForegroundService(c, service(c))
+            }
+            .isSuccess
     }
 
     fun settings(a: MainActivity, action: String) {

@@ -254,6 +254,8 @@ run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed eachCalendarsTut
 screens toolbox tool-tip tool-replay tutorial-calendars tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
 run_cases PolishFlowsTest quickSoundTestRingsInFifteenSecondsAndCanBeCancelled ringWarningStaysHiddenOnAHealthyPhoneAndNamesMissingLockScreenAccess describeItFillsANewAlarmWithoutSavingIt duplicateCreatesASecondEditableRow
 screens sound-test-quick ring-warning describe-filled duplicate-editor duplicate-rows
+run_cases MultiAlarmAssistantTest threeDraftsRemoveOneCreateTwoThenUndo
+screens multi-review multi-created
 run_cases InterfaceTest spanishLayoutKeepsTheContactAndControlsReachable
 screens spa-home spa-more spa-author
 run_cases InterfaceTest developerAddressCanBeCopiedAndPoliciesOpenOffline
@@ -297,6 +299,10 @@ screens group-create group-invite-review group-delivery group-members
 run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
 screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubbles-faded-text bubbles-speed bubble-preview
 run_cases BubbleMotionTest liveAndPreviewCrossTheSameFractionAtEachSpeed textOpacityFadesOutlineAndLettersTogether
+# Home-screen widget text and its + button, and the Quick Settings tile. The tile case sets and
+# restores its own Display over other apps access.
+run_cases HomeShortcutsFlowTest widgetFollowsTheScheduleAndPlusOpensANewAlarm tileSharesThePauseAndResumesOnlyThoseReminders aServiceStartCancelledBeforeItRunsDoesNotCrash
+screens widget-new-alarm
 run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
 screens smart-draft review-date scheduled-smart-alarm
 run_cases SmartDraftTest spokenTimeWarnsOfAnOverlapAndKeepsItsExactAdvanceThroughSave

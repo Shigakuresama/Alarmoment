@@ -178,6 +178,8 @@ class Engine internal constructor(private val app: Context) {
                 dao.categories(),
                 dao.links().associate { it.source to it.category },
             )
+        // The home-screen widget redraws only if what it shows changed.
+        AlarmWidget.refresh(app)
     }
 
     fun refresh(
@@ -441,50 +443,151 @@ class Engine internal constructor(private val app: Context) {
             // A stale editor must never re-arm an alarm that just rang or was removed.
             if (id != null && existing?.editableFor(reuseFire) != true) return@work
             if (id == null && reuseFire != null) return@work
-            val text = answer.trim()
-            if (!validText(text, 60) && !(text == existing?.phrase && text.isNotBlank()))
-                return@work
-            val now = System.currentTimeMillis()
-            if (scheduledDay != 0L && days != 0) return@work
-            if (leadSeconds !in 0..MAX_ADVANCE_SECONDS) return@work
-            val timing =
-                manualTiming(
+            val updated =
+                manualRow(
+                    id ?: request,
                     existing,
+                    title,
                     time,
                     days,
-                    now,
-                    scheduledDay = scheduledDay,
-                    leadSeconds = leadSeconds,
-                )
-            if (timing.at <= now) return@work
-            val draft =
-                Alarm(
-                    id ?: request,
-                    title.trim().ifEmpty { "Alarmoment" },
-                    if (timing.snoozes > 0) checkNotNull(existing).start
-                    else timing.at + leadSeconds * 1_000L,
                     task,
-                    leadSeconds = leadSeconds,
-                    daily = days > 0,
-                    days = days,
-                    clock = time,
-                    sound = sound,
-                    phrase = text,
-                    phraseMode = mode,
-                    scheduledDay = scheduledDay,
-                    categoryId =
-                        categoryId
-                            .takeIf { id ->
-                                id.isNotBlank() && dao.categories().any { it.id == id }
-                            }
-                            .orEmpty(),
-                    completedAt = existing?.completedAt ?: 0L,
-                )
-            val updated = timing.applyTo(draft, paused = existing?.state == State.PAUSED)
+                    sound,
+                    mode,
+                    answer,
+                    scheduledDay,
+                    categoryId,
+                    leadSeconds,
+                    System.currentTimeMillis(),
+                ) ?: return@work
             save(updated)
             stored = true
             schedule()
         }
+    }
+
+    /** The one place a personal alarm from the editor or the assistant becomes a row. */
+    private fun manualRow(
+        id: String,
+        existing: Alarm?,
+        title: String,
+        time: String,
+        days: Int,
+        task: Task,
+        sound: String,
+        mode: ManualPhrase,
+        answer: String,
+        scheduledDay: Long,
+        categoryId: String,
+        leadSeconds: Int,
+        now: Long,
+    ): Alarm? {
+        val text = answer.trim()
+        if (!validText(text, 60) && !(text == existing?.phrase && text.isNotBlank())) return null
+        if (scheduledDay != 0L && days != 0) return null
+        if (leadSeconds !in 0..MAX_ADVANCE_SECONDS) return null
+        val timing =
+            manualTiming(
+                existing,
+                time,
+                days,
+                now,
+                scheduledDay = scheduledDay,
+                leadSeconds = leadSeconds,
+            )
+        if (timing.at <= now) return null
+        val draft =
+            Alarm(
+                id,
+                title.trim().ifEmpty { "Alarmoment" },
+                if (timing.snoozes > 0) checkNotNull(existing).start
+                else timing.at + leadSeconds * 1_000L,
+                task,
+                leadSeconds = leadSeconds,
+                daily = days > 0,
+                days = days,
+                clock = time,
+                sound = sound,
+                phrase = text,
+                phraseMode = mode,
+                scheduledDay = scheduledDay,
+                categoryId =
+                    categoryId
+                        .takeIf { id -> id.isNotBlank() && dao.categories().any { it.id == id } }
+                        .orEmpty(),
+                completedAt = existing?.completedAt ?: 0L,
+            )
+        return timing.applyTo(draft, paused = existing?.state == State.PAUSED)
+    }
+
+    /**
+     * Save several assistant drafts as new personal alarms, all or none. Each one is built like a
+     * new alarm saved from the editor with its default sound and phrase. A batch that would not
+     * fit in the phone's [MAX_PHONE_ALARMS] slots is refused, with the room that is left.
+     */
+    internal val batchSave = MutableStateFlow<BatchProgress?>(null)
+
+    /**
+     * The result stays here, not in a screen's callback, so a rotation or recreation during the
+     * save still navigates and offers Undo. A second tap while saving is ignored.
+     */
+    internal fun manualBatch(drafts: List<AlarmIdea>) {
+        if (batchSave.value?.pending == true) return
+        batchSave.value = BatchProgress(pending = true)
+        var result: BatchSave = BatchSave.Failed
+        work(done = { batchSave.value = BatchProgress(pending = false, result = result) }) {
+            val now = System.currentTimeMillis()
+            val room = batchRoom(dao.alarms(), now)
+            if (drafts.isEmpty()) return@work
+            if (drafts.size > room) {
+                result = BatchSave.NoRoom(room)
+                return@work
+            }
+            val spanish = BridgeLanguage.spanish
+            val rows =
+                drafts.map { idea ->
+                    val usesPhrase = idea.task == Task.PHRASE || idea.task == Task.RANDOM
+                    val mode = if (usesPhrase) ManualPhrase.SMART else ManualPhrase.FIXED
+                    val answer =
+                        if (usesPhrase) mode.resolve(idea.title, phrase, null, smart, spanish)
+                        else phrase
+                    manualRow(
+                        UUID.randomUUID().toString(),
+                        null,
+                        idea.title,
+                        idea.clock,
+                        idea.days,
+                        idea.task,
+                        "",
+                        mode,
+                        answer ?: return@work,
+                        idea.scheduledDay,
+                        "",
+                        idea.leadSeconds,
+                        now,
+                    ) ?: return@work
+                }
+            db.runInTransaction { rows.forEach(::save) }
+            schedule()
+            result = BatchSave.Created(rows.map { it.id })
+        }
+    }
+
+    /** Forget a finished result once the screen has shown or used it. */
+    internal fun clearBatchResult(onlyProblems: Boolean = false) {
+        val current = batchSave.value ?: return
+        if (current.pending || (onlyProblems && current.result is BatchSave.Created)) return
+        batchSave.compareAndSet(current, null)
+    }
+
+    /** Undo a batch: remove exactly these personal alarms unless one is ringing now. */
+    internal fun removeBatch(ids: Collection<String>) = work {
+        val rows =
+            dao.alarms().filter {
+                it.id in ids && it.manual && !it.shared && it.state != State.RINGING
+            }
+        db.runInTransaction { rows.forEach { dao.remove(it) } }
+        rows.filter { it.active }.forEach(::cancel)
+        schedule()
     }
 
     /**
@@ -831,7 +934,7 @@ class Engine internal constructor(private val app: Context) {
         return result
     }
 
-    fun load() = work {
+    fun load(done: () -> Unit = {}) = work(done) {
         // A retry should return to the loading state only until the first successful read.
         val previous = data.value
         if (!previous.ready && previous.error.isNotBlank()) data.value = previous.copy(error = "")

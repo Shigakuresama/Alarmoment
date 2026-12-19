@@ -32,7 +32,7 @@ Tap a category heading to collapse a long list. Keep the count and next time in 
 
 1. Tap **Set up alarms** and follow the Android prompts. In **Do Not Disturb**, allow alarms in the sound filters for any modes you use at night. Return to **Settings → Alarm setup** whenever you need to check access.
 2. Tap **Test in 15 seconds** and lock the screen right away. Listen for the alarm and type the phrase. **Test in 2 minutes** checks that it also rings once the screen is asleep. Answer the hearing question on your phone. Check volume, battery restrictions and notification channels before relying on the alarm. A powered-off or force-stopped phone cannot ring.
-3. Tap **+** to choose a time. For a suggestion, tap the sparkle button beside **+** (Alarm assistant) and type “Tomorrow at 7:30 am with memory” or “Mañana a las 7:30 con memoria”. Review the draft and save it. Look for **Scheduled on this phone**.
+3. Tap **+** to choose a time. For a suggestion, tap the sparkle button beside **+** (Alarm assistant) and type “Tomorrow at 7:30 am with memory” or “Mañana a las 7:30 con memoria”. Review the draft and save it. One request can also make several alarms, for example “Weekdays 6:00 with math, 6:15 with QR and 6:30 with memory”; review the list and tap **Create 3 alarms**. Look for **Scheduled on this phone**.
 4. Open the **Bubbles** tab for floating reminders. **Settings** holds sound, challenges, the full-screen photo, the assistant, backup and language. Each quick guide can be skipped and replayed from **Settings → Tutorials**. The device language selects English or Spanish by default. You can also choose either language manually.
 
 ## Find a daily alarm you already stopped
