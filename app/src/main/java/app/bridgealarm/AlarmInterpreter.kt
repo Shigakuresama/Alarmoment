@@ -103,7 +103,7 @@ internal object AlarmInterpreter {
                 adjustment.containsMatchIn(text) ||
                 beforeEvent.containsMatchIn(text) ||
                 Regex(
-                        """\b(tonight|morning|evening|afternoon|at night|esta noche|de la tarde|de la noche|de la manana|por la manana|por la tarde|de la madrugada)\b""",
+                        """\b(tonight|morning|evening|afternoon|at night|esta noche|de la tarde|de la noche|por la noche|de la manana|por la manana|por la tarde|de la madrugada)\b""",
                     )
                     .containsMatchIn(text)
         )
@@ -154,7 +154,7 @@ internal object AlarmInterpreter {
                 suffix == 'a' -> 'p'
                 else -> null
             }
-        val night = Regex("""\b(at night|de la noche|esta noche|tonight)\b""").containsMatchIn(text)
+        val night = Regex("""\b(at night|de la noche|por la noche|esta noche|tonight)\b""").containsMatchIn(text)
         val pm =
             period == 'p' ||
                 (night && h != 12) ||
@@ -438,11 +438,15 @@ internal object AlarmInterpreter {
 
     // Clues for a request that holds several alarms. They read one clause and never set a time.
     private val quotedLabel = Regex("""["“«][^"”»]{1,70}["”»]""")
+    private const val hourWords =
+        """(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|""" +
+            """una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)"""
+    // "Half past eight" is a time on its own; a bare "eight" needs "at" or "a las".
     private val spokenHour =
         Regex(
-            """\b(?:at|a las?|para las?|sobre las?)\s+(?:half past\s+|(?:a )?quarter (?:to|past)\s+)?""" +
-                """(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|""" +
-                """una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b""",
+            """\b(?:(?:at|a las?|para las?|sobre las?)\s+(?:half past\s+|(?:a )?quarter (?:to|past)\s+)?|half past\s+|(?:a )?quarter (?:to|past)\s+)""" +
+                hourWords +
+                """\b""",
         )
     private val duration =
         Regex(
@@ -450,7 +454,7 @@ internal object AlarmInterpreter {
         )
     private val periodWords =
         Regex(
-            """\d\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)(?![a-z])|\b(?:tonight|morning|evening|afternoon|at night|esta noche|de la tarde|de la noche|de la manana|por la manana|por la tarde|de la madrugada)\b""",
+            """(?:\d|\b$hourWords)\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)(?![a-z])|\b(?:tonight|morning|evening|afternoon|at night|esta noche|de la tarde|de la noche|por la noche|de la manana|por la manana|por la tarde|de la madrugada)\b""",
         )
     private val dayWords =
         Regex(
@@ -463,11 +467,15 @@ internal object AlarmInterpreter {
     /** Whether one clause names a clock, a named time or an "in 20 minutes" delay. */
     fun mentionsTime(input: String): Boolean {
         val text = clue(input).replace(writtenDate, " ")
-        if (relative.containsMatchIn(text) || namedTime.containsMatchIn(text)) return true
+        if (
+            relative.containsMatchIn(text) ||
+                beforeEvent.containsMatchIn(text) ||
+                namedTime.containsMatchIn(text)
+        )
+            return true
         if (spokenHour.containsMatchIn(text)) return true
         // "15 minutes early" or "20 minutes later" change a time; they are not one.
-        val rest =
-            text.replace(beforeEvent, " ").replace(adjustment, " ").replace(duration, " ")
+        val rest = text.replace(adjustment, " ").replace(duration, " ")
         return clockToken.containsMatchIn(rest)
     }
 

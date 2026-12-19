@@ -168,8 +168,8 @@ internal fun AssistantBatchReview(
         if (drafts.isEmpty())
             Hint(
                 tr(
-                    "No drafts left. Describe new alarms above.",
-                    "No quedan borradores. Describe nuevas alarmas arriba.",
+                    "No drafts left. Describe new alarms below.",
+                    "No quedan borradores. Describe nuevas alarmas abajo.",
                 ),
             )
         if (problem.isNotEmpty())

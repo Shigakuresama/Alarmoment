@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZonedDateTime
 
 internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? {
@@ -41,7 +42,6 @@ internal fun AlarmAssistant(
     a: MainActivity,
     view: ViewData,
     review: (AlarmIdea) -> Unit,
-    created: (List<String>) -> Unit,
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
@@ -51,8 +51,25 @@ internal fun AlarmAssistant(
     // reuses the single-draft review and hands the result back to the list.
     var batch by rememberSaveable { mutableStateOf<AlarmBatch?>(null) }
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    var creating by rememberSaveable { mutableStateOf(false) }
-    var problem by rememberSaveable { mutableStateOf("") }
+    // The engine owns an in-flight save and its result, so recreation can't strand them.
+    // A finished batch navigates from MainActivity, which also offers Undo.
+    val progress by a.engine().batchSave.collectAsStateWithLifecycle()
+    val creating = progress?.pending == true
+    val problem =
+        when (val result = progress?.result) {
+            is BatchSave.NoRoom ->
+                tr(
+                    "Only ${result.room} more alarms fit on this phone (up to $MAX_PHONE_ALARMS). Nothing was created. Remove drafts or older alarms and try again.",
+                    "Solo caben ${result.room} alarmas más en este teléfono (hasta $MAX_PHONE_ALARMS). No se creó ninguna. Quita borradores o alarmas antiguas y vuelve a intentarlo.",
+                )
+            BatchSave.Failed ->
+                tr(
+                    "Couldn’t create these alarms. Nothing was saved. Check that every time is still ahead and try again.",
+                    "No se pudieron crear estas alarmas. No se guardó nada. Comprueba que todas las horas sigan por llegar y vuelve a intentarlo.",
+                )
+            else -> ""
+        }
+    fun clearProblem() = a.engine().clearBatchResult(onlyProblems = true)
     val focus = LocalFocusManager.current
     val hidden = a.engine().prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty()
     val next =
@@ -60,7 +77,7 @@ internal fun AlarmAssistant(
         else null
 
     fun send(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || creating) return
         focus.clearFocus()
         val now = ZonedDateTime.now()
         val draft = AlarmInterpreter.parse(text, now, BridgeLanguage.spanish, proposal, next)
@@ -78,16 +95,17 @@ internal fun AlarmAssistant(
         if (several != null) {
             batch = several
             proposal = null
-            problem = ""
+            clearProblem()
         }
         input = if (clarification && !ambiguous) text else ""
     }
 
     fun startOver() {
+        if (creating) return
         proposal = null
         batch = null
         editing = null
-        problem = ""
+        clearProblem()
         message = ""
         input = ""
         clarification = false
@@ -107,33 +125,24 @@ internal fun AlarmAssistant(
         clarification = false
         message = ""
         input = ""
+        if (edited != null) clearProblem()
     }
 
     fun create() {
         val drafts = batch?.drafts.orEmpty()
         if (drafts.isEmpty() || creating) return
-        creating = true
-        problem = ""
-        a.engine().manualBatch(drafts.map { it.idea }) { result ->
-            creating = false
-            when (result) {
-                is BatchSave.Created -> {
-                    startOver()
-                    created(result.ids)
-                }
-                is BatchSave.NoRoom ->
-                    problem =
-                        tr(
-                            "Only ${result.room} more alarms fit on this phone (up to $MAX_PHONE_ALARMS). Nothing was created. Remove drafts or older alarms and try again.",
-                            "Solo caben ${result.room} alarmas más en este teléfono (hasta $MAX_PHONE_ALARMS). No se creó ninguna. Quita borradores o alarmas antiguas y vuelve a intentarlo.",
-                        )
-                BatchSave.Failed ->
-                    problem =
-                        tr(
-                            "Couldn’t create these alarms. Nothing was saved. Check that every time is still ahead and try again.",
-                            "No se pudieron crear estas alarmas. No se guardó nada. Comprueba que todas las horas sigan por llegar y vuelve a intentarlo.",
-                        )
-            }
+        a.engine().manualBatch(drafts.map { it.idea })
+    }
+
+    // This screen leaves once a batch is created; drop its drafts if it is still shown.
+    LaunchedEffect(progress?.result) {
+        if (progress?.result is BatchSave.Created) {
+            proposal = null
+            batch = null
+            editing = null
+            message = ""
+            input = ""
+            clarification = false
         }
     }
 
@@ -198,52 +207,57 @@ internal fun AlarmAssistant(
                 }
             }
         val list = batch
-        if (!clarification)
-            when {
-                editing != null ->
-                    proposal?.let { idea ->
-                        AssistantPreview(
-                            a,
-                            idea,
-                            view.alarms,
-                            tr("Done · back to the list", "Listo · volver a la lista"),
-                        ) {
-                            closeEdit(it)
-                        }
-                        OutlinedButton(
-                            { closeEdit(null) },
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) {
-                            Text(tr("Cancel changes", "Descartar cambios"))
-                        }
-                    }
-                list != null ->
-                    AssistantBatchReview(
+        // A list, or one draft opened from it, stays on screen beside a clarification so the
+        // person can go back to it. A lone draft keeps its earlier behavior and hides.
+        when {
+            editing != null ->
+                proposal?.let { idea ->
+                    AssistantPreview(
                         a,
-                        list,
-                        creating,
-                        problem,
-                        edit = { index ->
-                            editing = index
-                            proposal = list.drafts[index].idea
-                            message = ""
-                            input = ""
-                        },
-                        remove = { index ->
-                            problem = ""
-                            batch =
-                                list.copy(
-                                    drafts = list.drafts.filterIndexed { i, _ -> i != index },
-                                )
-                        },
-                        create = ::create,
-                    )
-                else -> proposal?.let { AssistantPreview(a, it, view.alarms, review = review) }
-            }
+                        idea,
+                        view.alarms,
+                        tr("Done · back to the list", "Listo · volver a la lista"),
+                    ) {
+                        closeEdit(it)
+                    }
+                    OutlinedButton(
+                        { closeEdit(null) },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Text(tr("Cancel changes", "Descartar cambios"))
+                    }
+                }
+            list != null ->
+                AssistantBatchReview(
+                    a,
+                    list,
+                    creating,
+                    problem,
+                    edit = { index ->
+                        clarification = false
+                        editing = index
+                        proposal = list.drafts[index].idea
+                        message = ""
+                        input = ""
+                    },
+                    remove = { index ->
+                        clarification = false
+                        clearProblem()
+                        batch =
+                            list.copy(
+                                drafts = list.drafts.filterIndexed { i, _ -> i != index },
+                            )
+                    },
+                    create = ::create,
+                )
+            !clarification ->
+                proposal?.let { AssistantPreview(a, it, view.alarms, review = review) }
+        }
         OutlinedTextField(
             value = input,
             onValueChange = { input = it.take(240) },
             modifier = Modifier.fillMaxWidth(),
+            enabled = !creating,
             label = {
                 Text(
                     if (proposal == null || (clarification && editing == null))
@@ -253,7 +267,7 @@ internal fun AlarmAssistant(
             },
             placeholder = { Text(tr("Tomorrow at 7 am", "Mañana a las 7:00")) },
             trailingIcon = {
-                IconButton({ send(input) }, enabled = input.isNotBlank()) {
+                IconButton({ send(input) }, enabled = input.isNotBlank() && !creating) {
                     Icon(Icons.AutoMirrored.Outlined.Send, tr("Send request", "Enviar solicitud"))
                 }
             },
@@ -291,10 +305,14 @@ internal fun AlarmAssistant(
                     else null,
                 )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            examples.forEach { example -> SuggestionChip({ send(example) }, { Text(example) }) }
+            examples.forEach { example ->
+                SuggestionChip({ send(example) }, { Text(example) }, enabled = !creating)
+            }
         }
-        if (message.isNotEmpty() || batch != null)
-            TextButton(::startOver, Modifier.heightIn(min = 48.dp)) {
+        // While one draft of a list is open, Cancel changes is the way back; no button here
+        // should silently discard the whole list.
+        if ((message.isNotEmpty() || batch != null) && editing == null)
+            TextButton(::startOver, Modifier.heightIn(min = 48.dp), enabled = !creating) {
                 Text(
                     if (batch != null && editing == null)
                         tr("Discard drafts", "Descartar borradores")

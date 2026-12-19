@@ -522,9 +522,17 @@ class Engine internal constructor(private val app: Context) {
      * new alarm saved from the editor with its default sound and phrase. A batch that would not
      * fit in the phone's [MAX_PHONE_ALARMS] slots is refused, with the room that is left.
      */
-    internal fun manualBatch(drafts: List<AlarmIdea>, done: (BatchSave) -> Unit) {
+    internal val batchSave = MutableStateFlow<BatchProgress?>(null)
+
+    /**
+     * The result stays here, not in a screen's callback, so a rotation or recreation during the
+     * save still navigates and offers Undo. A second tap while saving is ignored.
+     */
+    internal fun manualBatch(drafts: List<AlarmIdea>) {
+        if (batchSave.value?.pending == true) return
+        batchSave.value = BatchProgress(pending = true)
         var result: BatchSave = BatchSave.Failed
-        work(done = { Handler(Looper.getMainLooper()).post { done(result) } }) {
+        work(done = { batchSave.value = BatchProgress(pending = false, result = result) }) {
             val now = System.currentTimeMillis()
             val room = batchRoom(dao.alarms(), now)
             if (drafts.isEmpty()) return@work
@@ -560,6 +568,13 @@ class Engine internal constructor(private val app: Context) {
             schedule()
             result = BatchSave.Created(rows.map { it.id })
         }
+    }
+
+    /** Forget a finished result once the screen has shown or used it. */
+    internal fun clearBatchResult(onlyProblems: Boolean = false) {
+        val current = batchSave.value ?: return
+        if (current.pending || (onlyProblems && current.result is BatchSave.Created)) return
+        batchSave.compareAndSet(current, null)
     }
 
     /** Undo a batch: remove exactly these personal alarms unless one is ringing now. */

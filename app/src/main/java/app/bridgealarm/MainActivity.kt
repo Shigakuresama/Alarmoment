@@ -299,8 +299,16 @@ fun App(a: MainActivity) {
     LaunchedEffect(success) {
         if (success > 0) snackbar.showSnackbar(tr("Challenge solved", "Reto superado"))
     }
-    // Alarms created together from the assistant. Undo removes exactly that batch.
-    var createdBatch by remember { mutableStateOf<List<String>>(emptyList()) }
+    // Alarms created together from the assistant. Undo removes exactly that batch. The engine
+    // holds the result, so a save that finishes during a rotation still lands here.
+    var createdBatch by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+    val batchProgress by e.batchSave.collectAsStateWithLifecycle()
+    LaunchedEffect(batchProgress) {
+        val done = batchProgress?.result as? BatchSave.Created ?: return@LaunchedEffect
+        e.clearBatchResult()
+        navigate(Destination.ALARMS)
+        createdBatch = ArrayList(done.ids)
+    }
     LaunchedEffect(createdBatch) {
         val ids = createdBatch
         if (ids.isEmpty()) return@LaunchedEffect
@@ -311,7 +319,7 @@ fun App(a: MainActivity) {
                 duration = SnackbarDuration.Long,
             )
         if (result == SnackbarResult.ActionPerformed) e.removeBatch(ids)
-        createdBatch = emptyList()
+        createdBatch = ArrayList()
     }
     val device =
         remember(a, a.tick, a.powerRevision, a.alarmLevel.level.muted) { a.readDeviceStatus() }
@@ -538,10 +546,6 @@ fun App(a: MainActivity) {
                             suggestion = draft
                             editId = null
                             showAdd = true
-                        },
-                        { ids ->
-                            navigate(Destination.ALARMS)
-                            createdBatch = ids
                         },
                         {
                             editId = null

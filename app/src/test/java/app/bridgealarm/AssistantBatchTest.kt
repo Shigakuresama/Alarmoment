@@ -119,4 +119,65 @@ class AssistantBatchTest {
         // Quoted labels are never split.
         assertEquals(1, AssistantBatch.clauses("At 7 am for “6 and 7”").size)
     }
+
+    @Test
+    fun aBeforeEventClauseIsItsOwnAlarm() {
+        val event = now.plusDays(2).withHour(11).withMinute(0).toInstant().toEpochMilli()
+        for ((text, spanish) in
+            listOf(
+                "Tomorrow at 7 am and 15 minutes before my next event" to false,
+                "Mañana a las 7 de la mañana y 15 minutos antes de mi próxima reunión" to true,
+            )) {
+            val batch = AssistantBatch.read(text, now, spanish, event)
+            assertNotNull(text, batch)
+            val (first, second) = batch!!.ideas()
+            assertEquals(text, "07:00", first.clock)
+            assertEquals(text, tomorrow, first.scheduledDay)
+            assertEquals(text, "10:45", second.clock)
+            assertTrue(text, second.fromEvent)
+            assertEquals(text, now.toLocalDate().plusDays(2).toEpochDay(), second.scheduledDay)
+        }
+    }
+
+    @Test
+    fun spanishMinutesAfterYStayWithTheirHour() {
+        assertEquals(
+            listOf("Mañana a las 7 y 15 con cálculo", "a las 8 con memoria"),
+            AssistantBatch.clauses("Mañana a las 7 y 15 con cálculo y a las 8 con memoria"),
+        )
+        // Digits after "y" are not a time the reader knows, so that clause is named as unclear.
+        val digits = read("Mañana a las 7 y 15 con cálculo y a las 8 con memoria", spanish = true)!!
+        assertEquals(listOf("Mañana a las 7 y 15 con cálculo"), digits.unclear)
+        assertEquals(listOf("08:00"), digits.ideas().map { it.clock })
+        val words =
+            read("Mañana a las 7 y quince con cálculo y a las 8 con memoria", spanish = true)!!
+        assertEquals(listOf("07:15", "08:00"), words.ideas().map { it.clock })
+        assertEquals(listOf(Task.MATH, Task.MEMORY), words.ideas().map { it.task })
+        assertTrue(words.ideas().all { it.scheduledDay == tomorrow })
+        // English "and" between two hours still makes two alarms.
+        assertEquals(2, AssistantBatch.clauses("Tomorrow at 7 and 15 with math").size)
+    }
+
+    @Test
+    fun spokenAmPmAndNightCarryToTheOtherClauses() {
+        val english = read("Tomorrow at seven pm and at eight")!!
+        assertEquals(listOf("19:00", "20:00"), english.ideas().map { it.clock })
+        assertTrue(english.drafts.none { it.assumedMorning })
+        val spanish = read("Mañana a las 8 por la noche y a las 9", spanish = true)!!
+        assertEquals(listOf("20:00", "21:00"), spanish.ideas().map { it.clock })
+        assertTrue(spanish.drafts.none { it.assumedMorning })
+        // A single request with "por la noche" no longer needs the AM or PM question.
+        assertEquals("20:00", AlarmInterpreter.parse("Mañana a las 8 por la noche", now, true)!!.clock)
+    }
+
+    @Test
+    fun halfPastAndQuarterNeedNoAt() {
+        val english = read("Tomorrow at half past seven pm and half past eight")!!
+        assertEquals(listOf("19:30", "20:30"), english.ideas().map { it.clock })
+        val quarter = read("Tomorrow at quarter past seven am and quarter to eight")!!
+        assertEquals(listOf("07:15", "07:45"), quarter.ideas().map { it.clock })
+        val spanish = read("Mañana a las siete y media y a las ocho y cuarto", spanish = true)!!
+        assertEquals(listOf("07:30", "08:15"), spanish.ideas().map { it.clock })
+        assertTrue(spanish.drafts.all { it.assumedMorning })
+    }
 }

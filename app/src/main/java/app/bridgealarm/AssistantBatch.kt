@@ -24,8 +24,10 @@ internal data class AlarmBatch(
  * - Clauses are separated by a comma, ";", "and", "y", "e", "then" or "luego". A piece without a
  *   time joins the clause before it ("a las 8 y media", "at 10 with math and memory"), or the
  *   next one when it comes first ("Weekdays, 6:00 and 6:15").
- * - In Spanish, a bare number after "y" or "e" reads as minutes ("a las 7 y 15"), so it is not
- *   split. Say "a las 7 y a las 8" for two alarms.
+ * - In Spanish, a number after "y" or "e" that follows a time reads as minutes ("a las 7 y 15
+ *   con cálculo"), so it is not split unless the rest of that piece has its own time. Say "a las
+ *   7 y a las 8" for two alarms.
+ * - "Half past eight" or "quarter to nine" without "at" is read as "at half past eight".
  * - Days or a date, a challenge, a label, an advance and AM/PM stated in one clause carry forward
  *   to the following clauses until another clause states its own. Clauses before the first
  *   mention take that first mention, so in "Tomorrow at 7 and 7:30 with memory" both alarms are
@@ -39,7 +41,9 @@ internal object AssistantBatch {
 
     private val quoted = Regex("""["“«][^"”»]{1,70}["”»]""")
     private val separator = Regex("""[,;]|\b(?:and|y|e|then|luego)\b""", RegexOption.IGNORE_CASE)
-    private val bareNumber = Regex("""^\s*\d{1,2}\s*[.!?]?\s*$""")
+    private val leadingMinutes =
+        Regex("""^\s*[0-5]?\d\b(?!\s*(?::|a\.?\s*m|p\.?\s*m))""", RegexOption.IGNORE_CASE)
+    private val spokenStart = Regex("""^(?:half past|(?:a )?quarter (?:to|past))\s""", RegexOption.IGNORE_CASE)
     private val genericTitles = setOf("My alarm", "Mi alarma")
 
     private class Piece(var from: Int, var to: Int, var timed: Boolean)
@@ -54,9 +58,15 @@ internal object AssistantBatch {
             val end = if (index < cuts.size) cuts[index].range.first else input.length
             val text = input.substring(start, end)
             val joiner = cuts.getOrNull(index - 1)?.value?.lowercase()
-            val minutes = joiner in setOf("y", "e") && bareNumber.matches(text)
-            val timed = !minutes && AlarmInterpreter.mentionsTime(text)
             val open = current
+            val number = leadingMinutes.find(text)
+            val minutes =
+                joiner in setOf("y", "e") &&
+                    open?.timed == true &&
+                    number != null &&
+                    !AlarmInterpreter.countsFromNow(text) &&
+                    !AlarmInterpreter.mentionsTime(text.substring(number.range.last + 1))
+            val timed = !minutes && AlarmInterpreter.mentionsTime(text)
             when {
                 text.isBlank() -> Unit
                 open == null -> current = Piece(start, end, timed)
@@ -79,10 +89,12 @@ internal object AssistantBatch {
     }
 
     private class Clause(val text: String) {
-        val days = AlarmInterpreter.statesDays(text)
-        val period = AlarmInterpreter.statesPeriod(text)
-        val advance = AssistantAdvance.read(text)?.seconds != null
-        val fromNow = AlarmInterpreter.countsFromNow(text)
+        // The single-alarm reader expects "at" before a spoken hour.
+        val query = if (spokenStart.containsMatchIn(text)) "at $text" else text
+        val days = AlarmInterpreter.statesDays(query)
+        val period = AlarmInterpreter.statesPeriod(query)
+        val advance = AssistantAdvance.read(query)?.seconds != null
+        val fromNow = AlarmInterpreter.countsFromNow(query)
         var idea: AlarmIdea? = null
         var assumed = false
     }
@@ -102,10 +114,10 @@ internal object AssistantBatch {
         val all = clauses(raw)
         if (all.size < 2) return null
         val clauses = all.take(LIMIT).map(::Clause)
-        clauses.forEach { it.idea = AlarmInterpreter.parse(it.text, now, spanish, null, nextEvent) }
+        clauses.forEach { it.idea = AlarmInterpreter.parse(it.query, now, spanish, null, nextEvent) }
         for ((index, clause) in clauses.withIndex()) {
             if (clause.idea != null) continue
-            val (morning, evening) = AlarmInterpreter.choices(clause.text) ?: continue
+            val (morning, evening) = AlarmInterpreter.choices(clause.query) ?: continue
             val source = clauses.source(index) { it.period && it.idea != null }
             val evening24 = source?.idea?.let { LocalTime.parse(it.clock).hour >= 12 } == true
             clause.idea =
@@ -148,6 +160,8 @@ internal object AssistantBatch {
         return AlarmBatch(drafts, unclear, all.drop(LIMIT))
     }
 }
+
+internal data class BatchProgress(val pending: Boolean, val result: BatchSave? = null)
 
 internal sealed interface BatchSave {
     data class Created(val ids: List<String>) : BatchSave
