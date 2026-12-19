@@ -26,7 +26,7 @@ internal fun BubbleControls(
     val text = tr("Text opacity", "Opacidad del texto")
     val motion = tr("Animation speed", "Velocidad de animación")
     Panel {
-        Text(tr("Opacity", "Opacidad"), style = type.titleLarge)
+        WholeWords(tr("Opacity", "Opacidad"), style = type.titleLarge)
         BubbleSlider(
             tr("Background opacity", "Opacidad del fondo"),
             tr("Bubble opacity", "Opacidad de la burbuja"),
@@ -58,7 +58,7 @@ internal fun BubbleControls(
         }
     }
     Panel {
-        Text(tr("Movement", "Movimiento"), style = type.titleLarge)
+        WholeWords(tr("Movement", "Movimiento"), style = type.titleLarge)
         val seconds = ((draft.travelMillis / 100f).roundToInt() / 10f).displayNumber()
         BubbleSlider(
             motion,
@@ -109,7 +109,7 @@ private fun BubbleSlider(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
-            Text(label, Modifier.weight(1f), style = type.titleMedium)
+            WholeWords(label, Modifier.weight(1f), style = type.titleMedium)
             Text(
                 display,
                 color = colors.primary,

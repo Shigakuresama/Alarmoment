@@ -282,7 +282,7 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 run_cases FindAlarmTest spanishSearchCanBeClearedAndCancelled
 screens find-keyboard find-empty
 run_cases BubblePresetsTest spanishPresetsFitWithLargeType
-screens bubble-presets-es-large bubble-presets-es-custom
+screens bubbles-es-empty bubble-presets-es-large bubble-presets-es-custom bubble-editor-es-controls bubbles-es-list
 run_cases ChallengeLibraryTest spanishCardsAndDefaultsStayReachableWithLargeType
 screens library-spanish
 adb shell settings put secure show_ime_with_hard_keyboard 0
@@ -307,6 +307,7 @@ run_cases BubbleMotionTest liveAndPreviewCrossTheSameFractionAtEachSpeed textOpa
 # restores its own Display over other apps access.
 run_cases HomeShortcutsFlowTest widgetFollowsTheScheduleAndPlusOpensANewAlarm tileSharesThePauseAndResumesOnlyThoseReminders aServiceStartCancelledBeforeItRunsDoesNotCrash plusLeavesSilentPracticeForTheEditor widgetLayoutsKeepTheAlarmVisibleAtEverySize
 screens widget-new-alarm
+screens widget-110-40-1x-day widget-110-40-1x-night widget-110-40-2x-day widget-110-40-2x-night widget-150-60-1x-day widget-150-60-1x-night widget-150-60-2x-day widget-150-60-2x-night widget-210-60-1x-day widget-210-60-1x-night widget-210-60-2x-day widget-210-60-2x-night widget-210-110-1x-day widget-210-110-1x-night widget-210-110-2x-day widget-210-110-2x-night widget-250-180-1x-day widget-250-180-1x-night widget-250-180-2x-day widget-250-180-2x-night widget-320-250-1x-day widget-320-250-1x-night widget-320-250-2x-day widget-320-250-2x-night
 run_cases StudioAssistantTest mixedLanguageChangesRequireExplicitSaveAndKeepTomorrow
 screens smart-draft review-date scheduled-smart-alarm
 run_cases SmartDraftTest spokenTimeWarnsOfAnOverlapAndKeepsItsExactAdvanceThroughSave

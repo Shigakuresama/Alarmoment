@@ -100,6 +100,37 @@ class BubblePresetsTest : ToolFlow() {
         }
     }
 
+    /** Every drawn copy of [text] wraps only between words. */
+    private fun wholeWords(text: String) {
+        val nodes = ui.onAllNodes(hasText(text), useUnmergedTree = true)
+        val count = nodes.fetchSemanticsNodes().size
+        assertTrue("$text is missing", count > 0)
+        for (i in 0 until count) {
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            nodes[i].performSemanticsAction(
+                androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult,
+            ) {
+                it(results)
+            }
+            val layout = results.single()
+            assertFalse(
+                "$text breaks inside a word: " +
+                    (0 until layout.lineCount).joinToString(" / ") {
+                        text.substring(layout.getLineStart(it), layout.getLineEnd(it))
+                    },
+                layout.splitsAWord(text),
+            )
+        }
+    }
+
+    private fun visible(text: String) {
+        val node = ui.onAllNodesWithText(text).filter(!hasSetTextAction())[0]
+        // Fixed controls such as Save sit outside the scrolling area.
+        runCatching { node.performScrollTo() }
+        node.assertIsDisplayed()
+        wholeWords(text)
+    }
+
     /** Runs with the 200 % font and narrow screen block of the emulator check. */
     @Test
     fun spanishPresetsFitWithLargeType() {
@@ -110,9 +141,25 @@ class BubblePresetsTest : ToolFlow() {
         val store = ui.activity.bubbles
         val water = "Toma agua"
         try {
+            if (store.reminders.value.isEmpty()) {
+                // The empty Bubbles tab: heading and buttons keep their words whole.
+                for (text in
+                    listOf(
+                        "Recordatorio flotante",
+                        "Repite una nota breve en pantalla",
+                        "Crear recordatorio",
+                        "Probar burbuja",
+                    )) visible(text)
+                ui.onNodeWithText("Crear recordatorio").performScrollTo()
+                shot("bubbles-es-empty")
+            }
             startReminder("Crear recordatorio", "Añadir recordatorio")
             fill("Frase de aviso", water)
             ui.onNode(hasSetTextAction() and hasText("Frase de aviso")).performImeAction()
+            // With large text the title gets the whole row and Test becomes an icon.
+            if (ui.activity.resources.configuration.fontScale > 1.3f)
+                ui.onNodeWithContentDescription("Probar").assertIsDisplayed().assertHasClickAction()
+            wholeWords("Recordatorio flotante")
             val width = ui.activity.resources.displayMetrics.widthPixels.toFloat()
             val target = with(ui.density) { 48.dp.toPx() }
             val lefts = mutableSetOf<Float>()
@@ -135,13 +182,53 @@ class BubblePresetsTest : ToolFlow() {
             choose("Brillo")
             ui.onNodeWithText("Personalizado").performScrollTo().assertIsDisplayed()
             shot("bubble-presets-es-custom")
-            ui.onNodeWithContentDescription("Cancelar").performClick()
-            assertTrue(store.reminders.value.none { it.rule.text == water })
-        } finally {
+            for (text in
+                listOf(
+                    "Apariencia",
+                    "Personalizado",
+                    "Personalizar",
+                    "Estilo",
+                    "Opacidad",
+                    "Opacidad del fondo",
+                    "Opacidad del texto",
+                    "Movimiento",
+                    "Velocidad de animación",
+                    "Burbuja persistente",
+                    "Guardar y activar",
+                )) visible(text)
+            ui.onNodeWithText("Movimiento").performScrollTo()
+            shot("bubble-editor-es-controls")
+            tap("Guardar y activar")
+            waitFor { store.reminders.value.any { it.rule.text == water } }
+            val saved = store.reminders.value.single { it.rule.text == water }.rule
+            assertEquals(BubblePreset.PLAYFUL.applyTo(saved).copy(effect = BubbleEffect.GLOW), saved)
+            ready("Editar recordatorio")
+            // The list of reminders: buttons keep their words whole too.
+            for (text in
+                listOf(
+                    "Añadir recordatorio",
+                    "Editar recordatorio",
+                    "Mostrar recordatorios",
+                    "Probar burbuja",
+                )) visible(text)
+            ui.onNodeWithText("Editar recordatorio").performScrollTo()
+            shot("bubbles-es-list")
+        } catch (failure: Throwable) {
+            // Close an open editor so restoring the language cannot hide the real failure.
+            runCatching {
+                ui.onAllNodesWithContentDescription("Cancelar").fetchSemanticsNodes().let {
+                    if (it.isNotEmpty()) ui.onNodeWithContentDescription("Cancelar").performClick()
+                }
+            }
             ui.runOnIdle {
                 store.reminders.value.filter { it.rule.text == water }.forEach { store.delete(it.id) }
             }
-            switchLocale("")
+            runCatching { switchLocale("") }
+            throw failure
         }
+        ui.runOnIdle {
+            store.reminders.value.filter { it.rule.text == water }.forEach { store.delete(it.id) }
+        }
+        switchLocale("")
     }
 }

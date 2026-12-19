@@ -45,7 +45,7 @@ internal fun BubbleAppearance(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
+            WholeWords(
                 tr("Appearance", "Apariencia"),
                 Modifier.align(Alignment.CenterVertically).semantics { heading() },
                 style = type.titleLarge,
@@ -57,7 +57,7 @@ internal fun BubbleAppearance(
                     color = colors.tertiaryContainer,
                     contentColor = colors.onTertiaryContainer,
                 ) {
-                    Text(
+                    WholeWords(
                         tr("Custom", "Personalizado"),
                         Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                         style = type.labelLarge,
@@ -119,7 +119,7 @@ internal fun BubbleAppearance(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Customize", "Personalizar"), style = type.titleMedium)
+                WholeWords(tr("Customize", "Personalizar"), style = type.titleMedium)
                 Hint(draft.lookSummary())
             }
             Icon(if (customize) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
@@ -156,7 +156,7 @@ private fun PresetCard(
         ) {
             PresetSample(look)
             Row(verticalAlignment = Alignment.Top) {
-                Text(
+                WholeWords(
                     name,
                     Modifier.weight(1f),
                     style = type.titleSmall,
@@ -170,7 +170,7 @@ private fun PresetCard(
                         tint = colors.primary,
                     )
             }
-            Text(about, style = type.bodySmall)
+            WholeWords(about, style = type.bodySmall)
         }
     }
 }
