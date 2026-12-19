@@ -435,4 +435,56 @@ internal object AlarmInterpreter {
     }
 
     private fun dayPosition(text: String, day: Int) = weekdays[day].find(text)?.range?.first ?: -1
+
+    // Clues for a request that holds several alarms. They read one clause and never set a time.
+    private val quotedLabel = Regex("""["“«][^"”»]{1,70}["”»]""")
+    private val spokenHour =
+        Regex(
+            """\b(?:at|a las?|para las?|sobre las?)\s+(?:half past\s+|(?:a )?quarter (?:to|past)\s+)?""" +
+                """(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|""" +
+                """una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b""",
+        )
+    private val duration =
+        Regex(
+            """\b(?:\d{1,4}|${AssistantDuration.quantity})\s*(?:${AssistantDuration.hourUnit}|${AssistantDuration.minuteUnit}|seconds?|segundos?|secs?|segs?)\b""",
+        )
+    private val periodWords =
+        Regex(
+            """\d\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)(?![a-z])|\b(?:tonight|morning|evening|afternoon|at night|esta noche|de la tarde|de la noche|de la manana|por la manana|por la tarde|de la madrugada)\b""",
+        )
+    private val dayWords =
+        Regex(
+            """\b(?:today|hoy|tonight|esta noche|tomorrow|manana|daily|every ?day|each day|diari[oa]|todos los dias|cada dia|weekdays?|weekends?|entre semana|dias laborables|fin(?:es)? de semana)\b""",
+        )
+
+    private fun clue(input: String) =
+        normalize(quotedLabel.replace(input) { " ".repeat(it.value.length) })
+
+    /** Whether one clause names a clock, a named time or an "in 20 minutes" delay. */
+    fun mentionsTime(input: String): Boolean {
+        val text = clue(input).replace(writtenDate, " ")
+        if (relative.containsMatchIn(text) || namedTime.containsMatchIn(text)) return true
+        if (spokenHour.containsMatchIn(text)) return true
+        // "15 minutes early" or "20 minutes later" change a time; they are not one.
+        val rest =
+            text.replace(beforeEvent, " ").replace(adjustment, " ").replace(duration, " ")
+        return clockToken.containsMatchIn(rest)
+    }
+
+    /** Whether a clause sets its own date or repeat, for example "tomorrow" or "weekdays". */
+    fun statesDays(input: String): Boolean {
+        val text = clue(input).replace(Regex("""\b(?:de|por) la manana\b"""), " ")
+        return writtenDate.containsMatchIn(text) ||
+            weekdays.any { it.containsMatchIn(text) } ||
+            dayWords.containsMatchIn(text)
+    }
+
+    /** Whether a clause says AM, PM or a part of the day. */
+    fun statesPeriod(input: String) = periodWords.containsMatchIn(clue(input))
+
+    /** "In 20 minutes" or "before my next event" already fix their own day. */
+    fun countsFromNow(input: String): Boolean {
+        val text = clue(input)
+        return relative.containsMatchIn(text) || beforeEvent.containsMatchIn(text)
+    }
 }
