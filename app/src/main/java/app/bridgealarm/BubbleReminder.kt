@@ -121,6 +121,15 @@ class BubbleStore(private val app: Context) {
         )
     /** Persistent bubbles on screen, with a dragged position when the person moved one. */
     internal val pinned = pins.asStateFlow()
+    private val pausedKey = "paused.v1"
+    private val pausedIds =
+        MutableStateFlow(
+            saved.getStringSet(pausedKey, null).orEmpty().filterTo(hashSetOf()) { id ->
+                entries.value.any { it.id == id }
+            }.toSet(),
+        )
+    /** Reminders that Pause reminders turned off, so the Quick Settings tile can resume them. */
+    internal val paused = pausedIds.asStateFlow()
     val running = MutableStateFlow(false)
     val countdown = MutableStateFlow(0)
     val notice = MutableStateFlow<String?>(null)
@@ -130,6 +139,12 @@ class BubbleStore(private val app: Context) {
         if (next == entries.value) return
         saved.edit { putString(archive, BubbleCodec.write(next)) }
         entries.value = next
+    }
+
+    private fun savePaused(next: Set<String>) {
+        if (next == pausedIds.value) return
+        saved.edit { putStringSet(pausedKey, next) }
+        pausedIds.value = next
     }
 
     private fun savePins(next: Map<String, DotSpot?>) {
@@ -169,6 +184,8 @@ class BubbleStore(private val app: Context) {
             if (existing == null) entries.value + value
             else entries.value.map { if (it.id == id) value else it },
         )
+        // Turning a reminder back on is the person's own choice; the tile no longer owns it.
+        if (next.enabled) savePaused(pausedIds.value - id)
         notice.value = null
         syncService()
         AlarmWidget.refresh(app)
@@ -178,6 +195,7 @@ class BubbleStore(private val app: Context) {
     fun delete(id: String) {
         replace(entries.value.filterNot { it.id == id })
         savePins(pins.value - id)
+        savePaused(pausedIds.value - id)
         val next = today.value.without(id)
         if (next != today.value) {
             saved.edit { putString(todayKey, next.write()) }
@@ -200,9 +218,14 @@ class BubbleStore(private val app: Context) {
         return added.size
     }
 
+    /**
+     * The one pause used by the notification's Pause reminders and the Quick Settings tile. It
+     * remembers which reminders it turned off so the tile can bring back exactly those.
+     */
     @Synchronized
     fun pauseAll() {
         savePins(emptyMap())
+        savePaused(pausedIds.value + entries.value.filter { it.active }.map { it.id })
         replace(
             entries.value.map {
                 it.copy(
@@ -213,6 +236,19 @@ class BubbleStore(private val app: Context) {
         )
         syncService()
         AlarmWidget.refresh(app)
+    }
+
+    /**
+     * Turns back on only the reminders the last pause turned off, through the same update as the
+     * reminder's own switch. Returns false when there was nothing to resume.
+     */
+    @Synchronized
+    internal fun resumePaused(): Boolean {
+        val targets =
+            entries.value.filter { it.id in pausedIds.value && !it.rule.enabled && it.rule.valid }
+        savePaused(emptySet())
+        targets.forEach { update(it.id, it.rule.copy(enabled = true)) }
+        return targets.isNotEmpty()
     }
 
     @Synchronized

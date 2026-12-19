@@ -53,6 +53,22 @@ internal object BubbleAccess {
             }
     }
 
+    /**
+     * The Quick Settings tile is a direct user action outside Alarmoment. Returns false if Android
+     * refuses to start the service from there, so the tile can open Alarmoment instead.
+     */
+    fun startFromTile(c: Context, store: BubbleStore): Boolean {
+        if (!store.outside.value || store.firstActive == null || !ready(c)) return false
+        if (store.running.value) return true
+        return runCatching {
+                ContextCompat.startForegroundService(
+                    c,
+                    Intent(c, BubbleOverlayService::class.java),
+                )
+            }
+            .isSuccess
+    }
+
     fun settings(a: MainActivity, action: String) {
         val intent = Intent(action, "package:${a.packageName}".toUri())
         runCatching { a.startActivity(intent) }
