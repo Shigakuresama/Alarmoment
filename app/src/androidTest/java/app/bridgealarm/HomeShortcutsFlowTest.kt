@@ -128,4 +128,35 @@ class HomeShortcutsFlowTest : ToolFlow() {
             overlay("default")
         }
     }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
+    fun aServiceStartCancelledBeforeItRunsDoesNotCrash() {
+        val store = app.bubbles
+        val id = "studio-tile-quick"
+        try {
+            overlay("allow")
+            store.update(id, BubbleRule(text = "Bring the water", enabled = false))
+            ui.runOnUiThread { store.setOutside(true) }
+            waitFor { !store.running.value }
+            // Asking Android for the service, then pausing before it starts, in one main-thread
+            // turn: the service only sees the pause. A tile tap followed by a quick pause, or a
+            // switch turned on and straight off, does the same.
+            ui.runOnUiThread {
+                assertTrue(store.paused.value.isEmpty())
+                store.update(id, store.current(id)!!.rule.copy(enabled = true))
+                store.pauseAll()
+            }
+            // Android stops the app at once if a promised foreground service stops without it.
+            Thread.sleep(3000)
+            assertFalse(store.running.value)
+            assertEquals(BubbleTileMode.PAUSED, BubbleTile.mode(app))
+        } finally {
+            ui.runOnUiThread {
+                store.delete(id)
+                store.setOutside(false)
+            }
+            overlay("default")
+        }
+    }
 }
