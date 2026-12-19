@@ -106,9 +106,9 @@ fun Landscape(modifier: Modifier = Modifier) {
 @Composable
 fun Heading(title: String, subtitle: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(
+        WholeWords(
             title,
-            modifier = Modifier.semantics { heading() },
+            Modifier.semantics { heading() },
             style = type.headlineLarge,
         )
         if (subtitle != null) Hint(subtitle)
@@ -206,7 +206,7 @@ fun Action(title: String, icon: ImageVector? = null, action: () -> Unit) {
             Icon(icon, null)
             Spacer(Modifier.width(8.dp))
         }
-        Text(title, style = type.titleMedium)
+        WholeWords(title, Modifier.weight(1f, fill = false), style = type.titleMedium)
     }
 }
 

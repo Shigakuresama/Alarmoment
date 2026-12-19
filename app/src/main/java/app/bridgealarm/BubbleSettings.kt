@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +78,7 @@ fun BubbleSettings(a: MainActivity) {
                     Artwork.BUBBLES,
                     Modifier.size(64.dp).align(Alignment.CenterHorizontally),
                 )
-                Text(
+                WholeWords(
                     tr("Repeat a short floating note", "Repite una nota breve en pantalla"),
                     style = type.titleLarge,
                 )
@@ -96,12 +97,12 @@ fun BubbleSettings(a: MainActivity) {
                 Action(tr("Create reminder", "Crear recordatorio"), Icons.Outlined.Add) {
                     editing = java.util.UUID.randomUUID().toString()
                 }
-                OutlinedButton({ preview = BubbleRule().withSample() }, Modifier.fillMaxWidth()) {
-                    Text(tr("Test bubble", "Probar burbuja"))
+                OutlinedButton({ preview = newBubbleRule().withSample() }, Modifier.fillMaxWidth()) {
+                    WholeWords(tr("Test bubble", "Probar burbuja"))
                 }
                 if (!guide && seen)
                     TextButton({ guide = true }, Modifier.fillMaxWidth()) {
-                        Text(tr("Quick guide", "Guía rápida"))
+                        WholeWords(tr("Quick guide", "Guía rápida"))
                     }
             }
         else {
@@ -119,7 +120,7 @@ fun BubbleSettings(a: MainActivity) {
                 Button({ editing = java.util.UUID.randomUUID().toString() }) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(tr("Add reminder", "Añadir recordatorio"))
+                    WholeWords(tr("Add reminder", "Añadir recordatorio"))
                 }
             }
             items.forEach { entry ->
@@ -138,7 +139,7 @@ fun BubbleSettings(a: MainActivity) {
     }
     editing?.let { id ->
         key(id) {
-            BubbleEditor(a, id, items.find { it.id == id }?.rule ?: BubbleRule()) { editing = null }
+            BubbleEditor(a, id, items.find { it.id == id }?.rule ?: newBubbleRule()) { editing = null }
         }
     }
     preview?.let { BubblePreview(it) { preview = null } }
@@ -173,8 +174,8 @@ private fun ReminderCard(
     Panel {
         BubbleSwatch(rule)
         Hint(rule.cadence() + " · " + a.windowLabel(rule.from, rule.until))
-        if (rule.textOpacity != 100 || rule.speedPercent != 100) {
-            Hint(tr("Text ", "Texto ") + "${rule.textOpacity}%  ·  " + rule.speedLabel())
+        if (rule.shownTextOpacity != 100 || rule.speedPercent != 100) {
+            Hint(tr("Text ", "Texto ") + "${rule.shownTextOpacity}%  ·  " + rule.speedLabel())
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
@@ -186,7 +187,7 @@ private fun ReminderCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Show reminders", "Mostrar recordatorios"))
+                WholeWords(tr("Show reminders", "Mostrar recordatorios"))
                 if (!rule.enabled) Hint(tr("Paused", "En pausa"))
                 else if (next > 0) {
                     val day =
@@ -210,8 +211,8 @@ private fun ReminderCard(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            OutlinedButton(edit) { Text(tr("Edit reminder", "Editar recordatorio")) }
-            TextButton(test) { Text(tr("Test bubble", "Probar burbuja")) }
+            OutlinedButton(edit) { WholeWords(tr("Edit reminder", "Editar recordatorio")) }
+            TextButton(test) { WholeWords(tr("Test bubble", "Probar burbuja")) }
             IconButton(remove) {
                 Icon(Icons.Outlined.DeleteOutline, tr("Remove ", "Eliminar ") + rule.text)
             }
@@ -265,6 +266,8 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
     var persistent by rememberSaveable { mutableStateOf(rule.persistent) }
     var dock by rememberSaveable { mutableStateOf(rule.dock) }
     var test by remember { mutableStateOf(false) }
+    // The detailed look controls stay folded away until the person asks for them.
+    var customize by rememberSaveable { mutableStateOf(false) }
     val fixed = frequency == BubbleFrequency.FIXED
     val draft =
         BubbleRule(
@@ -320,19 +323,26 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(close) { Icon(Icons.Outlined.Close, tr("Cancel", "Cancelar")) }
-                    Text(
+                    WholeWords(
                         tr("Bubble reminder", "Recordatorio flotante"),
                         Modifier.weight(1f),
                         style = type.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    TextButton({
+                    val startTest = {
                         focus.clearFocus()
                         test = true
-                    }) {
-                        Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
-                        Text(tr("Test", "Probar"))
                     }
+                    // With large text the title needs the row, so Test becomes an icon.
+                    if (LocalDensity.current.fontScale > 1.3f)
+                        IconButton(startTest) {
+                            Icon(Icons.Outlined.PlayArrow, tr("Test", "Probar"))
+                        }
+                    else
+                        TextButton(startTest) {
+                            Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
+                            Text(tr("Test", "Probar"))
+                        }
                 }
                 BubbleEditorFields(draft.withSample(), Modifier.weight(1f)) { pinned ->
                     Panel {
@@ -360,6 +370,46 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                                 ),
                                 color = colors.error,
                             )
+                    }
+                    BubbleAppearance(draft, customize, { customize = it }) { preset ->
+                        focus.clearFocus()
+                        val look = preset.applyTo(draft)
+                        color = look.color
+                        size = look.size
+                        font = look.font
+                        effect = look.effect
+                        opacity = look.opacity
+                        textOpacity = look.textOpacity
+                        direction = look.direction
+                        speedPercent = look.speedPercent
+                    }
+                    if (customize) {
+                        Panel {
+                            WholeWords(tr("Style", "Estilo"), style = type.titleLarge)
+                            ColorChoices(color) {
+                                focus.clearFocus()
+                                color = it
+                            }
+                            Text(tr("Size", "Tamaño"), style = type.titleMedium)
+                            Choices(BubbleSize.entries, size, { it.label() }) { size = it }
+                            Text(
+                                tr("Text effect", "Efecto del texto"),
+                                style = type.titleMedium,
+                            )
+                            Choices(BubbleEffect.entries, effect, { it.label() }) {
+                                effect = it
+                            }
+                            Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
+                            Choices(BubbleFont.entries, font, { it.label() }) { font = it }
+                        }
+                        if (!pinned) BubbleSwatch(draft.withSample(), animated = true, compact = true)
+                        BubbleControls(
+                            draft,
+                            background = { opacity = it },
+                            letters = { textOpacity = it },
+                            speed = { speedPercent = it },
+                            direction = { direction = it },
+                        )
                     }
                     Panel {
                         Text(tr("Frequency", "Frecuencia"), style = type.titleMedium)
@@ -457,37 +507,11 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                             ),
                         )
                     }
-                    Panel {
-                        Text(tr("Style", "Estilo"), style = type.titleLarge)
-                        ColorChoices(color) {
-                            focus.clearFocus()
-                            color = it
-                        }
-                        Text(tr("Size", "Tamaño"), style = type.titleMedium)
-                        Choices(BubbleSize.entries, size, { it.label() }) { size = it }
-                        Text(
-                            tr("Text effect", "Efecto del texto"),
-                            style = type.titleMedium,
-                        )
-                        Choices(BubbleEffect.entries, effect, { it.label() }) {
-                            effect = it
-                        }
-                        Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
-                        Choices(BubbleFont.entries, font, { it.label() }) { font = it }
-                    }
                     // Only bubbles drawn over other apps can stay on the phone screen.
                     if (BubbleAccess.supported)
                         PersistentChoice(draft.withSample(), persistent, { persistent = it }) {
                             dock = it
                         }
-                    if (!pinned) BubbleSwatch(draft.withSample(), animated = true, compact = true)
-                    BubbleControls(
-                        draft,
-                        background = { opacity = it },
-                        letters = { textOpacity = it },
-                        speed = { speedPercent = it },
-                        direction = { direction = it },
-                    )
                 }
                 Button(
                     {
@@ -501,7 +525,7 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                     modifier =
                         Modifier.fillMaxWidth().padding(vertical = 9.dp).heightIn(min = 50.dp),
                 ) {
-                    Text(tr("Save and enable", "Guardar y activar"), style = type.titleMedium)
+                    WholeWords(tr("Save and enable", "Guardar y activar"), style = type.titleMedium)
                 }
             }
         }
@@ -547,7 +571,7 @@ private fun PersistentChoice(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Persistent bubble", "Burbuja persistente"), style = type.titleMedium)
+                WholeWords(tr("Persistent bubble", "Burbuja persistente"), style = type.titleMedium)
                 Hint(
                     tr(
                         "After it floats by, a small circle stays on your screen. Tap it to read the reminder, drag it anywhere, or close it.",

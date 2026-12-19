@@ -147,7 +147,11 @@ data class BubbleRule(
     val dock: BubbleDock = BubbleDock.BOTTOM_RIGHT,
 ) {
     companion object {
+        /** Every value a saved reminder may hold. Older versions allowed text down to 20 %. */
         val textOpacityRange = 20..100
+        /** Text is never drawn fainter than this, and the slider starts here. */
+        const val TEXT_OPACITY_FLOOR = 70
+        val editableTextOpacity = TEXT_OPACITY_FLOOR..100
         val speedRange = 50..200
     }
 
@@ -158,8 +162,15 @@ data class BubbleRule(
     val cycleMillis
         get() = 7_200 * 100 / speedPercent.coerceIn(speedRange)
 
+    /**
+     * The text opacity actually drawn. A reminder saved below the floor keeps its stored value
+     * (nothing is rewritten on update) but is shown at the floor so it stays readable.
+     */
+    val shownTextOpacity
+        get() = textOpacity.coerceIn(editableTextOpacity)
+
     val textAlpha
-        get() = textOpacity.coerceIn(textOpacityRange) / 100f
+        get() = shownTextOpacity / 100f
 
     val validTiming
         get() =
