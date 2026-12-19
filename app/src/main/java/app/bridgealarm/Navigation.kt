@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 
 internal enum class Destination(val en: String, val es: String, val icon: ImageVector) {
     ALARMS("Alarms", "Alarmas", Icons.Outlined.Alarm),
+    // Declaration order sets the order of the navigation tabs and the tutorial catalog.
+    BUBBLES("Bubble reminder", "Recordatorio flotante", Icons.Outlined.Forum),
     CALENDARS("Calendars", "Calendarios", Icons.Outlined.DateRange),
     GROUPS("Groups", "Grupos", Icons.Outlined.Group),
     SETTINGS("Settings", "Ajustes", Icons.Outlined.Settings),
@@ -37,8 +39,6 @@ internal enum class Destination(val en: String, val es: String, val icon: ImageV
     SOUNDS("Sound & snooze", "Sonido y repetición", Icons.Outlined.MusicNote),
     FACE("Alarm screen", "Pantalla de alarma", Icons.Outlined.Wallpaper),
     CHALLENGES("Challenge library", "Biblioteca de retos", Icons.Outlined.Extension),
-    BUBBLES("Bubble reminder", "Recordatorio flotante", Icons.Outlined.Forum),
-    TOOLS("Tools", "Herramientas", Icons.Outlined.Widgets),
     ASSISTANT("Alarm assistant", "Asistente de alarmas", Icons.Outlined.AutoAwesome),
     BACKUP("Cloud backup", "Copia en la nube", Icons.Outlined.CloudUpload),
     GUIDES("Tutorials", "Tutoriales", Icons.Outlined.School),
@@ -47,10 +47,15 @@ internal enum class Destination(val en: String, val es: String, val icon: ImageV
     val label
         get() = tr(en, es)
 
+    /** The short name on the navigation bar. Page headings keep the full [label]. */
+    val tabLabel
+        get() = if (this == BUBBLES) tr("Bubbles", "Burbujas") else label
+
     val tab
         get() =
             when (this) {
                 ALARMS,
+                BUBBLES,
                 CALENDARS,
                 GROUPS,
                 SETTINGS -> this
@@ -91,7 +96,7 @@ internal fun Destinations(
             }
         } else {
             Column(Modifier.selectableGroup().navigationBarsPadding().padding(6.dp)) {
-                for (line in Destination.tabs.chunked(if (stacked) 2 else 4)) {
+                for (line in Destination.tabs.chunked(if (stacked) 2 else Destination.tabs.size)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         for (item in line) TabButton(
                             item,
@@ -139,7 +144,7 @@ private fun TabButton(
     @Composable
     fun label() {
         BasicText(
-            item.label,
+            item.tabLabel,
             maxLines = 1,
             softWrap = false,
             autoSize =
@@ -191,7 +196,9 @@ internal fun AlarmScaffold(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val large = maxWidth >= 720.dp
-        val stacked = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.45f
+        // Five tabs share one row only while the longest label still fits at its smallest size.
+        val scale = LocalDensity.current.fontScale
+        val stacked = maxWidth < 340.dp || scale > 1.45f || (maxWidth - 64.dp) / scale < 250.dp
         val alarms = rememberLazyListState()
         val calendars = rememberLazyListState()
         val scope = rememberCoroutineScope()

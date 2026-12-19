@@ -64,6 +64,23 @@ internal fun agendaLesson() =
         ),
     )
 
+internal fun eventsLesson() =
+    Lesson(
+        "events",
+        tr("Alarms by event", "Alarmas por evento"),
+        Artwork.CALENDAR,
+        listOf(
+            tr(
+                "Each upcoming event shows its alarms underneath. A repeating event appears once, at its next date.",
+                "Cada evento muestra sus alarmas debajo. Un evento que se repite aparece una vez, en su próxima fecha.",
+            ),
+            tr(
+                "Tap an event to adjust its alarm. Every alarm is also listed in Alarms.",
+                "Toca un evento para ajustar su alarma. Todas las alarmas siguen en Alarmas.",
+            ),
+        ),
+    )
+
 internal fun Task.lesson() =
     Lesson(
         "practice.$name",
@@ -124,6 +141,7 @@ internal fun TutorialCatalog(
     navigate: (Destination) -> Unit,
     manual: () -> Unit,
     agenda: () -> Unit,
+    events: () -> Unit,
     practice: (Task) -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -134,7 +152,10 @@ internal fun TutorialCatalog(
         add(GuideAction(manualLesson(), manual))
         for (page in Destination.entries.filter { it.hasGuide }) {
             add(GuideAction(page.lesson()) { navigate(page) })
-            if (page == Destination.CALENDARS) add(GuideAction(agendaLesson(), agenda))
+            if (page == Destination.CALENDARS) {
+                add(GuideAction(agendaLesson(), agenda))
+                add(GuideAction(eventsLesson(), events))
+            }
         }
     }
     val challenges = Task.entries.map { task -> GuideAction(task.lesson()) { practice(task) } }

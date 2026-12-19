@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
@@ -23,12 +24,15 @@ import androidx.core.content.edit
 
 private const val LAYOUT = "home.layout"
 private const val SORT_NAME = "home.sortName"
+private const val GROUPED = "home.groupByCategory"
+internal const val EVENTS_MOVED = "home.eventsMovedNotice"
 private val stateSaver =
     mapSaver(
         save = { state: HomeOptions ->
             mapOf(
                 LAYOUT to state.layout.name,
                 SORT_NAME to state.byName,
+                GROUPED to state.grouped,
                 "origin" to state.origin.name,
                 "category" to state.category,
                 "query" to state.query,
@@ -36,16 +40,52 @@ private val stateSaver =
             )
         },
         restore = { saved ->
+            val byName = saved[SORT_NAME] == true
+            val grouped = saved[GROUPED] == true
+            val layout = saved[LAYOUT] as? String
+            val moved = migrateHomeView(layout, byName, grouped)
             HomeOptions(
-                AlarmLayout.entries.firstOrNull { it.name == saved[LAYOUT] } ?: AlarmLayout.CARDS,
-                saved[SORT_NAME] == true,
+                moved?.layout
+                    ?: AlarmLayout.entries.firstOrNull { it.name == layout }
+                    ?: AlarmLayout.CARDS,
+                moved?.byName ?: byName,
                 AlarmOrigin.entries.firstOrNull { it.name == saved["origin"] } ?: AlarmOrigin.ALL,
                 saved["category"] as? String,
                 (saved["query"] as? String).orEmpty(),
                 saved["completedToday"] == true,
+                moved?.grouped ?: grouped,
             )
         },
     )
+
+/**
+ * Rewrites a view saved by an older version in place. Every other view and filter preference is
+ * left alone. Safe to call on every launch, including after a restore of old preferences.
+ */
+internal fun migrateHomeView(prefs: SharedPreferences) {
+    val moved =
+        migrateHomeView(
+            prefs.getString(LAYOUT, null),
+            prefs.getBoolean(SORT_NAME, false),
+            prefs.getBoolean(GROUPED, false),
+        ) ?: return
+    prefs.edit {
+        putString(LAYOUT, moved.layout.name)
+        putBoolean(SORT_NAME, moved.byName)
+        putBoolean(GROUPED, moved.grouped)
+        if (moved.eventsMoved) putBoolean(EVENTS_MOVED, true)
+    }
+}
+
+internal fun readHomeView(prefs: SharedPreferences): HomeOptions {
+    migrateHomeView(prefs)
+    val saved = prefs.getString(LAYOUT, null)
+    return HomeOptions(
+        AlarmLayout.entries.firstOrNull { it.name == saved } ?: AlarmLayout.CARDS,
+        prefs.getBoolean(SORT_NAME, false),
+        grouped = prefs.getBoolean(GROUPED, false),
+    )
+}
 
 /** Keep the view between launches. Filters survive rotation but a fresh launch shows all alarms. */
 @Composable
@@ -53,20 +93,12 @@ internal fun rememberHomeOptions(
     prefs: SharedPreferences,
     view: ViewData,
 ): MutableState<HomeOptions> {
-    val options =
-        rememberSaveable(stateSaver = stateSaver) {
-            val saved = prefs.getString(LAYOUT, null)
-            mutableStateOf(
-                HomeOptions(
-                    AlarmLayout.entries.firstOrNull { it.name == saved } ?: AlarmLayout.CARDS,
-                    prefs.getBoolean(SORT_NAME, false),
-                ),
-            )
-        }
-    LaunchedEffect(options.value.layout, options.value.byName) {
+    val options = rememberSaveable(stateSaver = stateSaver) { mutableStateOf(readHomeView(prefs)) }
+    LaunchedEffect(options.value.layout, options.value.byName, options.value.grouped) {
         prefs.edit {
             putString(LAYOUT, options.value.layout.name)
             putBoolean(SORT_NAME, options.value.byName)
+            putBoolean(GROUPED, options.value.grouped)
         }
     }
     LaunchedEffect(view.ready, view.categories) {
@@ -75,14 +107,51 @@ internal fun rememberHomeOptions(
     return options
 }
 
-private val AlarmLayout.icon
-    get() =
-        when (this) {
-            AlarmLayout.CARDS -> Icons.Outlined.ViewAgenda
-            AlarmLayout.COMPACT -> Icons.AutoMirrored.Outlined.ViewList
-            AlarmLayout.CATEGORY -> Icons.Outlined.Category
-            AlarmLayout.EVENT -> Icons.Outlined.Event
+/** Shown once to someone who used By event before it moved to Calendars. */
+@Composable
+internal fun rememberEventsMovedNotice(prefs: SharedPreferences): MutableState<Boolean> =
+    remember { mutableStateOf(prefs.getBoolean(EVENTS_MOVED, false)) }
+
+@Composable
+internal fun EventsMovedBanner(open: () -> Unit, dismiss: () -> Unit) {
+    Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(20.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.Event, null, tint = colors.onSecondaryContainer)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    tr(
+                        "Event alarms are now grouped in Calendars.",
+                        "Las alarmas por evento ahora se agrupan en Calendarios.",
+                    ),
+                    style = type.bodyMedium,
+                    color = colors.onSecondaryContainer,
+                )
+                TextButton(open, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text(tr("Open Calendars", "Abrir Calendarios"))
+                }
+            }
+            IconButton(dismiss) {
+                Icon(Icons.Outlined.Close, tr("Dismiss", "Descartar"))
+            }
         }
+    }
+}
+
+private val HomeOptions.viewIcon
+    get() =
+        when {
+            grouped -> Icons.Outlined.Category
+            layout == AlarmLayout.COMPACT -> Icons.AutoMirrored.Outlined.ViewList
+            else -> Icons.Outlined.ViewAgenda
+        }
+
+private val HomeOptions.viewLabel
+    get() =
+        if (grouped) layout.label() + " · " + tr("By category", "Por categoría") else layout.label()
 
 @Composable
 internal fun HomeControls(
@@ -90,6 +159,7 @@ internal fun HomeControls(
     view: ViewData,
     options: HomeOptions,
     apply: (HomeOptions) -> Unit,
+    events: () -> Unit,
 ) {
     var filters by rememberSaveable { mutableStateOf(false) }
     var views by rememberSaveable { mutableStateOf(false) }
@@ -130,9 +200,9 @@ internal fun HomeControls(
             }
             ListAction(
                 Modifier.weight(1f),
-                options.layout.icon,
+                options.viewIcon,
                 tr("View and sort", "Vista y orden"),
-                options.layout.label(),
+                options.viewLabel,
                 colors.secondaryContainer,
             ) {
                 views = true
@@ -150,7 +220,21 @@ internal fun HomeControls(
             apply = apply,
             close = { filters = false },
         )
-    if (views) ViewDialog(options, apply) { views = false }
+    if (views)
+        ViewDialog(
+            options,
+            apply,
+            events =
+                if (view.sources.isEmpty()) null
+                else {
+                    {
+                        views = false
+                        events()
+                    }
+                },
+        ) {
+            views = false
+        }
     if (categories) CategoryManager(a, view) { categories = false }
 }
 
@@ -188,8 +272,14 @@ private fun ListAction(
 }
 
 @Composable
-private fun ViewDialog(current: HomeOptions, apply: (HomeOptions) -> Unit, close: () -> Unit) {
+private fun ViewDialog(
+    current: HomeOptions,
+    apply: (HomeOptions) -> Unit,
+    events: (() -> Unit)?,
+    close: () -> Unit,
+) {
     var layout by rememberSaveable { mutableStateOf(current.layout) }
+    var grouped by rememberSaveable { mutableStateOf(current.grouped) }
     var byName by rememberSaveable { mutableStateOf(current.byName) }
     AlertDialog(
         onDismissRequest = close,
@@ -199,6 +289,7 @@ private fun ViewDialog(current: HomeOptions, apply: (HomeOptions) -> Unit, close
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                Text(tr("Layout", "Diseño"), style = type.titleSmall)
                 for (mode in AlarmLayout.entries) {
                     val selected = layout == mode
                     Surface(
@@ -214,13 +305,38 @@ private fun ViewDialog(current: HomeOptions, apply: (HomeOptions) -> Unit, close
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Icon(mode.icon, null)
+                            Icon(
+                                if (mode == AlarmLayout.CARDS) Icons.Outlined.ViewAgenda
+                                else Icons.AutoMirrored.Outlined.ViewList,
+                                null,
+                            )
                             Text(mode.label(), Modifier.weight(1f))
                             if (selected) Icon(Icons.Outlined.Check, null)
                         }
                     }
                 }
-                AnimatedVisibility(layout == AlarmLayout.CATEGORY) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .toggleable(grouped, role = Role.Switch) { grouped = it }
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Group by category", "Agrupar por categoría"))
+                        Text(
+                            tr(
+                                "Show alarms under category headers",
+                                "Muestra alarmas bajo su categoría",
+                            ),
+                            style = type.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                    Switch(grouped, null)
+                }
+                AnimatedVisibility(grouped) {
                     Hint(
                         tr(
                             "Tap a category to collapse or expand it. Your alarms still ring.",
@@ -228,35 +344,46 @@ private fun ViewDialog(current: HomeOptions, apply: (HomeOptions) -> Unit, close
                         ),
                     )
                 }
-                AnimatedVisibility(layout == AlarmLayout.EVENT) {
-                    Hint(
-                        tr(
-                            "Grouped by event date. Each row still shows the alarm time.",
-                            "Se agrupan por fecha del evento. Cada fila indica cuándo suena la alarma.",
-                        ),
-                    )
-                }
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                Text(
-                    tr("Sort within each section", "Orden de cada sección"),
-                    style = type.titleSmall,
-                )
+                Text(tr("Sort by", "Ordenar por"), style = type.titleSmall)
                 Choices(
                     listOf(false, true),
                     byName,
                     {
-                        if (it) tr("Name", "Nombre")
-                        else if (layout == AlarmLayout.EVENT) tr("Event time", "Hora del evento")
-                        else tr("Ring time", "Hora de la alarma")
+                        if (it) tr("Name (A–Z)", "Nombre (A–Z)")
+                        else tr("Next ring time", "Próximo aviso")
                     },
                 ) {
                     byName = it
+                }
+                if (events != null) {
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    Surface(color = colors.surfaceVariant, shape = RoundedCornerShape(16.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                Text(tr("Event alarms", "Alarmas por evento"))
+                                Text(
+                                    tr(
+                                        "Grouped by event in Calendars",
+                                        "Agrupadas por evento en Calendarios",
+                                    ),
+                                    style = type.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(events) { Text(tr("Open", "Abrir")) }
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
             Button({
-                apply(current.copy(layout = layout, byName = byName))
+                apply(current.copy(layout = layout, byName = byName, grouped = grouped))
                 close()
             }) {
                 Text(tr("Apply view", "Aplicar vista"))

@@ -63,7 +63,10 @@ internal fun LazyListScope.home(
     list: LazyListState,
     update: (HomeOptions) -> Unit,
     toggleRepeats: () -> Unit,
-    tools: () -> Unit,
+    open: (Destination) -> Unit,
+    events: () -> Unit,
+    eventsMoved: Boolean,
+    dismissEventsMoved: () -> Unit,
 ) {
     val options = model.options
     val showRepeats = model.showRepeats
@@ -73,11 +76,21 @@ internal fun LazyListScope.home(
     val nextSource = next?.let { view.calendarLabels[it.source]?.title }
     item(key = "brand") {
         Column {
-            BrandHeader(a, tools) { edit(null) }
+            BrandHeader(a, open) { edit(null) }
             BubbleTally(a)
         }
     }
     if (view.ready) guideItem(a, Destination.ALARMS)
+    if (view.ready && eventsMoved)
+        item(key = "events-moved") {
+            EventsMovedBanner(
+                {
+                    dismissEventsMoved()
+                    events()
+                },
+                dismissEventsMoved,
+            )
+        }
     // Never tell a returning user their alarms disappeared while Room is opening.
     if (!view.ready) {
         item {
@@ -161,7 +174,7 @@ internal fun LazyListScope.home(
                 !it.soundTest && (it.active || it.reusable || it.state == State.PAUSED)
             }
     )
-        item(key = "home-views") { HomeControls(a, view, options, update) }
+        item(key = "home-views") { HomeControls(a, view, options, update, events) }
     item(key = "hero") {
         if (!model.featured && next != null)
             NextStrip(a, next, model.nextOutside) { update(options.clearFilter()) }
@@ -200,7 +213,7 @@ internal fun LazyListScope.home(
             model.hiddenDates > 0 ||
             (schedule.empty && view.sources.isNotEmpty() && !options.filtered)
     ) {
-        if (model.upcomingCount > 0 && options.layout == AlarmLayout.CARDS)
+        if (model.upcomingCount > 0 && options.layout == AlarmLayout.CARDS && !options.grouped)
             item(key = "upcoming-heading") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { Section(tr("Coming up", "Próximas")) }
@@ -239,7 +252,7 @@ internal fun LazyListScope.home(
                     )
                 }
             }
-        val grouped = options.layout == AlarmLayout.CATEGORY
+        val grouped = options.grouped
         if (grouped && model.upcoming.size > 1) {
             val ids = model.upcoming.mapTo(mutableSetOf()) { it.category?.id.orEmpty() }
             item(key = "category-controls") {
@@ -258,10 +271,6 @@ internal fun LazyListScope.home(
                     }
                 }
                 if (collapsed) continue
-            } else if (options.layout == AlarmLayout.EVENT) {
-                item(key = "event:${section.eventDay}") {
-                    EventHeading(section)
-                }
             }
             homeRows(a, section.rows, options, view, edit, rehearse, next?.id)
         }

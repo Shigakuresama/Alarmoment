@@ -129,7 +129,6 @@ internal val Destination.art: Artwork
             Destination.FACE -> Artwork.SCENE
             Destination.CHALLENGES -> Artwork.PAIRS
             Destination.BUBBLES -> Artwork.BUBBLES
-            Destination.TOOLS -> Artwork.PUZZLE
             Destination.ASSISTANT -> Artwork.STARS
             Destination.BACKUP -> Artwork.CLOUD
             Destination.GUIDES -> Artwork.WRITE

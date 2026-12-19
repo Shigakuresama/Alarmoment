@@ -51,55 +51,79 @@ internal fun LazyListScope.preferences(
             }
         }
     }
-    item {
-        Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = Shell) {
-            Column {
-                Setting(
-                    Destination.TOOLS,
-                    tr("Reminders, assistant and more", "Recordatorios, asistente y más"),
-                    open,
-                )
-                Setting(
-                    Destination.SOUNDS,
-                    tr("Tone, vibration and volume", "Tono, vibración y volumen"),
-                    open,
-                )
-                Setting(Destination.FACE, tr("Appearance when ringing", "Aspecto al sonar"), open)
-                Setting(
-                    Destination.CHALLENGES,
-                    tr(
-                        "Practice silently and set defaults",
-                        "Practica en silencio y elige un reto",
-                    ),
-                    open,
-                )
-            }
+    // Each page has exactly one home in Settings. Bubble reminders have their own tab.
+    item(key = "ringing-heading") { Section(tr("Ringing & challenges", "Al sonar y retos")) }
+    item(key = "ringing") {
+        SettingsGroup {
+            Setting(
+                Destination.SOUNDS,
+                tr("Volume, vibration and snooze", "Volumen, vibración y repetición"),
+                open,
+            )
+            Setting(
+                Destination.FACE,
+                tr("Background and full-screen preview", "Fondo y vista previa a pantalla completa"),
+                open,
+            )
+            Setting(
+                Destination.CHALLENGES,
+                tr("Pick or practice challenges quietly", "Elige o practica retos sin sonido"),
+                open,
+            )
         }
     }
-    item {
-        Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = Shell) {
-            Column {
-                Setting(
-                    Destination.BUBBLES,
-                    tr("Schedule a short message", "Programa un mensaje breve"),
-                    open,
-                )
-                Setting(
-                    Destination.GUIDES,
-                    tr("Replay any quick guide", "Repite cualquier guía"),
-                    open,
-                )
-                LanguageSetting(a)
-                if (pinned(BuildConfig.SHARING_ORIGIN)) FamilySetting(a)
-                Setting(
-                    Destination.ABOUT,
-                    tr("Privacy policy and group terms", "Privacidad y condiciones de los grupos"),
-                    open,
-                )
-            }
+    item(key = "assistant-heading") { Section(tr("Assistant & backup", "Asistente y copia")) }
+    item(key = "assistant") {
+        SettingsGroup {
+            Setting(
+                Destination.ASSISTANT,
+                tr("Plan an alarm in your own words", "Escribe la alarma que necesitas"),
+                open,
+            )
+            Setting(
+                Destination.BACKUP,
+                tr("Encrypted backup for adults", "Copia cifrada para adultos"),
+                open,
+            )
+        }
+    }
+    item(key = "preferences-heading") { Section(tr("Preferences", "Preferencias")) }
+    item(key = "preferences") {
+        SettingsGroup {
+            LanguageSetting(a)
+            if (pinned(BuildConfig.SHARING_ORIGIN)) FamilySetting(a)
+        }
+    }
+    item(key = "help-heading") { Section(tr("Help & legal", "Ayuda y legal")) }
+    item(key = "help") {
+        SettingsGroup {
+            Setting(
+                Destination.GUIDES,
+                tr("Replay any quick guide", "Repite cualquier guía"),
+                open,
+            )
+            Setting(
+                Destination.ABOUT,
+                tr("Privacy policy and group terms", "Privacidad y condiciones de los grupos"),
+                open,
+            )
         }
     }
     item(key = "opening-tips") { TipSetting(a.tips) }
+}
+
+@Composable
+private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = Shell) {
+        Column(content = content)
+    }
+}
+
+/** The Bubbles tab: the reminder list, its own quick guide and an empty state. */
+internal fun LazyListScope.bubbleReminders(a: MainActivity) {
+    item(key = "bubbles-heading") { Heading(Destination.BUBBLES.label) }
+    guideItem(a, Destination.BUBBLES)
+    item(key = "bubble-editor") { BubbleSettings(a) }
 }
 
 @Composable
@@ -143,7 +167,7 @@ internal fun LazyListScope.settingsPage(
     back: () -> Unit,
     review: (AlarmIdea) -> Unit,
     manual: () -> Unit,
-    agenda: () -> Unit,
+    calendar: (CalendarView) -> Unit,
     practice: (Task) -> Unit,
 ) {
     item {
@@ -166,11 +190,17 @@ internal fun LazyListScope.settingsPage(
     // The backup guide belongs to the enabled state, never to the date form.
     if (page != Destination.BACKUP) guideItem(a, page)
     when (page) {
-        Destination.TOOLS -> toolMenu(a, open)
         Destination.ASSISTANT -> item(key = "alarm-assistant") { AlarmAssistant(a, view, review) }
         Destination.BACKUP -> item(key = "backup") { BackupScreen(a, view, open) }
         Destination.GUIDES -> {
-            item(key = "catalog") { TutorialCatalog(a, open, manual, agenda, practice) }
+            item(key = "catalog") { TutorialCatalog(
+                a,
+                open,
+                manual,
+                { calendar(CalendarView.AGENDA) },
+                { calendar(CalendarView.EVENTS) },
+                practice,
+            ) }
             // An optional check for people who create events by voice. It never sets alarms itself.
             val hidden = a.engine().prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty()
             val visible = view.calendarDisplay(hidden)
@@ -233,7 +263,6 @@ internal fun LazyListScope.settingsPage(
                     WakeSettings(a, page == Destination.FACE)
                 }
             }
-        Destination.BUBBLES -> item(key = "bubble-editor") { BubbleSettings(a) }
         Destination.ABOUT -> aboutAlarmoment(a)
         else -> error("Not a settings page")
     }

@@ -48,6 +48,10 @@ class HomePresentationTest {
             categories = listOf(work, hobby),
         )
 
+    // Every row style, with and without category headings.
+    private val views =
+        AlarmLayout.entries.flatMap { listOf(HomeOptions(it), HomeOptions(it, grouped = true)) }
+
     private fun home(options: HomeOptions) =
         presentHome(view, options, false, now, Locale.forLanguageTag("es"), zone)
 
@@ -69,7 +73,15 @@ class HomePresentationTest {
     @Test
     fun savingAnEditRelaxesOnlyFiltersThatWouldHideIt() {
         val options =
-            HomeOptions(AlarmLayout.CATEGORY, true, AlarmOrigin.PERSONAL, work.id, " cafe ", true)
+            HomeOptions(
+                AlarmLayout.COMPACT,
+                true,
+                AlarmOrigin.PERSONAL,
+                work.id,
+                " cafe ",
+                true,
+                grouped = true,
+            )
         val saved = alarm.copy(title = "Café mañana", completedAt = now, daily = true, days = 127)
         assertEquals(options, options.afterPersonalEdit(saved, now, zone))
         assertEquals(
@@ -97,8 +109,8 @@ class HomePresentationTest {
 
     @Test
     fun everyModeShowsEachUpcomingAlarmOnceAndKeepsUrgentFailures() {
-        for (layout in AlarmLayout.entries) {
-            val model = home(HomeOptions(layout))
+        for (options in views) {
+            val model = home(options)
             val rendered =
                 listOfNotNull(model.schedule.next.takeIf { model.featured }) +
                     model.upcoming.flatMap { it.rows }
@@ -132,7 +144,8 @@ class HomePresentationTest {
         val data = view.copy(alarms = view.alarms - calendar + appointment)
         val options =
             HomeOptions(
-                layout = AlarmLayout.CATEGORY,
+                layout = AlarmLayout.COMPACT,
+                grouped = true,
                 byName = true,
                 query = " CAFE  ",
                 category = hobby.id,
@@ -143,7 +156,10 @@ class HomePresentationTest {
         assertEquals(alarm, selected.schedule.next)
         assertTrue(selected.nextOutside)
         assertEquals(listOf(failed), selected.schedule.attention)
-        assertEquals(HomeOptions(AlarmLayout.CATEGORY, true), options.clearFilter())
+        assertEquals(
+            HomeOptions(AlarmLayout.COMPACT, true, grouped = true),
+            options.clearFilter(),
+        )
         assertTrue(
             presentHome(data, options.copy(category = work.id), false, now, zone = zone).noMatches,
         )
@@ -171,8 +187,8 @@ class HomePresentationTest {
             )
         val missed = once.copy(id = "missed", state = State.MISSED, completedAt = 0L)
         val data = view.copy(alarms = listOf(alarm, daily, once, missed, lastNight))
-        for (layout in AlarmLayout.entries) {
-            val filter = HomeOptions(layout, completedToday = true)
+        for (view in views) {
+            val filter = view.copy(completedToday = true)
             val selected = presentHome(data, filter, false, now, zone = zone)
             assertEquals(alarm, selected.schedule.next)
             assertEquals(listOf(daily), selected.upcoming.flatMap { it.rows })
@@ -184,18 +200,11 @@ class HomePresentationTest {
     }
 
     @Test
-    fun eventDayUsesAppointmentDateEvenWhenTheAlarmRingsTheNightBefore() {
-        val groups = home(HomeOptions(layout = AlarmLayout.EVENT)).upcoming
-        assertEquals(listOf(alarm, shared), groups.first().rows)
-        assertEquals(listOf(calendar), groups.last().rows)
-        assertNotEquals(calendar.fire.localDay(zone), groups.last().eventDay)
-        assertEquals(calendar.start.localDay(zone), groups.last().eventDay)
-    }
-
-    @Test
     fun categoriesUseLocaleOrderingWithUngroupedLast() {
-        val grouped = home(HomeOptions(layout = AlarmLayout.CATEGORY))
-        assertEquals(listOf(hobby, work, null), grouped.upcoming.map { it.category })
+        for (layout in AlarmLayout.entries) {
+            val grouped = home(HomeOptions(layout, grouped = true))
+            assertEquals(listOf(hobby, work, null), grouped.upcoming.map { it.category })
+        }
         val cards = home(HomeOptions(byName = true))
         assertEquals(listOf(shared, calendar), cards.upcoming.single().rows)
     }
@@ -219,10 +228,10 @@ class HomePresentationTest {
         assertFalse(stopped.copy(state = State.PAUSED).stoppedToday(now, zone))
         assertFalse(stopped.stoppedToday(now + 3600000, zone))
         val data = view.copy(alarms = listOf(alarm, calendar, shared, stopped))
-        for (layout in AlarmLayout.entries) {
-            val home = presentHome(data, HomeOptions(layout), false, now, zone = zone)
+        for (options in views) {
+            val home = presentHome(data, options, false, now, zone = zone)
             val listed = home.upcoming.flatMap { it.rows } + listOfNotNull(home.schedule.next)
-            assertEquals(layout.name, 1, listed.count { it.id == stopped.id })
+            assertEquals(options.toString(), 1, listed.count { it.id == stopped.id })
             assertTrue(stopped.editableFor(null))
         }
     }

@@ -14,19 +14,23 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 
-fun LazyListScope.calendars(
+internal fun LazyListScope.calendars(
     a: MainActivity,
     v: ViewData,
     device: DeviceStatus,
     browse: (String) -> Unit,
-    agenda: Boolean,
+    mode: CalendarView,
     hidden: Set<String>,
     setHidden: (Set<String>) -> Unit,
-    select: (Boolean) -> Unit,
+    select: (CalendarView) -> Unit,
 ) {
     val e = a.engine()
-    item(key = "calendar-heading") { CalendarHeading(agenda, select) }
-    if (agenda) guideItem(a, agendaLesson()) else guideItem(a, Destination.CALENDARS)
+    item(key = "calendar-heading") { CalendarHeading(mode, select) }
+    when (mode) {
+        CalendarView.AGENDA -> guideItem(a, agendaLesson())
+        CalendarView.EVENTS -> guideItem(a, eventsLesson())
+        CalendarView.CATEGORIES -> guideItem(a, Destination.CALENDARS)
+    }
     val visible = v.calendarDisplay(hidden)
     if (device.calendar && v.calendarReady && v.choices.isNotEmpty()) {
         item(key = "calendar-visibility") { CalendarVisibility(a, v, hidden, setHidden) }
@@ -40,8 +44,12 @@ fun LazyListScope.calendars(
                 )
             }
     }
-    if (agenda) {
+    if (mode == CalendarView.AGENDA) {
         calendarAgenda(a, visible, browse)
+        return
+    }
+    if (mode == CalendarView.EVENTS) {
+        calendarEvents(a, visible, device, browse) { select(CalendarView.CATEGORIES) }
         return
     }
     if (!device.calendar) {

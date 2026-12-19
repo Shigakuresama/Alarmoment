@@ -189,7 +189,8 @@ internal val describeExample
 
 /**
  * The assistant inside a new personal alarm. It only fills the editor below; nothing is saved
- * until the person taps Save. Tools → Alarm assistant keeps the full conversation.
+ * until the person taps Save. The full Alarm assistant (Alarms header or Settings) keeps the
+ * whole conversation.
  */
 @Composable
 internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -> Unit) {

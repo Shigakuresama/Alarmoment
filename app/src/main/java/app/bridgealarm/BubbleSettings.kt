@@ -51,11 +51,20 @@ fun BubbleSettings(a: MainActivity) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<BubbleRule?>(null) }
+    var guide by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (items.isEmpty() && guide)
+            GuideCard(a, Destination.BUBBLES.lesson()) { guide = false }
         if (items.isEmpty())
             Panel {
-                Illustration(Artwork.BUBBLES, Modifier.size(64.dp))
-                Text(tr("A little nudge", "Un pequeño impulso"), style = type.titleLarge)
+                Illustration(
+                    Artwork.BUBBLES,
+                    Modifier.size(64.dp).align(Alignment.CenterHorizontally),
+                )
+                Text(
+                    tr("Repeat a short floating note", "Repite una nota breve en pantalla"),
+                    style = type.titleLarge,
+                )
                 Hint(
                     if (BubbleAccess.supported)
                         tr(
@@ -74,6 +83,12 @@ fun BubbleSettings(a: MainActivity) {
                 OutlinedButton({ preview = BubbleRule().withSample() }, Modifier.fillMaxWidth()) {
                     Text(tr("Test bubble", "Probar burbuja"))
                 }
+                // The tab shows its own guide until it is skipped or finished.
+                val seen = a.engine().prefs.getBoolean(Destination.BUBBLES.lesson().key, false)
+                if (!guide && seen)
+                    TextButton({ guide = true }, Modifier.fillMaxWidth()) {
+                        Text(tr("Quick guide", "Guía rápida"))
+                    }
             }
         else {
             FlowRow(
