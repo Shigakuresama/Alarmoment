@@ -52,6 +52,7 @@ class SetupJourneyTest : PhoneFlow() {
         choose("Continue")
         ready("Review skipped steps")
         ui.onNodeWithText("Test in 2 minutes").assertDoesNotExist()
+        ui.onNodeWithText("Test in 15 seconds").assertDoesNotExist()
         ui.onNodeWithText("Allow calendar access").assertDoesNotExist()
         choose("Review skipped steps")
         ready("Ring on time")
@@ -70,6 +71,7 @@ class SetupJourneyTest : PhoneFlow() {
                 "Set up alarms",
                 "Allow notifications",
                 "Test in 2 minutes",
+                "Test in 15 seconds",
                 "Allow calendar access",
             )) ui.onNodeWithText(text).assertDoesNotExist()
         assertFalse(engine.prefs.contains("requested:" + Manifest.permission.POST_NOTIFICATIONS))

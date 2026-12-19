@@ -407,7 +407,7 @@ private fun SetupCheck(
         }
         AlarmDisplaySettings(a, status)
         QuietHours(a)
-        VolumeWarning(a, status)
+        if (!soundTestWarnsVolume(data, status)) VolumeWarning(a, status)
         if (status.exact || data.alarms.any { it.soundTest }) SoundTest(a, data, status)
         if (origin == Destination.GROUPS)
             Action(tr("Back to groups", "Volver a grupos")) { exit(null) }

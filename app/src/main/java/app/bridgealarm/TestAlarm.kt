@@ -10,6 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 internal const val TEST_ALARM_ID = "alarmoment-audio-test"
+/** A quick check while the person holds the phone; the longer one lets the screen fall asleep. */
+internal const val SOUND_TEST_QUICK_MS = 15_000L
+internal const val SOUND_TEST_DEEP_MS = 120_000L
 internal val Alarm.soundTest
     get() = id == TEST_ALARM_ID
 
@@ -25,6 +28,8 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
         remember(a.tick, pending, finished) { engine.prefs.getBoolean("audioStartFailed", false) }
     var last by
         remember(a.tick, test?.id) { mutableStateOf(engine.prefs.getString("lastSoundTest", null)) }
+    // Say so before a silent test, but never take the test away.
+    val silent = soundTestWarnsVolume(view, device)
     Panel {
         Info(
             Icons.AutoMirrored.Outlined.VolumeUp,
@@ -33,6 +38,7 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                 access != null -> tr("Test scheduled", "Prueba programada")
                 scheduled -> tr("Lock your screen", "Bloquea la pantalla")
                 pending -> tr("Test isn’t scheduled", "Prueba sin programar")
+                silent -> tr("Alarm volume is off", "Volumen de alarma apagado")
                 else -> tr("Sound check", "Prueba de sonido")
             },
             when {
@@ -57,6 +63,11 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                     tr("A real alarm will ring at ", "Sonará una alarma real a las ") +
                         a.time(test.fire)
                 pending -> checkNotNull(test).state.label()
+                silent ->
+                    tr(
+                        "Raise it first, or the test will ring silently.",
+                        "Súbelo antes, o la prueba sonará en silencio.",
+                    )
                 last == "missed" ->
                     tr(
                         "You didn’t hear the last test. Check volume and Do Not Disturb.",
@@ -65,8 +76,8 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                 last == "heard" -> tr("You heard the last test.", "Escuchaste la última prueba.")
                 else ->
                     tr(
-                        "Try a real alarm once with the screen locked.",
-                        "Prueba una alarma real con la pantalla bloqueada.",
+                        "Start a real alarm, then lock your screen right away.",
+                        "Inicia una alarma real y bloquea la pantalla enseguida.",
                     )
             },
             true,
@@ -89,24 +100,58 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
             OutlinedButton({ engine.cancelSoundTest() }, Modifier.fillMaxWidth()) {
                 Text(tr("Cancel test", "Cancelar prueba"))
             }
-        } else {
+        } else if (!device.exact) {
             OutlinedButton(
                 {
-                    if (!device.exact && android.os.Build.VERSION.SDK_INT >= 31)
+                    if (android.os.Build.VERSION.SDK_INT >= 31)
                         a.settings(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                    else engine.startSoundTest()
                 },
                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
-                Text(
-                    if (!device.exact) tr("Allow exact alarms to test", "Permitir alarmas exactas")
-                    else tr("Test in 2 minutes", "Probar en 2 minutos"),
-                )
+                Text(tr("Allow exact alarms to test", "Permitir alarmas exactas"))
             }
+        } else {
+            val quick: @Composable () -> Unit = {
+                Text(tr("Test in 15 seconds", "Probar en 15 segundos"))
+            }
+            if (silent) {
+                Button(
+                    { a.settings(android.provider.Settings.ACTION_SOUND_SETTINGS) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(tr("Adjust volume", "Ajustar volumen"))
+                }
+                OutlinedButton(
+                    { engine.startSoundTest(SOUND_TEST_QUICK_MS) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    content = { quick() },
+                )
+            } else
+                Button(
+                    { engine.startSoundTest(SOUND_TEST_QUICK_MS) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    content = { quick() },
+                )
+            TextButton(
+                { engine.startSoundTest(SOUND_TEST_DEEP_MS) },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(tr("Test in 2 minutes", "Probar en 2 minutos"))
+            }
+            Hint(
+                tr(
+                    "Use 2 minutes to check that it rings once the screen is asleep.",
+                    "Usa 2 minutos para comprobar que suena con la pantalla ya apagada.",
+                ),
+            )
         }
-        if (last == "missed" || failed)
+        if ((last == "missed" || failed) && !silent)
             TextButton({ a.settings(android.provider.Settings.ACTION_SOUND_SETTINGS) }) {
                 Text(tr("Sound settings", "Ajustes de sonido"))
             }
     }
 }
+
+/** The idle sound test shows the muted alarm volume itself; other places shouldn't repeat it. */
+internal fun soundTestWarnsVolume(view: ViewData, device: DeviceStatus) =
+    device.muted && device.exact && view.alarms.none { it.soundTest }
