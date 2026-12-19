@@ -946,13 +946,16 @@ class Engine internal constructor(private val app: Context) {
         val a = dao.alarms().find { it.id == id && it.state == State.RINGING } ?: return@work
         val now = System.currentTimeMillis()
         if (a.awakeRecheck) {
-            // Clearing the check's challenge ends it. It never schedules another check.
+            // Clearing the check's challenge ends it. It never schedules another check, and it
+            // is not a first-week alarm of its own.
             dao.remove(a)
             AwakeNotice.clear(app, a.id)
         } else {
             val finished =
                 if (a.daily) a.rearmedAt(a.nextLocal(maxOf(now, a.fire)))
                 else a.copy(state = State.DONE)
+            // A real alarm (never the sound test) can earn one first-week check-in on Home.
+            if (!a.soundTest) FirstWeek.recordStop(prefs, AlarmStop(a.id, a.fire, now))
             dao.put(finished.copy(completedAt = if (a.soundTest) 0L else now))
         }
         // The stop is committed. The optional check must never keep the stopped alarm sounding.
