@@ -207,7 +207,7 @@ adb shell cmd uimode night yes
 adb shell cmd locale set-app-locales "$app" --user 0 --locales es
 sleep 1
 run_cases DisplayTest spanishDarkAndLargeType
-screens es-home es-calendars es-groups es-settings es-welcome es-welcome-end es-over-apps es-summary
+screens es-home es-bubbles es-calendars es-groups es-settings es-welcome es-welcome-end es-over-apps es-summary
 adb shell wm size reset
 adb shell settings put system font_scale 1.0
 adb shell cmd uimode night no
@@ -289,8 +289,8 @@ run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds dail
 screens advance-picker advance-editor advance-home
 run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
 screens gradual-volume alarm-muted challenge-pause
-run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation
-screens category-icons personal-category home-compact home-categories home-filter home-filtered home-events
+run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation anOldByEventViewMovesToCalendarsWithANoticeShownOnce
+screens category-icons personal-category home-compact home-categories home-filter home-filtered home-cards-categories events-moved-notice calendars-by-event
 run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls scheduledGroupExplainsLocalScreenAccessWithoutChangingReceipts
 screens group-screen-access
 screens group-create group-invite-review group-delivery group-members
@@ -342,7 +342,7 @@ for label in River Forest; do
 done
 adb shell pm grant "$app" android.permission.READ_CALENDAR
 run_cases StudioCalendarsTest multipleCalendarsHideAndReopenWithoutLosingAlarms
-screens connected-calendars hide-calendar filtered-agenda combined-agenda single-event-edit single-event-saved
+screens connected-calendars hide-calendar filtered-agenda filtered-events combined-agenda single-event-edit single-event-saved
 # Rename only the two disposable calendars. Their accounts, source IDs and event times stay put.
 for label in River Forest; do
     adapter="caller_is_syncadapter=true&account_name=$label%40example.invalid&account_type=LOCAL"

@@ -25,8 +25,9 @@ class NavigationTest {
         for (mode in listOf(0, 1, 2, 0)) {
             ui.runOnIdle { layout.intValue = mode }
             val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-            for (item in Destination.tabs) ui.onNode(tab and hasText(item.label))
+            for (item in Destination.tabs) ui.onNode(tab and hasText(item.tabLabel))
                 .assertIsDisplayed()
+            ui.onNode(tab and hasText("Bubbles")).performClick().assertIsSelected()
             val groups = ui.onNode(tab and hasText(Destination.GROUPS.label) and hasText("2"))
             groups.performClick().assertIsSelected()
             captureScreen("badge-" + mode)

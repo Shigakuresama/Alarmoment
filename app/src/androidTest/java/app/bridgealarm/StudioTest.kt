@@ -18,7 +18,7 @@ open class ToolFlow : PhoneFlow() {
             ready("Skip for now")
             choose("Skip for now")
         }
-        ready("Tools")
+        readyHome()
     }
 
     fun reveal(matcher: SemanticsMatcher) {
@@ -28,14 +28,22 @@ open class ToolFlow : PhoneFlow() {
         ui.onNode(matcher).performScrollTo()
     }
 
+    /** Every former Tools page now has one home: Settings, or the Bubbles tab. */
     fun openTool(name: String) {
-        ready("Tools")
-        tap("Tools")
-        ready("Alarm assistant")
+        if (name == "Bubble reminder") {
+            tab("Bubbles")
+            ready("Bubble reminder")
+            ui.waitForIdle()
+            return
+        }
+        tab("Settings")
+        ready("Alarm setup")
         reveal(hasText(name))
         tap(name)
         ui.waitUntil(7000) {
-            ui.onAllNodesWithContentDescription("Back to Tools").fetchSemanticsNodes().isNotEmpty()
+            ui.onAllNodesWithContentDescription("Back to settings")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
         ui.waitForIdle()
     }
@@ -145,8 +153,8 @@ class StudioTest : ToolFlow() {
         ui.activityRule.scenario.recreate()
         ready("Bubble reminder")
         ui.onNodeWithText("Skip").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Back to Tools").performClick()
-        ready("Alarm assistant")
+        tab("Settings")
+        ready("Alarm setup")
         skipGuide()
         shot("toolbox")
         reveal(hasText("Tutorials"))
@@ -192,27 +200,29 @@ class StudioTest : ToolFlow() {
     @Test
     fun deviceDefaultSpanishOverrideAndReturn() {
         assertEquals("", AppLocale.selected(ui.activity))
-        ready("Tools")
-        tap("Tools")
-        ready("Alarm assistant")
+        readyHome()
+        tab("Settings")
+        ready("Alarm setup")
         reveal(hasText("Español"))
         tap("Español")
         ready("Idioma")
         assertEquals("es", AppLocale.selected(ui.activity))
         tab("Alarmas")
-        ready("Herramientas")
+        readyHome()
+        ui.onNodeWithContentDescription("Asistente de alarmas").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Practicar retos").assertIsDisplayed()
         shot("spanish-alarmoment")
-        tap("Herramientas")
-        ready("Asistente de alarmas")
+        tab("Ajustes")
+        ready("Al sonar y retos")
         ui.activityRule.scenario.recreate()
-        ready("Asistente de alarmas")
+        ready("Al sonar y retos")
         shot("spanish-utilities")
         reveal(hasText("Dispositivo"))
         tap("Dispositivo")
         ready("Language")
         assertEquals("", AppLocale.selected(ui.activity))
         tab("Alarms")
-        ready("Tools")
+        readyHome()
     }
 
     @Test
