@@ -92,6 +92,32 @@ enum class BubbleEffect {
         }
 }
 
+/** Where a persistent bubble rests, in reading order of a 3 × 3 grid. */
+enum class BubbleDock(val row: Int, val column: Int) {
+    TOP_LEFT(0, 0),
+    TOP_CENTER(0, 1),
+    TOP_RIGHT(0, 2),
+    CENTER_LEFT(1, 0),
+    CENTER(1, 1),
+    CENTER_RIGHT(1, 2),
+    BOTTOM_LEFT(2, 0),
+    BOTTOM_CENTER(2, 1),
+    BOTTOM_RIGHT(2, 2);
+
+    fun label() =
+        when (this) {
+            TOP_LEFT -> tr("Top left", "Arriba a la izquierda")
+            TOP_CENTER -> tr("Top center", "Arriba al centro")
+            TOP_RIGHT -> tr("Top right", "Arriba a la derecha")
+            CENTER_LEFT -> tr("Center left", "Centro a la izquierda")
+            CENTER -> tr("Center", "Centro")
+            CENTER_RIGHT -> tr("Center right", "Centro a la derecha")
+            BOTTOM_LEFT -> tr("Bottom left", "Abajo a la izquierda")
+            BOTTOM_CENTER -> tr("Bottom center", "Abajo al centro")
+            BOTTOM_RIGHT -> tr("Bottom right", "Abajo a la derecha")
+        }
+}
+
 enum class BubbleFrequency {
     FIXED,
     RANDOM;
@@ -116,6 +142,9 @@ data class BubbleRule(
     val effect: BubbleEffect = BubbleEffect.PLAIN,
     val textOpacity: Int = 100,
     val speedPercent: Int = 100,
+    /** Leave a small movable circle on screen after the bubble floats by. */
+    val persistent: Boolean = false,
+    val dock: BubbleDock = BubbleDock.BOTTOM_RIGHT,
 ) {
     companion object {
         val textOpacityRange = 20..100

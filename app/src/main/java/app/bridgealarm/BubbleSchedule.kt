@@ -117,6 +117,8 @@ internal object BubbleCodec {
             .put("color", r.color.name)
             .put("size", r.size.name)
             .put("effect", r.effect.name)
+            .put("persistent", r.persistent)
+            .put("dock", r.dock.name)
 
     fun decode(o: JSONObject, enabled: Boolean = false): BubbleRule =
         BubbleRule(
@@ -138,6 +140,11 @@ internal object BubbleCodec {
                 color = BubbleColor.valueOf(o.getString("color")),
                 size = BubbleSize.valueOf(o.getString("size")),
                 effect = BubbleEffect.valueOf(o.getString("effect")),
+                // Reminders saved before 0.5.8 have neither field and keep the old behavior.
+                persistent = o.optBoolean("persistent", false),
+                dock =
+                    BubbleDock.entries.find { it.name == o.optString("dock") }
+                        ?: BubbleDock.BOTTOM_RIGHT,
                 enabled = enabled,
             )
             .also { require(it.valid) }

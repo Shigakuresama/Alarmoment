@@ -24,6 +24,7 @@ class BubbleOverlayService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var window: ActiveBubble? = null
+    private var dots: BubbleDots? = null
     private var test: Job? = null
     private var listening = false
 
@@ -125,6 +126,7 @@ class BubbleOverlayService : Service() {
                 store.running.value = true
                 store.notice.value = null
                 scope.launch { runClock() }
+                scope.launch { keepDots() }
             } catch (_: RuntimeException) {
                 store.notice.value = BubbleResult.UNAVAILABLE.message()
                 stopSelf()
@@ -191,7 +193,11 @@ class BubbleOverlayService : Service() {
             val entry = store.tick(test?.isActive != true && canDisplayBubble(), now)
             if (entry != null) {
                 val result = display(entry)
-                if (result == BubbleResult.SHOWN) store.counted(entry.id)
+                if (result == BubbleResult.SHOWN) {
+                    store.counted(entry.id)
+                    // The persistent circle appears once the bubble has floated by.
+                    if (entry.rule.persistent) store.pin(entry.id)
+                }
                 val latest = store.current(entry.id)
                 if (result != BubbleResult.SHOWN && latest?.history?.shown == now)
                     store.record(entry.id, latest.history.copy(shown = entry.history.shown))
@@ -204,7 +210,35 @@ class BubbleOverlayService : Service() {
         stopSelf()
     }
 
+    /**
+     * Persistent bubbles follow the same safety rules as the floating ones: hidden while locked, in
+     * a call, while an alarm rings or while Alarmoment itself is open. Each circle also hides itself
+     * for the keyboard and for full-screen apps.
+     */
+    @RequiresApi(30)
+    private suspend fun keepDots() {
+        val surface =
+            dots ?: runCatching { BubbleDots(this, store) }.getOrNull()?.also { dots = it } ?: return
+        try {
+            while (currentCoroutineContext().isActive) {
+                surface.sync(
+                    store.reminders.value,
+                    store.pinned.value,
+                    store.shownToday.value.on(System.currentTimeMillis()),
+                    allowed = !store.inBridge && canDisplayBubble(),
+                )
+                delay(400)
+            }
+        } finally {
+            surface.close()
+            dots = null
+        }
+    }
+
     override fun onDestroy() {
+        // Remove the circles now; the loop's own cleanup only runs after the scope is cancelled.
+        if (Build.VERSION.SDK_INT >= 30) dots?.close()
+        dots = null
         scope.cancel()
         window?.hide()
         if (listening) unregisterReceiver(screen)

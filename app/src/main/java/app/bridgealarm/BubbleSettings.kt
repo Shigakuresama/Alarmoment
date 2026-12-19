@@ -4,6 +4,8 @@ import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.KeyboardActions
@@ -14,6 +16,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -229,6 +233,8 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
     var every by rememberSaveable { mutableStateOf(rule.every.toString()) }
     var minimum by rememberSaveable { mutableStateOf(rule.minimum.toString()) }
     var maximum by rememberSaveable { mutableStateOf(rule.maximum.toString()) }
+    var persistent by rememberSaveable { mutableStateOf(rule.persistent) }
+    var dock by rememberSaveable { mutableStateOf(rule.dock) }
     var test by remember { mutableStateOf(false) }
     val fixed = frequency == BubbleFrequency.FIXED
     val draft =
@@ -248,6 +254,8 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
             every = every.toIntOrNull() ?: 0,
             minimum = minimum.toIntOrNull() ?: 0,
             maximum = maximum.toIntOrNull() ?: 0,
+            persistent = persistent,
+            dock = dock,
             enabled = true,
         )
     fun clock(at: Int, set: (Int) -> Unit) {
@@ -438,6 +446,11 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                         Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
                         Choices(BubbleFont.entries, font, { it.label() }) { font = it }
                     }
+                    // Only bubbles drawn over other apps can stay on the phone screen.
+                    if (BubbleAccess.supported)
+                        PersistentChoice(draft.withSample(), persistent, { persistent = it }) {
+                            dock = it
+                        }
                     if (!pinned) BubbleSwatch(draft.withSample(), animated = true, compact = true)
                     BubbleControls(
                         draft,
@@ -484,6 +497,94 @@ private fun BubbleEditorFields(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 fields(pinned)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersistentChoice(
+    rule: BubbleRule,
+    on: Boolean,
+    turn: (Boolean) -> Unit,
+    place: (BubbleDock) -> Unit,
+) {
+    Panel {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch) {
+                turn(it)
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Persistent bubble", "Burbuja persistente"), style = type.titleMedium)
+                Hint(
+                    tr(
+                        "After it floats by, a small circle stays on your screen. Tap it to read the reminder, drag it anywhere, or close it.",
+                        "Después de pasar, queda un pequeño círculo en la pantalla. Tócalo para leer el aviso, arrástralo a donde quieras o ciérralo.",
+                    ),
+                )
+            }
+            Switch(on, null)
+        }
+        if (on) {
+            Text(tr("Position", "Posición"), style = type.titleMedium)
+            DockPicker(rule, place)
+            Hint(
+                tr(
+                    "${rule.dock.label()} · Hidden while typing, in calls and in full-screen apps you paused.",
+                    "${rule.dock.label()} · Se oculta al escribir, en llamadas y en apps a pantalla completa en pausa.",
+                ),
+            )
+        }
+    }
+}
+
+/** A miniature phone with the nine places a persistent bubble can rest. */
+@Composable
+private fun DockPicker(rule: BubbleRule, choose: (BubbleDock) -> Unit) {
+    val tint = rule.color.tint()
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.width(176.dp)
+                .border(2.dp, colors.outline, RoundedCornerShape(26.dp))
+                .padding(horizontal = 10.dp, vertical = 14.dp)
+                .selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            BubbleDock.entries.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    row.forEach { option ->
+                        val selected = option == rule.dock
+                        Box(
+                            Modifier.size(48.dp)
+                                .clip(CircleShape)
+                                .selectable(selected, role = Role.RadioButton) { choose(option) }
+                                .semantics { contentDescription = option.label() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected)
+                                Box(
+                                    Modifier.size(38.dp)
+                                        .background(tint.copy(alpha = rule.opacity / 100f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        bubbleLetter(rule.text),
+                                        color = Color.White.copy(alpha = rule.textAlpha),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp,
+                                    )
+                                }
+                            else
+                                Box(
+                                    Modifier.size(14.dp)
+                                        .border(2.dp, colors.outlineVariant, CircleShape),
+                                )
+                        }
+                    }
+                }
             }
         }
     }

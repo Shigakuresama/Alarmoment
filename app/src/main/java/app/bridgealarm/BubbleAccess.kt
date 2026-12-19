@@ -201,8 +201,8 @@ private fun BubbleSetup(a: MainActivity, tick: Int, close: () -> Unit) {
         )
         Hint(
             tr(
-                "Display access draws a bubble that your taps pass through. Alarmoment doesn't read your screen or check which app is open.",
-                "El permiso de superposición dibuja una burbuja que deja pasar tus toques. Alarmoment no lee tu pantalla ni revisa qué app está abierta.",
+                "Display access draws a bubble that your taps pass through. A persistent bubble, if you turn it on, is a small circle you can tap, drag or close. Alarmoment doesn't read your screen or check which app is open.",
+                "El permiso de superposición dibuja una burbuja que deja pasar tus toques. Una burbuja persistente, si la activas, es un pequeño círculo que puedes tocar, arrastrar o cerrar. Alarmoment no lee tu pantalla ni revisa qué app está abierta.",
             ),
         )
         Hint(
