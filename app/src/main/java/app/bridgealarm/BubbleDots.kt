@@ -95,7 +95,9 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
             dots.values.forEach { it.relayout() }
         }
         wanted.forEach { entry ->
-            val index = wanted.filter { it.rule.dock == entry.rule.dock }.indexOf(entry)
+            // Circles dragged elsewhere no longer hold a place in their position's line.
+            val index =
+                wanted.filter { pins[it.id] == null && it.rule.dock == entry.rule.dock }.indexOf(entry)
             val dot = dots.getOrPut(entry.id) { Dot(entry.id) }
             dot.update(entry.rule, counts[entry.id] ?: 0, pins[entry.id], index, visible)
         }
@@ -189,7 +191,7 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
                 minHeight = dp(48)
                 contentDescription = tr("Close reminder bubble", "Cerrar burbuja del recordatorio")
                 isClickable = true
-                setOnClickListener { store.unpin(reminder) }
+                setOnClickListener { dismissNow() }
             }
         private val card =
             LinearLayout(ui).apply {
@@ -303,7 +305,7 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
                 dot,
                 tr("Close reminder bubble", "Cerrar burbuja del recordatorio"),
             ) { _, _ ->
-                store.unpin(reminder)
+                dismissNow()
                 true
             }
             ViewCompat.replaceAccessibilityAction(
@@ -312,6 +314,30 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
                 tr("Read reminder", "Leer recordatorio"),
                 null,
             )
+            ViewCompat.replaceAccessibilityAction(
+                card,
+                AccessibilityActionCompat.ACTION_CLICK,
+                tr("Collapse", "Contraer"),
+                null,
+            )
+            ViewCompat.setAccessibilityDelegate(
+                dismiss,
+                object : androidx.core.view.AccessibilityDelegateCompat() {
+                    override fun onInitializeAccessibilityNodeInfo(
+                        host: View,
+                        info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat,
+                    ) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.className = android.widget.Button::class.java.name
+                    }
+                },
+            )
+        }
+
+        /** Removes the window now instead of waiting for the next state check. */
+        private fun dismissNow() {
+            store.unpin(reminder)
+            show(false)
         }
 
         private fun finishDrag() {
@@ -354,13 +380,20 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
             cardShape.alpha = maxOf(surface, 230)
             badgeShape.alpha = surface
             letter.text = bubbleLetter(rule.text)
-            letter.alpha = rule.textAlpha
-            badge.alpha = rule.textAlpha
+            // Text opacity applies to the letters only; the circle uses the bubble opacity.
+            val ink = Color.argb((rule.textAlpha * 255).roundToInt().coerceIn(0, 255), 255, 255, 255)
+            letter.setTextColor(ink)
+            badge.setTextColor(ink)
             badge.text = "×$count"
             badge.visibility = if (count > 0) View.VISIBLE else View.GONE
             message.text = rule.text.trim()
             styledWidth = area().width
             message.maxWidth = minOf(dp(260), styledWidth - dp(80))
+            card.contentDescription =
+                tr(
+                    "${rule.text.trim()}. Shown $count ${if (count == 1) "time" else "times"} today.",
+                    "${rule.text.trim()}. Apareció $count ${if (count == 1) "vez" else "veces"} hoy.",
+                )
             times.text =
                 tr(
                     "$count ${if (count == 1) "time" else "times"} today",
@@ -401,8 +434,9 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
             expanded = open
             dot.visibility = if (open) View.GONE else View.VISIBLE
             card.visibility = if (open) View.VISIBLE else View.GONE
-            if (open) card.announceForAccessibility(rule.text.trim())
             place()
+            // Move TalkBack to the card; the circle it was on is gone.
+            if (open) card.post { card.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
         }
 
         /** A hidden circle has no window at all, so it can never catch a touch. */
@@ -415,6 +449,8 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
                 shown = false
                 return
             }
+            // The screen may have rotated while hidden.
+            if (styledWidth != area().width) style()
             place()
             shown = runCatching { wm.addView(root, params) }.isSuccess
         }

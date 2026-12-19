@@ -140,6 +140,8 @@ class BubbleStore(private val app: Context) {
 
     @Synchronized
     internal fun pin(id: String) {
+        // A bubble finishing just after bubbles were turned off must not leave a circle behind.
+        if (!outside.value) return
         if (current(id)?.let { it.active && it.rule.persistent } != true) return
         if (id !in pins.value) savePins(pins.value + (id to null))
     }
@@ -244,6 +246,7 @@ class BubbleStore(private val app: Context) {
         today.value = next
     }
 
+    @Synchronized
     fun setOutside(on: Boolean) {
         if (on && !BubbleAccess.ready(app)) return
         // Turning phone-screen bubbles off also clears the circles they left.

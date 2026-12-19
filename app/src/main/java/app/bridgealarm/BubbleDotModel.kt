@@ -61,7 +61,13 @@ internal object DotLayout {
      */
     fun origin(dock: BubbleDock, index: Int, area: DotArea, size: Int, gap: Int): DotPoint {
         val step = size + gap
-        val perLine = maxOf(1, (if (dock.row == 1) area.height else area.height / 2) / step)
+        // The middle row fills both ways from the center, so count whole steps on each side.
+        val perLine =
+            maxOf(
+                1,
+                if (dock.row == 1) 1 + 2 * (maxOf(0, area.height - size) / 2 / step)
+                else area.height / 2 / step,
+            )
         val line = index / perLine
         val slot = index % perLine
         val inward =
