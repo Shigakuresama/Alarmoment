@@ -281,6 +281,8 @@ adb shell cmd uimode night yes
 adb shell settings put secure show_ime_with_hard_keyboard 1
 run_cases FindAlarmTest spanishSearchCanBeClearedAndCancelled
 screens find-keyboard find-empty
+run_cases BubblePresetsTest spanishPresetsFitWithLargeType
+screens bubble-presets-es-large bubble-presets-es-custom
 run_cases ChallengeLibraryTest spanishCardsAndDefaultsStayReachableWithLargeType
 screens library-spanish
 adb shell settings put secure show_ime_with_hard_keyboard 0
@@ -298,6 +300,8 @@ screens group-screen-access
 screens group-create group-invite-review group-delivery group-members
 run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
 screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubbles-faded-text bubbles-speed bubble-preview
+run_cases BubblePresetsTest presetsChangeOnlyTheLookAndCustomSurvivesRelaunch
+screens bubble-preset-high_contrast bubble-preset-playful bubble-preset-soft_pill bubble-preset-minimal_corner bubble-preset-custom
 run_cases BubbleMotionTest liveAndPreviewCrossTheSameFractionAtEachSpeed textOpacityFadesOutlineAndLettersTogether
 # Home-screen widget text and its + button, and the Quick Settings tile. The tile case sets and
 # restores its own Display over other apps access.

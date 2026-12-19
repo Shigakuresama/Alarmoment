@@ -163,7 +163,10 @@ class BubbleQueueTest {
         assertEquals(18000, slow.travelMillis)
         assertEquals(3600, fast.cycleMillis)
         assertEquals(14400, slow.cycleMillis)
-        assertEquals(.2f, fast.textAlpha, .001f)
+        // Text saved below the 70 % floor keeps its value but is drawn at the floor.
+        assertEquals(20, fast.textOpacity)
+        assertTrue(fast.valid)
+        assertEquals(.7f, fast.textAlpha, .001f)
         assertEquals(.8f, slow.textAlpha, .001f)
         assertEquals(25, slow.opacity)
         val items = listOf(a.copy(rule = fast), b.copy(rule = slow))

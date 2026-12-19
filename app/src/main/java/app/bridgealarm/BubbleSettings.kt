@@ -96,7 +96,7 @@ fun BubbleSettings(a: MainActivity) {
                 Action(tr("Create reminder", "Crear recordatorio"), Icons.Outlined.Add) {
                     editing = java.util.UUID.randomUUID().toString()
                 }
-                OutlinedButton({ preview = BubbleRule().withSample() }, Modifier.fillMaxWidth()) {
+                OutlinedButton({ preview = newBubbleRule().withSample() }, Modifier.fillMaxWidth()) {
                     Text(tr("Test bubble", "Probar burbuja"))
                 }
                 if (!guide && seen)
@@ -138,7 +138,7 @@ fun BubbleSettings(a: MainActivity) {
     }
     editing?.let { id ->
         key(id) {
-            BubbleEditor(a, id, items.find { it.id == id }?.rule ?: BubbleRule()) { editing = null }
+            BubbleEditor(a, id, items.find { it.id == id }?.rule ?: newBubbleRule()) { editing = null }
         }
     }
     preview?.let { BubblePreview(it) { preview = null } }
@@ -173,8 +173,8 @@ private fun ReminderCard(
     Panel {
         BubbleSwatch(rule)
         Hint(rule.cadence() + " · " + a.windowLabel(rule.from, rule.until))
-        if (rule.textOpacity != 100 || rule.speedPercent != 100) {
-            Hint(tr("Text ", "Texto ") + "${rule.textOpacity}%  ·  " + rule.speedLabel())
+        if (rule.shownTextOpacity != 100 || rule.speedPercent != 100) {
+            Hint(tr("Text ", "Texto ") + "${rule.shownTextOpacity}%  ·  " + rule.speedLabel())
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
@@ -265,6 +265,8 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
     var persistent by rememberSaveable { mutableStateOf(rule.persistent) }
     var dock by rememberSaveable { mutableStateOf(rule.dock) }
     var test by remember { mutableStateOf(false) }
+    // The detailed look controls stay folded away until the person asks for them.
+    var customize by rememberSaveable { mutableStateOf(false) }
     val fixed = frequency == BubbleFrequency.FIXED
     val draft =
         BubbleRule(
@@ -360,6 +362,46 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                                 ),
                                 color = colors.error,
                             )
+                    }
+                    BubbleAppearance(draft, customize, { customize = it }) { preset ->
+                        focus.clearFocus()
+                        val look = preset.applyTo(draft)
+                        color = look.color
+                        size = look.size
+                        font = look.font
+                        effect = look.effect
+                        opacity = look.opacity
+                        textOpacity = look.textOpacity
+                        direction = look.direction
+                        speedPercent = look.speedPercent
+                    }
+                    if (customize) {
+                        Panel {
+                            Text(tr("Style", "Estilo"), style = type.titleLarge)
+                            ColorChoices(color) {
+                                focus.clearFocus()
+                                color = it
+                            }
+                            Text(tr("Size", "Tamaño"), style = type.titleMedium)
+                            Choices(BubbleSize.entries, size, { it.label() }) { size = it }
+                            Text(
+                                tr("Text effect", "Efecto del texto"),
+                                style = type.titleMedium,
+                            )
+                            Choices(BubbleEffect.entries, effect, { it.label() }) {
+                                effect = it
+                            }
+                            Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
+                            Choices(BubbleFont.entries, font, { it.label() }) { font = it }
+                        }
+                        if (!pinned) BubbleSwatch(draft.withSample(), animated = true, compact = true)
+                        BubbleControls(
+                            draft,
+                            background = { opacity = it },
+                            letters = { textOpacity = it },
+                            speed = { speedPercent = it },
+                            direction = { direction = it },
+                        )
                     }
                     Panel {
                         Text(tr("Frequency", "Frecuencia"), style = type.titleMedium)
@@ -457,37 +499,11 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                             ),
                         )
                     }
-                    Panel {
-                        Text(tr("Style", "Estilo"), style = type.titleLarge)
-                        ColorChoices(color) {
-                            focus.clearFocus()
-                            color = it
-                        }
-                        Text(tr("Size", "Tamaño"), style = type.titleMedium)
-                        Choices(BubbleSize.entries, size, { it.label() }) { size = it }
-                        Text(
-                            tr("Text effect", "Efecto del texto"),
-                            style = type.titleMedium,
-                        )
-                        Choices(BubbleEffect.entries, effect, { it.label() }) {
-                            effect = it
-                        }
-                        Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
-                        Choices(BubbleFont.entries, font, { it.label() }) { font = it }
-                    }
                     // Only bubbles drawn over other apps can stay on the phone screen.
                     if (BubbleAccess.supported)
                         PersistentChoice(draft.withSample(), persistent, { persistent = it }) {
                             dock = it
                         }
-                    if (!pinned) BubbleSwatch(draft.withSample(), animated = true, compact = true)
-                    BubbleControls(
-                        draft,
-                        background = { opacity = it },
-                        letters = { textOpacity = it },
-                        speed = { speedPercent = it },
-                        direction = { direction = it },
-                    )
                 }
                 Button(
                     {

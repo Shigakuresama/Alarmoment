@@ -14,6 +14,8 @@ class StudioBubblesTest : ToolFlow() {
         val field = ui.onNode(hasSetTextAction() and hasText(label))
         field.performImeAction()
         field.assertTextContains(text).assertIsNotFocused()
+        // Every new editor starts with the detailed controls folded under Customize.
+        choose("Customize")
         val choice = ui.onNodeWithContentDescription(color)
         choice.performScrollTo().assertIsDisplayed().assertIsNotSelected()
         choice.performClick().assertIsSelected()
@@ -52,9 +54,11 @@ class StudioBubblesTest : ToolFlow() {
             shot("bubbles-opaque")
             assertPreviewVisible(water)
             val textOpacity = ui.onNodeWithContentDescription("Text opacity")
+            // The slider stops at the 70 % readability floor.
             textOpacity.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) {
                 it(35f)
             }
+            ui.onNodeWithText("70%").assertExists()
             assertPreviewVisible(water)
             shot("bubbles-faded-text")
             textOpacity.performSemanticsAction(SemanticsActions.SetProgress) { it(70f) }
@@ -84,19 +88,21 @@ class StudioBubblesTest : ToolFlow() {
             assertEquals(first.rule, BubbleStore(ui.activity).current(first.id)!!.rule)
             assertEquals(BubbleEffect.SHIMMER, first.rule.effect)
             choose("Add reminder")
-            setMessageAndColor(walk, "Ocean")
+            // Ocean is already the Soft pill default, so pick a different color.
+            setMessageAndColor(walk, "Forest")
             choose("Small")
             choose("Pulse")
             speed.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) {
                 it(200f)
             }
-            ui.onNodeWithContentDescription("Ocean").assertIsSelected()
+            ui.onNodeWithContentDescription("Forest").assertIsSelected()
             tap("Save and enable")
             ready("2 active")
             val second = store.reminders.value.single { it.id != first.id }
-            assertEquals(BubbleColor.OCEAN, second.rule.color)
+            assertEquals(BubbleColor.FOREST, second.rule.color)
             assertEquals(second.rule, BubbleStore(ui.activity).current(second.id)!!.rule)
-            assertEquals(100, second.rule.textOpacity)
+            // New reminders start from the Soft pill preset.
+            assertEquals(95, second.rule.textOpacity)
             assertEquals(200, second.rule.speedPercent)
             assertEquals(BubbleSize.SMALL, second.rule.size)
             assertEquals(BubbleEffect.PULSE, second.rule.effect)

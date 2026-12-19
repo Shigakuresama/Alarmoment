@@ -39,15 +39,15 @@ internal fun BubbleControls(
         BubbleSlider(
             text,
             text,
-            draft.textOpacity,
-            BubbleRule.textOpacityRange,
+            draft.shownTextOpacity,
+            BubbleRule.editableTextOpacity,
             5,
-            "${draft.textOpacity}%",
+            "${draft.shownTextOpacity}%",
             letters,
         )
         if (
             BubbleAccess.supported &&
-                (draft.opacity > 80 || draft.textOpacity > 80)
+                (draft.opacity > 80 || draft.shownTextOpacity > 80)
         ) {
             Hint(
                 tr(

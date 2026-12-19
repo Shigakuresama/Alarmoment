@@ -151,6 +151,8 @@ class BubbleTest : ToolFlow() {
         fill("Every", "0")
         ui.onNodeWithText("Save and enable").assertIsNotEnabled()
         fill("Every", "15")
+        // The detailed look controls sit under Customize, below the style presets.
+        choose("Customize")
         choose("Serif")
         choose("Up")
         shot("bubble-style")
