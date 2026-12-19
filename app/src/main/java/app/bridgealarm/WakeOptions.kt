@@ -68,14 +68,16 @@ internal fun datedOrNext(
     scheduledDay: Long,
     now: Long,
     zone: ZoneId,
+    notBefore: Long = 0L,
 ): Long {
     if (days > 0 || scheduledDay == 0L) return nextForDays(days, clock, now, zone)
     val local = LocalDate.ofEpochDay(scheduledDay).atTime(LocalTime.parse(clock)).atZone(zone)
-    // When clocks fall back the time exists twice. If its first instance has passed, the second
-    // is the one still ahead (a quick reminder made during the repeated hour).
+    // When clocks fall back the time exists twice. If its first instance has passed, or comes
+    // before [notBefore] (a quick reminder counted across the repeated hour), the second is it.
     val first = local.withEarlierOffsetAtOverlap().toInstant().toEpochMilli()
     val second = local.withLaterOffsetAtOverlap().toInstant().toEpochMilli()
-    return if (first <= now && second > now) second else first
+    val floor = maxOf(now + 1, notBefore)
+    return if (first < floor && second >= floor) second else first
 }
 
 internal fun Alarm.expiredDate(now: Long) = scheduledDay != 0L && !daily && nextLocal(now) <= now
