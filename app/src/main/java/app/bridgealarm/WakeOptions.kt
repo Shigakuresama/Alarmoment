@@ -82,13 +82,13 @@ internal fun datedOrNext(
 
 internal fun Alarm.expiredDate(now: Long) = scheduledDay != 0L && !daily && nextLocal(now) <= now
 
-fun Alarm.nextLocal(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+fun Alarm.nextLocal(now: Long, zone: ZoneId = ZoneId.systemDefault(), notBefore: Long = 0L): Long {
     val mask = if (!daily) 0 else days.takeIf { it in 1..127 } ?: 127
     // Search by the target's local date, then subtract elapsed time. This also covers
     // daylight-saving changes and a Monday event with a Sunday-night alert.
     val candidate =
         if (mask > 0) nextRepeat(mask, clock, now + advanceMillis, pausedUntil, zone)
-        else datedOrNext(mask, clock, scheduledDay, now + advanceMillis, zone)
+        else datedOrNext(mask, clock, scheduledDay, now + advanceMillis, zone, notBefore)
     val target =
         if (daily && skippedDay != 0L && candidate.localDay(zone) == skippedDay)
             nextForDays(mask, clock, candidate, zone)

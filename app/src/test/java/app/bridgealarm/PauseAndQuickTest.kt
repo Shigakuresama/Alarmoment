@@ -331,6 +331,34 @@ class PauseAndQuickTest {
     }
 
     @Test
+    fun aRungCheckRestoredAfterTheClockMovedBackRingsInsteadOfAskingAgain() {
+        val check = checked.awakeFollowUp(stopped)!!
+        assertTrue(check.awakePromptDue)
+        val rang = check.afterAwakePrompt(check.fire).ringing()
+        // The clock was set back ten minutes before the restart: the re-ring is before start.
+        val recovered = rang.recoveredRing(rang.start - 10 * 60_000L)
+        assertTrue(recovered.fire < recovered.start)
+        assertFalse(recovered.awakePromptDue)
+    }
+
+    @Test
+    fun aFailedFollowUpStillLetsTheStoppedAlarmGoQuiet() {
+        val reported = mutableListOf<Exception>()
+        var cleaned = false
+        afterStop(
+            followUp = { throw IllegalStateException("database full") },
+            report = { reported += it },
+        ) {
+            cleaned = true
+        }
+        assertTrue(cleaned)
+        assertEquals(listOf("database full"), reported.map { it.message })
+        var order = ""
+        afterStop({ order += "check," }, { order += "report," }) { order += "cleanup" }
+        assertEquals("check,cleanup", order)
+    }
+
+    @Test
     fun notificationLinksNameTheCheckAndItsRound() {
         val check = checked.awakeFollowUp(stopped)!!
         assertEquals(check.id to check.detected, awakeTarget(awakeLink(check)))
@@ -426,6 +454,33 @@ class PauseAndQuickTest {
             at("2026-11-01T01:11-07:00[America/Los_Angeles]"),
             manualTiming(null, quick.clock, 0, tap, zone, scheduledDay = quick.day).at,
         )
+    }
+
+    @Test
+    fun renamingAQuickReminderKeepsTheRepeatedTimeItWasSavedFor() {
+        val tap = at("2026-11-01T01:10:40-07:00[America/Los_Angeles]")
+        val quick = quickTime(60, tap, zone)
+        val target = quickAt(60, tap)
+        assertEquals(at("2026-11-01T01:11-08:00[America/Los_Angeles]"), target)
+        val saved =
+            Alarm(
+                "quick",
+                "Quick reminder",
+                target,
+                Task.MATH,
+                clock = quick.clock,
+                scheduledDay = quick.day,
+                state = State.ARMED,
+            )
+        // Reopened and renamed seconds later, before the first 01:11 (PDT) has passed.
+        val later = tap + 5_000L
+        val renamed = manualTiming(saved, saved.clock, 0, later, zone)
+        assertEquals(target, renamed.at)
+        // A new advance keeps the same occurrence too: one minute before 01:11 PST.
+        assertEquals(target - 60_000L, manualTiming(saved, saved.clock, 0, later, zone, leadSeconds = 60).at)
+        // An alarm saved for the first 01:11 keeps that one.
+        val first = at("2026-11-01T01:11-07:00[America/Los_Angeles]")
+        assertEquals(first, manualTiming(saved.copy(start = first, fire = first), saved.clock, 0, later, zone).at)
     }
 
     @Test

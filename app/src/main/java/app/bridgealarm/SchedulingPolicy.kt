@@ -74,7 +74,13 @@ internal fun manualTiming(
                 previous.snoozes,
                 previous.pausedUntil,
             )
-        val next = previous.copy(leadSeconds = leadSeconds).nextLocal(now, zone)
+        // An unrelated edit keeps a dated one-time alarm on the occurrence it was saved for,
+        // such as a quick reminder's second 01:11 on the night clocks fall back.
+        val kept =
+            notBefore.takeIf { it != 0L }
+                ?: previous.start.takeIf { previous.active && !previous.daily }
+                ?: 0L
+        val next = previous.copy(leadSeconds = leadSeconds).nextLocal(now, zone, kept)
         return ManualTiming(next, previous.skippedDay, 0, previous.pausedUntil)
     }
     val advance = leadSeconds * 1_000L

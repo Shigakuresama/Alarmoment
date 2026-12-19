@@ -958,17 +958,24 @@ class Engine internal constructor(private val app: Context) {
             // A real alarm (never the sound test) can earn one first-week check-in on Home.
             if (!a.soundTest) FirstWeek.recordStop(prefs, AlarmStop(a.id, a.fire, now))
             dao.put(finished.copy(completedAt = if (a.soundTest) 0L else now))
-            // One check per alarm. A newer stop replaces a waiting one and its notification; a
-            // check that has already rung keeps going until its own challenge is cleared.
-            val previous = dao.get(awakeIdFor(a.id))
-            if (previous == null || previous.awakeConfirmable) {
-                dropAwakeCheck(a.id)
-                a.awakeFollowUp(now)?.let(::save)
-            }
         }
-        advancePlayback()
-        schedule()
-        if (app.unlocked()) app.groups().refresh()
+        // The stop is committed. The optional check must never keep the stopped alarm sounding.
+        afterStop(
+            followUp = {
+                // One check per alarm. A newer stop replaces a waiting one and its notification;
+                // a check that has already rung keeps going until its own challenge is cleared.
+                val previous = if (a.awakeRecheck) null else dao.get(awakeIdFor(a.id))
+                if (!a.awakeRecheck && (previous == null || previous.awakeConfirmable)) {
+                    dropAwakeCheck(a.id)
+                    a.awakeFollowUp(now)?.let(::save)
+                }
+            },
+            report = { Log.e("Alarmoment", "Still awake? not set: " + it.javaClass.simpleName) },
+        ) {
+            advancePlayback()
+            schedule()
+            if (app.unlocked()) app.groups().refresh()
+        }
     }
 
     private fun advancePlayback() {
