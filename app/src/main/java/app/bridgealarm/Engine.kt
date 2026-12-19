@@ -201,8 +201,7 @@ class Engine internal constructor(private val app: Context) {
                             a.active &&
                             a.clock.isNotEmpty()
                     ) {
-                        val at = a.nextLocal(now)
-                        save(a.rearmedAt(at))
+                        save(a.refreshedLocally(now))
                     } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
                     else if (reset && a.state == State.RINGING) {
                         // Re-enter via an exact alarm, never start media playback directly at boot.

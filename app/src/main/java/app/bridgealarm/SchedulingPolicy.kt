@@ -78,7 +78,9 @@ internal fun manualTiming(
         // such as a quick reminder's second 01:11 on the night clocks fall back.
         val kept =
             notBefore.takeIf { it != 0L }
-                ?: previous.start.takeIf { previous.active && !previous.daily }
+                ?: previous
+                    .takeIf { it.active || it.state == State.PAUSED }
+                    ?.savedTarget(zone)
                 ?: 0L
         val next = previous.copy(leadSeconds = leadSeconds).nextLocal(now, zone, kept)
         return ManualTiming(next, previous.skippedDay, 0, previous.pausedUntil)
