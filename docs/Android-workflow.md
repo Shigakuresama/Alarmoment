@@ -27,7 +27,8 @@ Wait for the first successful local read before deciding whether to show Welcome
 | Alarms | View the earliest confirmed time, create and edit personal alarms, expand upcoming entries | Show earlier unconfirmed alarms with reasons, practice a saved challenge, cancel a running test or answer its hearing question |
 | Calendars | Connect each synced calendar, preview changes and confirm its rule. Manage calendars hides selected calendars from this list and Agenda while keeping their alarms | Check an event against the selected calendar and title rule, verify Android's acceptance, handle late sync and choose events manually |
 | Groups | Use a neutral age screen. Keep sharing offline for anyone under 18 or skipping. After an adult accepts the safety notice, check the hosted service before showing account entry. Manage invitations, shared times and friend check-ins. | Reveal a count on the Groups tab and rail. Review an uncertain save against the service before sending it again. Offer blocking, reporting and account deletion |
-| Settings | Reopen setup, change sound, snooze, language and privacy controls | Tools on Alarms opens a menu in this section. Back returns to the menu that opened the feature. The four main destinations remain in place. |
+| Bubbles | Create, test and pause floating reminders | Replay the bubble guide from the empty state. Bubbles that are due show on Home. |
+| Settings | Reopen setup, then **Ringing & challenges** (sound and snooze, alarm screen, challenge library), **Assistant & backup**, **Preferences** (language) and **Help & legal** (tutorials, about) | The Alarms header has shortcuts to challenge practice and the alarm assistant. Back returns to the screen that opened the page. |
 
 ### Calendars with the same name
 
@@ -37,17 +38,17 @@ Connect each calendar separately and check its account before confirming the tim
 
 The [Agenda](screenshots/names-in-agenda.png), event list and local group confirmation also distinguish duplicate names. People in a group receive the times they agreed to share. The local account label stays on the device. **Manage calendars** hides an entry from Calendars and Agenda. Its alarms remain on Alarms.
 
-### Tools and quick guides
+### Settings and quick guides
 
-The app follows the device language on first launch, using Spanish for Spanish devices and English otherwise. The Tools switch can override this choice. Keep each guide short and skippable. Completing or skipping it persists on the device. Tutorials can open each guide again.
+The app follows the device language on first launch, using Spanish for Spanish devices and English otherwise. **Settings → Language** can override this choice. Keep each guide short and skippable. Completing or skipping it persists on the device. Tutorials can open each guide again.
 
 - The assistant parses an English or Spanish request on the phone. It suggests a time, days and a challenge. Only a reviewed save schedules an alarm.
 - Each bubble has its own interval, schedule, effect and pause control. On Android 11 and later, bubbles float over other apps once the person allows Display over other apps, never inside Alarmoment. They pause in full-screen apps unless the person allows them there. Home shows how often each bubble appeared today. Android 9 and 10 show them inside Alarmoment.
-- In **Tools → Challenge library**, tap a card to play and its star to set the default for new alarms and calendars. The card stays in place. **My phrases** separates the personal draft from each calendar's phrase. Practice a draft, return, edit and save it. Choose **Fixed phrase** on a new alarm to use those words. Existing alarms keep their text.
+- In **Settings → Challenge library**, tap a card to play and its star to set the default for new alarms and calendars. The card stays in place. **My phrases** separates the personal draft from each calendar's phrase. Practice a draft, return, edit and save it. Choose **Fixed phrase** on a new alarm to use those words. Existing alarms keep their text.
 - Practice uses the selected alarm background without scheduling or playing sound. The photo and QR challenges offer a calculation if the user declines camera access. Practice text and guide actions must remain legible over a dark alarm scene.
 - Adults can save a manual encrypted copy to a file or to their account. Restore previews the personal items and starts them paused. No group, account session or calendar permission transfers with this backup.
 
-Keep the four names beside their icons. At widths of at least 720 dp use a navigation rail, even with large text. On narrower screens arrange the destinations in two rows if width is below 340 dp or text scale exceeds 145%. Otherwise use one row. Welcome shows a rising sun when at least 420 dp of height is available. Below that, keep the mark and both actions and omit the landscape. English and Spanish follow the same paths. A heading, status text and an action accompany meaningful icons. Navigation transitions are finite and follow the system motion scale.
+Keep the five names (Alarms, Bubbles, Calendars, Groups, Settings) beside their icons. At widths of at least 720 dp use a navigation rail, even with large text. On narrower screens arrange the destinations in two rows if width is below 340 dp or text scale exceeds 145%. Otherwise use one row. Welcome shows a rising sun when at least 420 dp of height is available. Below that, keep the mark and both actions and omit the landscape. English and Spanish follow the same paths. A heading, status text and an action accompany meaningful icons. Navigation transitions are finite and follow the system motion scale.
 
 ### What informed the layout
 
@@ -57,7 +58,7 @@ Keep the four names beside their icons. At widths of at least 720 dp use a navig
 | [Samsung Clock](https://www.samsung.com/in/support/mobile-devices/how-to-create-alarm-group-in-galaxy-devices/) | Organize several related alarms under a name. | Give personal alarms and calendars a shared category filter. Keep “Groups” for invited people. Changing a filter never pauses an alarm. |
 | [Alarmy](https://alarmy-android.zendesk.com/hc/en-us/articles/900000759543--Wake-Up-Check-How-does-the-Wake-Up-Check-feature-work) | A follow-up check is separate from the initial wake-up task. | Keep practice separate from ringing. A future opt-in wake-up check would need a visible deadline and its own cancellation control. It is not enabled in this build. |
 
-[Tools](screenshots/tools.png) puts the alarm assistant and reminders first, followed by wake-up choices and setup help. The current tab changes its icon and label together. Back travels in the reverse direction. The [Spanish layout](screenshots/tools-es.png) has the same order.
+Settings starts with the setup status, then wake-up choices, the assistant and backup, preferences and help. The current tab changes its icon and label together. Back travels in the reverse direction. English and Spanish use the same order. (The older [Tools](screenshots/tools.png) captures predate this layout.)
 
 ### Alarm backgrounds
 
