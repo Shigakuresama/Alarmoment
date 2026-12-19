@@ -15,7 +15,7 @@ class FirstWeekRulesTest {
         LocalDateTime.of(2026, 3, d, h, m).atZone(zone).toInstant().toEpochMilli()
 
     private fun stop(n: Int, stoppedAt: Long = at(10, 7, 2)) =
-        AlarmStop("walk-$n", stoppedAt - 2 * 60_000L, stoppedAt)
+        AlarmStop("walk-$n", stoppedAt - 2 * 60_000L, stoppedAt, ordinal = n)
 
     // Check-in eligibility
 
@@ -50,6 +50,29 @@ class FirstWeekRulesTest {
         }
         val fourth = stop(4, at(14, 7))
         assertNull(state.ask(fourth, fourth.at + 1, false))
+    }
+
+    @Test
+    fun theLimitCountsStopsEvenWhenHomeWasNeverOpened() {
+        val prefs = MemoryPrefs()
+        // Four real alarms stopped before Home is opened: the fourth is past the limit.
+        val stops = (1..4).map { FirstWeek.recordStop(prefs, stop(0, at(10 + it, 7))) }
+        assertEquals(listOf(1, 2, 3, 4), stops.map { it.ordinal })
+        val week = FirstWeek(prefs)
+        assertEquals(stops.last(), week.lastStop())
+        assertNull(week.checkIn.ask(week.lastStop(), stops.last().at + 1, false))
+    }
+
+    @Test
+    fun reopeningAnEligibleCardTakesNoSlotAndKeepsTheWeek() {
+        val first = stop(1, at(10, 7))
+        val shown = CheckIn().shown(first, first.at + 1)
+        val again = shown.shown(first, first.at + day)
+        assertEquals(shown, again)
+        assertEquals(first.at + 1, again.since)
+        // The third real stop is still asked about.
+        val third = stop(3, at(12, 7))
+        assertEquals(third, again.ask(third, third.at + 1, false))
     }
 
     @Test
@@ -93,7 +116,7 @@ class FirstWeekRulesTest {
         assertNull(dismissed.ask(first, first.at + 1, false))
         assertEquals(FollowUp.NONE, dismissed.followUp(false))
         // A daily alarm keeps its id: the next morning is a new stop.
-        val tomorrow = AlarmStop(first.id, first.fire + day, first.at + day)
+        val tomorrow = AlarmStop(first.id, first.fire + day, first.at + day, ordinal = 2)
         assertEquals(tomorrow, dismissed.ask(tomorrow, tomorrow.at + 1, false))
     }
 
@@ -101,7 +124,7 @@ class FirstWeekRulesTest {
     fun stateAndLastStopSurviveARestart() {
         val prefs = MemoryPrefs()
         val first = stop(1)
-        FirstWeek.recordStop(prefs, first)
+        assertEquals(first, FirstWeek.recordStop(prefs, first.copy(ordinal = 0)))
         val week = FirstWeek(prefs)
         assertEquals(first, week.lastStop())
         week.update { it.shown(first, first.at).worked(first) }
@@ -117,7 +140,8 @@ class FirstWeekRulesTest {
         assertNull(AlarmStop.decode(null))
         assertNull(AlarmStop.decode("walk"))
         assertNull(AlarmStop.decode("walk\nlater\n1"))
-        assertNull(AlarmStop.decode("\n1\n2"))
+        assertNull(AlarmStop.decode("\n1\n2\n1"))
+        assertNull(AlarmStop.decode("walk\n1\n2\nfirst"))
         val s = stop(1)
         assertEquals(s, AlarmStop.decode(s.encode()))
     }

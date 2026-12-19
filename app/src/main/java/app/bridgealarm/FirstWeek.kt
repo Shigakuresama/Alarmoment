@@ -28,8 +28,11 @@ internal const val CHECK_IN_WEEK_MS = 7 * 86_400_000L
 /** Ask about an alarm only while it is still fresh in the person's memory. */
 internal const val CHECK_IN_FRESH_MS = 86_400_000L
 
-/** The last real alarm someone stopped. Sound tests and silent practice never write one. */
-internal data class AlarmStop(val id: String, val fire: Long, val at: Long) {
+/**
+ * The last real alarm someone stopped. Sound tests and silent practice never write one.
+ * [ordinal] counts real stops on this phone, 1 for the first, whether or not Home was opened.
+ */
+internal data class AlarmStop(val id: String, val fire: Long, val at: Long, val ordinal: Int = 0) {
     // A daily alarm keeps its id, so the stop time tells one morning from the next.
     val key
         get() = "$id@$at"
@@ -38,15 +41,16 @@ internal data class AlarmStop(val id: String, val fire: Long, val at: Long) {
     val minute
         get() = Math.floorDiv(fire, 60_000L) * 60_000L
 
-    fun encode() = "$id\n$fire\n$at"
+    fun encode() = "$id\n$fire\n$at\n$ordinal"
 
     companion object {
         fun decode(text: String?): AlarmStop? {
             val parts = text?.split('\n') ?: return null
-            if (parts.size != 3 || parts[0].isEmpty()) return null
+            if (parts.size != 4 || parts[0].isEmpty()) return null
             val fire = parts[1].toLongOrNull() ?: return null
             val at = parts[2].toLongOrNull() ?: return null
-            return AlarmStop(parts[0], fire, at)
+            val ordinal = parts[3].toIntOrNull() ?: return null
+            return AlarmStop(parts[0], fire, at, ordinal)
         }
     }
 }
@@ -63,7 +67,7 @@ internal data class CheckIn(
     val closed: Boolean = false,
     /** When the first card appeared. The week counts from here. */
     val since: Long = 0L,
-    /** Stops that already showed a card. At most [CHECK_IN_ALARMS]. */
+    /** Stops that already showed a card. Showing one again neither counts nor restarts the week. */
     val asked: Set<String> = emptySet(),
     /** Stops answered or dismissed. */
     val handled: Set<String> = emptySet(),
@@ -75,7 +79,8 @@ internal data class CheckIn(
             since > 0 && now - since > CHECK_IN_WEEK_MS -> null
             now - stop.at > CHECK_IN_FRESH_MS -> null
             stop.key in handled -> null
-            stop.key !in asked && asked.size >= CHECK_IN_ALARMS -> null
+            // The first three real stops, counted when they happen, not when a card is seen.
+            stop.ordinal !in 1..CHECK_IN_ALARMS -> null
             else -> stop
         }
 
@@ -118,14 +123,23 @@ internal class FirstWeek(private val prefs: SharedPreferences) {
 
     companion object {
         private const val STOP = "firstWeek.lastStop"
+        private const val STOPS = "firstWeek.stops"
         private const val CLOSED = "firstWeek.closed"
         private const val SINCE = "firstWeek.since"
         private const val ASKED = "firstWeek.asked"
         private const val HANDLED = "firstWeek.handled"
         private const val FOLLOW_UP = "firstWeek.followUp"
 
-        fun recordStop(prefs: SharedPreferences, stop: AlarmStop) =
-            prefs.edit { putString(STOP, stop.encode()) }
+        /** Numbers [stop] as the next real stop on this phone and keeps it as the last one. */
+        fun recordStop(prefs: SharedPreferences, stop: AlarmStop): AlarmStop {
+            val ordinal = prefs.getInt(STOPS, 0).coerceAtLeast(0) + 1
+            val numbered = stop.copy(ordinal = ordinal)
+            prefs.edit {
+                putInt(STOPS, ordinal)
+                putString(STOP, numbered.encode())
+            }
+            return numbered
+        }
 
         fun read(prefs: SharedPreferences) =
             CheckIn(
