@@ -169,8 +169,31 @@ internal fun LazyListScope.settingsPage(
         Destination.TOOLS -> toolMenu(a, open)
         Destination.ASSISTANT -> item(key = "alarm-assistant") { AlarmAssistant(a, view, review) }
         Destination.BACKUP -> item(key = "backup") { BackupScreen(a, view, open) }
-        Destination.GUIDES ->
+        Destination.GUIDES -> {
             item(key = "catalog") { TutorialCatalog(a, open, manual, agenda, practice) }
+            // An optional check for people who create events by voice. It never sets alarms itself.
+            val hidden = a.engine().prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty()
+            val visible = view.calendarDisplay(hidden)
+            if (device.calendar && view.calendarReady && visible.sources.isNotEmpty()) {
+                item(key = "voice-check-heading") {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Section(
+                            tr(
+                                "Optional · Voice assistant check",
+                                "Opcional · Comprobar el asistente de voz",
+                            ),
+                        )
+                        Hint(
+                            tr(
+                                "Created an event with Gemini? Check that this phone found it and set its alarm.",
+                                "¿Creaste una cita con Gemini? Comprueba que el teléfono la encontró y programó su alarma.",
+                            ),
+                        )
+                    }
+                }
+                item(key = "calendar-check") { CalendarCheck(a, visible, device.exact) }
+            }
+        }
         Destination.SETUP -> {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

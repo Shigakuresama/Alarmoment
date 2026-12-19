@@ -12,6 +12,24 @@ import org.junit.Test
 class AlarmJourneyTest : PhoneFlow() {
     private fun alarmManager() = ui.activity.getSystemService(AlarmManager::class.java)
 
+    /** The optional voice-assistant check lives in Tutorials, not on the Calendars screen. */
+    private fun openGeminiCheck() {
+        tab("Calendars")
+        ready("Categories")
+        ui.onNodeWithText("Test a Gemini request").assertDoesNotExist()
+        tab("Alarms")
+        ready("Tools")
+        tap("Tools")
+        ready("Alarm assistant")
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Tutorials"))
+        choose("Tutorials")
+        ready("Replay a guide, then try the feature.")
+        ui.onNode(hasScrollToIndexAction())
+            .performScrollToNode(hasText("Optional · Voice assistant check"))
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Test a Gemini request"))
+        choose("Test a Gemini request")
+    }
+
     @Test
     fun personalSetupAndCancellableTest() {
         assertFalse(ui.activity.has(Manifest.permission.READ_CALENDAR))
@@ -270,8 +288,7 @@ class AlarmJourneyTest : PhoneFlow() {
                 it.id == event.id && it.state == State.ARMED && it.fire == time
             }
         }
-        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-        choose("Test a Gemini request")
+        openGeminiCheck()
         ready("Choose the test event")
         choose("Choose the test event")
         ready("Focusing today")
@@ -366,9 +383,7 @@ class AlarmJourneyTest : PhoneFlow() {
             .assertIsDisplayed()
         shot("pending-alarms")
         ui.onNodeWithContentDescription("Close").performClick()
-        tab("Calendars")
-        ready("Test a Gemini request")
-        choose("Test a Gemini request")
+        openGeminiCheck()
         choose("Choose the test event")
         choose("Focus Design review")
         ready("Exact alarm access is off")

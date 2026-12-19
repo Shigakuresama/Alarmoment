@@ -45,7 +45,7 @@ Switch between cards, compact rows, categories and events. The filter only chang
 
 On **Calendars**, connect each calendar synced to Android and give it a rule. Use **Manage calendars** to hide calendars from the list and Agenda. Hidden calendars keep ringing. **Hidden** lets you show them again. Disconnecting removes the rule and its alarms. Alarmoment never edits events. Adding an account to Android and signing in to Alarmoment are separate choices.
 
-Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorrow at 8 AM. In **Calendars → Test a Gemini request**, check the calendar, title and confirmed time. With a 15-minute warning, the alarm is at 7:45. If sync finishes between 7:45 and 8:00, the alarm can fall back to 8:00. The built-in alarm assistant works locally and needs no external AI key.
+Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorrow at 8 AM. In **Tools → Tutorials → Test a Gemini request** (an optional voice-assistant check), check the calendar, title and confirmed time. With a 15-minute warning, the alarm is at 7:45. If sync finishes between 7:45 and 8:00, the alarm can fall back to 8:00. The built-in alarm assistant works locally and needs no external AI key.
 
 ## Share an alarm or back up your settings
 
