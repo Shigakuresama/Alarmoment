@@ -35,7 +35,8 @@ internal data class HomeSchedule(
 }
 
 internal fun homeSchedule(rows: List<Alarm>): HomeSchedule {
-    val upcoming = rows.comingUp()
+    // A pending wake-up check has its own card with I'm up. It is not a separate alarm.
+    val upcoming = rows.filterNot { it.awakeRecheck }.comingUp()
     val pending = upcoming.takeWhile { it.state != State.ARMED }
     val confirmed = upcoming.drop(pending.size)
     // Collapse a repeat before removing the featured occurrence. Otherwise tomorrow's
@@ -256,6 +257,7 @@ internal fun Hero(
                     Panel {
                         Text(next.title, style = type.titleMedium)
                         if (next.leadSeconds > 0 && next.snoozes == 0) Hint(next.leadSummary(a))
+                        PausedNote(a, next)
                         Options(a, next, edit, rehearse)
                     }
                 else if (hasActions) {

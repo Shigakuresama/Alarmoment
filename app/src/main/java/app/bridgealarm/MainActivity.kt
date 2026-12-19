@@ -58,6 +58,8 @@ class MainActivity : ComponentActivity() {
             GroupNotices.OPEN -> destination = Destination.GROUPS
             BubbleAccess.OPEN -> destination = Destination.BUBBLES
             AlarmWidget.NEW_ALARM -> newAlarm = true
+            // "Still awake?" was already confirmed by AwakeConfirmActivity; this only navigates.
+            AwakeNotice.OPEN -> destination = Destination.ALARMS
         }
     }
 

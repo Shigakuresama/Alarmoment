@@ -37,7 +37,8 @@ internal fun NextActions(
     val view by a.engine().data.collectAsStateWithLifecycle()
     val category = view.category(alarm)
     val undo = alarm.manual && alarm.canUndoSkip(a.wallTime)
-    val canSkip = alarm.manual && alarm.daily && alarm.snoozes == 0
+    val canSkip =
+        alarm.manual && alarm.daily && alarm.snoozes == 0 && !alarm.pausedOn(a.wallTime)
     Panel {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Give the name the whole first line before moving the action to its own line.
@@ -91,6 +92,7 @@ internal fun NextActions(
             }
         }
         CompletionNote(a, alarm)
+        PausedNote(a, alarm)
         AnimatedVisibility(undo) {
             Text(
                 tr("Next occurrence skipped", "Omitida la próxima repetición"),

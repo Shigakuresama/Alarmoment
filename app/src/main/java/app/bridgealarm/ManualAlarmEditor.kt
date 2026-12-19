@@ -72,6 +72,7 @@ fun ManualAlarmEditor(
     var task by rememberSaveable {
         mutableStateOf(alarm?.task ?: idea?.task ?: a.engine().defaultTask)
     }
+    var awakeCheck by rememberSaveable { mutableStateOf(alarm?.awakeCheck ?: false) }
     var leadSeconds by rememberSaveable {
         mutableIntStateOf(alarm?.leadSeconds ?: idea?.leadSeconds ?: 0)
     }
@@ -146,6 +147,7 @@ fun ManualAlarmEditor(
                         reuseFire = reuseFire,
                         categoryId = categoryId,
                         leadSeconds = leadSeconds,
+                        awakeCheck = awakeCheck,
                     )
             },
         close = close,
@@ -156,6 +158,19 @@ fun ManualAlarmEditor(
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
             if (alarm == null) GuideCard(a, manualLesson())
+            // Only a blank new alarm: a one-time reminder counted from now, saved like any other.
+            if (alarm == null && idea == null)
+                QuickReminders { minutes ->
+                    val quick = quickTime(minutes, System.currentTimeMillis())
+                    clock = quick.clock
+                    repeat = Pattern.ONCE
+                    selectedDay = quick.day
+                    leadSeconds = 0
+                    if (title.isBlank()) {
+                        title = tr("Quick reminder", "Recordatorio rápido")
+                        titleFromDescription = true
+                    }
+                }
             // Only a blank new personal alarm. Assistant drafts and edits keep their own values.
             if (alarm == null && idea == null)
                 DescribeAlarm(a, catalog) { draft ->
@@ -249,6 +264,7 @@ fun ManualAlarmEditor(
                         { trying = it },
                     )
                 }
+                AwakeCheckSwitch(awakeCheck) { awakeCheck = it }
             }
             Panel {
                 EditorSection(tr("Alarm sound", "Sonido de alarma"))

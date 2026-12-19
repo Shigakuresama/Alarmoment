@@ -1,0 +1,61 @@
+package app.bridgealarm
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
+
+/** The +15 min, +30 min and +1 h shortcuts in a new alarm. */
+internal val QUICK_MINUTES = listOf(15, 30, 60)
+
+/** A one-time alarm's clock and date, as the editor stores them. */
+internal data class QuickTime(val clock: String, val day: Long)
+
+/**
+ * [minutes] from [now], rounded up to the next whole minute so it never rings early. The date is
+ * kept explicitly, so a reminder made at 23:50 rings tomorrow and not after a full day.
+ */
+internal fun quickTime(minutes: Int, now: Long, zone: ZoneId = ZoneId.systemDefault()): QuickTime {
+    require(minutes > 0)
+    val exact = Instant.ofEpochMilli(now + minutes * 60_000L).atZone(zone)
+    val whole = exact.withSecond(0).withNano(0)
+    val at = if (whole.toInstant() == exact.toInstant()) whole else whole.plusMinutes(1)
+    return QuickTime(
+        String.format(java.util.Locale.ROOT, "%02d:%02d", at.hour, at.minute),
+        at.toLocalDate().toEpochDay(),
+    )
+}
+
+internal fun quickLabel(minutes: Int) = if (minutes % 60 == 0) "+${minutes / 60} h" else "+$minutes min"
+
+/** A row of chips that fill a one-time alarm N minutes from now. Saving stays with Save. */
+@Composable
+internal fun QuickReminders(pick: (Int) -> Unit) {
+    Panel {
+        EditorSection(tr("Quick reminder", "Recordatorio rápido"))
+        Hint(
+            tr(
+                "Rings once, counting from now. Add a label, then save.",
+                "Suena una vez, contando desde ahora. Ponle un nombre y guarda.",
+            ),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            QUICK_MINUTES.forEach { minutes ->
+                AssistChip(
+                    onClick = { pick(minutes) },
+                    label = { Text(quickLabel(minutes)) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    leadingIcon = { Icon(Icons.Outlined.Timer, null, Modifier.size(18.dp)) },
+                )
+            }
+        }
+    }
+}

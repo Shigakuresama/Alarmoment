@@ -42,6 +42,23 @@ fun nextForDays(days: Int, clock: String, now: Long, zone: ZoneId = ZoneId.syste
     error("No repeat day")
 }
 
+/**
+ * The first repeat strictly after [from] whose local date is on or after [pausedUntil] (an epoch
+ * day; zero or a past day has no effect). Searching from the paused day's local midnight keeps
+ * daylight-saving and time-zone changes on the same path as an ordinary repeat.
+ */
+internal fun nextRepeat(
+    days: Int,
+    clock: String,
+    from: Long,
+    pausedUntil: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Long {
+    if (days == 0 || pausedUntil == 0L) return nextForDays(days, clock, from, zone)
+    val resume = LocalDate.ofEpochDay(pausedUntil).atStartOfDay(zone).toInstant().toEpochMilli()
+    return nextForDays(days, clock, maxOf(from, resume - 1), zone)
+}
+
 fun Long.localDay(zone: ZoneId = ZoneId.systemDefault()) =
     Instant.ofEpochMilli(this).atZone(zone).toLocalDate().toEpochDay()
 
@@ -53,8 +70,12 @@ internal fun datedOrNext(
     zone: ZoneId,
 ): Long {
     if (days > 0 || scheduledDay == 0L) return nextForDays(days, clock, now, zone)
-    val local = LocalDate.ofEpochDay(scheduledDay).atTime(LocalTime.parse(clock))
-    return local.atZone(zone).toInstant().toEpochMilli()
+    val local = LocalDate.ofEpochDay(scheduledDay).atTime(LocalTime.parse(clock)).atZone(zone)
+    // When clocks fall back the time exists twice. If its first instance has passed, the second
+    // is the one still ahead (a quick reminder made during the repeated hour).
+    val first = local.withEarlierOffsetAtOverlap().toInstant().toEpochMilli()
+    val second = local.withLaterOffsetAtOverlap().toInstant().toEpochMilli()
+    return if (first <= now && second > now) second else first
 }
 
 internal fun Alarm.expiredDate(now: Long) = scheduledDay != 0L && !daily && nextLocal(now) <= now
@@ -63,7 +84,9 @@ fun Alarm.nextLocal(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
     val mask = if (!daily) 0 else days.takeIf { it in 1..127 } ?: 127
     // Search by the target's local date, then subtract elapsed time. This also covers
     // daylight-saving changes and a Monday event with a Sunday-night alert.
-    val candidate = datedOrNext(mask, clock, scheduledDay, now + advanceMillis, zone)
+    val candidate =
+        if (mask > 0) nextRepeat(mask, clock, now + advanceMillis, pausedUntil, zone)
+        else datedOrNext(mask, clock, scheduledDay, now + advanceMillis, zone)
     val target =
         if (daily && skippedDay != 0L && candidate.localDay(zone) == skippedDay)
             nextForDays(mask, clock, candidate, zone)
@@ -78,7 +101,8 @@ fun Alarm.canUndoSkip(now: Long, zone: ZoneId = ZoneId.systemDefault()) =
         nextForDays(days, clock, now + advanceMillis, zone).localDay(zone) == skippedDay
 
 fun Alarm.skipOnce(now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm? {
-    if (!manual || !active || !daily || snoozes != 0 || fire <= now) return null
+    if (!manual || !active || !daily || snoozes != 0 || fire <= now || pausedOn(now, zone))
+        return null
     val skip = if (canUndoSkip(now, zone)) 0L else start.localDay(zone)
     val edited = copy(skippedDay = skip)
     val at = edited.nextLocal(now, zone)
