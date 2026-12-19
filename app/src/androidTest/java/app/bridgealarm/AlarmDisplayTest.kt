@@ -176,6 +176,9 @@ class AlarmDisplayTest : AlarmPhone() {
     @Test fun visibleAppAlwaysOpensTheChallenge() = ringWhileUnlocked(false, inApp = true)
 
     @Test
-    fun overAppsAccessAloneOpensTheChallenge() =
+    fun overAppsAccessAloneOpensTheChallenge() {
+        // Full-screen notification access can only be refused on Android 14 and later.
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 34)
         ringWhileUnlocked(null, fullScreenAccess = false)
+    }
 }
