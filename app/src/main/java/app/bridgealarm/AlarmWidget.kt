@@ -30,7 +30,6 @@ internal data class WidgetModel(
     val time: String,
     val detail: String,
     val bubbles: List<WidgetBubble>,
-    val more: Int,
     val newAlarm: String,
     val openBubbles: String,
 ) {
@@ -38,7 +37,48 @@ internal data class WidgetModel(
         get() = "$label, $time, $detail"
 }
 
+/** At most this many circles, even on a wide widget. The rest show as "+k". */
 internal const val WIDGET_BUBBLES = 4
+
+/** Which layout a widget size gets, and how many circles fit beside or under the alarm. */
+internal data class WidgetFit(val large: Boolean, val circles: Int, val more: Int) {
+    val tally
+        get() = circles > 0 || more > 0
+}
+
+// Sizes in dp, from the layouts. A circle is 38dp wide plus a 4dp gap; "+k" needs about 30dp.
+private const val CIRCLE = 42f
+private const val MORE = 30f
+/** Compact: padding, the + button, the gap before the tally and room for the time to read. */
+private const val COMPACT_FIXED = 14f + 44f + 4f + 72f
+/** Large: horizontal padding around the tally row. */
+private const val LARGE_FIXED = 24f
+
+/**
+ * The large layout stacks padding (22), the label and + (48), two detail lines and, with
+ * reminders, the tally row (40). It is chosen only when the time still has at least 32dp left;
+ * otherwise the compact layout keeps everything on one row. Larger fonts need more height.
+ */
+internal fun widgetLargeHeight(tally: Boolean, fontScale: Float): Float =
+    22f + 48f + (if (tally) 40f else 0f) + kotlin.math.ceil(2 * 14 * 1.35f * fontScale) + 32f
+
+internal fun widgetFit(width: Float, height: Float, bubbles: Int, fontScale: Float): WidgetFit {
+    val large = height >= widgetLargeHeight(bubbles > 0, fontScale)
+    // The alarm's time and detail get their room first; the tally takes what is left.
+    val room = width - if (large) LARGE_FIXED else COMPACT_FIXED
+    val more = MORE * fontScale
+    if (bubbles == 0) return WidgetFit(large, 0, 0)
+    if (bubbles <= WIDGET_BUBBLES && bubbles * CIRCLE <= room) return WidgetFit(large, bubbles, 0)
+    val circles = ((room - more) / CIRCLE).toInt().coerceIn(0, minOf(bubbles, WIDGET_BUBBLES))
+    return when {
+        circles > 0 || room >= more -> WidgetFit(large, circles, bubbles - circles)
+        // Too narrow even for "+k": the alarm keeps the whole width.
+        else -> WidgetFit(large, 0, 0)
+    }
+}
+
+/** Widths each with their own RemoteViews on Android 12+, so the tally always fits. */
+private val WIDGET_WIDTHS = listOf(110f, 150f, 200f, 250f, 300f, 360f)
 
 internal fun widgetModel(
     alarms: List<Alarm>,
@@ -82,8 +122,7 @@ internal fun widgetModel(
         tr("Next alarm", "Próxima alarma"),
         shown,
         detail,
-        tally.take(WIDGET_BUBBLES),
-        (tally.size - WIDGET_BUBBLES).coerceAtLeast(0),
+        tally,
         tr("New alarm", "Nueva alarma"),
         tr("Open bubble reminders", "Abrir recordatorios flotantes"),
     )
@@ -152,20 +191,42 @@ internal object AlarmWidget {
         nextDay(c)
         if (model == shown) return
         val manager = AppWidgetManager.getInstance(c)
-        val small = views(c, model, R.layout.widget_alarm_small)
-        val large = views(c, model, R.layout.widget_alarm)
-        if (Build.VERSION.SDK_INT >= 31)
+        if (Build.VERSION.SDK_INT >= 31) {
+            // Android picks the largest entry that fits the real size, so each entry is built for
+            // the smallest size it can receive.
+            val tall = widgetLargeHeight(model.bubbles.isNotEmpty(), fontScale(c))
+            val sizes =
+                WIDGET_WIDTHS.flatMap { width -> listOf(SizeF(width, 40f), SizeF(width, tall)) }
             manager.updateAppWidget(
                 ids,
-                RemoteViews(mapOf(SizeF(40f, 40f) to small, SizeF(100f, 110f) to large)),
+                RemoteViews(sizes.associateWith { views(c, model, it.width, it.height) }),
             )
-        else
+        } else
             for (id in ids) {
+                val options = manager.getAppWidgetOptions(id)
+                // Portrait size, as most launchers report it. Unknown sizes get a roomy guess.
+                val width =
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 }
+                        ?: 250
                 val height =
-                    manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-                manager.updateAppWidget(id, if (height in 1 until 110) small else large)
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 }
+                        ?: 250
+                manager.updateAppWidget(id, views(c, model, width.toFloat(), height.toFloat()))
             }
         shown = model
+    }
+
+    private fun fontScale(c: Context) = c.resources.configuration.fontScale
+
+    /** The views for one widget size, in dp. */
+    internal fun views(c: Context, model: WidgetModel, width: Float, height: Float): RemoteViews {
+        val fit = widgetFit(width, height, model.bubbles.size, fontScale(c))
+        return views(
+            c,
+            model,
+            if (fit.large) R.layout.widget_alarm else R.layout.widget_alarm_small,
+            fit,
+        )
     }
 
     private fun activity(c: Context, code: Int, action: String?) =
@@ -182,7 +243,7 @@ internal object AlarmWidget {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    private fun views(c: Context, model: WidgetModel, layout: Int) =
+    private fun views(c: Context, model: WidgetModel, layout: Int, fit: WidgetFit) =
         RemoteViews(c.packageName, layout).apply {
             setTextViewText(R.id.widget_label, model.label)
             setTextViewText(R.id.widget_time, model.time)
@@ -192,10 +253,10 @@ internal object AlarmWidget {
             setContentDescription(R.id.widget_add, model.newAlarm)
             setOnClickPendingIntent(R.id.widget_add, activity(c, 1, NEW_ALARM))
             removeAllViews(R.id.widget_tally)
-            if (model.bubbles.isEmpty()) setViewVisibility(R.id.widget_tally, View.GONE)
+            if (!fit.tally) setViewVisibility(R.id.widget_tally, View.GONE)
             else {
                 setViewVisibility(R.id.widget_tally, View.VISIBLE)
-                model.bubbles.forEach { bubble ->
+                model.bubbles.take(fit.circles).forEach { bubble ->
                     addView(
                         R.id.widget_tally,
                         RemoteViews(c.packageName, R.layout.widget_bubble).apply {
@@ -206,11 +267,11 @@ internal object AlarmWidget {
                         },
                     )
                 }
-                if (model.more > 0)
+                if (fit.more > 0)
                     addView(
                         R.id.widget_tally,
                         RemoteViews(c.packageName, R.layout.widget_bubble_more).apply {
-                            setTextViewText(R.id.widget_bubble_more, "+${model.more}")
+                            setTextViewText(R.id.widget_bubble_more, "+${fit.more}")
                         },
                     )
                 setContentDescription(R.id.widget_tally, model.openBubbles)

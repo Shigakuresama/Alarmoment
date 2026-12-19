@@ -181,17 +181,24 @@ abstract class AlarmPhone {
     /**
      * Android can show its first-use swipe tutorial before we observe the first focused frame.
      * Handle that one system window inside the wait, then require stable focus and live audio.
+     * Stability is measured in time, not polls: each poll runs dumpsys, which is slow on CI
+     * emulators, so a poll count could outlast the timeout while the alarm was already steady.
      */
     protected fun waitForRingingWindow(timeout: Long = 12000) {
         var stable = 0
+        var since = 0L
         var focus = ""
+        var visible = false
         // Older Android reports the focused window under windows instead of displays.
         val report = if (Build.VERSION.SDK_INT < 30) "windows" else "displays"
         fun details() =
-            "focus=$focus, power=${wakefulness()}, state=${row()?.state}, streams=${players()}"
+            "focus=$focus, visible=$visible, stablePolls=$stable, " +
+                "stableMs=${if (since == 0L) 0 else SystemClock.elapsedRealtime() - since}, " +
+                "power=${wakefulness()}, state=${row()?.state}, streams=${players()}"
         waitFor(timeout, ::details) {
             if (row()?.state != State.RINGING || players() != 1) {
                 stable = 0
+                since = 0L
                 return@waitFor false
             }
             focus =
@@ -205,8 +212,16 @@ abstract class AlarmPhone {
                     root?.findAccessibilityNodeInfosByText("Got it")?.firstOrNull { it.isClickable }
                 button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
-            stable = if ("RingActivity" in focus && challengeVisible()) stable + 1 else 0
-            stable >= 9
+            visible = challengeVisible()
+            if ("RingActivity" in focus && visible) {
+                if (stable++ == 0) since = SystemClock.elapsedRealtime()
+            } else {
+                stable = 0
+                since = 0L
+            }
+            // Two seconds of unbroken focus and sound (about what nine polls took on a fast device),
+            // seen at least three times.
+            stable >= 3 && SystemClock.elapsedRealtime() - since >= 2000
         }
     }
 }
