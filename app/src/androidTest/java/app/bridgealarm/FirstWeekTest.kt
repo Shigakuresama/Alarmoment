@@ -89,6 +89,43 @@ class FirstWeekTest : ToolFlow() {
     private fun gone(text: String) =
         waitFor { ui.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
 
+    /**
+     * Earlier cases leave their own alarms behind (in the full emulator check, the synthetic
+     * calendar's 1:15 AM "Focus" alarms). Any that would ring before [fire] are set aside the way a
+     * person would: a personal alarm is switched off, a calendar one skipped. Returns them as they
+     * were, for [restore].
+     */
+    private fun setAside(fire: Long, own: String, dao: Records): List<Alarm> {
+        val others =
+            engine.data.value.alarms.filter {
+                it.id != own && it.active && !it.awakeRecheck && it.fire <= fire
+            }
+        for (other in others) {
+            when {
+                other.manual -> engine.enabled(other.id, false)
+                other.shared -> dao.put(other.copy(state = State.SKIP))
+                else -> engine.modify(other.id, skip = true)
+            }
+        }
+        if (others.any { it.shared }) engine.refresh()
+        waitFor { others.none { row(it.id)?.active == true } }
+        return others
+    }
+
+    /** Puts the set-aside rows back as they were; the engine arms them again. */
+    private fun restore(rows: List<Alarm>, dao: Records) {
+        if (rows.isEmpty()) return
+        rows.forEach {
+            dao.put(if (it.state == State.ARMED) it.copy(state = State.DETECTED, armed = 0) else it)
+        }
+        engine.refresh()
+        waitFor {
+            rows.all { original ->
+                row(original.id).let { it?.active == original.active && it.fire == original.fire }
+            }
+        }
+    }
+
     @Test
     fun yesHidesTheCheckInForGoodAndSuggestsBubblesOnce() {
         freshFirstWeek()
@@ -157,6 +194,7 @@ class FirstWeekTest : ToolFlow() {
         val id = "test-first-week-wake"
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
         val dao = db.records()
+        var aside = emptyList<Alarm>()
         try {
             // A real 7:00 AM alarm armed for its next morning.
             val seven = LocalTime.of(7, 0)
@@ -166,7 +204,10 @@ class FirstWeekTest : ToolFlow() {
             dao.put(Alarm(id, "Morning walk", fire, Task.MATH, clock = "07:00", scheduledDay = date.toEpochDay()))
             engine.refresh()
             waitFor { row(id)?.state == State.ARMED }
+            aside = setAside(fire, id, dao)
             val armed = checkNotNull(row(id)).fire
+            // The card features this alarm, so the greeting must count down to it.
+            assertEquals(id, homeSchedule(engine.data.value.alarms).next?.id)
             // 11:40 PM the night before, as the Home clock.
             ui.runOnUiThread { homeClockOverride = armed - (7 * 60 + 20) * 60_000L }
             val evening =
@@ -197,6 +238,7 @@ class FirstWeekTest : ToolFlow() {
             dao.get(id)?.let(dao::remove)
             engine.refresh()
             waitFor { row(id) == null }
+            restore(aside, dao)
             db.close()
         }
     }
