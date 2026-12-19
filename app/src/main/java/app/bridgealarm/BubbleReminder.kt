@@ -171,6 +171,7 @@ class BubbleStore(private val app: Context) {
         )
         notice.value = null
         syncService()
+        AlarmWidget.refresh(app)
     }
 
     @Synchronized
@@ -183,6 +184,7 @@ class BubbleStore(private val app: Context) {
             today.value = next
         }
         syncService()
+        AlarmWidget.refresh(app)
     }
 
     @Synchronized
@@ -191,7 +193,10 @@ class BubbleStore(private val app: Context) {
         val added = incoming.filter {
             it.rule.valid && !it.rule.enabled && known.add(archiveId(it.id))
         }
-        if (added.isNotEmpty()) replace(entries.value + added)
+        if (added.isNotEmpty()) {
+            replace(entries.value + added)
+            AlarmWidget.refresh(app)
+        }
         return added.size
     }
 
@@ -207,6 +212,7 @@ class BubbleStore(private val app: Context) {
             },
         )
         syncService()
+        AlarmWidget.refresh(app)
     }
 
     @Synchronized
@@ -244,6 +250,7 @@ class BubbleStore(private val app: Context) {
         val next = today.value.plus(id, now)
         saved.edit { putString(todayKey, next.write()) }
         today.value = next
+        AlarmWidget.refresh(app)
     }
 
     @Synchronized

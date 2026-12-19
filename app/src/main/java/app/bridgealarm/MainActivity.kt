@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
 
     var tick by mutableIntStateOf(0)
     internal var destination by mutableStateOf<Destination?>(null)
+    /** Set by the widget's + button: open a blank personal alarm editor. */
+    internal var newAlarm by mutableStateOf(false)
     var receipt by mutableStateOf<List<String>>(emptyList())
 
     internal val tips by lazy { TipStore(engine().prefs) }
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
             }
             GroupNotices.OPEN -> destination = Destination.GROUPS
             BubbleAccess.OPEN -> destination = Destination.BUBBLES
+            AlarmWidget.NEW_ALARM -> newAlarm = true
         }
     }
 
@@ -294,6 +297,19 @@ fun App(a: MainActivity) {
     // A fold moves the calendar card to another column or off screen. The event
     // browser belongs to the destination, not to a transient lazy-list item.
     var eventSource by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(a.newAlarm) {
+        if (!a.newAlarm) return@LaunchedEffect
+        endGuide()
+        navigate(Destination.ALARMS)
+        // Never replace a draft that is already open.
+        if (!showAdd) {
+            suggestion = null
+            editId = null
+            reuseFire = null
+            showAdd = true
+        }
+        a.newAlarm = false
+    }
     val snackbar = remember { SnackbarHostState() }
     var success by remember { mutableIntStateOf(0) }
     LaunchedEffect(success) {
