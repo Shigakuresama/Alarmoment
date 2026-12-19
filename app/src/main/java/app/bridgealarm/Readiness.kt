@@ -43,6 +43,10 @@ data class DeviceStatus(
     val canShowAlarmScreen
         get() = screenStep == null
 
+    /** Alarm alerts can be posted; opening over other apps needs no lock-screen access. */
+    val canAlert
+        get() = notifications && !disabledChannel
+
     internal val groupAlarmStep: SetupStep?
         get() = if (!exact) SetupStep.TIMING else screenStep
 }

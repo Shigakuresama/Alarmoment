@@ -32,7 +32,9 @@ internal object AlarmDisplay {
         if (!enabled(context)) return
         // Losing access while the alarm starts must never affect the alert or its audio.
         runCatching {
-            if (!context.unlocked() || !granted(context) || !context.full()) return
+            // Display over other apps is enough on an unlocked phone. Full-screen notification
+            // access only matters on the lock screen and is often off for Play installs.
+            if (!context.unlocked() || !granted(context)) return
             if (
                 !context
                     .getSystemService(NotificationManager::class.java)
@@ -47,7 +49,12 @@ internal object AlarmDisplay {
             )
                 return
             // Open the normal alarm activity once. Never create a window over another app.
-            context.startActivity(RingActivity.intent(context, direct = true))
+            // Not a user action: a video app in front must not jump to picture-in-picture
+            // and float over the challenge.
+            context.startActivity(
+                RingActivity.intent(context, direct = true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+            )
         }
     }
 }

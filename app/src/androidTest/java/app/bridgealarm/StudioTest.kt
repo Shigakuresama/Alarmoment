@@ -89,7 +89,8 @@ class AlarmDisplayConsentTest : ToolFlow() {
             reveal(hasText(label))
             ui.onNodeWithText(label).assertIsOn().performClick()
             waitFor { !prefs.getBoolean(AlarmDisplay.PREFERENCE, false) }
-            ui.onNodeWithText(label).assertDoesNotExist()
+            // Opening over apps needs no lock-screen access, so the choice stays available.
+            ui.onNodeWithText(label).assertIsOff()
             ui.onNodeWithText("Allow full-screen alarms").assertExists()
         } finally {
             prefs.edit().remove(AlarmDisplay.PREFERENCE).commit()

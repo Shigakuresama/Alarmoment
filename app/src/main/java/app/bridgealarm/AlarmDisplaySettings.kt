@@ -45,10 +45,10 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
             warm = !device.canShowAlarmScreen || device.overAppsWanted,
         )
         // Missing access blocks turning it on. It must never prevent turning it off.
-        if (AlarmDisplay.available && (checked || device.canShowAlarmScreen)) {
+        if (AlarmDisplay.available && (checked || device.canAlert)) {
             OverAppsSwitch(a, checked) { on ->
                 prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, on) }
-                checked = on && device.canShowAlarmScreen && AlarmDisplay.granted(a)
+                checked = on && device.canAlert && AlarmDisplay.granted(a)
             }
         }
         if (access != null) {

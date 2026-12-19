@@ -23,7 +23,11 @@ class AlarmDisplayTest : AlarmPhone() {
         }
     }
 
-    private fun ringWhileUnlocked(setting: Boolean?, inApp: Boolean = false) {
+    private fun ringWhileUnlocked(
+        setting: Boolean?,
+        inApp: Boolean = false,
+        fullScreenAccess: Boolean = true,
+    ) {
         val optedIn = setting != false
         val title = "Morning walk"
         val original =
@@ -31,8 +35,12 @@ class AlarmDisplayTest : AlarmPhone() {
                 ?.getBoolean(AlarmDisplay.PREFERENCE, true)
         val db = Store.open(app.createDeviceProtectedStorageContext())
         val dao = db.records()
+        // Play installs on Android 14+ often lack full-screen notification access. Display over
+        // other apps alone must still bring the challenge forward on an unlocked phone.
+        if (!fullScreenAccess) shell("appops set ${app.packageName} USE_FULL_SCREEN_INTENT deny")
         try {
-            check(dao.alarms().isEmpty() && manager.areNotificationsEnabled() && app.full())
+            check(dao.alarms().isEmpty() && manager.areNotificationsEnabled())
+            check(app.full() == fullScreenAccess)
             check(AlarmDisplay.granted(app))
             engine.prefs.edit(commit = true) {
                 if (setting == null) remove(AlarmDisplay.PREFERENCE)
@@ -146,6 +154,8 @@ class AlarmDisplayTest : AlarmPhone() {
                     !challengeVisible()
             }
         } finally {
+            if (!fullScreenAccess)
+                shell("appops set ${app.packageName} USE_FULL_SCREEN_INTENT allow")
             engine.prefs.edit(commit = true) {
                 if (original == null) remove(AlarmDisplay.PREFERENCE)
                 else putBoolean(AlarmDisplay.PREFERENCE, original)
@@ -164,4 +174,8 @@ class AlarmDisplayTest : AlarmPhone() {
     @Test fun grantedAccessOpensTheChallengeOnceByDefault() = ringWhileUnlocked(null)
 
     @Test fun visibleAppAlwaysOpensTheChallenge() = ringWhileUnlocked(false, inApp = true)
+
+    @Test
+    fun overAppsAccessAloneOpensTheChallenge() =
+        ringWhileUnlocked(null, fullScreenAccess = false)
 }
