@@ -127,10 +127,81 @@ class PauseAndQuickTest {
     }
 
     @Test
-    fun turningAPausedAlarmBackOnStillWaitsForTheDate() {
+    fun switchingOffEndsADatedPauseSoNothingClaimsADateItWillNotRing() {
         val paused = weekdays.pauseUntil(day("2026-03-11"), now, zone)!!
-        val off = paused.copy(state = State.PAUSED)
-        assertEquals(paused.fire, off.resumed(now, zone).fire)
+        val off = paused.switchedOff()
+        assertEquals(State.PAUSED, off.state)
+        assertEquals(0L, off.pausedUntil)
+        assertFalse(off.pausedOn(now, zone))
+        // Turning it back on rings at the next ordinary repeat, as for any switched-off alarm.
+        assertEquals(weekdays.fire, off.resumed(now, zone).fire)
+        // A switched-off row never reads as "Paused until", even with a stored date.
+        assertFalse(paused.copy(state = State.PAUSED).pausedOn(now, zone))
+    }
+
+    // Friday-only, seen on Monday 9 March 2026 at 06:00.
+    private val monday = at("2026-03-09T06:00-07:00[America/Los_Angeles]")
+    private val fridays =
+        weekdays.copy(
+            id = "fri",
+            days = java.time.DayOfWeek.FRIDAY.bit(),
+            fire = at("2026-03-13T07:30-07:00[America/Los_Angeles]"),
+        ).let { it.copy(start = it.fire) }
+
+    @Test
+    fun aPauseMustHoldBackAtLeastTheNextRepeat() {
+        // Wednesday comes before this Friday's repeat: it would hold nothing back: refused.
+        assertNull(fridays.pauseUntil(day("2026-03-11"), monday, zone))
+        assertNull(fridays.pauseUntil(day("2026-03-13"), monday, zone))
+        assertEquals(day("2026-03-14")..day("2026-05-08"), fridays.pauseDays(monday, zone))
+        val paused = fridays.pauseUntil(day("2026-03-14"), monday, zone)!!
+        assertEquals(at("2026-03-20T07:30-07:00[America/Los_Angeles]"), paused.fire)
+        assertTrue(paused.pausedOn(monday, zone))
+    }
+
+    @Test
+    fun aSkippedRepeatIsNeverUndoneByAPause() {
+        val skipped = fridays.skipOnce(monday, zone)!!
+        assertEquals(day("2026-03-13"), skipped.skippedDay)
+        assertEquals(at("2026-03-20T07:30-07:00[America/Los_Angeles]"), skipped.fire)
+        // Pausing until Wednesday would have brought back the skipped Friday. It is refused, and
+        // the earliest date left is after the next Friday that still rings.
+        assertNull(skipped.pauseUntil(day("2026-03-11"), monday, zone))
+        assertEquals(day("2026-03-21"), skipped.pauseDays(monday, zone).first)
+        val paused = skipped.pauseUntil(day("2026-03-21"), monday, zone)!!
+        assertEquals(at("2026-03-27T07:30-07:00[America/Los_Angeles]"), paused.fire)
+    }
+
+    @Test
+    fun aPauseWithNothingLeftToHoldBackLeavesSkipAvailable() {
+        // Paused until Wednesday, then edited to Fridays: Friday rings anyway, so the alarm
+        // does not claim to be paused, and Friday can still be skipped.
+        val paused = weekdays.pauseUntil(day("2026-03-11"), now, zone)!!
+        val edited = manualTiming(paused, clock, fridays.days, monday, zone)
+                .applyTo(paused.copy(days = fridays.days), false)
+        assertEquals(fridays.fire, edited.fire)
+        assertEquals(day("2026-03-13"), edited.unpausedDay(monday, zone))
+        assertEquals(day("2026-03-11"), edited.pausedUntil)
+        assertFalse(edited.pausedOn(monday, zone))
+        assertNotNull(edited.skipOnce(monday, zone))
+    }
+
+    @Test
+    fun anAdvanceIsCountedWhenShowingThePause() {
+        // 00:05 with a 10-minute advance: Wednesday's repeat fires at 23:55 on Tuesday.
+        val night =
+            weekdays.copy(clock = "00:05", days = Pattern.EVERY_DAY.days, leadSeconds = 600)
+        val paused = night.pauseUntil(day("2026-03-11"), now, zone)!!
+        assertEquals(at("2026-03-10T23:55-07:00[America/Los_Angeles]"), paused.fire)
+        // Monday noon: Tuesday's 00:05 is held back.
+        assertTrue(paused.pausedOn(at("2026-03-09T12:00-07:00[America/Los_Angeles]"), zone))
+        // Tuesday noon: Tuesday's has passed and nothing before Wednesday is left to hold back.
+        assertFalse(paused.pausedOn(at("2026-03-10T12:00-07:00[America/Los_Angeles]"), zone))
+        // At 23:50 Tuesday the next ring is Wednesday's, five minutes away: not shown as paused,
+        // and Skip works.
+        val late = at("2026-03-10T23:50-07:00[America/Los_Angeles]")
+        assertFalse(paused.pausedOn(late, zone))
+        assertNotNull(paused.skipOnce(late, zone))
     }
 
     @Test
@@ -223,6 +294,59 @@ class PauseAndQuickTest {
     }
 
     @Test
+    fun onlyAWaitingCheckCanBeWithdrawnWithImUp() {
+        val check = checked.awakeFollowUp(stopped)!!
+        assertTrue(check.awakeConfirmable)
+        assertTrue(check.afterAwakePrompt(check.fire).awakeConfirmable)
+        val ringing = check.afterAwakePrompt(check.fire).copy(state = State.RINGING)
+        assertFalse(ringing.awakeConfirmable)
+        // Snoozing a ringing check must not turn I'm up back on: its challenge stops it.
+        val snoozed = WakeOptions().defer(ringing, ringing.fire + 10_000L)!!
+        assertTrue(snoozed.active)
+        assertFalse(snoozed.awakeConfirmable)
+        assertFalse(weekdays.awakeConfirmable)
+    }
+
+    @Test
+    fun notificationLinksNameTheCheckAndItsRound() {
+        val check = checked.awakeFollowUp(stopped)!!
+        assertEquals(check.id to check.detected, awakeTarget(awakeLink(check)))
+        assertNull(awakeTarget(null))
+        assertNull(awakeTarget("bridge://alarm/${check.id}/${check.detected}"))
+        assertNull(awakeTarget("bridge://awake/walk/${check.detected}"))
+        assertNull(awakeTarget("bridge://awake/${check.id}"))
+        assertNull(awakeTarget("bridge://awake/${check.id}/x1"))
+        assertNull(awakeTarget("bridge://awake/${check.id}/12?a=1"))
+        // A later stop makes a new round, so an old notification's link no longer matches it.
+        val later = checked.awakeFollowUp(stopped + 90_000L)!!
+        assertNotEquals(awakeTarget(awakeLink(check)), awakeTarget(awakeLink(later)))
+    }
+
+    @Test
+    fun aRestartDuringThePromptMinuteAsksAgain() {
+        val waiting = checked.awakeFollowUp(stopped)!!.let { it.afterAwakePrompt(it.fire) }
+        assertTrue(waiting.awakePromptShowing(waiting.fire - 30_000L))
+        assertFalse(waiting.awakePromptShowing(waiting.fire + 1))
+        // Before the prompt, the prompt itself is still to come.
+        val pending = checked.awakeFollowUp(stopped)!!
+        assertFalse(pending.awakePromptShowing(pending.fire - 30_000L))
+        val snoozed =
+            WakeOptions().defer(waiting.copy(state = State.RINGING), waiting.fire + 1_000L)!!
+        assertFalse(snoozed.awakePromptShowing(snoozed.fire - 30_000L))
+    }
+
+    @Test
+    fun spanishSaysALaUnaButALasOtherwise() {
+        assertEquals("a la", spanishAt(1, is24 = true))
+        assertEquals("a la", spanishAt(1, is24 = false))
+        assertEquals("a la", spanishAt(13, is24 = false))
+        assertEquals("a las", spanishAt(13, is24 = true))
+        assertEquals("a las", spanishAt(0, is24 = false))
+        assertEquals("a las", spanishAt(2, is24 = true))
+        assertEquals("a las", spanishAt(12, is24 = false))
+    }
+
+    @Test
     fun aCheckIsNeitherEditableNorCopiedNorListedAsAnAlarm() {
         val check = checked.awakeFollowUp(stopped)!!.copy(state = State.ARMED)
         assertFalse(check.editableFor(null))
@@ -262,6 +386,11 @@ class PauseAndQuickTest {
                 at("2026-12-19T10:07:40-08:00[America/Los_Angeles]"),
                 // One hour across the spring-forward gap: 01:30 PST + 60 min = 03:30 PDT.
                 at("2026-03-08T01:30:00-08:00[America/Los_Angeles]"),
+                // Clocks fall back at 02:00 PDT: 01:50 PDT + 15 min is 01:05 PST, a time that
+                // already passed once tonight. It must not resolve to the earlier, past 01:05.
+                at("2026-11-01T01:50:00-07:00[America/Los_Angeles]"),
+                at("2026-11-01T01:15:00-08:00[America/Los_Angeles]"),
+                at("2026-11-01T00:40:00-07:00[America/Los_Angeles]"),
             )
         for (start in instants) for (minutes in QUICK_MINUTES) {
             val quick = quickTime(minutes, start, zone)

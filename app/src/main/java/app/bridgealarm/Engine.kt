@@ -208,6 +208,9 @@ class Engine internal constructor(private val app: Context) {
                         // Re-enter via an exact alarm, never start media playback directly at boot.
                         dao.put(a.copy(fire = now + 4000, state = State.DETECTED))
                     }
+                    // A restart clears notifications. A check between its prompt and its ring
+                    // asks again, so I'm up stays available.
+                    if (reset && a.awakePromptShowing(now)) AwakeNotice.show(app, a)
                 }
             }
             schedule()
@@ -462,8 +465,8 @@ class Engine internal constructor(private val app: Context) {
                     awakeCheck,
                 ) ?: return@work
             save(updated)
-            // Turning the check off withdraws one that is already waiting.
-            if (!updated.awakeCheck) dropAwakeCheck(updated.id)
+            // Editing the alarm shows the person is up: a waiting check is withdrawn.
+            dropAwakeCheck(updated.id)
             stored = true
             schedule()
         }
@@ -678,9 +681,10 @@ class Engine internal constructor(private val app: Context) {
                 alarm.state == State.PAUSED &&
                 !alarm.expiredDate(System.currentTimeMillis()) ->
                 save(alarm.resumed(System.currentTimeMillis()))
-            !enabled && alarm.active -> save(alarm.copy(state = State.PAUSED, armed = 0))
+            !enabled && alarm.active -> save(alarm.switchedOff())
             else -> return@work
         }
+        dropAwakeCheck(id)
         schedule()
     }
 
@@ -688,32 +692,39 @@ class Engine internal constructor(private val app: Context) {
         val current = dao.get(id) ?: return@work
         val updated = current.skipOnce(System.currentTimeMillis()) ?: return@work
         save(updated)
+        dropAwakeCheck(id)
         schedule()
     }
 
     fun pauseUntil(id: String, day: Long) = work {
         val updated = dao.get(id)?.pauseUntil(day, System.currentTimeMillis()) ?: return@work
         save(updated)
+        dropAwakeCheck(id)
         schedule()
     }
 
     fun resumeNow(id: String) = work {
         val updated = dao.get(id)?.resumeNow(System.currentTimeMillis()) ?: return@work
         save(updated)
+        dropAwakeCheck(id)
         schedule()
     }
 
-    /** "I'm up": withdraw a waiting check. Once it rings, only its challenge stops it. */
-    fun confirmAwake(id: String, done: () -> Unit = {}) =
+    /**
+     * "I'm up": withdraw a waiting check, only for the exact round [round] (its detected time) it
+     * was shown for. Once it has rung, even if snoozed since, only its challenge stops it.
+     */
+    fun confirmAwake(id: String, round: Long, done: () -> Unit = {}) =
         work(done) {
-            val row = dao.get(id)?.takeIf { it.awakeRecheck } ?: return@work
-            if (row.state == State.RINGING) return@work
+            val row = dao.get(id)?.takeIf { it.awakeConfirmable && it.detected == round }
+            if (row == null) return@work
             dropAwakeCheck(row.id.removePrefix(AWAKE_PREFIX))
             schedule()
         }
 
+    /** Withdraws [alarmId]'s waiting check. A check that has rung keeps its challenge. */
     private fun dropAwakeCheck(alarmId: String) {
-        val row = dao.get(awakeIdFor(alarmId))?.takeIf { it.state != State.RINGING } ?: return
+        val row = dao.get(awakeIdFor(alarmId))?.takeIf { it.awakeConfirmable } ?: return
         dao.remove(row)
         cancel(row)
         AwakeNotice.clear(app, row.id)
@@ -939,7 +950,13 @@ class Engine internal constructor(private val app: Context) {
                 if (a.daily) a.rearmedAt(a.nextLocal(maxOf(now, a.fire)))
                 else a.copy(state = State.DONE)
             dao.put(finished.copy(completedAt = if (a.soundTest) 0L else now))
-            a.awakeFollowUp(now)?.let(::save)
+            // One check per alarm. A newer stop replaces a waiting one and its notification; a
+            // check that has already rung keeps going until its own challenge is cleared.
+            val previous = dao.get(awakeIdFor(a.id))
+            if (previous == null || previous.awakeConfirmable) {
+                dropAwakeCheck(a.id)
+                a.awakeFollowUp(now)?.let(::save)
+            }
         }
         advancePlayback()
         schedule()

@@ -1,12 +1,17 @@
 package app.bridgealarm
 
+import android.content.ComponentName
+import android.content.Intent
 import androidx.compose.ui.test.*
+import androidx.core.net.toUri
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -187,6 +192,100 @@ class PauseAndQuickTest : ToolFlow() {
             tap("I’m up")
             waitFor { rows().none { it.awakeRecheck } }
             assertTrue(rows().single { it.id == saved.id }.awakeCheck)
+        }
+    }
+
+    private fun put(row: Alarm) {
+        val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
+        try {
+            db.records().put(row)
+        } finally {
+            db.close()
+        }
+    }
+
+    /** Confirms on the engine's writer and waits until it has been handled. */
+    private fun confirm(id: String, round: Long) {
+        val handled = CountDownLatch(1)
+        engine.confirmAwake(id, round) { handled.countDown() }
+        assertTrue(handled.await(10, TimeUnit.SECONDS))
+    }
+
+    private fun stop(alarm: Alarm): Alarm {
+        put(rows().single { it.id == alarm.id }.copy(state = State.RINGING))
+        val before = rows().singleOrNull { it.id == awakeIdFor(alarm.id) }?.detected
+        engine.complete(alarm.id)
+        waitFor {
+            rows().singleOrNull { it.id == awakeIdFor(alarm.id) }
+                ?.let { it.state == State.ARMED && it.detected != before } == true
+        }
+        return rows().single { it.id == awakeIdFor(alarm.id) }
+    }
+
+    @Test
+    fun onlyThisAppsCurrentPromptOrAWaitingCheckCanBeConfirmed() {
+        skipGuide()
+        val parent =
+            personal("test-awake-parent", "Water the plants", 120, daily = true)
+                .copy(awakeCheck = true)
+        seeded(parent) {
+            val first = stop(parent)
+            // The notification's targets cannot be reached by other apps.
+            val pm = ui.activity.packageManager
+            val c = ui.activity
+            val trampoline = ComponentName(c, AwakeConfirmActivity::class.java)
+            assertFalse(pm.getActivityInfo(trampoline, 0).exported)
+            assertFalse(pm.getReceiverInfo(ComponentName(c, AwakeReceiver::class.java), 0).exported)
+            // The exported main screen no longer confirms anything, whatever it is sent.
+            c.startActivity(
+                Intent(c, MainActivity::class.java)
+                    .setAction("app.bridgealarm.AWAKE_CONFIRM")
+                    .putExtra("awakeId", first.id)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+            c.startActivity(
+                Intent(c, MainActivity::class.java)
+                    .setAction(AwakeNotice.OPEN)
+                    .setData(awakeLink(first).toUri())
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+            readyHome()
+            confirm(first.id, first.detected - 1)
+            assertEquals(first, rows().single { it.id == first.id })
+            // Stopping again replaces the check. The earlier prompt's link no longer withdraws it.
+            Thread.sleep(5)
+            val second = stop(parent)
+            assertEquals(1, rows().count { it.awakeRecheck })
+            confirm(second.id, first.detected)
+            assertEquals(second.id, rows().single { it.awakeRecheck }.id)
+            // Tapping the current prompt confirms it and opens Alarms.
+            c.startActivity(
+                Intent(c, AwakeConfirmActivity::class.java).setData(awakeLink(second).toUri()),
+            )
+            waitFor { rows().none { it.awakeRecheck } }
+            readyHome()
+            val third = stop(parent)
+            // A check that has rung and was snoozed keeps its challenge: no I'm up.
+            put(third.copy(state = State.DETECTED, snoozes = 1, armed = 0))
+            engine.refresh()
+            waitFor {
+                rows().single { it.awakeRecheck }.let { it.snoozes == 1 && it.state == State.ARMED }
+            }
+            val snoozed = rows().single { it.awakeRecheck }
+            confirm(snoozed.id, snoozed.detected)
+            assertTrue(rows().any { it.id == snoozed.id })
+            reveal(hasText("Still awake?"))
+            ui.waitForIdle()
+            assertTrue(ui.onAllNodes(hasText("I’m up")).fetchSemanticsNodes().isEmpty())
+            // A waiting check is withdrawn when its alarm is switched off.
+            put(snoozed.copy(snoozes = 0, state = State.DETECTED, armed = 0))
+            engine.refresh()
+            waitFor {
+                rows().single { it.awakeRecheck }.let { it.snoozes == 0 && it.state == State.ARMED }
+            }
+            engine.enabled(parent.id, false)
+            waitFor { rows().none { it.awakeRecheck } }
+            assertEquals(State.PAUSED, rows().single { it.id == parent.id }.state)
         }
     }
 }

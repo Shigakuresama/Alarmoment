@@ -427,9 +427,13 @@ internal fun Options(
             return@Column
         }
         if (alarm.awakeRecheck) {
-            FilledTonalButton({ e.confirmAwake(alarm.id) }, Modifier.fillMaxWidth()) {
-                Text(tr("I’m up", "Ya me levanté"))
-            }
+            if (alarm.awakeConfirmable)
+                FilledTonalButton(
+                    { e.confirmAwake(alarm.id, alarm.detected) },
+                    Modifier.fillMaxWidth(),
+                ) {
+                    Text(tr("I’m up", "Ya me levanté"))
+                }
             return@Column
         }
         if (alarm.friend) {

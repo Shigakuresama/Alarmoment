@@ -1,11 +1,13 @@
 package app.bridgealarm
 
+import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WbSunny
@@ -60,6 +62,49 @@ internal fun Alarm.awakeFollowUp(now: Long): Alarm? {
     )
 }
 
+/**
+ * Only a waiting check can be withdrawn with "I'm up". Once it has rung, even if it was snoozed
+ * since, only its challenge stops it.
+ */
+internal val Alarm.awakeConfirmable: Boolean
+    get() = awakeRecheck && active && snoozes == 0
+
+/**
+ * Spanish says "a la 1:05" but "a las 2:05". [hour] is 0..23; a 12-hour clock reads 13:05 as 1:05.
+ */
+internal fun spanishAt(hour: Int, is24: Boolean) =
+    if (hour == 1 || (!is24 && hour == 13)) "a la" else "a las"
+
+internal fun Context.spanishAt(at: Long): String =
+    spanishAt(
+        java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).hour,
+        android.text.format.DateFormat.is24HourFormat(this),
+    ) + " " + time(at)
+
+/**
+ * The notification's links name the check and the exact round they were made for (its detected
+ * time). A stale link from an earlier round never withdraws a newer check.
+ */
+private const val AWAKE_LINK = "bridge://awake/"
+
+internal fun awakeLink(row: Alarm) = "$AWAKE_LINK${row.id}/${row.detected}"
+
+/** The check ID and round named by [link], or null for anything else. */
+internal fun awakeTarget(link: String?): Pair<String, Long>? {
+    val rest = link?.takeIf { it.startsWith(AWAKE_LINK) }?.removePrefix(AWAKE_LINK) ?: return null
+    val id = rest.substringBeforeLast('/', "")
+    if (!id.startsWith(AWAKE_PREFIX) || id.length > 128 || id.any { it in "/?#" }) return null
+    val round = rest.substringAfterLast('/').takeIf { r -> r.all { it.isDigit() } }
+    return id to (round?.toLongOrNull() ?: return null)
+}
+
+/**
+ * Between the prompt and the ring, within the minute the prompt gives. After a restart, which
+ * clears notifications, a check in this window asks again.
+ */
+internal fun Alarm.awakePromptShowing(now: Long) =
+    awakeConfirmable && !awakePromptDue && fire > now && fire - now <= AWAKE_WINDOW_MS
+
 /** After the prompt: ring at the row's start, and never sooner than a full minute from now. */
 internal fun Alarm.afterAwakePrompt(now: Long): Alarm =
     copy(
@@ -70,8 +115,8 @@ internal fun Alarm.afterAwakePrompt(now: Long): Alarm =
     )
 
 object AwakeNotice {
-    const val CONFIRM = "app.bridgealarm.AWAKE_CONFIRM"
-    const val EXTRA_ID = "awakeId"
+    /** Opens the Alarms tab. It confirms nothing, so another app sending it does no harm. */
+    const val OPEN = "app.bridgealarm.AWAKE_OPEN"
     private const val CHANNEL = "awake"
     private const val ID = 79
 
@@ -91,23 +136,20 @@ object AwakeNotice {
         )
     }
 
-    private fun confirmIntent(c: Context, id: String) =
+    // Both targets are not exported: only this notification can confirm a check.
+    private fun confirmIntent(c: Context, row: Alarm) =
         PendingIntent.getBroadcast(
             c,
             0,
-            Intent(c, AwakeReceiver::class.java).setData("bridge://awake/$id".toUri()),
+            Intent(c, AwakeReceiver::class.java).setData(awakeLink(row).toUri()),
             PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun openIntent(c: Context, id: String) =
+    private fun openIntent(c: Context, row: Alarm) =
         PendingIntent.getActivity(
             c,
             0,
-            Intent(c, MainActivity::class.java)
-                .setAction(CONFIRM)
-                .setData("bridge://awake/$id".toUri())
-                .putExtra(EXTRA_ID, id)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(c, AwakeConfirmActivity::class.java).setData(awakeLink(row).toUri()),
             PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -122,7 +164,7 @@ object AwakeNotice {
                 .setContentText(
                     tr(
                         "Tap I’m up, or the alarm rings again at ${c.time(row.fire)}.",
-                        "Toca Ya me levanté o la alarma volverá a sonar a las ${c.time(row.fire)}.",
+                        "Toca Ya me levanté o la alarma volverá a sonar ${c.spanishAt(row.fire)}.",
                     ),
                 )
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -131,8 +173,8 @@ object AwakeNotice {
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .setTimeoutAfter(maxOf(1_000L, row.fire - System.currentTimeMillis()))
-                .setContentIntent(openIntent(c, row.id))
-                .addAction(R.drawable.notice, tr("I’m up", "Ya me levanté"), confirmIntent(c, row.id))
+                .setContentIntent(openIntent(c, row))
+                .addAction(R.drawable.notice, tr("I’m up", "Ya me levanté"), confirmIntent(c, row))
                 .build()
         manager.notify(row.id, ID, n)
     }
@@ -144,9 +186,29 @@ object AwakeNotice {
 
 class AwakeReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        val id = i.data?.lastPathSegment?.takeIf { it.startsWith(AWAKE_PREFIX) } ?: return
+        val (id, round) = awakeTarget(i.dataString) ?: return
         val pending = goAsync()
-        c.engine().confirmAwake(id) { pending.finish() }
+        c.engine().confirmAwake(id, round) { pending.finish() }
+    }
+}
+
+/**
+ * Tapping the prompt itself: confirm, then open the Alarms tab. Not exported, kept out of Recents
+ * and history, and a restored or relaunched copy confirms nothing.
+ */
+class AwakeConfirmActivity : Activity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val fresh =
+            state == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        val target = awakeTarget(intent.dataString)
+        if (fresh && target != null) engine().confirmAwake(target.first, target.second)
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .setAction(AwakeNotice.OPEN)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+        finish()
     }
 }
 
@@ -157,23 +219,31 @@ internal fun AwakeCheckCard(a: MainActivity, row: Alarm) {
         Info(
             Icons.Outlined.WbSunny,
             tr("Still awake?", "¿Sigues despierto?"),
-            if (row.awakePromptDue)
-                tr(
-                    "Check at ${a.time(row.fire)} for ${row.title}",
-                    "Comprobación a las ${a.time(row.fire)} para ${row.title}",
-                )
-            else
-                tr(
-                    "${row.title} rings again at ${a.time(row.fire)} unless you confirm.",
-                    "${row.title} volverá a sonar a las ${a.time(row.fire)} si no confirmas.",
-                ),
+            when {
+                !row.awakeConfirmable ->
+                    tr(
+                        "${row.title} rings again at ${a.time(row.fire)}. Its challenge stops it.",
+                        "${row.title} volverá a sonar ${a.spanishAt(row.fire)}. Su reto la detiene.",
+                    )
+                row.awakePromptDue ->
+                    tr(
+                        "Check at ${a.time(row.fire)} for ${row.title}",
+                        "Comprobación ${a.spanishAt(row.fire)} para ${row.title}",
+                    )
+                else ->
+                    tr(
+                        "${row.title} rings again at ${a.time(row.fire)} unless you confirm.",
+                        "${row.title} volverá a sonar ${a.spanishAt(row.fire)} si no confirmas.",
+                    )
+            },
         )
-        FilledTonalButton(
-            { a.engine().confirmAwake(row.id) },
-            Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) {
-            Text(tr("I’m up", "Ya me levanté"))
-        }
+        if (row.awakeConfirmable)
+            FilledTonalButton(
+                { a.engine().confirmAwake(row.id, row.detected) },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(tr("I’m up", "Ya me levanté"))
+            }
     }
 }
 
