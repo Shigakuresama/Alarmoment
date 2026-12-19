@@ -418,10 +418,10 @@ fun App(a: MainActivity) {
         }
     }
     if (showAdd && view.ready) {
+        // A new copy can reach the engine's data a frame before this collected view.
         val edit =
-            view.alarms.find {
-                it.id == editId && it.editableFor(reuseFire)
-            }
+            view.alarms.find { it.id == editId && it.editableFor(reuseFire) }
+                ?: e.data.value.alarms.find { it.id == editId && it.editableFor(reuseFire) }
         if (editId == null || edit != null) {
             retained.SaveableStateProvider("manual") {
                 ManualAlarmEditor(

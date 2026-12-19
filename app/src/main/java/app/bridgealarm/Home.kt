@@ -525,6 +525,19 @@ internal fun Options(
             OutlinedButton({ edit(alarm) }, Modifier.fillMaxWidth()) {
                 Text(tr("Edit alarm", "Editar alarma"))
             }
+            if (alarm.duplicable)
+                OutlinedButton(
+                    {
+                        e.duplicate(alarm.id) { copy ->
+                            e.data.value.alarms.find { it.id == copy }?.let(edit)
+                        }
+                    },
+                    Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Duplicate", "Duplicar"))
+                }
         } else {
             if (!alarm.active || alarm.leadSeconds == 0 || alarm.snoozes > 0)
                 Hint(alarm.leadSummary(a))
