@@ -7,8 +7,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Only the disposable lab grants display access. Once Android allows it, the challenge opens over
- * another app by default, like other alarm clocks. Turning it off leaves only the alert.
+ * Only the disposable lab grants display access. The challenge opens over another app only after
+ * the person turns it on. Android access alone, or turning it off, leaves only the alert.
  */
 class AlarmDisplayTest : AlarmPhone() {
     private fun alert() =
@@ -28,7 +28,7 @@ class AlarmDisplayTest : AlarmPhone() {
         inApp: Boolean = false,
         fullScreenAccess: Boolean = true,
     ) {
-        val optedIn = setting != false
+        val optedIn = setting == true
         val title = "Morning walk"
         val original =
             engine.prefs.takeIf { it.contains(AlarmDisplay.PREFERENCE) }
@@ -171,7 +171,9 @@ class AlarmDisplayTest : AlarmPhone() {
 
     @Test fun turnedOffLeavesTheAlertInFront() = ringWhileUnlocked(false)
 
-    @Test fun grantedAccessOpensTheChallengeOnceByDefault() = ringWhileUnlocked(null)
+    @Test fun undecidedLeavesTheAlertInFrontEvenWithAccess() = ringWhileUnlocked(null)
+
+    @Test fun turnedOnOpensTheChallengeOnce() = ringWhileUnlocked(true)
 
     @Test fun visibleAppAlwaysOpensTheChallenge() = ringWhileUnlocked(false, inApp = true)
 
@@ -179,6 +181,6 @@ class AlarmDisplayTest : AlarmPhone() {
     fun overAppsAccessAloneOpensTheChallenge() {
         // Full-screen notification access can only be refused on Android 14 and later.
         org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 34)
-        ringWhileUnlocked(null, fullScreenAccess = false)
+        ringWhileUnlocked(true, fullScreenAccess = false)
     }
 }

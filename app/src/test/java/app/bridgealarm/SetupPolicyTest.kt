@@ -47,13 +47,14 @@ class SetupPolicyTest {
                 if (!status.full) add(SetupStep.LOCK_SCREEN)
             }
             assertEquals(expected, SetupStep.outstanding(status))
+            // The optional over-apps page is explained once, after any missing access.
             val pages =
                 generateSequence(SetupStep.WELCOME) { it.next(status) }
                     .drop(1)
-                    .take(4)
+                    .take(5)
                     .takeWhile { it != SetupStep.SOUND }
                     .toList()
-            assertEquals(expected, pages)
+            assertEquals(expected + SetupStep.OVER_APPS, pages)
             assertFalse(pages.contains(SetupStep.CALENDAR))
             assertEquals(SetupStep.SOUND, (pages.lastOrNull() ?: SetupStep.WELCOME).next(status))
         }
@@ -85,8 +86,9 @@ class SetupPolicyTest {
         assertEquals(SetupStep.TIMING, SetupStep.WELCOME.next(denied))
         val granted = denied.copy(exact = true)
         assertEquals(SetupStep.LOCK_SCREEN, SetupStep.TIMING.next(granted))
-        assertEquals(SetupStep.SOUND, SetupStep.WELCOME.next(ready))
-        assertEquals(SetupStep.SOUND, SetupStep.WELCOME.next(ready.copy(calendar = true)))
+        assertEquals(SetupStep.OVER_APPS, SetupStep.WELCOME.next(ready))
+        assertEquals(SetupStep.OVER_APPS, SetupStep.WELCOME.next(ready.copy(calendar = true)))
+        assertEquals(SetupStep.SOUND, SetupStep.OVER_APPS.next(ready))
         assertFalse(SetupStep.CALENDAR.ready(ready))
     }
 }

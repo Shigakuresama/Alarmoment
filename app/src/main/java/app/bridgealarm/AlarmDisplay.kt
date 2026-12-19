@@ -18,15 +18,24 @@ internal object AlarmDisplay {
         available && runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
     /**
-     * Opening over other apps is on by default once Android allows Display over other apps,
-     * like other alarm clocks. Only an explicit choice in Alarm setup turns it off.
+     * Opening over other apps stays off until the person turns it on. Android access granted
+     * for another reason, such as bubble reminders, never turns it on by itself.
      */
     fun enabled(context: Context) =
-        available && context.engine().prefs.getBoolean(PREFERENCE, true) && granted(context)
+        available && context.engine().prefs.getBoolean(PREFERENCE, false) && granted(context)
 
-    /** Android access is missing and the person has not turned the takeover off. */
-    fun wanted(context: Context) =
-        available && context.engine().prefs.getBoolean(PREFERENCE, true) && !granted(context)
+    /** Not decided yet, or turned on while Android access is missing: Home offers it. */
+    fun wanted(context: Context): Boolean {
+        if (!available) return false
+        val prefs = context.engine().prefs
+        if (!prefs.contains(PREFERENCE)) return true
+        return prefs.getBoolean(PREFERENCE, false) && !granted(context)
+    }
+
+    /** Records the choice; turning it on only takes effect once Android allows it. */
+    fun choose(context: Context, on: Boolean) {
+        context.engine().prefs.edit().putBoolean(PREFERENCE, on).apply()
+    }
 
     fun openIfAllowed(context: Context) {
         if (!enabled(context)) return

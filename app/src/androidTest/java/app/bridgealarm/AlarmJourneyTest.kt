@@ -18,6 +18,8 @@ class AlarmJourneyTest : PhoneFlow() {
         val previous = alarmManager().nextAlarmClock?.triggerTime
         ready("Set up alarms")
         choose("Set up alarms")
+        ready("Over your other apps")
+        choose("Continue")
         ready("Your alarm setup")
         ui.onNodeWithText("Allow calendar access").assertDoesNotExist()
         shot("setup-summary")

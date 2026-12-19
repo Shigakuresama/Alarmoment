@@ -174,8 +174,8 @@ internal fun OverAppsPrompt(a: MainActivity) {
             Icons.Outlined.PhonelinkLock,
             tr("Let alarms open full screen", "Abre las alarmas a pantalla completa"),
             tr(
-                "While you use your phone, Android shows only a notification unless you allow Display over other apps.",
-                "Mientras usas el teléfono, Android solo muestra una notificación si no permites Mostrar sobre otras apps.",
+                "While you use another app, an alarm shows only a notification. Allow it to open full screen over the app instead.",
+                "Mientras usas otra app, la alarma solo muestra una notificación. Permite que se abra a pantalla completa sobre la app.",
             ),
             warm = true,
         )
@@ -187,7 +187,12 @@ internal fun OverAppsPrompt(a: MainActivity) {
                 ),
             )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ if (!request()) cannotOpen = true }) {
+            Button({
+                if (AlarmDisplay.granted(a)) {
+                    AlarmDisplay.choose(a, true)
+                    a.tick++
+                } else if (!request()) cannotOpen = true
+            }) {
                 Text(tr("Allow", "Permitir"))
             }
             TextButton({

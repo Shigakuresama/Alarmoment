@@ -98,17 +98,23 @@ class AlarmDisplayConsentTest : ToolFlow() {
     }
 
     @Test
-    fun grantedAccessIsOnByDefaultAndCanBeTurnedOff() {
+    fun grantedAccessStaysOffUntilTurnedOnAndCanBeTurnedOff() {
         val label = "Open over other apps"
         val prefs = engine.prefs
         prefs.edit().remove(AlarmDisplay.PREFERENCE).commit()
         assertTrue(AlarmDisplay.granted(ui.activity))
-        assertTrue(AlarmDisplay.enabled(ui.activity))
+        // Android access granted for another reason, such as bubbles, never turns it on.
+        assertFalse(AlarmDisplay.enabled(ui.activity))
         try {
             openTool("Alarm setup")
             skipGuide()
             reveal(hasText(label))
             awaitMainWindow(ui.activity)
+            ui.onNodeWithText(label).assertIsOff()
+            // With access already granted, turning it on needs no extra dialog.
+            ui.onNodeWithText(label).performClick()
+            waitFor { AlarmDisplay.enabled(ui.activity) }
+            ui.onNodeWithText("Open settings").assertDoesNotExist()
             ui.onNodeWithText(label).assertIsOn()
             shot("alarm-interrupt-consent")
             ui.onNodeWithText(label).performClick()
@@ -119,11 +125,6 @@ class AlarmDisplayConsentTest : ToolFlow() {
             reveal(hasText(label))
             ui.onNodeWithText(label).assertIsOff()
             assertFalse(prefs.getBoolean(AlarmDisplay.PREFERENCE, true))
-            // With access already granted, turning it back on needs no extra dialog.
-            ui.onNodeWithText(label).performClick()
-            waitFor { AlarmDisplay.enabled(ui.activity) }
-            ui.onNodeWithText("Open settings").assertDoesNotExist()
-            ui.onNodeWithText(label).assertIsOn()
         } finally {
             prefs.edit().remove(AlarmDisplay.PREFERENCE).commit()
         }
