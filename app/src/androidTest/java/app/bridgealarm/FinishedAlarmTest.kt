@@ -63,7 +63,8 @@ class FinishedAlarmTest : ToolFlow() {
             assertEquals(original.id, next.id)
             assertEquals(127, next.days)
             assertTrue(next.completedAt >= original.fire)
-            ready("Completed today at " + ui.activity.time(next.completedAt))
+            // A stopped repeating alarm says so and names its next time.
+            ready("Stopped today · Next: " + day(next.fire) + " " + ui.activity.time(next.fire))
             reveal(hasText("Edit"))
             shot("daily-again")
             tap("Edit")

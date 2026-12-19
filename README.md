@@ -37,7 +37,7 @@ Tap a category heading to collapse a long list. Keep the count and next time in 
 
 ## Find a daily alarm you already stopped
 
-Use **Filter alarms → Completed today** or search by name. A repeating alarm shows its next occurrence. Tap the pencil to edit it. In build 13, expand the upcoming row first. **Ring early** lets you enter hours, minutes and seconds and check the next ring time before saving.
+A repeating alarm you stopped today stays in the list at its next time, marked **Stopped today · Next: …**. Tap the pencil to edit it. You can also use **Filter alarms → Completed today** or search by name. In build 13, expand the upcoming row first. **Ring early** lets you enter hours, minutes and seconds and check the next ring time before saving.
 
 Switch between cards, compact rows, categories and events. The filter only changes what you see. In **Tools → Alarm screen**, assign a background to one category or keep the default for all alarms.
 

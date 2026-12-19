@@ -199,4 +199,31 @@ class HomePresentationTest {
         val cards = home(HomeOptions(byName = true))
         assertEquals(listOf(shared, calendar), cards.upcoming.single().rows)
     }
+
+    @Test
+    fun aRepeatingAlarmStoppedTodayStaysInTheMainListAtItsNextTime() {
+        val stopped =
+            alarm.copy(
+                id = "stopped",
+                fire = now + 86400000L,
+                start = now + 86400000L,
+                daily = true,
+                days = 127,
+                completedAt = now - 5000,
+            )
+        assertTrue(stopped.stoppedToday(now, zone))
+        // A one-time alarm, a calendar alarm or yesterday's answer isn't “stopped today”.
+        assertFalse(stopped.copy(daily = false, days = 0).stoppedToday(now, zone))
+        assertFalse(stopped.copy(source = "office").stoppedToday(now, zone))
+        assertFalse(stopped.copy(completedAt = now - 86400000L).stoppedToday(now, zone))
+        assertFalse(stopped.copy(state = State.PAUSED).stoppedToday(now, zone))
+        assertFalse(stopped.stoppedToday(now + 3600000, zone))
+        val data = view.copy(alarms = listOf(alarm, calendar, shared, stopped))
+        for (layout in AlarmLayout.entries) {
+            val home = presentHome(data, HomeOptions(layout), false, now, zone = zone)
+            val listed = home.upcoming.flatMap { it.rows } + listOfNotNull(home.schedule.next)
+            assertEquals(layout.name, 1, listed.count { it.id == stopped.id })
+            assertTrue(stopped.editableFor(null))
+        }
+    }
 }
