@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2x1 and other short cells: the time with its day and title, the tally and +. -->
+<!-- 2x1 and other short cells: the time with its day and title, the tally and +.
+     Minimum text sizes are in dp so the text can still shrink into one cell at large font sizes. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_open"
     android:layout_width="match_parent"
@@ -31,7 +32,7 @@
             android:layout_height="0dp"
             android:layout_weight="3"
             android:autoSizeMaxTextSize="30sp"
-            android:autoSizeMinTextSize="10sp"
+            android:autoSizeMinTextSize="8dp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
             android:gravity="start|bottom"
@@ -46,7 +47,7 @@
             android:layout_height="0dp"
             android:layout_weight="2"
             android:autoSizeMaxTextSize="13sp"
-            android:autoSizeMinTextSize="8sp"
+            android:autoSizeMinTextSize="6dp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
             android:ellipsize="end"
@@ -59,6 +60,7 @@
         android:id="@+id/widget_tally"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:visibility="gone" />

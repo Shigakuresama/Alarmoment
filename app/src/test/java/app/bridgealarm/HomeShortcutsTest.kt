@@ -1,10 +1,20 @@
 package app.bridgealarm
 
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 
 /** The home-screen widget's text and the Quick Settings tile's state, without Android. */
 class HomeShortcutsTest {
+    private val previous = Locale.getDefault()
+
+    // tr() follows the default locale; the assertions below are in English.
+    @Before fun english() = Locale.setDefault(Locale.US)
+
+    @After fun restore() = Locale.setDefault(previous)
+
     private val pending = Alarm("pending", "First", 6 * 3600000L, Task.MATH, state = State.ERROR)
     private val armed = Alarm("armed", "Bring the water", 7 * 3600000L, Task.CODE, state = State.ARMED)
     private val water = BubbleEntry("water", BubbleRule(text = " bring the water ", enabled = true))
@@ -56,13 +66,48 @@ class HomeShortcutsTest {
     }
 
     @Test
-    fun widgetKeepsAFewCirclesAndCountsTheRest() {
+    fun widgetKeepsEveryReminderForTheLayoutToFit() {
         val many =
             (1..6).map { BubbleEntry("r$it", BubbleRule(text = "Reminder $it", enabled = true)) }
-        val shown = model(emptyList(), many)
-        assertEquals(WIDGET_BUBBLES, shown.bubbles.size)
-        assertEquals(2, shown.more)
-        assertEquals(0, model(emptyList(), many.take(3)).more)
+        assertEquals(6, model(emptyList(), many).bubbles.size)
+    }
+
+    @Test
+    fun compactWidgetKeepsRoomForTheAlarmBeforeAnyCircle() {
+        // 110dp: no room left beside the time and +, so no circles and no "+k".
+        assertEquals(WidgetFit(false, 0, 0), widgetFit(110f, 40f, 4, 1f))
+        // Narrow but not tiny: only a summary.
+        assertEquals(WidgetFit(false, 0, 4), widgetFit(165f, 40f, 4, 1f))
+        // The width the review measured: four circles no longer fit, so some become "+k".
+        val review = widgetFit(210f, 60f, 4, 1f)
+        assertFalse(review.large)
+        assertEquals(1, review.circles)
+        assertEquals(3, review.more)
+        // Whatever is shown always leaves at least 72dp for the alarm.
+        for (width in 110..400 step 5) for (count in 0..6) {
+            val fit = widgetFit(width.toFloat(), 40f, count, 1f)
+            val used = fit.circles * 42f + (if (fit.more > 0) 30f else 0f)
+            assertTrue("$width dp, $count", used <= (width - 14f - 44f - 4f - 72f).coerceAtLeast(0f))
+            // Nothing is dropped silently: shown circles plus "+k" always add up.
+            if (fit.tally) assertEquals(count, fit.circles + fit.more)
+        }
+        assertEquals(WidgetFit(false, 2, 0), widgetFit(225f, 40f, 2, 1f))
+    }
+
+    @Test
+    fun largeLayoutOnlyWhenTheTimeKeepsItsHeight() {
+        val withTally = widgetLargeHeight(true, 1f)
+        assertTrue(withTally > 110f)
+        assertTrue(widgetLargeHeight(false, 1f) < withTally)
+        assertTrue(widgetLargeHeight(true, 2f) > withTally)
+        // The 110dp height from the review stays compact while a reminder shows.
+        assertFalse(widgetFit(250f, 110f, 1, 1f).large)
+        assertTrue(widgetFit(250f, withTally, 1, 1f).large)
+        assertFalse(widgetFit(250f, withTally, 1, 2f).large)
+        // The large layout's tally has its own row: up to four circles, then "+k".
+        assertEquals(WidgetFit(true, 4, 0), widgetFit(250f, 250f, 4, 1f))
+        assertEquals(WidgetFit(true, 4, 2), widgetFit(250f, 250f, 6, 1f))
+        assertEquals(WidgetFit(true, 1, 3), widgetFit(110f, 250f, 4, 1f))
     }
 
     private fun mode(

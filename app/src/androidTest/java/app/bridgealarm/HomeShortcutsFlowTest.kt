@@ -2,6 +2,7 @@ package app.bridgealarm
 
 import android.content.Intent
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -157,6 +158,109 @@ class HomeShortcutsFlowTest : ToolFlow() {
                 store.setOutside(false)
             }
             overlay("default")
+        }
+    }
+
+    @Test
+    fun plusLeavesSilentPracticeForTheEditor() {
+        openTool("Challenge library")
+        skipGuide()
+        ready("Silent practice")
+        ui.onNodeWithContentDescription("Practice Memory").performClick()
+        ready("Exit practice")
+        ui.runOnUiThread {
+            ui.activity.startActivity(
+                Intent(ui.activity, MainActivity::class.java)
+                    .setAction(AlarmWidget.NEW_ALARM)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+        }
+        ready("Manual alarm")
+        waitFor { ui.onAllNodesWithText("Exit practice").fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().size)
+    }
+
+    /**
+     * Inflates the real widget views at launcher sizes, day and night, at normal and 200% font,
+     * with four reminders on. The alarm's time and detail must keep room and nothing may spill.
+     */
+    @Test
+    fun widgetLayoutsKeepTheAlarmVisibleAtEverySize() {
+        // Alarms ring on whole minutes, so the widget shows hours and minutes only.
+        val fire = (System.currentTimeMillis() / 60_000L + 180) * 60_000L
+        val alarm = Alarm("studio-layout", "Bring the water", fire, Task.PHRASE, state = State.ARMED)
+        val reminders =
+            listOf("Bring the water", "Stretch", "Call home", "Read").mapIndexed { i, text ->
+                BubbleEntry("studio-layout-$i", BubbleRule(text = text, enabled = true))
+            }
+        val sizes = listOf(110 to 40, 150 to 60, 210 to 60, 210 to 110, 250 to 180, 320 to 250)
+        for (scale in listOf(1f, 2f)) for (night in listOf(false, true)) {
+            val config =
+                android.content.res.Configuration(app.resources.configuration).apply {
+                    fontScale = scale
+                    uiMode =
+                        (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                            if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES
+                            else android.content.res.Configuration.UI_MODE_NIGHT_NO
+                }
+            val context = app.createConfigurationContext(config)
+            assertEquals(scale, context.resources.configuration.fontScale)
+            val model =
+                widgetModel(
+                    listOf(alarm),
+                    reminders,
+                    reminders.associate { it.id to 3 },
+                    { app.time(it) },
+                    ::day,
+                    { it.tint().toArgb() },
+                )
+            for ((w, h) in sizes) {
+                val density = context.resources.displayMetrics.density
+                val width = (w * density).toInt()
+                val height = (h * density).toInt()
+                val label = "$w x $h dp, font ${scale}x, ${if (night) "night" else "day"}"
+                val bitmap =
+                    ui.runOnUiThread {
+                        val parent = android.widget.FrameLayout(context)
+                        val view = AlarmWidget.views(context, model, w.toFloat(), h.toFloat()).apply(context, parent)
+                        parent.addView(view, android.widget.FrameLayout.LayoutParams(width, height))
+                        val exactly = android.view.View.MeasureSpec.EXACTLY
+                        parent.measure(
+                            android.view.View.MeasureSpec.makeMeasureSpec(width, exactly),
+                            android.view.View.MeasureSpec.makeMeasureSpec(height, exactly),
+                        )
+                        parent.layout(0, 0, width, height)
+                        fun part(id: Int) = view.findViewById<android.view.View>(id)
+                        for (id in listOf(R.id.widget_time, R.id.widget_detail)) {
+                            val text = part(id)
+                            assertTrue("$label: text hidden", text.visibility == android.view.View.VISIBLE && text.width > 0 && text.height > 0)
+                        }
+                        val time = part(R.id.widget_time) as android.widget.TextView
+                        assertEquals(label, app.time(fire), time.text.toString())
+                        val tally = part(R.id.widget_tally) as android.view.ViewGroup
+                        val add = part(R.id.widget_add)
+                        // Right edge in the widget's own coordinates (the views are not attached).
+                        fun right(v: android.view.View): Int {
+                            var x = v.left
+                            var p = v.parent as? android.view.View
+                            while (p != null && p !== view) {
+                                x += p.left
+                                p = p.parent as? android.view.View
+                            }
+                            return x + v.width
+                        }
+                        assertTrue("$label: + outside", right(add) <= width)
+                        if (tally.visibility == android.view.View.VISIBLE)
+                            for (i in 0 until tally.childCount)
+                                assertTrue("$label: circle outside", right(tally.getChildAt(i)) <= width)
+                        android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                            .also { view.draw(android.graphics.Canvas(it)) }
+                    }
+                val name = "widget-$w-$h-${scale.toInt()}x-${if (night) "night" else "day"}"
+                java.io.File(app.filesDir, "$name.png").outputStream().use {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
         }
     }
 }
