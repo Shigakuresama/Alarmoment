@@ -299,6 +299,20 @@ fun App(a: MainActivity) {
     LaunchedEffect(success) {
         if (success > 0) snackbar.showSnackbar(tr("Challenge solved", "Reto superado"))
     }
+    // Alarms created together from the assistant. Undo removes exactly that batch.
+    var createdBatch by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(createdBatch) {
+        val ids = createdBatch
+        if (ids.isEmpty()) return@LaunchedEffect
+        val result =
+            snackbar.showSnackbar(
+                createdAlarmsLabel(ids.size),
+                actionLabel = tr("Undo", "Deshacer"),
+                duration = SnackbarDuration.Long,
+            )
+        if (result == SnackbarResult.ActionPerformed) e.removeBatch(ids)
+        createdBatch = emptyList()
+    }
     val device =
         remember(a, a.tick, a.powerRevision, a.alarmLevel.level.muted) { a.readDeviceStatus() }
     OpeningTips(
@@ -524,6 +538,10 @@ fun App(a: MainActivity) {
                             suggestion = draft
                             editId = null
                             showAdd = true
+                        },
+                        { ids ->
+                            navigate(Destination.ALARMS)
+                            createdBatch = ids
                         },
                         {
                             editId = null

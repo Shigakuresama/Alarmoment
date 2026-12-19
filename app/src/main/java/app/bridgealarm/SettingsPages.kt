@@ -142,6 +142,7 @@ internal fun LazyListScope.settingsPage(
     previous: Destination,
     back: () -> Unit,
     review: (AlarmIdea) -> Unit,
+    created: (List<String>) -> Unit,
     manual: () -> Unit,
     agenda: () -> Unit,
     practice: (Task) -> Unit,
@@ -167,7 +168,7 @@ internal fun LazyListScope.settingsPage(
     if (page != Destination.BACKUP) guideItem(a, page)
     when (page) {
         Destination.TOOLS -> toolMenu(a, open)
-        Destination.ASSISTANT -> item(key = "alarm-assistant") { AlarmAssistant(a, view, review) }
+        Destination.ASSISTANT -> item(key = "alarm-assistant") { AlarmAssistant(a, view, review, created) }
         Destination.BACKUP -> item(key = "backup") { BackupScreen(a, view, open) }
         Destination.GUIDES -> {
             item(key = "catalog") { TutorialCatalog(a, open, manual, agenda, practice) }
