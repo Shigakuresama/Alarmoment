@@ -131,10 +131,11 @@ class FirstWeekRulesTest {
     fun eveningWithAMorningAlarmShowsTheCapybara() {
         val fire = at(11, 7)
         val next = armed(fire)
-        val mascot = mascotFor(listOf(next), next, at(10, 23, 40), zone)
-        assertEquals(Mascot(MascotMood.EVENING, 7 * hour + 20 * 60_000L), mascot)
+        val now = at(10, 23, 40)
+        val mascot = mascotFor(listOf(next), next, now, zone)
+        assertEquals(Mascot(MascotMood.EVENING, fire, now), mascot)
         assertEquals(Artwork.NAP, mascot!!.mood.art)
-        assertEquals("All set · 7h 20m until wake-up", mascot.text)
+        assertEquals("All set · 7 h 20 min until wake-up", mascot.text)
         // Still evening after midnight, and from 6 PM on.
         assertNotNull(mascotFor(listOf(next), next, at(11, 1), zone))
         assertNotNull(mascotFor(listOf(next), next, at(10, 18), zone))
@@ -183,18 +184,32 @@ class FirstWeekRulesTest {
         assertNull(mascotFor(listOf(test), null, at(10, 8), zone))
     }
 
+    /** The greeting and the hero's "In X" line come from the same alarm, clock and formatter. */
     @Test
-    fun spanishLinesAndShortDurations() {
-        assertEquals("45m", wakeIn(45 * 60_000L - 30_000L))
-        assertEquals("8h", wakeIn(8 * hour))
-        assertEquals("1m", wakeIn(0))
+    fun theGreetingCountdownMatchesTheCardCountdown() {
+        val fire = at(11, 7)
+        val next = armed(fire)
+        for (now in listOf(at(10, 18), at(10, 23, 40), at(11, 0, 1) + 30_000L, at(11, 3, 59))) {
+            val mascot = checkNotNull(mascotFor(listOf(next), next, now, zone))
+            val card = remainingText(next.fire, now)
+            assertTrue(card.startsWith("In "))
+            val span = card.removePrefix("In ")
+            assertEquals("All set · $span until wake-up", mascot.text)
+        }
+        // Under a minute the card says "Under 1 min" and the greeting steps aside.
+        assertNull(mascotFor(listOf(next), next, fire - 30_000L, zone))
+    }
+
+    @Test
+    fun spanishLines() {
         val saved = Locale.getDefault()
         try {
             Locale.setDefault(Locale.forLanguageTag("es"))
             assertEquals(
-                "Todo listo · 7h 20m para despertar",
-                Mascot(MascotMood.EVENING, 7 * hour + 20 * 60_000L).text,
+                "Todo listo · 7 h 20 min para despertar",
+                Mascot(MascotMood.EVENING, at(11, 7), at(10, 23, 40)).text,
             )
+            assertEquals("En 7 h 20 min", remainingText(at(11, 7), at(10, 23, 40)))
             assertEquals("¡Buenos días, reto superado!", Mascot(MascotMood.MORNING).text)
         } finally {
             Locale.setDefault(saved)

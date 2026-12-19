@@ -50,8 +50,8 @@ class FirstWeekTest : ToolFlow() {
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
         val dao = db.records()
         val clock = LocalTime.now().withSecond(0).withNano(0).toString()
-        // A real alarm rings on the minute.
-        val now = System.currentTimeMillis() / 60_000L * 60_000L
+        // Keep the seconds: the question must still show only hours and minutes.
+        val now = System.currentTimeMillis() / 60_000L * 60_000L + 39_000L
         val original =
             Alarm(id, "Morning walk", now, Task.MEMORY, state = State.RINGING, clock = clock)
         try {
@@ -69,7 +69,8 @@ class FirstWeekTest : ToolFlow() {
     }
 
     private fun question(alarm: Alarm): String {
-        val time = ui.activity.time(alarm.fire)
+        val time = ui.activity.time(alarm.fire / 60_000L * 60_000L)
+        assertFalse("No seconds in $time", Regex("\\d:\\d\\d:\\d\\d").containsMatchIn(time))
         return tr(
             "Did your $time alarm ring the way you expected?",
             "¿Tu alarma de las $time sonó como esperabas?",
@@ -168,8 +169,12 @@ class FirstWeekTest : ToolFlow() {
             val armed = checkNotNull(row(id)).fire
             // 11:40 PM the night before, as the Home clock.
             ui.runOnUiThread { homeClockOverride = armed - (7 * 60 + 20) * 60_000L }
-            val evening = tr("All set · 7h 20m until wake-up", "Todo listo · 7h 20m para despertar")
+            val evening =
+                tr("All set · 7 h 20 min until wake-up", "Todo listo · 7 h 20 min para despertar")
             appear(evening)
+            // The card's own countdown, from the same alarm and clock, says the same.
+            ui.onNodeWithText(tr("In 7 h 20 min", "En 7 h 20 min"), substring = true)
+                .assertIsDisplayed()
             shot("mascot-evening-$lang")
             // In the afternoon, Home looks as it always did.
             val afternoon = LocalDate.now(zone).atTime(15, 0).atZone(zone).toInstant().toEpochMilli()

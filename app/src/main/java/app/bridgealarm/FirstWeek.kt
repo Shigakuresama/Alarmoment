@@ -34,6 +34,10 @@ internal data class AlarmStop(val id: String, val fire: Long, val at: Long) {
     val key
         get() = "$id@$at"
 
+    /** The ring time without seconds; `time()` then uses the phone's 12/24 h format. */
+    val minute
+        get() = Math.floorDiv(fire, 60_000L) * 60_000L
+
     fun encode() = "$id\n$fire\n$at"
 
     companion object {
@@ -144,29 +148,19 @@ internal enum class MascotMood(val art: Artwork) {
     MORNING(Artwork.LOCK),
 }
 
-internal data class Mascot(val mood: MascotMood, val untilMs: Long = 0L) {
+/** [fire] and [now] are the hero card's own alarm and clock, so both countdowns agree. */
+internal data class Mascot(val mood: MascotMood, val fire: Long = 0L, val now: Long = 0L) {
     val text: String
         get() =
             when (mood) {
                 MascotMood.EVENING -> {
-                    val left = wakeIn(untilMs)
+                    // The same "7 h 20 min" as the card's "In 7 h 20 min" line.
+                    val left = remainingSpan(fire, now).orEmpty()
                     tr("All set · $left until wake-up", "Todo listo · $left para despertar")
                 }
                 MascotMood.MORNING ->
                     tr("Good morning — challenge cleared!", "¡Buenos días, reto superado!")
             }
-}
-
-/** "7h 20m". Rounds up, like the hero's countdown, so it never reads 0m before the alarm. */
-internal fun wakeIn(ms: Long): String {
-    val mins = ((ms + 59_999L) / 60_000L).coerceAtLeast(1L)
-    val hours = mins / 60
-    val rest = mins % 60
-    return when {
-        hours == 0L -> "${rest}m"
-        rest == 0L -> "${hours}h"
-        else -> "${hours}h ${rest}m"
-    }
 }
 
 private const val WAKE_WINDOW_MS = 16 * 3_600_000L
@@ -190,9 +184,9 @@ internal fun mascotFor(
     if (hour in 12..17) return null
     if (next == null || next.state != State.ARMED || next.soundTest) return null
     val until = next.fire - now
-    if (until <= 0L || until > WAKE_WINDOW_MS) return null
+    if (remainingSpan(next.fire, now) == null || until > WAKE_WINDOW_MS) return null
     if (Instant.ofEpochMilli(next.fire).atZone(zone).hour !in 3..11) return null
-    return Mascot(MascotMood.EVENING, until)
+    return Mascot(MascotMood.EVENING, next.fire, now)
 }
 
 /** Tests pin the Home clock here. Null follows the phone. */
@@ -209,7 +203,7 @@ internal fun CheckInCard(
     open: (Destination) -> Unit,
 ) {
     LaunchedEffect(stop.key) { week.update { it.shown(stop, System.currentTimeMillis()) } }
-    val time = a.time(stop.fire)
+    val time = a.time(stop.minute)
     FirstWeekSurface(
         tr(
             "Did your $time alarm ring the way you expected?",

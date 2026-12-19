@@ -193,7 +193,8 @@ internal fun LazyListScope.home(
         if (!model.featured && next != null)
             NextStrip(a, next, model.nextOutside) { update(options.clearFilter()) }
         else {
-            val mascot = mascotFor(view.alarms, next, a.homeNow)
+            // The hero passes its own clock, the same one behind its "In X" line.
+            val mascot = { now: Long -> mascotFor(view.alarms, next, now) }
             if (wide && hasTools)
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Box(Modifier.weight(1f)) {
