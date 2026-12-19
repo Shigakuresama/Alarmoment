@@ -46,6 +46,10 @@ internal fun OverAppsPage(a: MainActivity, status: DeviceStatus, advance: () -> 
     val alarmOn = remember(tick) { AlarmDisplay.enabled(a) }
     val bubbleOn = remember(tick, outside) { outside && BubbleAccess.ready(a) }
     val ask: (String) -> Unit = { target ->
+        // One Android grant serves both. A choice saved earlier but shown off, because access
+        // was revoked since, must not come back on when only the other switch is turned on.
+        if (target == BUBBLE && !alarmOn) AlarmDisplay.choose(a, false)
+        if (target == ALARM && !bubbleOn) store.setOutside(false)
         pending = target
         if (!request()) {
             pending = null
@@ -158,7 +162,12 @@ internal fun OverAppsPage(a: MainActivity, status: DeviceStatus, advance: () -> 
             }
             Spacer(Modifier.height(24.dp))
             Spacer(Modifier.weight(1.4f))
-            GuideAction(tr("Continue", "Continuar"), advance)
+            GuideAction(tr("Continue", "Continuar")) {
+                // Leaving it off here is a decision, so Home doesn't ask again right away.
+                if (status.canAlert && !a.engine().prefs.contains(AlarmDisplay.PREFERENCE))
+                    AlarmDisplay.choose(a, false)
+                advance()
+            }
         }
     }
 }
