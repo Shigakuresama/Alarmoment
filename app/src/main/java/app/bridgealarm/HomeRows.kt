@@ -248,6 +248,7 @@ internal fun CompactAlarm(
                             style = type.labelMedium,
                         )
                     CompletionNote(a, alarm)
+                    PausedNote(a, alarm)
                 }
                 if (alarm.editableFor(null))
                     IconButton({ edit(alarm) }) {

@@ -1,0 +1,130 @@
+package app.bridgealarm
+
+import android.app.DatePickerDialog
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** The latest date a repeating alarm can be paused until, counted from today. */
+internal const val MAX_PAUSE_DAYS = 60L
+
+/** Days a new pause proposes first: a week away, inside the allowed range. */
+internal const val DEFAULT_PAUSE_DAYS = 7L
+
+/** Repeating personal alarms only. Calendar, group, test and wake-check rows have owners. */
+internal val Alarm.pausable: Boolean
+    get() = manual && !shared && !soundTest && !awakeRecheck && daily && clock.isNotBlank()
+
+/** True while the alarm waits for its resume date. The resume date itself rings normally. */
+internal fun Alarm.pausedOn(now: Long, zone: ZoneId = ZoneId.systemDefault()) =
+    daily && pausedUntil != 0L && pausedUntil > now.localDay(zone)
+
+/** Tomorrow through [MAX_PAUSE_DAYS] days from today, as local epoch days. */
+internal fun pauseDays(now: Long, zone: ZoneId = ZoneId.systemDefault()): LongRange {
+    val today = now.localDay(zone)
+    return (today + 1)..(today + MAX_PAUSE_DAYS)
+}
+
+/**
+ * Keep the alarm in the list and armed for the first repeat on or after [day]. Any skipped date
+ * is replaced: the pause covers it. Snoozed or ringing alarms finish their current round first.
+ */
+internal fun Alarm.pauseUntil(day: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm? {
+    if (!pausable || !active || snoozes != 0 || day !in pauseDays(now, zone)) return null
+    val edited = copy(pausedUntil = day, skippedDay = 0L)
+    return edited.rearmedAt(edited.nextLocal(now, zone)).copy(detected = now)
+}
+
+/** Clear the pause. An enabled alarm is re-armed for its next ordinary repeat. */
+internal fun Alarm.resumeNow(now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm? {
+    if (!manual || pausedUntil == 0L || state == State.RINGING) return null
+    val edited = copy(pausedUntil = 0L)
+    if (!active || snoozes != 0) return edited
+    return edited.rearmedAt(edited.nextLocal(now, zone)).copy(detected = now)
+}
+
+internal fun pauseDateLabel(day: Long): String =
+    LocalDate.ofEpochDay(day)
+        .format(DateTimeFormatter.ofPattern("EEE d MMM", BridgeLanguage.locale))
+
+internal fun pausedLabel(day: Long) =
+    tr("Paused until ", "Pausada hasta ") + pauseDateLabel(day)
+
+/** Opens Android's date picker limited to tomorrow through [MAX_PAUSE_DAYS] days. */
+internal fun MainActivity.choosePauseDate(alarm: Alarm) {
+    val now = System.currentTimeMillis()
+    val range = pauseDays(now)
+    val proposed =
+        alarm.pausedUntil.takeIf { it in range } ?: (range.first - 1 + DEFAULT_PAUSE_DAYS)
+    val start = LocalDate.ofEpochDay(proposed)
+    val zone = ZoneId.systemDefault()
+    DatePickerDialog(
+            this,
+            { _, y, m, d -> engine().pauseUntil(alarm.id, LocalDate.of(y, m + 1, d).toEpochDay()) },
+            start.year,
+            start.monthValue - 1,
+            start.dayOfMonth,
+        )
+        .apply {
+            setTitle(tr("Pause until…", "Pausar hasta…"))
+            datePicker.minDate =
+                LocalDate.ofEpochDay(range.first).atStartOfDay(zone).toInstant().toEpochMilli()
+            datePicker.maxDate =
+                LocalDate.ofEpochDay(range.last).atStartOfDay(zone).toInstant().toEpochMilli()
+        }
+        .show()
+}
+
+/** "Paused until Mon 22 Dec" with Resume now, shown on the row itself so nobody misses it. */
+@Composable
+internal fun PausedNote(a: MainActivity, alarm: Alarm) {
+    if (!alarm.manual || !alarm.pausedOn(a.wallTime)) return
+    Surface(color = colors.secondaryContainer, shape = Shell) {
+        FlowRow(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(
+                Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    Icons.Outlined.EventBusy,
+                    null,
+                    Modifier.size(20.dp),
+                    tint = colors.onSecondaryContainer,
+                )
+                Text(
+                    pausedLabel(alarm.pausedUntil),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = type.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSecondaryContainer,
+                )
+            }
+            TextButton(
+                { a.engine().resumeNow(alarm.id) },
+                Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Resume now", "Reanudar ahora"))
+            }
+        }
+    }
+}

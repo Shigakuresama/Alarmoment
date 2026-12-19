@@ -62,7 +62,7 @@ interface Records {
 
 @Database(
     entities = [Alarm::class, Source::class, Category::class, CategoryLink::class],
-    version = 10,
+    version = 11,
 )
 abstract class Store : RoomDatabase() {
     abstract fun records(): Records
@@ -161,6 +161,15 @@ abstract class Store : RoomDatabase() {
                 }
             }
 
+        // A pause date and the optional wake-up check. Existing alarms keep ringing as before.
+        private val pauseAndCheck =
+            object : Migration(10, 11) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN pausedUntil INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN awakeCheck INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+
         // Alarm responses must survive a sudden restart. The default WAL mode may leave
         // acknowledged changes in memory until its next checkpoint. On older Android
         // use one connection so the same durability setting covers every write.
@@ -191,6 +200,7 @@ abstract class Store : RoomDatabase() {
                     datedAlarms,
                     personalCategories,
                     preciseAlarms,
+                    pauseAndCheck,
                 )
                 .build()
     }

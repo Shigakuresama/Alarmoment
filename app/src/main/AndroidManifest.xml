@@ -62,6 +62,8 @@
         <receiver android:name=".HelperReceiver" android:directBootAware="true" android:exported="false"/>
         <service android:name=".FeedJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <receiver android:name=".FireReceiver" android:directBootAware="true" android:exported="false"/>
+        <!-- "I'm up" on the Still awake? prompt. Only this app's notification can send it. -->
+        <receiver android:name=".AwakeReceiver" android:directBootAware="true" android:exported="false"/>
         <receiver android:name=".ResetReceiver" android:directBootAware="true" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>

@@ -18,7 +18,11 @@ internal fun List<Alarm>.hasPersonalOverlap(
     val second = at / 1000L
     return any { row ->
         when {
-            !row.manual || row.state != State.ARMED || row.soundTest || row.id == exceptId -> false
+            !row.manual ||
+                row.state != State.ARMED ||
+                row.soundTest ||
+                row.awakeRecheck ||
+                row.id == exceptId -> false
             row.fire / 1000L == second -> true
             !row.daily || row.fire > at || row.clock.isBlank() -> false
             else -> row.nextLocal(second * 1000L - 1L, zone) / 1000L == second

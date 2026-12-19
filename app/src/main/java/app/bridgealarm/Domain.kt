@@ -213,6 +213,10 @@ data class Alarm(
     // Calendar categories live on the source. Only personal alarms carry their own category.
     @ColumnInfo(defaultValue = "''") val categoryId: String = "",
     @ColumnInfo(defaultValue = "0") val completedAt: Long = 0,
+    // Epoch day. A repeating personal alarm rings again from this local date. Zero = not paused.
+    @ColumnInfo(defaultValue = "0") val pausedUntil: Long = 0,
+    // After the challenge is cleared, ask "Still awake?" 5 minutes later and ring again if ignored.
+    @ColumnInfo(defaultValue = "0") val awakeCheck: Boolean = false,
 ) {
     val active
         get() = state in setOf(State.DETECTED, State.QUEUED, State.ARMED, State.ERROR)

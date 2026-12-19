@@ -58,6 +58,14 @@ class MainActivity : ComponentActivity() {
             GroupNotices.OPEN -> destination = Destination.GROUPS
             BubbleAccess.OPEN -> destination = Destination.BUBBLES
             AlarmWidget.NEW_ALARM -> newAlarm = true
+            // Opening the app from "Still awake?" confirms it, like the I'm up button.
+            AwakeNotice.CONFIRM -> {
+                intent
+                    .getStringExtra(AwakeNotice.EXTRA_ID)
+                    ?.takeIf { it.startsWith(AWAKE_PREFIX) && it.length <= 128 }
+                    ?.let { engine().confirmAwake(it) }
+                destination = Destination.ALARMS
+            }
         }
     }
 
