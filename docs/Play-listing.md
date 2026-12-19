@@ -1,6 +1,6 @@
 # Alarmoment · Google Play listing
 
-Use **Alarmoment** in both languages under **Tools**. The descriptions below are for the connected Android build. Supply private reviewer access in Play Console only.
+Use **Alarmoment** in both languages. The descriptions below are for the connected Android build. Supply private reviewer access in Play Console only.
 
 ## English (United States)
 
@@ -22,7 +22,7 @@ Connect several calendars that sync to your Android phone. Filter events by titl
 
 Make it yours
 
-Choose a full-screen picture. Give each reminder bubble that floats over your other apps its own message, timing, color, size and text effect. Open Tools to replay a tutorial whenever you need it. Alarmoment follows the phone’s language in English or Spanish, and you can change it in the app.
+Choose a full-screen picture. Give each reminder bubble that floats over your other apps its own message, timing, color, size and text effect. Open Settings to replay a tutorial whenever you need it. Alarmoment follows the phone’s language in English or Spanish, and you can change it in the app.
 
 Check the sound
 
@@ -56,7 +56,7 @@ Conecta varios calendarios sincronizados con tu teléfono Android. Filtra las ci
 
 Dale tu estilo
 
-Elige una imagen de pantalla completa. Personaliza el mensaje, la frecuencia, el color, el tamaño y el efecto de texto de cada burbuja de recordatorio que flota sobre tus otras apps. Abre Herramientas para repetir cualquier tutorial. Alarmoment usa el idioma del teléfono, en español o inglés. También puedes cambiarlo en la app.
+Elige una imagen de pantalla completa. Personaliza el mensaje, la frecuencia, el color, el tamaño y el efecto de texto de cada burbuja de recordatorio que flota sobre tus otras apps. Abre Ajustes para repetir cualquier tutorial. Alarmoment usa el idioma del teléfono, en español o inglés. También puedes cambiarlo en la app.
 
 Comprueba el sonido
 
@@ -77,7 +77,7 @@ Use the [512 px icon](artwork/icon.png) and [1024 × 500 feature graphic](artwor
 | Screen | English | Español |
 | --- | --- | --- |
 | Scheduled | Check when the next alarm will ring. | Consulta cuándo sonará la próxima alarma. |
-| Tools | Try the alarm assistant, bubbles or a tutorial. | Prueba el asistente, las burbujas o un tutorial. |
+| Settings | Try the alarm assistant, challenges or a tutorial. | Prueba el asistente, los retos o un tutorial. |
 | Memory | Match the red pandas and capybaras. | Encuentra parejas de pandas rojos y capibaras. |
 | Calendar | Choose which calendars appear in Agenda. | Elige qué calendarios aparecen en la agenda. |
 | Reminders | Give each reminder its own style and timing. | Dale su estilo y frecuencia a cada recordatorio. |

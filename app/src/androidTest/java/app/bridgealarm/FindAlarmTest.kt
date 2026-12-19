@@ -24,7 +24,7 @@ class FindAlarmTest : ToolFlow() {
             engine.refresh()
             waitFor { engine.data.value.alarms.singleOrNull()?.state == State.ARMED }
             switchLocale("es")
-            ready("Herramientas")
+            readyHome()
             val filters = hasContentDescription("Filtrar alarmas")
             reveal(filters)
             ui.onNode(filters).performClick()
@@ -62,8 +62,8 @@ class FindAlarmTest : ToolFlow() {
             // At 200% text the restored list can start at the filter, below the header.
             ready("All alarms")
             ui.onNodeWithContentDescription("Clear filters").assertDoesNotExist()
-            reveal(hasText("Tools"))
-            ui.onNodeWithText("Tools").assertIsDisplayed()
+            reveal(hasContentDescription("Add alarm"))
+            ui.onNodeWithContentDescription("Add alarm").assertIsDisplayed()
         } finally {
             engine.modify(row.id, true)
             waitFor { engine.data.value.alarms.none { it.id == row.id } }

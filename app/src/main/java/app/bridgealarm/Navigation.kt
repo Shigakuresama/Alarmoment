@@ -25,11 +25,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
 internal enum class Destination(val en: String, val es: String, val icon: ImageVector) {
     ALARMS("Alarms", "Alarmas", Icons.Outlined.Alarm),
+    // Declaration order sets the order of the navigation tabs and the tutorial catalog.
+    BUBBLES("Bubble reminder", "Recordatorio flotante", Icons.Outlined.Forum),
     CALENDARS("Calendars", "Calendarios", Icons.Outlined.DateRange),
     GROUPS("Groups", "Grupos", Icons.Outlined.Group),
     SETTINGS("Settings", "Ajustes", Icons.Outlined.Settings),
@@ -37,8 +40,6 @@ internal enum class Destination(val en: String, val es: String, val icon: ImageV
     SOUNDS("Sound & snooze", "Sonido y repetición", Icons.Outlined.MusicNote),
     FACE("Alarm screen", "Pantalla de alarma", Icons.Outlined.Wallpaper),
     CHALLENGES("Challenge library", "Biblioteca de retos", Icons.Outlined.Extension),
-    BUBBLES("Bubble reminder", "Recordatorio flotante", Icons.Outlined.Forum),
-    TOOLS("Tools", "Herramientas", Icons.Outlined.Widgets),
     ASSISTANT("Alarm assistant", "Asistente de alarmas", Icons.Outlined.AutoAwesome),
     BACKUP("Cloud backup", "Copia en la nube", Icons.Outlined.CloudUpload),
     GUIDES("Tutorials", "Tutoriales", Icons.Outlined.School),
@@ -47,10 +48,15 @@ internal enum class Destination(val en: String, val es: String, val icon: ImageV
     val label
         get() = tr(en, es)
 
+    /** The short name on the navigation bar. Page headings keep the full [label]. */
+    val tabLabel
+        get() = if (this == BUBBLES) tr("Bubbles", "Burbujas") else label
+
     val tab
         get() =
             when (this) {
                 ALARMS,
+                BUBBLES,
                 CALENDARS,
                 GROUPS,
                 SETTINGS -> this
@@ -68,7 +74,7 @@ internal fun Destinations(
     current: Destination,
     invitations: Int,
     rail: Boolean = false,
-    stacked: Boolean = false,
+    columns: Int = Destination.tabs.size,
     select: (Destination) -> Unit,
 ) {
     Surface(color = colors.surface, shadowElevation = 3.dp) {
@@ -91,7 +97,7 @@ internal fun Destinations(
             }
         } else {
             Column(Modifier.selectableGroup().navigationBarsPadding().padding(6.dp)) {
-                for (line in Destination.tabs.chunked(if (stacked) 2 else 4)) {
+                for (line in Destination.tabs.chunked(columns)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         for (item in line) TabButton(
                             item,
@@ -99,7 +105,8 @@ internal fun Destinations(
                             invitations,
                             select,
                             Modifier.weight(1f),
-                            stacked,
+                            // Only the two-per-row layout has room for icon and label side by side.
+                            columns == 2,
                         )
                     }
                 }
@@ -139,7 +146,7 @@ private fun TabButton(
     @Composable
     fun label() {
         BasicText(
-            item.label,
+            item.tabLabel,
             maxLines = 1,
             softWrap = false,
             autoSize =
@@ -191,7 +198,40 @@ internal fun AlarmScaffold(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val large = maxWidth >= 720.dp
-        val stacked = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.45f
+        // Five tabs share one row only while the longest label still fits at its smallest size.
+        val scale = LocalDensity.current.fontScale
+        val stacked = maxWidth < 340.dp || scale > 1.45f || (maxWidth - 64.dp) / scale < 250.dp
+        // When stacked, prefer two rows (3 + 2). Fall back to three rows of two only when the
+        // longest label, at a readable 11 sp scaled by the font setting, would not fit a third.
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val widest =
+            with(density) {
+                Destination.tabs.maxOf { item ->
+                    measurer
+                        .measure(
+                            item.tabLabel,
+                            type.labelMedium.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.sp,
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        .size
+                        .width
+                }.toDp()
+            }
+        val third = (maxWidth - 18.dp) / 3 - 8.dp
+        val columns =
+            when {
+                !stacked -> Destination.tabs.size
+                widest <= third -> 3
+                else -> 2
+            }
+        // A short landscape phone would give stacked tabs most of its height. Use the side rail.
+        val rail = large || (stacked && maxHeight < 480.dp && maxWidth >= 560.dp)
         val alarms = rememberLazyListState()
         val calendars = rememberLazyListState()
         val scope = rememberCoroutineScope()
@@ -213,11 +253,11 @@ internal fun AlarmScaffold(
             containerColor = colors.background,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (!large) Destinations(page, count, stacked = stacked, select = select)
+                if (!rail) Destinations(page, count, columns = columns, select = select)
             },
         ) { insets ->
             Row(Modifier.padding(insets).fillMaxSize()) {
-                if (large) Destinations(page, count, rail = true, select = select)
+                if (rail) Destinations(page, count, rail = true, select = select)
                 AnimatedContent(
                     page,
                     Modifier.weight(1f),

@@ -71,23 +71,6 @@ internal fun NextStrip(a: MainActivity, next: Alarm, outside: Boolean, clear: ()
 }
 
 @Composable
-internal fun EventHeading(section: AlarmSection) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            day(section.rows.first().start),
-            Modifier.weight(1f).semantics { heading() },
-            style = type.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(section.rows.size.toString(), color = colors.primary, style = type.labelLarge)
-    }
-}
-
-@Composable
 internal fun CategoryControls(count: Int, allCollapsed: Boolean, toggle: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth / LocalDensity.current.fontScale < 276.dp
@@ -208,7 +191,6 @@ internal fun CompactAlarm(
     source: String?,
     edit: (Alarm?) -> Unit,
     rehearse: ((String) -> Unit)?,
-    eventView: Boolean,
     isNext: Boolean,
 ) {
     var expanded by rememberSaveable(alarm.id) { mutableStateOf(false) }
@@ -222,22 +204,8 @@ internal fun CompactAlarm(
             else -> null
         }
     val time = a.time(alarm.fire)
-    val title = if (eventView) alarm.title else "$time  ·  ${alarm.title}"
-    val whenText =
-        when {
-            eventView -> {
-                val at =
-                    if (alarm.fire.localDay() == alarm.start.localDay()) time
-                    else a.stamp(alarm.fire)
-                if (alarm.start == alarm.fire) tr("Rings at ", "Suena a las ") + at
-                else
-                    tr("Alarm ", "Alarma ") +
-                        at +
-                        tr(" · Starts ", " · Empieza ") +
-                        a.time(alarm.start)
-            }
-            else -> day(alarm.fire)
-        }
+    val title = "$time  ·  ${alarm.title}"
+    val whenText = day(alarm.fire)
     val color = if (isNext) colors.primary else colors.onSurface
     Surface(
         shape = RoundedCornerShape(19.dp),
@@ -323,11 +291,10 @@ internal fun LazyListScope.homeRows(
                     row,
                     view.alarmSourceText(
                         row,
-                        groupedByCategory = options.layout == AlarmLayout.CATEGORY && row.active,
+                        groupedByCategory = options.grouped && row.active,
                     ),
                     edit,
                     rehearse,
-                    options.layout == AlarmLayout.EVENT,
                     row.id == nextId,
                 )
         }

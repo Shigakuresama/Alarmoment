@@ -91,14 +91,16 @@ class HomeViewsTest : ToolFlow() {
                 make(2, "Flight check-in", ride, Task.CODE),
                 make(3, "Pick up coffee", null, Task.MATH),
             )
-        fun change(label: String) {
+        fun view(apply: () -> Unit, expect: String) {
             reveal(hasContentDescription("View and sort"))
             ui.onNodeWithContentDescription("View and sort").performClick()
             ready("Apply view")
-            choose(label)
+            apply()
             tap("Apply view")
-            ready(label)
+            ready(expect)
         }
+        fun change(label: String, expect: String = label) = view({ choose(label) }, expect)
+        fun group(expect: String) = view({ choose("Group by category") }, expect)
         try {
             skipGuide()
             dao.put(ride)
@@ -110,7 +112,7 @@ class HomeViewsTest : ToolFlow() {
             change("Compact")
             ready("Next on this phone")
             shot("home-compact")
-            change("By category")
+            group("Compact · By category")
             ready("Outdoors")
             shot("home-categories")
             ui.onNodeWithContentDescription("Filter alarms").performClick()
@@ -123,25 +125,37 @@ class HomeViewsTest : ToolFlow() {
             ui.onNodeWithContentDescription("Edit Morning train").assertDoesNotExist()
             shot("home-filtered")
             ui.onNodeWithContentDescription("Clear filters").performClick()
-            // Multiple categories share one day. Changing the layout must replace the
-            // grouping and its sticky keys together, without losing the collapsed set.
+            // Multiple categories share one day. Changing the row style must keep the
+            // grouping, its sticky keys and the collapsed set together.
             ready("Collapse all")
             tap("Collapse all")
             ready("Expand all")
-            change("By event")
-            ui.onNodeWithContentDescription("Edit Morning train").assertExists()
-            change("By category")
+            change("Cards", "Cards · By category")
             ready("Expand all")
             ui.onNodeWithContentDescription("Edit Morning train").assertDoesNotExist()
-            change("By event")
-            shot("home-events")
+            shot("home-cards-categories")
+            group("Cards")
+            ui.onNodeWithText("Expand all").assertDoesNotExist()
+            reveal(hasContentDescription("Edit Park walk"))
+            change("Name (A–Z)", "Cards")
+            change("Compact")
+            group("Compact · By category")
+            ready("Expand all")
             ui.activityRule.scenario.recreate()
-            ready("By event")
+            ready("Compact · By category")
+            tap("Expand all")
+            ready("Collapse all")
+            assertEquals("COMPACT", engine.prefs.getString("home.layout", null))
+            assertTrue(engine.prefs.getBoolean("home.groupByCategory", false))
+            assertTrue(engine.prefs.getBoolean("home.sortName", false))
+            reveal(hasContentDescription("Edit Morning train"))
             ui.onNodeWithContentDescription("Edit Morning train").performClick()
             ready("Manual alarm")
             tap("Cancel")
             assertEquals(before, engine.data.value.alarms.associate { it.id to it.fire })
             assertTrue(engine.data.value.alarms.all { it.state == State.ARMED })
+            group("Compact")
+            change("Next ring time", "Compact")
             change("Cards")
         } finally {
             rows.forEach { engine.modify(it.id, true) }
@@ -149,6 +163,68 @@ class HomeViewsTest : ToolFlow() {
             engine.removeCategory(walk.id)
             waitFor { engine.data.value.alarms.none { it.id.startsWith("test-views-") } }
             db.close()
+        }
+    }
+
+    @Test
+    fun anOldByEventViewMovesToCalendarsWithANoticeShownOnce() {
+        val prefs = engine.prefs
+        val notice = "Event alarms are now grouped in Calendars."
+        val hidden = prefs.getStringSet(HIDDEN_CALENDARS, null)?.toSet()
+        fun relaunch() = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
+        ui.activityRule.scenario.close()
+        // What 0.5.8 saved for someone who chose By event, plus an unrelated preference.
+        prefs.edit()
+            .putString("home.layout", "EVENT")
+            .putBoolean("home.sortName", false)
+            .remove("home.groupByCategory")
+            .remove(EVENTS_MOVED)
+            .putStringSet(HIDDEN_CALENDARS, setOf("qa-kept"))
+            .commit()
+        var scenario = relaunch()
+        try {
+            readyHome()
+            skipGuide()
+            reveal(hasText(notice))
+            shot("events-moved-notice")
+            assertEquals("COMPACT", prefs.getString("home.layout", null))
+            assertFalse(prefs.getBoolean("home.groupByCategory", true))
+            assertFalse(prefs.getBoolean("home.sortName", true))
+            assertEquals(setOf("qa-kept"), prefs.getStringSet(HIDDEN_CALENDARS, null))
+            ui.onNodeWithContentDescription("Dismiss").performClick()
+            waitFor { ui.onAllNodesWithText(notice).fetchSemanticsNodes().isEmpty() }
+            assertFalse(prefs.getBoolean(EVENTS_MOVED, true))
+            scenario.close()
+            scenario = relaunch()
+            readyHome()
+            ui.onNodeWithText(notice).assertDoesNotExist()
+            assertEquals("COMPACT", prefs.getString("home.layout", null))
+
+            // The other way out: Open Calendars lands on By event and also ends the notice.
+            scenario.close()
+            prefs.edit().putBoolean(EVENTS_MOVED, true).commit()
+            scenario = relaunch()
+            readyHome()
+            reveal(hasText(notice))
+            tap("Open Calendars")
+            ready("By event")
+            ui.onNodeWithText("By event").assertIsSelected()
+            shot("calendars-by-event")
+            assertFalse(prefs.getBoolean(EVENTS_MOVED, true))
+            tab("Alarms")
+            readyHome()
+            ui.onNodeWithText(notice).assertDoesNotExist()
+        } finally {
+            scenario.close()
+            prefs.edit()
+                .remove(EVENTS_MOVED)
+                .putString("home.layout", "CARDS")
+                .putBoolean("home.groupByCategory", false)
+                .also {
+                    if (hidden == null) it.remove(HIDDEN_CALENDARS)
+                    else it.putStringSet(HIDDEN_CALENDARS, hidden)
+                }
+                .commit()
         }
     }
 }

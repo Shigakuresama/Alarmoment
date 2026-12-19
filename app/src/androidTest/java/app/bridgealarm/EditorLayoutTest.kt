@@ -94,14 +94,14 @@ class EditorLayoutTest : ToolFlow() {
         ui.onNodeWithText(clock).assertExists()
         readyToSave("Save")
         ui.onNodeWithText("Cancel").assertHeightIsAtLeast(48.dp).performClick()
-        ready("Tools")
+        readyHome()
         assertEquals(before.map { it.id }, engine.data.value.alarms.map { it.id })
     }
 
     @Test
     fun spanishEditorKeepsActionsVisibleWithTheKeyboard() {
         switchLocale("es")
-        ready("Herramientas")
+        readyHome()
         if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
         ui.onNodeWithContentDescription("Añadir alarma")
             .performScrollTo()
@@ -157,8 +157,8 @@ class EditorLayoutTest : ToolFlow() {
         ui.onNode(label).assertTextContains("Caminar")
         ui.onNodeWithText("Categoría").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Cancelar").performClick()
-        ready("Herramientas")
+        readyHome()
         switchLocale("")
-        ready("Tools")
+        readyHome()
     }
 }

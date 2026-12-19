@@ -334,7 +334,8 @@ internal val describeExample
 
 /**
  * The assistant inside a new personal alarm. It only fills the editor below; nothing is saved
- * until the person taps Save. Tools → Alarm assistant keeps the full conversation.
+ * until the person taps Save. The full Alarm assistant (Alarms header or Settings) keeps the
+ * whole conversation.
  */
 @Composable
 internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -> Unit) {
@@ -414,8 +415,8 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
                 Surface(color = colors.tertiaryContainer, shape = RoundedCornerShape(12.dp)) {
                     Text(
                         tr(
-                            "Your words describe $more alarms. This one is the first. To create all of them at once, use Tools → Alarm assistant.",
-                            "Tu texto describe $more alarmas. Esta es la primera. Para crearlas todas a la vez, usa Herramientas → Asistente de alarmas.",
+                            "Your words describe $more alarms. This one is the first. To create all of them at once, use the Alarm assistant button beside +.",
+                            "Tu texto describe $more alarmas. Esta es la primera. Para crearlas todas a la vez, usa el botón Asistente de alarmas junto a +.",
                         ),
                         Modifier.fillMaxWidth().padding(12.dp),
                         color = colors.onTertiaryContainer,

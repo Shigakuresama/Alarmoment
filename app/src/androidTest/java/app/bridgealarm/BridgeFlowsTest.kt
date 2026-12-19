@@ -74,6 +74,14 @@ open class PhoneFlow {
         ui.waitUntil(timeout) { ui.onAllNodesWithText(what).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    /** The Alarms tab is showing: its header always has the add button. */
+    fun readyHome(timeout: Long = 10000) {
+        val add = tr("Add alarm", "Añadir alarma")
+        ui.waitUntil("Alarms header with $add", timeout) {
+            ui.onAllNodesWithContentDescription(add).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     protected fun awaitMainWindow(activity: MainActivity) {
         ui.waitUntil("Alarmoment activity is visible and focused", 20000L) {
             ui.runOnUiThread {

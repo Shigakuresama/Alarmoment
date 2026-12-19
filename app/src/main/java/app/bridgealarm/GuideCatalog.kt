@@ -64,6 +64,23 @@ internal fun agendaLesson() =
         ),
     )
 
+internal fun eventsLesson() =
+    Lesson(
+        "events",
+        tr("Alarms by event", "Alarmas por evento"),
+        Artwork.CALENDAR,
+        listOf(
+            tr(
+                "Each upcoming event shows its alarms underneath. A repeating event appears once, at its next date.",
+                "Cada evento muestra sus alarmas debajo. Un evento que se repite aparece una vez, en su próxima fecha.",
+            ),
+            tr(
+                "Tap an event to adjust its alarm. Every alarm is also listed in Alarms.",
+                "Toca un evento para ajustar su alarma. Todas las alarmas siguen en Alarmas.",
+            ),
+        ),
+    )
+
 internal fun Task.lesson() =
     Lesson(
         "practice.$name",
@@ -123,7 +140,7 @@ internal fun TutorialCatalog(
     a: MainActivity,
     navigate: (Destination) -> Unit,
     manual: () -> Unit,
-    agenda: () -> Unit,
+    calendar: (CalendarView) -> Unit,
     practice: (Task) -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -133,8 +150,12 @@ internal fun TutorialCatalog(
     val tools = buildList {
         add(GuideAction(manualLesson(), manual))
         for (page in Destination.entries.filter { it.hasGuide }) {
-            add(GuideAction(page.lesson()) { navigate(page) })
-            if (page == Destination.CALENDARS) add(GuideAction(agendaLesson(), agenda))
+            // Each Calendars lesson opens the view it teaches, whatever view was last shown.
+            if (page == Destination.CALENDARS) {
+                add(GuideAction(page.lesson()) { calendar(CalendarView.CATEGORIES) })
+                add(GuideAction(agendaLesson()) { calendar(CalendarView.AGENDA) })
+                add(GuideAction(eventsLesson()) { calendar(CalendarView.EVENTS) })
+            } else add(GuideAction(page.lesson()) { navigate(page) })
         }
     }
     val challenges = Task.entries.map { task -> GuideAction(task.lesson()) { practice(task) } }
