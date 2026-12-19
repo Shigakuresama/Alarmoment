@@ -5,6 +5,8 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.*
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.time.LocalTime
 import org.junit.Assert.*
 import org.junit.Test
@@ -40,15 +42,26 @@ class HomeShortcutsFlowTest : ToolFlow() {
         assertEquals(day(fire) + " · Bring the water", model.detail)
         assertEquals("New alarm", model.newAlarm)
 
+        // Home's own guide stays composed in the activity window behind the editor's full-screen
+        // dialog, where a person never sees it. Skip it first, as EditorLayoutTest does, so only
+        // the editor's guide remains for the test to find.
+        skipGuide()
         // The widget's + sends this intent. It opens a blank personal alarm editor.
+        val before = ui.activity
         ui.runOnUiThread {
-            ui.activity.startActivity(
-                Intent(ui.activity, MainActivity::class.java)
+            before.startActivity(
+                Intent(before, MainActivity::class.java)
                     .setAction(AlarmWidget.NEW_ALARM)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
         }
         ready("Manual alarm")
+        // One editor, in the same activity: the intent arrives through onNewIntent.
+        assertEquals(1, ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().size)
+        val resumed = ui.runOnUiThread {
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).toList()
+        }
+        assertEquals(listOf(before), resumed)
         skipGuide()
         // A blank draft, not the existing alarm.
         assertTrue(
