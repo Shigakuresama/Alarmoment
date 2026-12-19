@@ -787,7 +787,8 @@ class Engine internal constructor(private val app: Context) {
         schedule()
     }
 
-    private fun operation(a: Alarm): PendingIntent =
+    /** The registration [arm] makes for [a]. Tests cancel it as a real ring would. */
+    internal fun operation(a: Alarm): PendingIntent =
         PendingIntent.getBroadcast(
             app,
             0,
