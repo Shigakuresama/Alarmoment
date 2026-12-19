@@ -12,6 +12,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 
+internal fun AlarmIdea.repeatLabel() =
+    Pattern.entries.firstOrNull { it.days == days }?.label()
+        ?: DayOfWeek.entries
+            .filter { (days and it.bit()) != 0 }
+            .joinToString(" · ") { it.shortName() }
+
 private fun AlarmIdea.reason() =
     when {
         explicitTask -> tr("Your choice", "Tu elección")
@@ -39,15 +45,12 @@ internal fun AssistantPreview(
     a: MainActivity,
     idea: AlarmIdea,
     alarms: List<Alarm>,
+    action: String = tr("Review alarm", "Revisar alarma"),
     review: (AlarmIdea) -> Unit,
 ) {
     val at = idea.ringAt(a.wallTime)
     a.RefreshDraftAt(at)
-    val repeat =
-        Pattern.entries.firstOrNull { it.days == idea.days }?.label()
-            ?: DayOfWeek.entries
-                .filter { (idea.days and it.bit()) != 0 }
-                .joinToString(" · ") { it.shortName() }
+    val repeat = idea.repeatLabel()
     Panel(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Text(
             tr("Draft · not scheduled", "Borrador · sin programar"),
@@ -97,7 +100,7 @@ internal fun AssistantPreview(
                 Hint(idea.reason())
             }
         }
-        Action(tr("Review alarm", "Revisar alarma"), Icons.Outlined.EditCalendar) {
+        Action(action, Icons.Outlined.EditCalendar) {
             review(idea)
         }
     }

@@ -1,6 +1,7 @@
 package app.bridgealarm
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZonedDateTime
 
 internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? {
@@ -36,11 +38,38 @@ internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? 
 }
 
 @Composable
-internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea) -> Unit) {
+internal fun AlarmAssistant(
+    a: MainActivity,
+    view: ViewData,
+    review: (AlarmIdea) -> Unit,
+) {
     var input by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
     var proposal by rememberSaveable { mutableStateOf<AlarmIdea?>(null) }
     var clarification by rememberSaveable { mutableStateOf(false) }
+    // Several drafts from one request. Nothing is saved until "Create". Editing one of them
+    // reuses the single-draft review and hands the result back to the list.
+    var batch by rememberSaveable { mutableStateOf<AlarmBatch?>(null) }
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    // The engine owns an in-flight save and its result, so recreation can't strand them.
+    // A finished batch navigates from MainActivity, which also offers Undo.
+    val progress by a.engine().batchSave.collectAsStateWithLifecycle()
+    val creating = progress?.pending == true
+    val problem =
+        when (val result = progress?.result) {
+            is BatchSave.NoRoom ->
+                tr(
+                    "Only ${result.room} more alarms fit on this phone (up to $MAX_PHONE_ALARMS). Nothing was created. Remove drafts or older alarms and try again.",
+                    "Solo caben ${result.room} alarmas más en este teléfono (hasta $MAX_PHONE_ALARMS). No se creó ninguna. Quita borradores o alarmas antiguas y vuelve a intentarlo.",
+                )
+            BatchSave.Failed ->
+                tr(
+                    "Couldn’t create these alarms. Nothing was saved. Check that every time is still ahead and try again.",
+                    "No se pudieron crear estas alarmas. No se guardó nada. Comprueba que todas las horas sigan por llegar y vuelve a intentarlo.",
+                )
+            else -> ""
+        }
+    fun clearProblem() = a.engine().clearBatchResult(onlyProblems = true)
     val focus = LocalFocusManager.current
     val hidden = a.engine().prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty()
     val next =
@@ -48,15 +77,77 @@ internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea)
         else null
 
     fun send(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || creating) return
         focus.clearFocus()
         val now = ZonedDateTime.now()
         val draft = AlarmInterpreter.parse(text, now, BridgeLanguage.spanish, proposal, next)
+        val ambiguous = draft == null && AlarmInterpreter.choices(text) != null
+        val several =
+            if (draft == null && !ambiguous && editing == null)
+                AssistantBatch.read(text, now, BridgeLanguage.spanish, next)
+            else null
         message = text
-        clarification = draft == null
-        if (draft != null) proposal = draft
-        input = if (draft == null && AlarmInterpreter.choices(text) == null) text else ""
+        clarification = draft == null && several == null
+        if (draft != null) {
+            proposal = draft
+            if (editing == null) batch = null
+        }
+        if (several != null) {
+            batch = several
+            proposal = null
+            clearProblem()
+        }
+        input = if (clarification && !ambiguous) text else ""
     }
+
+    fun startOver() {
+        if (creating) return
+        proposal = null
+        batch = null
+        editing = null
+        clearProblem()
+        message = ""
+        input = ""
+        clarification = false
+    }
+
+    fun closeEdit(edited: AlarmIdea?) {
+        val index = editing ?: return
+        val current = batch
+        if (edited != null && current != null && index in current.drafts.indices)
+            batch =
+                current.copy(
+                    drafts =
+                        current.drafts.toMutableList().also { it[index] = BatchDraft(edited) },
+                )
+        editing = null
+        proposal = null
+        clarification = false
+        message = ""
+        input = ""
+        if (edited != null) clearProblem()
+    }
+
+    fun create() {
+        val drafts = batch?.drafts.orEmpty()
+        if (drafts.isEmpty() || creating) return
+        a.engine().manualBatch(drafts.map { it.idea })
+    }
+
+    // This screen leaves once a batch is created; drop its drafts if it is still shown.
+    LaunchedEffect(progress?.result) {
+        if (progress?.result is BatchSave.Created) {
+            proposal = null
+            batch = null
+            editing = null
+            message = ""
+            input = ""
+            clarification = false
+        }
+    }
+
+    // While one draft of a list is open, Back returns to the list without its changes.
+    BackHandler(editing != null) { closeEdit(null) }
 
     Column(
         Modifier.fillMaxWidth().imePadding().animateContentSize(),
@@ -109,27 +200,74 @@ internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea)
                     )
                     Hint(
                         tr(
-                            "Try “Tomorrow at 7:30 am with memory”. Use one time and one challenge. No alarm was saved.",
-                            "Prueba «Mañana a las 7:30 con memoria». Usa una hora y un reto. No se guardó ninguna alarma.",
+                            "Try “Tomorrow at 7:30 am with memory”. Use one time and one challenge for each alarm. No alarm was saved.",
+                            "Prueba «Mañana a las 7:30 con memoria». Usa una hora y un reto por alarma. No se guardó ninguna alarma.",
                         ),
                     )
                 }
             }
-        if (!clarification) proposal?.let { AssistantPreview(a, it, view.alarms, review) }
+        val list = batch
+        // A list, or one draft opened from it, stays on screen beside a clarification so the
+        // person can go back to it. A lone draft keeps its earlier behavior and hides.
+        when {
+            editing != null ->
+                proposal?.let { idea ->
+                    AssistantPreview(
+                        a,
+                        idea,
+                        view.alarms,
+                        tr("Done · back to the list", "Listo · volver a la lista"),
+                    ) {
+                        closeEdit(it)
+                    }
+                    OutlinedButton(
+                        { closeEdit(null) },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Text(tr("Cancel changes", "Descartar cambios"))
+                    }
+                }
+            list != null ->
+                AssistantBatchReview(
+                    a,
+                    list,
+                    creating,
+                    problem,
+                    edit = { index ->
+                        clarification = false
+                        editing = index
+                        proposal = list.drafts[index].idea
+                        message = ""
+                        input = ""
+                    },
+                    remove = { index ->
+                        clarification = false
+                        clearProblem()
+                        batch =
+                            list.copy(
+                                drafts = list.drafts.filterIndexed { i, _ -> i != index },
+                            )
+                    },
+                    create = ::create,
+                )
+            !clarification ->
+                proposal?.let { AssistantPreview(a, it, view.alarms, review = review) }
+        }
         OutlinedTextField(
             value = input,
             onValueChange = { input = it.take(240) },
             modifier = Modifier.fillMaxWidth(),
+            enabled = !creating,
             label = {
                 Text(
-                    if (proposal == null || clarification)
+                    if (proposal == null || (clarification && editing == null))
                         tr("Describe an alarm", "Describe una alarma")
                     else tr("Change my draft", "Cambiar mi borrador"),
                 )
             },
             placeholder = { Text(tr("Tomorrow at 7 am", "Mañana a las 7:00")) },
             trailingIcon = {
-                IconButton({ send(input) }, enabled = input.isNotBlank()) {
+                IconButton({ send(input) }, enabled = input.isNotBlank() && !creating) {
                     Icon(Icons.AutoMirrored.Outlined.Send, tr("Send request", "Enviar solicitud"))
                 }
             },
@@ -155,6 +293,10 @@ internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea)
                     ),
                     tr("In 20 minutes with math", "En 20 minutos con cálculo"),
                     tr(
+                        "Weekdays 6:00 with math and 6:15 with memory",
+                        "De lunes a viernes 6:00 con cálculo y 6:15 con memoria",
+                    ),
+                    tr(
                         "Tomorrow at half past eight with memory",
                         "Mañana a las ocho y media con memoria",
                     ),
@@ -163,16 +305,19 @@ internal fun AlarmAssistant(a: MainActivity, view: ViewData, review: (AlarmIdea)
                     else null,
                 )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            examples.forEach { example -> SuggestionChip({ send(example) }, { Text(example) }) }
+            examples.forEach { example ->
+                SuggestionChip({ send(example) }, { Text(example) }, enabled = !creating)
+            }
         }
-        if (message.isNotEmpty())
-            TextButton({
-                proposal = null
-                message = ""
-                input = ""
-                clarification = false
-            }) {
-                Text(tr("Start over", "Empezar de nuevo"))
+        // While one draft of a list is open, Cancel changes is the way back; no button here
+        // should silently discard the whole list.
+        if ((message.isNotEmpty() || batch != null) && editing == null)
+            TextButton(::startOver, Modifier.heightIn(min = 48.dp), enabled = !creating) {
+                Text(
+                    if (batch != null && editing == null)
+                        tr("Discard drafts", "Descartar borradores")
+                    else tr("Start over", "Empezar de nuevo"),
+                )
             }
         Hint(
             tr(
@@ -198,6 +343,7 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
     var choices by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var unclear by rememberSaveable { mutableStateOf(false) }
     var filled by rememberSaveable { mutableStateOf(false) }
+    var more by rememberSaveable { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
 
     fun send(text: String) {
@@ -206,9 +352,17 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
         val next =
             if (a.has(Manifest.permission.READ_CALENDAR)) view.nextAssistantEvent(hidden, a.wallTime)
             else null
-        val draft =
-            AlarmInterpreter.parse(text, ZonedDateTime.now(), BridgeLanguage.spanish, null, next)
-        choices = if (draft == null) AlarmInterpreter.choices(text) else null
+        val now = ZonedDateTime.now()
+        val single = AlarmInterpreter.parse(text, now, BridgeLanguage.spanish, null, next)
+        choices = if (single == null) AlarmInterpreter.choices(text) else null
+        // This editor holds one alarm. A request for several fills the first and says so.
+        val batch =
+            if (single == null && choices == null)
+                AssistantBatch.read(text, now, BridgeLanguage.spanish, next)
+            else null
+        val draft = single ?: batch?.drafts?.first()?.idea
+        val total = batch?.let { it.drafts.size + it.unclear.size + it.leftOut.size } ?: 0
+        more = if (total > 1) total else 0
         unclear = draft == null && choices == null
         filled = draft != null
         if (draft != null) {
@@ -254,6 +408,17 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
                             "Filled in from your words. Check the time, days and challenge before saving.",
                             "Rellenada con tus palabras. Revisa la hora, los días y el reto antes de guardar.",
                         ),
+                    )
+                }
+            if (filled && !open && more > 1)
+                Surface(color = colors.tertiaryContainer, shape = RoundedCornerShape(12.dp)) {
+                    Text(
+                        tr(
+                            "Your words describe $more alarms. This one is the first. To create all of them at once, use Tools → Alarm assistant.",
+                            "Tu texto describe $more alarmas. Esta es la primera. Para crearlas todas a la vez, usa Herramientas → Asistente de alarmas.",
+                        ),
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        color = colors.onTertiaryContainer,
                     )
                 }
             if (open) {
