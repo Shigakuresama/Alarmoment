@@ -11,6 +11,10 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
 
 // A value snapshot ensures a permission result changes the arguments of the lazy
 // list content. Reading system services in a skippable composable can leave a stale CTA.
@@ -50,6 +54,20 @@ data class DeviceStatus(
     internal val groupAlarmStep: SetupStep?
         get() = if (!exact) SetupStep.TIMING else screenStep
 }
+
+/** Problems Home doesn't already explain elsewhere, most serious first. */
+internal enum class RingRisk {
+    ALERTS,
+    LOCK_SCREEN,
+    BACKGROUND,
+}
+
+internal fun DeviceStatus.ringRisk(linked: Boolean): RingRisk? =
+    when (screenStep) {
+        SetupStep.ALERTS -> RingRisk.ALERTS
+        SetupStep.LOCK_SCREEN -> RingRisk.LOCK_SCREEN
+        else -> if (background.warnOnHome(linked)) RingRisk.BACKGROUND else null
+    }
 
 fun MainActivity.readDeviceStatus() =
     DeviceStatus(
@@ -105,6 +123,74 @@ fun VolumeWarning(a: MainActivity, device: DeviceStatus) {
             )
             OutlinedButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }) {
                 Text(tr("Adjust volume", "Ajustar volumen"))
+            }
+        }
+    }
+}
+
+/** One banner and one fix. Lock-screen access is about the locked phone, never the over-apps takeover. */
+@Composable
+internal fun RingRiskBanner(a: MainActivity, risk: RingRisk, device: DeviceStatus) {
+    val access =
+        when (risk) {
+            RingRisk.ALERTS -> SetupStep.ALERTS.access(device)
+            RingRisk.LOCK_SCREEN -> SetupStep.LOCK_SCREEN.access(device)
+            RingRisk.BACKGROUND -> null
+        }
+    val reason =
+        when (risk) {
+            RingRisk.ALERTS ->
+                if (!device.notifications)
+                    tr(
+                        "Notifications are off, so the alarm can’t show its challenge.",
+                        "Las notificaciones están desactivadas y la alarma no podrá mostrar el reto.",
+                    )
+                else
+                    tr(
+                        "Alarm alerts are turned off for Alarmoment.",
+                        "Los avisos de alarma de Alarmoment están desactivados.",
+                    )
+            RingRisk.LOCK_SCREEN ->
+                tr(
+                    "With the phone locked, the alarm may sound without lighting up the screen.",
+                    "Con el teléfono bloqueado, la alarma puede sonar sin encender la pantalla.",
+                )
+            RingRisk.BACKGROUND ->
+                if (device.background.restricted)
+                    tr(
+                        "Android restricts Alarmoment in the background.",
+                        "Android limita Alarmoment en segundo plano.",
+                    )
+                else
+                    tr(
+                        "Battery saver may delay calendar changes.",
+                        "El ahorro de batería puede retrasar los cambios del calendario.",
+                    )
+        }
+    Surface(color = colors.tertiaryContainer, shape = Shell) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Outlined.NotificationImportant, null)
+                Text(
+                    tr(
+                        "Your next alarm may not ring as expected",
+                        "Puede que tu próxima alarma no suene como esperas",
+                    ),
+                    Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = type.titleMedium,
+                )
+            }
+            Text(reason, style = type.bodyMedium)
+            TextButton({
+                if (access != null) access.request(a) else a.openBatterySettings(device.background)
+            }) {
+                Text(access?.action ?: tr("App info & battery", "Información y batería"))
             }
         }
     }

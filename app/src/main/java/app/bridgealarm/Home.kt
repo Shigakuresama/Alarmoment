@@ -172,6 +172,9 @@ internal fun LazyListScope.home(
             }
         else Hero(a, next, nextSource, openSource, edit, rehearse, wide)
     }
+    // Exact access, Do Not Disturb, volume and over-apps have their own prompts below.
+    val risk = if (next != null) device.ringRisk(linked = view.sources.isNotEmpty()) else null
+    if (risk != null) item(key = "ring-risk") { RingRiskBanner(a, risk, device) }
     if (next != null && (device.totalSilence || device.muted))
         item(key = "sound-warning") {
             if (device.totalSilence) QuietHours(a) else VolumeWarning(a, device)
