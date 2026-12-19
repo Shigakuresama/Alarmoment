@@ -380,5 +380,6 @@ is_ours || exit 1
 adb shell pm clear "$app"
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
 run_cases BubbleWindowTest overlayRespectsTextAndBackgroundOpacityIndependently
+run_cases BubbleDotsTest persistentCircleShowsTheCountOpensAndLeavesWhenHidden
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
 echo "Android journeys passed on the disposable API 36 emulator."

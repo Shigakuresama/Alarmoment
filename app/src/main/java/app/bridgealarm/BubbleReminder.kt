@@ -112,6 +112,15 @@ class BubbleStore(private val app: Context) {
     private val todayKey = "shown.today"
     private val today = MutableStateFlow(BubbleDay.read(saved.getString(todayKey, null)))
     internal val shownToday = today.asStateFlow()
+    private val pinKey = "dots.v1"
+    private val pins =
+        MutableStateFlow(
+            BubblePins.read(saved.getString(pinKey, null)).filterKeys { id ->
+                entries.value.any { it.id == id }
+            },
+        )
+    /** Persistent bubbles on screen, with a dragged position when the person moved one. */
+    internal val pinned = pins.asStateFlow()
     val running = MutableStateFlow(false)
     val countdown = MutableStateFlow(0)
     val notice = MutableStateFlow<String?>(null)
@@ -123,10 +132,38 @@ class BubbleStore(private val app: Context) {
         entries.value = next
     }
 
+    private fun savePins(next: Map<String, DotSpot?>) {
+        if (next == pins.value) return
+        saved.edit { putString(pinKey, BubblePins.write(next)) }
+        pins.value = next
+    }
+
+    @Synchronized
+    internal fun pin(id: String) {
+        // A bubble finishing just after bubbles were turned off must not leave a circle behind.
+        if (!outside.value) return
+        if (current(id)?.let { it.active && it.rule.persistent } != true) return
+        if (id !in pins.value) savePins(pins.value + (id to null))
+    }
+
+    @Synchronized
+    internal fun unpin(id: String) = savePins(pins.value - id)
+
+    @Synchronized
+    internal fun moved(id: String, spot: DotSpot) {
+        if (id in pins.value) savePins(pins.value + (id to spot))
+    }
+
     @Synchronized
     fun update(id: String, next: BubbleRule) {
         if (id.isBlank() || !next.valid) return
         val existing = current(id)
+        when {
+            !next.enabled || !next.persistent -> savePins(pins.value - id)
+            // A new position replaces where the person dragged the old one.
+            existing != null && existing.rule.dock != next.dock && id in pins.value ->
+                savePins(pins.value + (id to null))
+        }
         val value = (existing ?: BubbleEntry(id, next)).updated(next, System.currentTimeMillis())
         replace(
             if (existing == null) entries.value + value
@@ -139,6 +176,7 @@ class BubbleStore(private val app: Context) {
     @Synchronized
     fun delete(id: String) {
         replace(entries.value.filterNot { it.id == id })
+        savePins(pins.value - id)
         val next = today.value.without(id)
         if (next != today.value) {
             saved.edit { putString(todayKey, next.write()) }
@@ -159,6 +197,7 @@ class BubbleStore(private val app: Context) {
 
     @Synchronized
     fun pauseAll() {
+        savePins(emptyMap())
         replace(
             entries.value.map {
                 it.copy(
@@ -207,8 +246,11 @@ class BubbleStore(private val app: Context) {
         today.value = next
     }
 
+    @Synchronized
     fun setOutside(on: Boolean) {
         if (on && !BubbleAccess.ready(app)) return
+        // Turning phone-screen bubbles off also clears the circles they left.
+        if (!on) savePins(emptyMap())
         saved.edit { putBoolean("outside", on) }
         outside.value = on
         notice.value = null

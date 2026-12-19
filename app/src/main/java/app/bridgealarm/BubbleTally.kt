@@ -31,7 +31,7 @@ internal fun bubbleTally(entries: List<BubbleEntry>, counts: Map<String, Int>) =
             val text = it.rule.text.trim()
             BubbleTallyItem(
                 it.id,
-                text.firstOrNull { c -> c.isLetterOrDigit() }?.uppercase() ?: "•",
+                bubbleLetter(text),
                 it.rule.color,
                 counts[it.id] ?: 0,
                 text,
