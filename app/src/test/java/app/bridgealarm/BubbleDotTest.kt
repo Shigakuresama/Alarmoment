@@ -92,5 +92,7 @@ class BubbleDotTest {
     fun theLetterSkipsLeadingSymbols() {
         assertEquals("B", bubbleLetter("  ¡bring the water!"))
         assertEquals("•", bubbleLetter("!!!"))
+        // A letter outside the basic range is two UTF-16 units but one character.
+        assertEquals("\uD801\uDC00", bubbleLetter("\uD801\uDC28 stretch"))
     }
 }

@@ -130,5 +130,8 @@ internal object DotLayout {
         )
 }
 
-internal fun bubbleLetter(text: String) =
-    text.trim().firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•"
+/** The first letter or digit, read as a whole character so letters outside the basic range work. */
+internal fun bubbleLetter(text: String): String =
+    text.codePoints().filter { Character.isLetterOrDigit(it) }.findFirst().let { found ->
+        if (found.isPresent) String(Character.toChars(found.asInt)).uppercase() else "•"
+    }

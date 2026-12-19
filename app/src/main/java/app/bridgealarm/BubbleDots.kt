@@ -258,10 +258,13 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
         private fun bindTouches() {
             var downX = 0f
             var downY = 0f
+            // Only the finger that started the touch moves the circle.
+            var finger = MotionEvent.INVALID_POINTER_ID
             var start = point
             dot.setOnTouchListener { v, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        finger = e.getPointerId(0)
                         downX = e.rawX
                         downY = e.rawY
                         start = point
@@ -269,8 +272,10 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
                         v.isPressed = true
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        val dx = e.rawX - downX
-                        val dy = e.rawY - downY
+                        val i = e.findPointerIndex(finger)
+                        if (i < 0) return@setOnTouchListener true
+                        val dx = e.getRawX(i) - downX
+                        val dy = e.getRawY(i) - downY
                         if (!dragging && hypot(dx, dy) > slop) {
                             dragging = true
                             v.isPressed = false
@@ -285,7 +290,16 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
                             move(point)
                         }
                     }
+                    MotionEvent.ACTION_POINTER_UP -> {
+                        // The starting finger lifted: end the drag where it left the circle.
+                        if (e.getPointerId(e.actionIndex) == finger) {
+                            finger = MotionEvent.INVALID_POINTER_ID
+                            v.isPressed = false
+                            if (dragging) finishDrag()
+                        }
+                    }
                     MotionEvent.ACTION_UP -> {
+                        if (finger == MotionEvent.INVALID_POINTER_ID) return@setOnTouchListener true
                         v.isPressed = false
                         if (dragging) finishDrag() else v.performClick()
                     }
@@ -385,7 +399,8 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
             letter.setTextColor(ink)
             badge.setTextColor(ink)
             badge.text = "×$count"
-            badge.visibility = if (count > 0) View.VISIBLE else View.GONE
+            // ×0 after midnight shows the count started over.
+            badge.visibility = View.VISIBLE
             message.text = rule.text.trim()
             styledWidth = area().width
             message.maxWidth = minOf(dp(260), styledWidth - dp(80))
