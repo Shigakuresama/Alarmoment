@@ -3,10 +3,20 @@ package app.bridgealarm
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 
 class DuplicateAlarmTest {
+    // The copy suffix follows the app language; pin English so the titles below are stable.
+    private val previous = Locale.getDefault()
+
+    @Before fun english() = Locale.setDefault(Locale.US)
+
+    @After fun restore() = Locale.setDefault(previous)
+
     private val zone = ZoneId.of("America/Los_Angeles")
     private val now = ZonedDateTime.parse("2026-12-16T21:30:00-08:00").toInstant().toEpochMilli()
     private val weekdays =

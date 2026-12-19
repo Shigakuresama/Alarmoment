@@ -447,8 +447,9 @@ fun App(a: MainActivity) {
                 }
             }
         } else
-            LaunchedEffect(editId) {
-                // A new copy can reach the engine a frame before this collected view.
+            // Re-check when the collected view changes: a new copy can reach the engine a frame
+            // before this view, and it may stop being editable before the view catches up.
+            LaunchedEffect(editId, reuseFire, view) {
                 if (e.data.value.alarms.any { it.id == editId && it.editableFor(reuseFire) })
                     return@LaunchedEffect
                 retained.removeState("manual")
