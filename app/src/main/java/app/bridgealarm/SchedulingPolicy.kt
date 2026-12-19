@@ -23,14 +23,20 @@ internal val Alarm.reusable: Boolean
 
 internal fun Alarm.editableFor(reuseFire: Long?): Boolean =
     if (reuseFire != null) reusable && fire == reuseFire
-    else manual && !soundTest && (active || state == State.PAUSED)
+    else manual && !soundTest && !awakeRecheck && (active || state == State.PAUSED)
 
-internal data class ManualTiming(val at: Long, val skippedDay: Long, val snoozes: Int) {
+internal data class ManualTiming(
+    val at: Long,
+    val skippedDay: Long,
+    val snoozes: Int,
+    val pausedUntil: Long = 0,
+) {
     fun applyTo(row: Alarm, paused: Boolean) =
         row.copy(
             start = if (snoozes > 0) row.start else at + row.advanceMillis,
             fire = at,
             skippedDay = skippedDay,
+            pausedUntil = pausedUntil,
             snoozes = snoozes,
             state = if (paused) State.PAUSED else State.DETECTED,
             armed = 0,
@@ -46,6 +52,7 @@ internal fun manualTiming(
     zone: ZoneId = ZoneId.systemDefault(),
     scheduledDay: Long = if (days == 0) previous?.scheduledDay ?: 0L else 0L,
     leadSeconds: Int = previous?.leadSeconds ?: 0,
+    notBefore: Long = 0L,
 ): ManualTiming {
     require(leadSeconds in 0..MAX_ADVANCE_SECONDS)
     val same =
@@ -61,13 +68,22 @@ internal fun manualTiming(
                 previous.fire > now &&
                 previous.leadSeconds == leadSeconds
         )
-            return ManualTiming(previous.fire, previous.skippedDay, previous.snoozes)
+            return ManualTiming(
+                previous.fire,
+                previous.skippedDay,
+                previous.snoozes,
+                previous.pausedUntil,
+            )
         val next = previous.copy(leadSeconds = leadSeconds).nextLocal(now, zone)
-        return ManualTiming(next, previous.skippedDay, 0)
+        return ManualTiming(next, previous.skippedDay, 0, previous.pausedUntil)
     }
     val advance = leadSeconds * 1_000L
-    val target = datedOrNext(days, clock, scheduledDay, now + advance, zone)
-    return ManualTiming(target - advance, 0, 0)
+    // A new time or new days keep a pause that has not ended. A one-time alarm has no pause.
+    val pause = previous?.pausedUntil?.takeIf { days > 0 && it > now.localDay(zone) } ?: 0L
+    val target =
+        if (days > 0) nextRepeat(days, clock, now + advance, pause, zone)
+        else datedOrNext(days, clock, scheduledDay, now + advance, zone, notBefore)
+    return ManualTiming(target - advance, 0, 0, pause)
 }
 
 /** Only personal alarms are copied. Calendar, group, friend and sound-test rows have an owner. */

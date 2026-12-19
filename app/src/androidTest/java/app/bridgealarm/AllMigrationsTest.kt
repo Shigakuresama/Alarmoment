@@ -118,6 +118,8 @@ class AllMigrationsTest {
 
     @Test fun schema9() = upgrade(9)
 
+    @Test fun schema10() = upgrade(10)
+
     private fun upgrade(version: Int) {
         // The first exported schema is v2. Its only addition over v1 was the armed timestamp.
         val file = "app.bridgealarm.Store/${maxOf(2,version)}.json"
@@ -143,8 +145,11 @@ class AllMigrationsTest {
                         sql(indices.getJSONObject(j).getString("createSql")),
                     )
                 }
+                // Version 10 already stores the advance in seconds.
+                val scale = if (version >= 10) 60 else 1
                 db.execSQL(
-                    "INSERT INTO Source (id,mode,lead,task) VALUES('work','PREFIX',10,'CODE')",
+                    "INSERT INTO Source (id,mode,lead,task) VALUES('work','PREFIX',?,'CODE')",
+                    arrayOf<Any>(10 * scale),
                 )
                 db.execSQL(
                     "INSERT INTO Alarm (id,title,start,task,source,event,slot,lead,fire,state,custom,daily,clock,detected,phrase) " +
@@ -153,8 +158,8 @@ class AllMigrationsTest {
                 )
                 db.execSQL(
                     "INSERT INTO Alarm (id,title,start,task,source,event,slot,lead,fire,state,custom,daily,clock,detected,phrase) " +
-                        "VALUES('appointment','Meeting',?,'CODE','work','sample',0,15,?,'ARMED',1,0,'',1,'Ready')",
-                    arrayOf<Any>(whenDue, whenDue - 900_000L),
+                        "VALUES('appointment','Meeting',?,'CODE','work','sample',0,?,?,'ARMED',1,0,'',1,'Ready')",
+                    arrayOf<Any>(whenDue, 15 * scale, whenDue - 900_000L),
                 )
                 if (version >= 4) db.execSQL("UPDATE Alarm SET days=127,snoozes=1")
                 if (version >= 6) db.execSQL("UPDATE Alarm SET sound='bell',skippedDay=221")
@@ -169,6 +174,9 @@ class AllMigrationsTest {
                 assertEquals(0L, row.scheduledDay)
                 assertEquals("", row.categoryId)
                 assertEquals(0L, row.completedAt)
+                // Version 11: nothing is paused and no wake-up check is turned on by an update.
+                assertEquals(0L, row.pausedUntil)
+                assertFalse(row.awakeCheck)
                 assertEquals(127, row.days)
                 assertEquals("08:10", row.clock)
                 assertEquals(ManualPhrase.FIXED, row.phraseMode)
