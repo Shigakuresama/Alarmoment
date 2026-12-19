@@ -133,6 +133,33 @@ class HomeViewMigrationTest {
     }
 
     @Test
+    fun theNoticeSurvivesWhicheverReaderRunsFirst() {
+        // The notice may be read before the view options (or the options may come back from
+        // saved instance state and skip the stored view). Either way the stored By event view
+        // is migrated once and leaves the notice behind.
+        val prefs = saved("EVENT", byName = true)
+        assertTrue(eventsMovedNotice(prefs))
+        assertEquals("COMPACT", prefs.values["home.layout"])
+        assertEquals(HomeOptions(AlarmLayout.COMPACT, byName = true), readHomeView(prefs))
+        assertTrue(eventsMovedNotice(prefs))
+        for ((key, value) in others) assertEquals(key, value, prefs.values[key])
+        // Once dismissed, neither reader brings it back.
+        prefs.edit().putBoolean(EVENTS_MOVED, false).apply()
+        val writes = prefs.writes
+        assertFalse(eventsMovedNotice(prefs))
+        readHomeView(prefs)
+        assertFalse(eventsMovedNotice(prefs))
+        assertEquals(writes, prefs.writes)
+    }
+
+    @Test
+    fun aFreshInstallHasNoNotice() {
+        val prefs = saved(null)
+        assertFalse(eventsMovedNotice(prefs))
+        assertEquals(0, prefs.writes)
+    }
+
+    @Test
     fun aNameSortChosenWithByEventIsKept() {
         val prefs = saved("EVENT", byName = true)
         assertEquals(

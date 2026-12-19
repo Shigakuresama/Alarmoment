@@ -10,8 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -98,7 +96,8 @@ internal fun LazyListScope.calendarEvents(
         return
     }
     for (group in groups.linked) {
-        item(key = "event-" + group.source + "-" + group.event) {
+        // Length-prefix the source so ids that contain separators can never produce the same key.
+        item(key = "event:${group.source.length}:${group.source}:${group.event}") {
             EventCard(a, v, group, names[group.source]?.full) { browse(group.source) }
         }
     }
@@ -136,7 +135,13 @@ private fun EventCard(
     open: () -> Unit,
 ) {
     val category = v.category(group.source)
-    Panel(Modifier.clickable(role = Role.Button, onClick = open)) {
+    Panel(
+        Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = tr("Open calendar", "Abrir calendario"),
+            onClick = open,
+        ),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -149,9 +154,10 @@ private fun EventCard(
                         style = type.labelMedium,
                         color = colors.primary,
                     )
+                // No heading here: the whole card is one button, and a heading inside it would
+                // make TalkBack announce the full card as a heading.
                 Text(
                     group.title,
-                    Modifier.semantics { heading() },
                     style = type.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,

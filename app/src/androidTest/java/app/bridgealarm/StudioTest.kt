@@ -178,6 +178,27 @@ class StudioTest : ToolFlow() {
     }
 
     @Test
+    fun eachCalendarsTutorialOpensTheViewItTeaches() {
+        openHomeIfFresh()
+        // Leave Calendars on another view first, then replay each of its three guides.
+        tab("Calendars")
+        ready("By event")
+        choose("By event")
+        ui.onNodeWithText("By event").assertIsSelected()
+        for ((lesson, view) in
+            listOf("Calendars" to "Categories", "Agenda" to "Agenda", "Alarms by event" to "By event")) {
+            openTool("Tutorials")
+            val replay = hasContentDescription("Replay $lesson")
+            reveal(replay)
+            ui.onNode(replay).performClick()
+            choose("Open $lesson")
+            ready(view)
+            ui.onNode(hasText(view) and isSelectable()).assertIsSelected()
+        }
+        shot("tutorial-calendars")
+    }
+
+    @Test
     fun searchForAChallengeAndStartSilentPractice() {
         engine.prefs.edit().remove(Task.MEMORY.lesson().key).apply()
         openTool("Tutorials")

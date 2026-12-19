@@ -61,20 +61,22 @@ private val stateSaver =
 /**
  * Rewrites a view saved by an older version in place. Every other view and filter preference is
  * left alone. Safe to call on every launch, including after a restore of old preferences.
+ * Returns true when it rewrote something.
  */
-internal fun migrateHomeView(prefs: SharedPreferences) {
+internal fun migrateHomeView(prefs: SharedPreferences): Boolean {
     val moved =
         migrateHomeView(
             prefs.getString(LAYOUT, null),
             prefs.getBoolean(SORT_NAME, false),
             prefs.getBoolean(GROUPED, false),
-        ) ?: return
+        ) ?: return false
     prefs.edit {
         putString(LAYOUT, moved.layout.name)
         putBoolean(SORT_NAME, moved.byName)
         putBoolean(GROUPED, moved.grouped)
         if (moved.eventsMoved) putBoolean(EVENTS_MOVED, true)
     }
+    return true
 }
 
 internal fun readHomeView(prefs: SharedPreferences): HomeOptions {
@@ -93,6 +95,9 @@ internal fun rememberHomeOptions(
     prefs: SharedPreferences,
     view: ViewData,
 ): MutableState<HomeOptions> {
+    // Migrate the stored view before anything reads or rewrites it, even when the options come
+    // back from saved instance state, so an old By event view always leaves its notice behind.
+    remember(prefs) { migrateHomeView(prefs) }
     val options = rememberSaveable(stateSaver = stateSaver) { mutableStateOf(readHomeView(prefs)) }
     LaunchedEffect(options.value.layout, options.value.byName, options.value.grouped) {
         prefs.edit {
@@ -110,7 +115,13 @@ internal fun rememberHomeOptions(
 /** Shown once to someone who used By event before it moved to Calendars. */
 @Composable
 internal fun rememberEventsMovedNotice(prefs: SharedPreferences): MutableState<Boolean> =
-    remember { mutableStateOf(prefs.getBoolean(EVENTS_MOVED, false)) }
+    remember(prefs) { mutableStateOf(eventsMovedNotice(prefs)) }
+
+/** Whether to show the one-time By event notice. Migrates first, so call order never matters. */
+internal fun eventsMovedNotice(prefs: SharedPreferences): Boolean {
+    migrateHomeView(prefs)
+    return prefs.getBoolean(EVENTS_MOVED, false)
+}
 
 @Composable
 internal fun EventsMovedBanner(open: () -> Unit, dismiss: () -> Unit) {
@@ -358,13 +369,20 @@ private fun ViewDialog(
                 }
                 if (events != null) {
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    Surface(color = colors.surfaceVariant, shape = RoundedCornerShape(16.dp)) {
+                    // The whole row opens Calendars, so the text keeps the full width at any size.
+                    Surface(
+                        onClick = events,
+                        color = colors.surfaceVariant,
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp),
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            Column(Modifier.weight(1f)) {
                                 Text(tr("Event alarms", "Alarmas por evento"))
                                 Text(
                                     tr(
@@ -375,7 +393,11 @@ private fun ViewDialog(
                                     color = colors.onSurfaceVariant,
                                 )
                             }
-                            TextButton(events) { Text(tr("Open", "Abrir")) }
+                            Icon(
+                                Icons.Outlined.ChevronRight,
+                                null,
+                                tint = colors.primary,
+                            )
                         }
                     }
                 }

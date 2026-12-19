@@ -140,8 +140,7 @@ internal fun TutorialCatalog(
     a: MainActivity,
     navigate: (Destination) -> Unit,
     manual: () -> Unit,
-    agenda: () -> Unit,
-    events: () -> Unit,
+    calendar: (CalendarView) -> Unit,
     practice: (Task) -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -151,11 +150,12 @@ internal fun TutorialCatalog(
     val tools = buildList {
         add(GuideAction(manualLesson(), manual))
         for (page in Destination.entries.filter { it.hasGuide }) {
-            add(GuideAction(page.lesson()) { navigate(page) })
+            // Each Calendars lesson opens the view it teaches, whatever view was last shown.
             if (page == Destination.CALENDARS) {
-                add(GuideAction(agendaLesson(), agenda))
-                add(GuideAction(eventsLesson(), events))
-            }
+                add(GuideAction(page.lesson()) { calendar(CalendarView.CATEGORIES) })
+                add(GuideAction(agendaLesson()) { calendar(CalendarView.AGENDA) })
+                add(GuideAction(eventsLesson()) { calendar(CalendarView.EVENTS) })
+            } else add(GuideAction(page.lesson()) { navigate(page) })
         }
     }
     val challenges = Task.entries.map { task -> GuideAction(task.lesson()) { practice(task) } }

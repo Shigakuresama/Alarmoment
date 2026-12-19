@@ -179,7 +179,7 @@ run_cases AlarmJourneyTest nextAlarmActionsKeepTheSkippedDayAcrossRenameAndPract
 screens next-personal skipped
 screens setup-summary calendar-consent first-launch settings test-active typo offline-groups draft-retry
 run_cases NavigationTest groupCountFollowsTheSelectedDestinationOnFoldAndUnfold
-screens badge-0 badge-1 badge-2
+screens badge-0 badge-1 badge-2 badge-3
 run_cases BubbleTest dueOnlyWhenInUse backgroundedDuringAnotherBubbleSkipsTheReservedReminder previewAndPause randomIntervalSurvivesReopen
 run_cases GroupReviewTest accountCreationNeedsAgreementAndGoogleIsOptional uncertainSubmissionAndRevisionConflictKeepTheReviewedEdit sharingRestrictionLeavesAccountControlsAvailable restoredIdentityMustReauthenticateForAccountChanges
 screens consent check-result stale-review
@@ -250,8 +250,8 @@ adb shell pm clear "$app"
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 access allow
 adb shell cmd locale set-app-locales "$app" --user 0 --locales ""
-run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed searchForAChallengeAndStartSilentPractice deviceDefaultSpanishOverrideAndReturn setupOpensSystemSoundControlsAndPreservesMode
-screens toolbox tool-tip tool-replay tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
+run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed eachCalendarsTutorialOpensTheViewItTeaches searchForAChallengeAndStartSilentPractice deviceDefaultSpanishOverrideAndReturn setupOpensSystemSoundControlsAndPreservesMode
+screens toolbox tool-tip tool-replay tutorial-calendars tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
 run_cases PolishFlowsTest quickSoundTestRingsInFifteenSecondsAndCanBeCancelled ringWarningStaysHiddenOnAHealthyPhoneAndNamesMissingLockScreenAccess describeItFillsANewAlarmWithoutSavingIt duplicateCreatesASecondEditableRow
 screens sound-test-quick ring-warning describe-filled duplicate-editor duplicate-rows
 run_cases InterfaceTest spanishLayoutKeepsTheContactAndControlsReachable

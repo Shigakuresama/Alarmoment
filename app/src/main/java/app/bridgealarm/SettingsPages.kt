@@ -197,8 +197,7 @@ internal fun LazyListScope.settingsPage(
                 a,
                 open,
                 manual,
-                { calendar(CalendarView.AGENDA) },
-                { calendar(CalendarView.EVENTS) },
+                calendar,
                 practice,
             ) }
             // An optional check for people who create events by voice. It never sets alarms itself.
