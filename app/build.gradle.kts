@@ -30,9 +30,9 @@ android {
         buildConfigField("boolean", "ALARM_OVER_APPS", "true")
         minSdk = 28
         targetSdk = 36
-        versionCode = 17
+        versionCode = 18
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.5.6"
+        versionName = "0.5.7"
         buildConfigField("String", "PLAY_KEY", "\"\"")
         buildConfigField("boolean", "CHECKOUT", "false")
         buildConfigField("boolean", "PRO_PREVIEW", "false")

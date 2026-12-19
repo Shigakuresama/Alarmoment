@@ -18,7 +18,11 @@ class AlarmJourneyTest : PhoneFlow() {
         val previous = alarmManager().nextAlarmClock?.triggerTime
         ready("Set up alarms")
         choose("Set up alarms")
+        ready("Over your other apps")
+        choose("Continue")
         ready("Your alarm setup")
+        // Leaving the takeover off in setup is recorded, so Home does not ask again.
+        assertFalse(engine.prefs.getBoolean(AlarmDisplay.PREFERENCE, true))
         ui.onNodeWithText("Allow calendar access").assertDoesNotExist()
         shot("setup-summary")
         choose("Use my calendar")

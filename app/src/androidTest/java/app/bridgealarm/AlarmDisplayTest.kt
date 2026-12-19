@@ -7,7 +7,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Only the disposable lab grants display access. A grant alone must never interrupt another app.
+ * Only the disposable lab grants display access. The challenge opens over another app only after
+ * the person turns it on. Android access alone, or turning it off, leaves only the alert.
  */
 class AlarmDisplayTest : AlarmPhone() {
     private fun alert() =
@@ -22,15 +23,30 @@ class AlarmDisplayTest : AlarmPhone() {
         }
     }
 
-    private fun ringWhileUnlocked(optedIn: Boolean, inApp: Boolean = false) {
+    private fun ringWhileUnlocked(
+        setting: Boolean?,
+        inApp: Boolean = false,
+        fullScreenAccess: Boolean = true,
+    ) {
+        val optedIn = setting == true
         val title = "Morning walk"
-        val original = engine.prefs.getBoolean(AlarmDisplay.PREFERENCE, false)
+        val original =
+            engine.prefs.takeIf { it.contains(AlarmDisplay.PREFERENCE) }
+                ?.getBoolean(AlarmDisplay.PREFERENCE, true)
         val db = Store.open(app.createDeviceProtectedStorageContext())
         val dao = db.records()
+        // Play installs on Android 14+ often lack full-screen notification access. Display over
+        // other apps alone must still bring the challenge forward on an unlocked phone.
+        if (!fullScreenAccess) shell("appops set ${app.packageName} USE_FULL_SCREEN_INTENT deny")
         try {
-            check(dao.alarms().isEmpty() && manager.areNotificationsEnabled() && app.full())
+            check(dao.alarms().isEmpty() && manager.areNotificationsEnabled())
+            check(app.full() == fullScreenAccess)
             check(AlarmDisplay.granted(app))
-            engine.prefs.edit(commit = true) { putBoolean(AlarmDisplay.PREFERENCE, optedIn) }
+            engine.prefs.edit(commit = true) {
+                if (setting == null) remove(AlarmDisplay.PREFERENCE)
+                else putBoolean(AlarmDisplay.PREFERENCE, setting)
+            }
+            assertEquals(optedIn, AlarmDisplay.enabled(app))
             shell("input keyevent 224")
             shell("wm dismiss-keyguard")
             if (inApp) {
@@ -138,7 +154,12 @@ class AlarmDisplayTest : AlarmPhone() {
                     !challengeVisible()
             }
         } finally {
-            engine.prefs.edit(commit = true) { putBoolean(AlarmDisplay.PREFERENCE, original) }
+            if (!fullScreenAccess)
+                shell("appops set ${app.packageName} USE_FULL_SCREEN_INTENT allow")
+            engine.prefs.edit(commit = true) {
+                if (original == null) remove(AlarmDisplay.PREFERENCE)
+                else putBoolean(AlarmDisplay.PREFERENCE, original)
+            }
             if (row()?.state == State.RINGING) engine.complete(id)
             if (row()?.active == true) engine.enabled(id, false)
             waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
@@ -148,9 +169,18 @@ class AlarmDisplayTest : AlarmPhone() {
         }
     }
 
-    @Test fun systemGrantAloneLeavesTheAlertInFront() = ringWhileUnlocked(false)
+    @Test fun turnedOffLeavesTheAlertInFront() = ringWhileUnlocked(false)
 
-    @Test fun optedInChallengeOpensOnceAndCanBeReopened() = ringWhileUnlocked(true)
+    @Test fun undecidedLeavesTheAlertInFrontEvenWithAccess() = ringWhileUnlocked(null)
+
+    @Test fun turnedOnOpensTheChallengeOnce() = ringWhileUnlocked(true)
 
     @Test fun visibleAppAlwaysOpensTheChallenge() = ringWhileUnlocked(false, inApp = true)
+
+    @Test
+    fun overAppsAccessAloneOpensTheChallenge() {
+        // Full-screen notification access can only be refused on Android 14 and later.
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 34)
+        ringWhileUnlocked(true, fullScreenAccess = false)
+    }
 }

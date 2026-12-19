@@ -166,7 +166,7 @@ run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 sche
 run_cases SeriesReadTest aClockEditWithOneReportedDatePreservesTheRestUntilSync aFailedReadPreservesDatesAndAShorterRuleActuallyRemovesThem aCancelledOccurrenceWinsOverItsSeries providerNeverTurnsAnOverlongTitleIntoAPartialAnswer
 access deny
 run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
-screens welcome timing notifications lock-screen clean-home
+screens welcome timing notifications lock-screen over-apps clean-home
 # Fresh start with the core grants and Calendar still denied.
 adb shell pm clear "$app"
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
@@ -207,7 +207,7 @@ adb shell cmd uimode night yes
 adb shell cmd locale set-app-locales "$app" --user 0 --locales es
 sleep 1
 run_cases DisplayTest spanishDarkAndLargeType
-screens es-home es-calendars es-groups es-settings es-welcome es-welcome-end es-summary
+screens es-home es-calendars es-groups es-settings es-welcome es-welcome-end es-over-apps es-summary
 adb shell wm size reset
 adb shell settings put system font_scale 1.0
 adb shell cmd uimode night no
@@ -231,9 +231,11 @@ adb shell pm clear "$app"
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 access allow
 adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
-run_cases AlarmDisplayTest systemGrantAloneLeavesTheAlertInFront optedInChallengeOpensOnceAndCanBeReopened visibleAppAlwaysOpensTheChallenge
+# The whole class runs. overAppsAccessAloneOpensTheChallenge denies full-screen access itself and
+# restores it: Play installs on Android 14+ often lack it, and Display over other apps must suffice.
+run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge
 screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
-run_cases AlarmDisplayConsentTest openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff
+run_cases AlarmDisplayConsentTest grantedAccessStaysOffUntilTurnedOnAndCanBeTurnedOff
 screens alarm-interrupt-consent
 adb shell appops set "$app" USE_FULL_SCREEN_INTENT deny
 run_cases AlarmDisplayConsentTest losingFullScreenAccessDoesNotPreventTurningOffInterruptions

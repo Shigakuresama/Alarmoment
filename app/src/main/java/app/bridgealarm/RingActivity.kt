@@ -9,6 +9,8 @@ import androidx.activity.*
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
@@ -302,11 +304,21 @@ private fun Solve(
                 Question(task, puzzle, type.headlineMedium)
             } else if (soundPaused != null) SoundStatus(soundPaused, largeText)
             val keyboard = LocalSoftwareKeyboardController.current
+            // Restoring a partly typed answer refocuses the field without a tap. Only the
+            // person's own tap or keystroke may quiet the alarm.
+            var restoring by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 if (input.isNotEmpty() && !answered) {
+                    restoring = true
                     requester.requestFocus()
                     keyboard?.show()
                 }
+            }
+            // A tap on a field that already has focus changes no focus, so watch the press.
+            val taps = remember { MutableInteractionSource() }
+            val onTap by rememberUpdatedState { if (!answered) interact() }
+            LaunchedEffect(taps) {
+                taps.interactions.collect { if (it is PressInteraction.Press) onTap() }
             }
             OutlinedTextField(
                 answer,
@@ -320,8 +332,14 @@ private fun Solve(
                         if (puzzle.matches(next.text)) check(next.text)
                     }
                 },
-                Modifier.fillMaxWidth().focusRequester(requester),
+                Modifier.fillMaxWidth().focusRequester(requester).onFocusChanged {
+                    // Quiet the alarm as soon as the person taps into the answer box.
+                    if (it.isFocused && !answered) {
+                        if (restoring) restoring = false else interact()
+                    }
+                },
                 singleLine = true,
+                interactionSource = taps,
                 label = { Text(tr("Your answer", "Respuesta")) },
                 isError = wrong,
                 trailingIcon =

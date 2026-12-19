@@ -140,6 +140,7 @@ internal fun SetupIllustration(step: SetupStep, modifier: Modifier) {
             when (step) {
                 SetupStep.ALERTS -> Icons.Outlined.NotificationsActive
                 SetupStep.LOCK_SCREEN -> Icons.Outlined.PhonelinkLock
+                SetupStep.OVER_APPS -> Icons.Outlined.Layers
                 SetupStep.CALENDAR -> Icons.Outlined.CalendarMonth
                 else -> Icons.Outlined.Alarm
             },

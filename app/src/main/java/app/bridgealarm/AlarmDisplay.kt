@@ -18,22 +18,32 @@ internal object AlarmDisplay {
         available && runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
     /**
-     * Returns whether the person opted in and Android still allows it. Revoked access also
-     * withdraws the opt-in, so granting it again later never resumes takeovers silently.
+     * Opening over other apps stays off until the person turns it on. Android access granted
+     * for another reason, such as bubble reminders, never turns it on by itself.
      */
-    fun optedIn(context: Context): Boolean {
+    fun enabled(context: Context) =
+        available && context.engine().prefs.getBoolean(PREFERENCE, false) && granted(context)
+
+    /** Not decided yet, or turned on while Android access is missing: Home offers it. */
+    fun wanted(context: Context): Boolean {
+        if (!available) return false
         val prefs = context.engine().prefs
-        if (!available || !prefs.getBoolean(PREFERENCE, false)) return false
-        if (granted(context)) return true
-        prefs.edit().remove(PREFERENCE).apply()
-        return false
+        if (!prefs.contains(PREFERENCE)) return true
+        return prefs.getBoolean(PREFERENCE, false) && !granted(context)
+    }
+
+    /** Records the choice; turning it on only takes effect once Android allows it. */
+    fun choose(context: Context, on: Boolean) {
+        context.engine().prefs.edit().putBoolean(PREFERENCE, on).apply()
     }
 
     fun openIfAllowed(context: Context) {
-        if (!optedIn(context)) return
+        if (!enabled(context)) return
         // Losing access while the alarm starts must never affect the alert or its audio.
         runCatching {
-            if (!context.unlocked() || !granted(context) || !context.full()) return
+            // Display over other apps is enough on an unlocked phone. Full-screen notification
+            // access only matters on the lock screen and is often off for Play installs.
+            if (!context.unlocked() || !granted(context)) return
             if (
                 !context
                     .getSystemService(NotificationManager::class.java)
@@ -48,7 +58,12 @@ internal object AlarmDisplay {
             )
                 return
             // Open the normal alarm activity once. Never create a window over another app.
-            context.startActivity(RingActivity.intent(context, direct = true))
+            // Not a user action: a video app in front must not jump to picture-in-picture
+            // and float over the challenge.
+            context.startActivity(
+                RingActivity.intent(context, direct = true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+            )
         }
     }
 }

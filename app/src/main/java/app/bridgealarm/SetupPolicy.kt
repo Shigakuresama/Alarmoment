@@ -23,6 +23,7 @@ internal enum class SetupStep {
     TIMING,
     ALERTS,
     LOCK_SCREEN,
+    OVER_APPS,
     SOUND,
     CALENDAR;
 
@@ -33,12 +34,15 @@ internal enum class SetupStep {
             LOCK_SCREEN -> status.full
             CALENDAR -> status.calendar
             WELCOME,
+            OVER_APPS,
             SOUND -> false
         }
 
     /** The OS is authoritative. A skipped step is never recorded as granted. */
     fun next(status: DeviceStatus): SetupStep =
-        alarmAccess.firstOrNull { it.ordinal > ordinal && !it.ready(status) } ?: SOUND
+        alarmAccess.firstOrNull { it.ordinal > ordinal && !it.ready(status) }
+            // Every run explains the two optional over-apps choices once before the summary.
+            ?: if (ordinal < OVER_APPS.ordinal && AlarmDisplay.available) OVER_APPS else SOUND
 
     companion object {
         val alarmAccess = listOf(TIMING, ALERTS, LOCK_SCREEN)

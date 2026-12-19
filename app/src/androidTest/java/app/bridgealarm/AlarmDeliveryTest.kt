@@ -190,7 +190,13 @@ class AlarmDeliveryTest : AlarmPhone() {
                     liveNode { it.isEditable && it.text?.toString()?.contains("0") == true } != null
             }
             captureScreen("$capture-resumed")
-            // Returning to a partly typed answer must allow the next keystroke to pause again.
+            // Restoring focus alone keeps the sound. A real tap on the focused box quiets it.
+            Thread.sleep(600)
+            assertFalse(engine.audio.pausedFor(id))
+            val box = android.graphics.Rect()
+            checkNotNull(liveNode { it.isEditable }).getBoundsInScreen(box)
+            shell("input tap ${box.centerX()} ${box.centerY()}")
+            waitFor { engine.audio.pausedFor(id) && players() == 0 }
             enterAnswer("00")
             waitFor { engine.audio.pausedFor(id) && players() == 0 }
             assertTrue(challengeVisible())

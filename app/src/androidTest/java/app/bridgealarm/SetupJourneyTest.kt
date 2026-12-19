@@ -42,6 +42,14 @@ class SetupJourneyTest : PhoneFlow() {
         choose("Skip this step")
         ready("Wake the screen")
         choose("Skip this step")
+        // Both over-apps choices are explained and stay off until turned on.
+        ready("Over your other apps")
+        ui.onNodeWithText("Alarms open over apps").assertIsOff()
+        ui.onNode(hasText("Bubble reminders on screen")).let {
+            if (android.os.Build.VERSION.SDK_INT >= 30) it.assertIsOff() else it.assertDoesNotExist()
+        }
+        shot("over-apps")
+        choose("Continue")
         ready("Review skipped steps")
         ui.onNodeWithText("Test in 2 minutes").assertDoesNotExist()
         ui.onNodeWithText("Allow calendar access").assertDoesNotExist()

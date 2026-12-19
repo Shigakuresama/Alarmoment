@@ -176,6 +176,9 @@ internal fun LazyListScope.home(
         item(key = "sound-warning") {
             if (device.totalSilence) QuietHours(a) else VolumeWarning(a, device)
         }
+    // Without Display over other apps, Android shows only an alert while the phone is in use.
+    if (next != null && device.canAlert && device.overAppsWanted)
+        item(key = "over-apps") { OverAppsPrompt(a) }
     if ((!wide || !model.featured) && hasTools) item(key = "home-tools") { tools() }
     if (model.noMatches && options.filtered)
         item(key = "empty-filter") {

@@ -89,7 +89,8 @@ class AlarmDisplayConsentTest : ToolFlow() {
             reveal(hasText(label))
             ui.onNodeWithText(label).assertIsOn().performClick()
             waitFor { !prefs.getBoolean(AlarmDisplay.PREFERENCE, false) }
-            ui.onNodeWithText(label).assertDoesNotExist()
+            // Opening over apps needs no lock-screen access, so the choice stays available.
+            ui.onNodeWithText(label).assertIsOff()
             ui.onNodeWithText("Allow full-screen alarms").assertExists()
         } finally {
             prefs.edit().remove(AlarmDisplay.PREFERENCE).commit()
@@ -97,37 +98,36 @@ class AlarmDisplayConsentTest : ToolFlow() {
     }
 
     @Test
-    fun openingOverAppsRequiresSeparateConsentAndCanBeTurnedOff() {
+    fun grantedAccessStaysOffUntilTurnedOnAndCanBeTurnedOff() {
         val label = "Open over other apps"
         val prefs = engine.prefs
-        fun enabled() = prefs.getBoolean(AlarmDisplay.PREFERENCE, false)
+        prefs.edit().remove(AlarmDisplay.PREFERENCE).commit()
         assertTrue(AlarmDisplay.granted(ui.activity))
-        assertFalse(enabled())
-        // A tap can be lost while a closing guide or dialog still holds the window.
-        fun dialogGone(button: String) {
-            ui.waitUntil(10000) { ui.onAllNodesWithText(button).fetchSemanticsNodes().isEmpty() }
+        // Android access granted for another reason, such as bubbles, never turns it on.
+        assertFalse(AlarmDisplay.enabled(ui.activity))
+        try {
+            openTool("Alarm setup")
+            skipGuide()
+            reveal(hasText(label))
             awaitMainWindow(ui.activity)
+            ui.onNodeWithText(label).assertIsOff()
+            // With access already granted, turning it on needs no extra dialog.
+            ui.onNodeWithText(label).performClick()
+            waitFor { AlarmDisplay.enabled(ui.activity) }
+            ui.onNodeWithText("Open settings").assertDoesNotExist()
+            ui.onNodeWithText(label).assertIsOn()
+            shot("alarm-interrupt-consent")
+            ui.onNodeWithText(label).performClick()
+            waitFor { !AlarmDisplay.enabled(ui.activity) }
+            ui.onNodeWithText(label).assertIsOff()
+            // An explicit choice survives recreation and is never reset by Android access.
+            ui.activityRule.scenario.recreate()
+            reveal(hasText(label))
+            ui.onNodeWithText(label).assertIsOff()
+            assertFalse(prefs.getBoolean(AlarmDisplay.PREFERENCE, true))
+        } finally {
+            prefs.edit().remove(AlarmDisplay.PREFERENCE).commit()
         }
-        openTool("Alarm setup")
-        skipGuide()
-        reveal(hasText(label))
-        awaitMainWindow(ui.activity)
-        ui.onNodeWithText(label).assertIsOff().performClick()
-        ready("Leave off")
-        assertFalse(enabled())
-        shot("alarm-interrupt-consent")
-        tap("Leave off")
-        dialogGone("Leave off")
-        ui.onNodeWithText(label).assertIsOff().performClick()
-        ready("Turn on")
-        tap("Turn on")
-        waitFor { enabled() }
-        ui.activityRule.scenario.recreate()
-        reveal(hasText(label))
-        ui.onNodeWithText(label).assertIsOn().performClick()
-        waitFor { !enabled() }
-        ui.onNodeWithText(label).assertIsOff()
-        assertTrue(AlarmDisplay.granted(ui.activity))
     }
 }
 

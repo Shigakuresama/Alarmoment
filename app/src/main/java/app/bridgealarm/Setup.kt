@@ -123,6 +123,7 @@ internal fun Setup(
                 ) { current ->
                     when (current) {
                         SetupStep.WELCOME -> Welcome(a, next) { exit(null) }
+                        SetupStep.OVER_APPS -> OverAppsPage(a, status, next)
                         SetupStep.SOUND ->
                             SetupCheck(
                                 a,
@@ -324,7 +325,7 @@ private fun PermissionPage(
 }
 
 @Composable
-private fun GuideAction(label: String, click: () -> Unit) {
+internal fun GuideAction(label: String, click: () -> Unit) {
     Button(
         click,
         Modifier.fillMaxWidth().heightIn(min = 58.dp),
@@ -344,7 +345,7 @@ private fun GuideAction(label: String, click: () -> Unit) {
 }
 
 @Composable
-private fun GuideLink(label: String, click: () -> Unit) {
+internal fun GuideLink(label: String, click: () -> Unit) {
     TextButton(click, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
         Text(
             label,

@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -288,7 +289,9 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                             wrong = false
                         }
                     },
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().onFocusChanged {
+                        if (it.isFocused && options.quiet) engine.audio.interact(row.id)
+                    },
                     singleLine = true,
                     enabled = ready && !finished && !state.saving,
                     isError = wrong,
@@ -359,7 +362,9 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                         answer = next
                         wrong = false
                     },
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().onFocusChanged {
+                        if (it.isFocused && options.quiet) engine.audio.interact(row.id)
+                    },
                     singleLine = true,
                     label = { Text(tr("Backup phrase", "Frase alternativa")) },
                     isError = wrong,

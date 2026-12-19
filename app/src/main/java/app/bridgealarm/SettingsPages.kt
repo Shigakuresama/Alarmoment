@@ -260,6 +260,11 @@ private fun DeviceAccess(a: MainActivity, device: DeviceStatus, guide: (SetupSte
                 if (device.full) a.settings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
                 else guide(SetupStep.LOCK_SCREEN)
             }
+        // Shows Android's actual grant, not only the in-app choice.
+        if (AlarmDisplay.available)
+            row(overAppsLabel, device.overAppsGranted) {
+                a.settings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+            }
         row(tr("Calendar · optional", "Calendario · opcional"), device.calendar) {
             if (device.calendar) a.settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             else guide(SetupStep.CALENDAR)
