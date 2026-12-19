@@ -154,6 +154,17 @@ fun ManualAlarmEditor(
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
             if (alarm == null) GuideCard(a, manualLesson())
+            // Only a blank new personal alarm. Assistant drafts and edits keep their own values.
+            if (alarm == null && idea == null)
+                DescribeAlarm(a, catalog) { draft ->
+                    if (title.isBlank()) title = draft.title
+                    clock = draft.clock
+                    repeat = Pattern.entries.find { it.days == draft.days } ?: Pattern.CUSTOM
+                    custom = draft.days
+                    selectedDay = draft.scheduledDay
+                    leadSeconds = draft.leadSeconds
+                    if (draft.explicitTask) task = draft.task
+                }
             if (reuseFire != null)
                 Hint(
                     tr(

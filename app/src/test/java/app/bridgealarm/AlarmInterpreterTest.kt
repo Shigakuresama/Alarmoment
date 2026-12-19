@@ -209,4 +209,23 @@ class AlarmInterpreterTest {
         )
         assertNull(AlarmInterpreter.parse("March 14 2027 at 2:30 am", now, true))
     }
+
+    @Test
+    fun theNewAlarmEditorExamplesFillADraftInBothLanguages() {
+        for ((text, spanish) in
+            listOf(
+                "Weekdays at 7 am with memory" to false,
+                "De lunes a viernes a las 7 de la mañana con memoria" to true,
+            )) {
+            val idea = AlarmInterpreter.parse(text, now, spanish)
+            assertNotNull(text, idea)
+            assertEquals(text, "07:00", idea!!.clock)
+            assertEquals(text, Pattern.WEEKDAYS.days, idea.days)
+            assertEquals(text, Task.MEMORY, idea.task)
+            assertTrue(text, idea.explicitTask)
+        }
+        // Without a period the editor asks Morning or evening? instead of guessing.
+        assertNull(AlarmInterpreter.parse("Weekdays at 7 with memory", now, false))
+        assertNotNull(AlarmInterpreter.choices("Weekdays at 7 with memory"))
+    }
 }
