@@ -124,6 +124,7 @@ internal fun Hero(
     edit: (Alarm?) -> Unit,
     rehearse: (String) -> Unit,
     wide: Boolean = false,
+    mascot: Mascot? = null,
 ) {
     var expand by rememberSaveable(next?.id) { mutableStateOf(false) }
     val hasActions = next != null && !next.shared && !next.soundTest
@@ -142,6 +143,24 @@ internal fun Hero(
                 },
         ) {
             Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 20.dp, top = 21.dp)) {
+                // A one-line greeting inside the hero, not another card above the list.
+                if (mascot != null) {
+                    Row(
+                        Modifier.padding(bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // Decorative: Illustration draws without semantics, the text is read.
+                        Illustration(mascot.mood.art, Modifier.size(40.dp))
+                        Text(
+                            mascot.text,
+                            Modifier.weight(1f),
+                            color = Color.White,
+                            style = type.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp),

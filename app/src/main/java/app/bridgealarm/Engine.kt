@@ -880,6 +880,8 @@ class Engine internal constructor(private val app: Context) {
         val finished =
             if (a.daily) a.rearmedAt(a.nextLocal(maxOf(now, a.fire)))
             else a.copy(state = State.DONE)
+        // A real alarm (never the sound test) can earn one first-week check-in on Home.
+        if (!a.soundTest) FirstWeek.recordStop(prefs, AlarmStop(a.id, a.fire, now))
         dao.put(finished.copy(completedAt = if (a.soundTest) 0L else now))
         advancePlayback()
         schedule()
