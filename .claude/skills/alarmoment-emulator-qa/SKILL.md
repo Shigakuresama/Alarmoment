@@ -1,0 +1,102 @@
+---
+name: alarmoment-emulator-qa
+description: Use when verifying Alarmoment behavior on an Android emulator - running one instrumented test, reproducing a bug, checking a screen, taking screenshots or recording a demo video. Covers silent emulator setup, permission state per test, helper scripts and known emulator traps.
+---
+
+# Emulator QA
+
+Verify on an emulator before claiming anything works. A screenshot or a passing compile is not proof of behavior.
+Always say which emulator and Android version you tested. Physical phones (including Samsung) and audible sound are **untested** unless someone tested them for real.
+
+## Rules
+
+- **Silent:** start emulators with `-no-audio` and turn on airplane mode.
+- **Fictitious data only** in fixtures, screenshots and videos.
+- **Stop only what you started.** Never stop `emulator-5594` (it belongs to another session). Kill your own with `adb -s emulator-5600 emu kill`.
+
+## Boot a clean, silent emulator
+
+```sh
+source scripts/env.sh
+emulator -avd Bridge36 -port 5600 -no-window -no-audio -no-snapshot-save -wipe-data -no-boot-anim > /tmp/emu.log 2>&1 &   # run in background
+export ANDROID_SERIAL=emulator-5600
+until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 3; done
+adb shell cmd connectivity airplane-mode enable
+adb shell svc power stayon true; adb shell input keyevent 224; adb shell wm dismiss-keyguard
+adb shell settings put system screen_off_timeout 1800000
+```
+
+The AVDs are `Bridge36` (API 36, main), `BridgeLegacy` (API 28, run on port 5602) and `BridgeFold`. If one is missing:
+`echo no | avdmanager create avd -n Bridge36 -k 'system-images;android-36;google_apis;arm64-v8a' -d pixel_7`.
+
+## Run instrumented tests
+
+Build both APKs first (`alarmoment-build-env`), then install both:
+
+```sh
+adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+```
+
+Set the permission state the test expects. Copy it from the matching block in `scripts/emulator-check.sh`, which is the source of truth:
+
+```sh
+app=app.bridgealarm.dev
+adb shell pm clear $app
+adb shell pm grant $app android.permission.POST_NOTIFICATIONS
+adb shell appops set $app SCHEDULE_EXACT_ALARM allow      # "deny" for denied-access journeys
+adb shell appops set $app USE_FULL_SCREEN_INTENT allow    # "deny" for the no-full-screen cases
+adb shell appops set $app SYSTEM_ALERT_WINDOW allow       # only for over-apps / bubble tests; reset with "default"
+```
+
+Then run and verify. A shell exit code is not proof; `verify-instrumentation.py` rejects missing, skipped or repeated cases:
+
+```sh
+.claude/skills/alarmoment-emulator-qa/scripts/run-test.sh AlarmDisplayTest turnedOnOpensTheChallengeOnce
+```
+
+`-e isolated yes` requires: a qemu emulator, 0 accounts, airplane mode on, exact alarms allowed and no media playing. Android 9 also needs the screen awake and unlocked, or the test fails with "No compose hierarchies".
+
+When you add a test, add a `run_cases <Class> <method>` line to `scripts/emulator-check.sh` in the block with the right permissions, and its screenshot names to the `screens` line.
+
+## Manual poking
+
+Helpers are in `scripts/` next to this file (they use `$ANDROID_SERIAL`, default `emulator-5600`):
+
+| Script | Does |
+|---|---|
+| `e.sh <adb args>` | adb against your emulator |
+| `ui.sh` | lists visible nodes as `text\|desc\|bounds\|package` |
+| `tap.sh "<text>"` | taps the node with that exact text or description |
+| `waittap.sh "<text>" [s]` | waits for it to appear, then taps (use after opening Settings pages) |
+
+```sh
+adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png /tmp/s.png
+adb exec-out run-as app.bridgealarm.dev cat files/<shot-name>.png > /tmp/shot.png   # screenshots saved by shot("…")
+adb shell dumpsys window windows | grep "Alarmoment"        # overlay windows (bubbles, circles)
+adb shell dumpsys activity activities | grep -m1 topResumedActivity
+adb shell run-as app.bridgealarm.dev cat shared_prefs/gentle_reminders.xml
+adb shell screenrecord --time-limit 175 /sdcard/demo.mp4     # then adb pull
+```
+
+Check a video without watching it: grab frames with `ffmpeg -ss <t> -i demo.mp4 -frames:v 1 -vf scale=200:-1 fN.jpg`, tile them into a contact sheet, and look at that.
+Keep screenshots and videos out of the repo (use a temp folder). Only curated, fictitious screenshots go in `docs/screenshots/`.
+
+## Traps that happened
+
+- **Permissions silently reset.** `SYSTEM_ALERT_WINDOW` went back to `default` between runs and tests failed on their first `granted` check. Re-run the appops lines before each block, and read `adb shell appops get $app SYSTEM_ALERT_WINDOW` when a precondition fails.
+- **Stale APK:** if the log says `OK (0 tests)`, the installed test APK does not contain that method. Rebuild and reinstall.
+- uiautomator **cannot see other apps' overlay windows**. Use `dumpsys window windows` plus a screencap.
+- **Android Settings hides all third-party overlays** (`mForceHideNonSystemOverlayWindow`). A bubble vanishing in Settings is expected. Check rotation in Contacts or Photos instead.
+- Overlay windows never receive another app's keyboard in their own insets. Read `wm.currentWindowMetrics.windowInsets.isVisible(ime())`.
+- `KEYCODE_ESCAPE` closes the alarm editor and loses the draft. Tap outside the field instead.
+- Two visible nodes with the same label break `onNodeWithText`. Rename one.
+- UiAutomation caches nodes: call `refresh()` before matching text that changes (ticking clocks).
+
+## Flaky CI test triage
+
+1. Read which test failed and its stack.
+2. Run it locally 3 times on the branch, and on `main` in a temp worktree (`git worktree add -f /tmp/mainwt origin/main`, then copy `local.properties` there).
+3. Screenshot at the failure moment, or add diagnostics (`describeWindows()`), before guessing.
+4. Fix the test (waits, node refresh) or the app, whichever the evidence shows. Use `gh run rerun --failed` only for infrastructure failures.
+5. Say plainly which failures were test faults.
