@@ -69,6 +69,12 @@ internal data class MemoryTurn(val found: Int = 0, val first: Int = -1, val seco
     fun conceal() = if (busy) MemoryTurn(found) else this
 }
 
+/** The two cards of the final pair as bits, so the saved state holds one Int. */
+internal fun pairMask(first: Int, second: Int) = (1 shl first) or (1 shl second)
+
+/** Without a recorded pair (never expected), every card joins the sparkle. */
+internal fun celebrates(finalPair: Int, card: Int) = finalPair == 0 || finalPair and (1 shl card) != 0
+
 private val turnSaver =
     listSaver<MemoryTurn, Int>(
         save = { listOf(it.found, it.first, it.second) },
@@ -107,7 +113,8 @@ internal fun MemoryGame(interact: () -> Unit, solved: () -> Unit) {
     // The final pair gets a short sparkle and nod. It never changes the rules, and with
     // Android animations off it is skipped and the board closes after the usual pause.
     val sparkle = remember { Animatable(0f) }
-    var finalPair by remember { mutableStateOf(emptySet<Int>()) }
+    // Saved with the turn, so a rotation during the sparkle still celebrates only that pair.
+    var finalPair by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(turn) {
         if (turn.busy) {
             delay(timeout.coerceIn(readingTime, 10000L))
@@ -167,7 +174,7 @@ internal fun MemoryGame(interact: () -> Unit, solved: () -> Unit) {
                     androidx.compose.animation.core.spring(dampingRatio = .52f, stiffness = 450f),
                     label = "Settle pair",
                 )
-            val celebrating = finalPair.isEmpty() || i in finalPair
+            val celebrating = celebrates(finalPair, i)
             val name =
                 tr("Card ", "Carta ") +
                     (i + 1) +
@@ -181,7 +188,7 @@ internal fun MemoryGame(interact: () -> Unit, solved: () -> Unit) {
                         interact()
                         if (next.pairs > turn.pairs)
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        if (next.solved) finalPair = setOf(turn.first, i)
+                        if (next.solved) finalPair = pairMask(turn.first, i)
                         turn = next
                     }
                 },
