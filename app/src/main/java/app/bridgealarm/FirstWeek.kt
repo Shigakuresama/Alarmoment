@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -220,12 +221,15 @@ internal fun CheckInCard(
         Button({ week.update { it.worked(stop) } }, Modifier.heightIn(min = 48.dp)) {
             Text(tr("Yes, it worked", "Sí, funcionó"))
         }
+        // The card is tinted, so keep the outline and label at full contrast.
         OutlinedButton(
             {
                 week.update { it.wentWrong(stop) }
                 open(Destination.SETUP)
             },
             Modifier.heightIn(min = 48.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSecondaryContainer),
+            border = BorderStroke(1.dp, colors.onSecondaryContainer),
         ) {
             Text(tr("Something went wrong", "Algo falló"))
         }
@@ -250,7 +254,7 @@ internal fun FollowUpCard(
                 ),
                 dismiss = done,
             ) {
-                FilledTonalButton(
+                Button(
                     {
                         done()
                         open(Destination.BUBBLES)
@@ -268,7 +272,7 @@ internal fun FollowUpCard(
                 ),
                 dismiss = done,
             ) {
-                FilledTonalButton(
+                Button(
                     {
                         done()
                         a.emailAlarmReport(open)

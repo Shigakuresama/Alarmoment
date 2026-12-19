@@ -50,7 +50,8 @@ class FirstWeekTest : ToolFlow() {
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
         val dao = db.records()
         val clock = LocalTime.now().withSecond(0).withNano(0).toString()
-        val now = System.currentTimeMillis()
+        // A real alarm rings on the minute.
+        val now = System.currentTimeMillis() / 60_000L * 60_000L
         val original =
             Alarm(id, "Morning walk", now, Task.MEMORY, state = State.RINGING, clock = clock)
         try {
@@ -73,6 +74,15 @@ class FirstWeekTest : ToolFlow() {
             "Did your $time alarm ring the way you expected?",
             "¿Tu alarma de las $time sonó como esperabas?",
         )
+    }
+
+    /** Waits for a Home item, scrolling to it: at 200% text it can start below the fold. */
+    private fun appear(text: String) {
+        waitFor {
+            runCatching { ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text)) }
+                .isSuccess
+        }
+        ui.onNodeWithText(text).performScrollTo().assertIsDisplayed()
     }
 
     private fun gone(text: String) =
@@ -159,8 +169,7 @@ class FirstWeekTest : ToolFlow() {
             // 11:40 PM the night before, as the Home clock.
             ui.runOnUiThread { homeClockOverride = armed - (7 * 60 + 20) * 60_000L }
             val evening = tr("All set · 7h 20m until wake-up", "Todo listo · 7h 20m para despertar")
-            ready(evening)
-            ui.onNodeWithText(evening).assertIsDisplayed()
+            appear(evening)
             shot("mascot-evening-$lang")
             // In the afternoon, Home looks as it always did.
             val afternoon = LocalDate.now(zone).atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
@@ -172,13 +181,10 @@ class FirstWeekTest : ToolFlow() {
                 val nine = LocalDate.now(zone).atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
                 ui.runOnUiThread { homeClockOverride = nine }
                 val morning = tr("Good morning — challenge cleared!", "¡Buenos días, reto superado!")
-                ready(morning)
-                reveal(hasText(morning))
-                ui.onNodeWithText(morning).assertIsDisplayed()
+                appear(morning)
                 shot("mascot-morning-$lang")
                 val ask = question(alarm)
-                reveal(hasText(ask))
-                ui.onNodeWithText(ask).assertIsDisplayed()
+                appear(ask)
                 shot("check-in-$lang")
             }
         } finally {
