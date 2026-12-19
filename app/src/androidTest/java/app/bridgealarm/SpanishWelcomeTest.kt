@@ -25,9 +25,12 @@ class SpanishWelcomeTest : PhoneFlow() {
         choose("Omitir")
         choose("Crear recordatorio")
         fill("Frase de aviso", "Toma agua")
+        // Un recordatorio nuevo empieza con el estilo Píldora suave.
+        ui.onNodeWithText("Personalizado").assertDoesNotExist()
+        choose("Personalizar")
         ui.onNodeWithContentDescription("Opacidad del texto")
             .performScrollTo()
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(65f) }
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(75f) }
         ui.onNodeWithContentDescription("Velocidad de animación")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(150f) }
@@ -43,8 +46,8 @@ class SpanishWelcomeTest : PhoneFlow() {
         waitFor { store.reminders.value.size == 1 }
         val reminder = store.reminders.value.single()
         assertEquals(150, reminder.rule.speedPercent)
-        assertEquals(65, reminder.rule.textOpacity)
-        assertEquals(85, reminder.rule.opacity)
+        assertEquals(75, reminder.rule.textOpacity)
+        assertEquals(75, reminder.rule.opacity)
         assertEquals(30, reminder.rule.minimum)
         assertEquals(60, reminder.rule.maximum)
         ui.runOnIdle { store.delete(reminder.id) }

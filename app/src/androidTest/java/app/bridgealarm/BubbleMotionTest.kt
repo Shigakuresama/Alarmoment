@@ -103,10 +103,14 @@ class BubbleMotionTest {
             return strongest
         }
         val bright = light()
-        ui.runOnIdle { opacity.intValue = 30 }
+        ui.runOnIdle { opacity.intValue = 70 }
         val dim = light()
+        // Older reminders saved below the 70 % floor are drawn at the floor.
+        ui.runOnIdle { opacity.intValue = 30 }
+        val floored = light()
         assertTrue("Opaque letters must be legible", bright > .9f)
-        assertEquals(.3f, dim / bright, .065f)
+        assertEquals(.7f, dim / bright, .065f)
+        assertEquals(dim, floored, .02f)
     }
 }
 
