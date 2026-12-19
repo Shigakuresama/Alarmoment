@@ -85,13 +85,20 @@ internal fun AlarmCategoryPicker(
 @Composable
 internal fun CompletionNote(a: MainActivity, alarm: Alarm) {
     if (!alarm.completedOn(a.wallTime.localDay())) return
+    val text =
+        if (alarm.stoppedToday(a.wallTime))
+            tr("Stopped today · Next: ", "Detenida hoy · Próxima: ") +
+                day(alarm.fire) +
+                " " +
+                a.time(alarm.fire)
+        else tr("Completed today at ", "Completada hoy a las ") + a.time(alarm.completedAt)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Icon(Icons.Outlined.CheckCircle, null, Modifier.size(17.dp), tint = colors.primary)
         Text(
-            tr("Completed today at ", "Completada hoy a las ") + a.time(alarm.completedAt),
+            text,
             style = type.labelLarge,
             color = colors.primary,
         )

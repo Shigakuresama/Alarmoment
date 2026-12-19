@@ -31,13 +31,13 @@ Tap a category heading to collapse a long list. Keep the count and next time in 
 ## Set your first alarm
 
 1. Tap **Set up alarms** and follow the Android prompts. In **Do Not Disturb**, allow alarms in the sound filters for any modes you use at night. Return to **Settings → Alarm setup** whenever you need to check access.
-2. Tap **Test in 2 minutes**. Lock the screen, listen for the alarm and type the phrase. Answer the hearing question on your phone. Check volume, battery restrictions and notification channels before relying on the alarm. A powered-off or force-stopped phone cannot ring.
+2. Tap **Test in 15 seconds** and lock the screen right away. Listen for the alarm and type the phrase. **Test in 2 minutes** checks that it also rings once the screen is asleep. Answer the hearing question on your phone. Check volume, battery restrictions and notification channels before relying on the alarm. A powered-off or force-stopped phone cannot ring.
 3. Tap **+** to choose a time. For a suggestion, open **Tools → Alarm assistant** and type “Tomorrow at 7:30 am with memory” or “Mañana a las 7:30 con memoria”. Review the draft and save it. Look for **Scheduled on this phone**.
 4. Open **Tools** for bubbles, challenges, sound, a full-screen photo or a backup. Each quick guide can be skipped and replayed from **Tutorials**. The device language selects English or Spanish by default. You can also choose either language manually.
 
 ## Find a daily alarm you already stopped
 
-Use **Filter alarms → Completed today** or search by name. A repeating alarm shows its next occurrence. Tap the pencil to edit it. In build 13, expand the upcoming row first. **Ring early** lets you enter hours, minutes and seconds and check the next ring time before saving.
+A repeating alarm you stopped today stays in the list at its next time, marked **Stopped today · Next: …**. Tap the pencil to edit it. You can also use **Filter alarms → Completed today** or search by name. In build 13, expand the upcoming row first. **Ring early** lets you enter hours, minutes and seconds and check the next ring time before saving.
 
 Switch between cards, compact rows, categories and events. The filter only changes what you see. In **Tools → Alarm screen**, assign a background to one category or keep the default for all alarms.
 
@@ -45,7 +45,7 @@ Switch between cards, compact rows, categories and events. The filter only chang
 
 On **Calendars**, connect each calendar synced to Android and give it a rule. Use **Manage calendars** to hide calendars from the list and Agenda. Hidden calendars keep ringing. **Hidden** lets you show them again. Disconnecting removes the rule and its alarms. Alarmoment never edits events. Adding an account to Android and signing in to Alarmoment are separate choices.
 
-Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorrow at 8 AM. In **Calendars → Test a Gemini request**, check the calendar, title and confirmed time. With a 15-minute warning, the alarm is at 7:45. If sync finishes between 7:45 and 8:00, the alarm can fall back to 8:00. The built-in alarm assistant works locally and needs no external AI key.
+Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorrow at 8 AM. In **Tools → Tutorials → Test a Gemini request** (an optional voice-assistant check), check the calendar, title and confirmed time. With a 15-minute warning, the alarm is at 7:45. If sync finishes between 7:45 and 8:00, the alarm can fall back to 8:00. The built-in alarm assistant works locally and needs no external AI key.
 
 ## Share an alarm or back up your settings
 

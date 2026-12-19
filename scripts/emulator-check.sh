@@ -252,6 +252,8 @@ access allow
 adb shell cmd locale set-app-locales "$app" --user 0 --locales ""
 run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed searchForAChallengeAndStartSilentPractice deviceDefaultSpanishOverrideAndReturn setupOpensSystemSoundControlsAndPreservesMode
 screens toolbox tool-tip tool-replay tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
+run_cases PolishFlowsTest quickSoundTestRingsInFifteenSecondsAndCanBeCancelled ringWarningStaysHiddenOnAHealthyPhoneAndNamesMissingLockScreenAccess describeItFillsANewAlarmWithoutSavingIt duplicateCreatesASecondEditableRow
+screens sound-test-quick ring-warning describe-filled duplicate-editor duplicate-rows
 run_cases InterfaceTest spanishLayoutKeepsTheContactAndControlsReachable
 screens spa-home spa-more spa-author
 run_cases InterfaceTest developerAddressCanBeCopiedAndPoliciesOpenOffline

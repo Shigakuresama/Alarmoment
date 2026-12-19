@@ -98,8 +98,8 @@ private fun Destination.steps(): List<String> =
                     "Repite la guía para revisar los permisos de Android. Puedes omitir cualquier paso.",
                 ),
                 tr(
-                    "In Do Not Disturb, allow alarms. Then lock your phone during a two-minute test.",
-                    "En No molestar, permite las alarmas. Luego bloquea el teléfono durante la prueba de dos minutos.",
+                    "In Do Not Disturb, allow alarms. Then tap Test in 15 seconds and lock your phone.",
+                    "En No molestar, permite las alarmas. Luego pulsa Probar en 15 segundos y bloquea el teléfono.",
                 ),
             )
         Destination.SOUNDS ->

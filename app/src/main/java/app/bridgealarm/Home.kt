@@ -172,6 +172,9 @@ internal fun LazyListScope.home(
             }
         else Hero(a, next, nextSource, openSource, edit, rehearse, wide)
     }
+    // Exact access, Do Not Disturb, volume and over-apps have their own prompts below.
+    val risk = if (next != null) device.ringRisk(linked = view.sources.isNotEmpty()) else null
+    if (risk != null) item(key = "ring-risk") { RingRiskBanner(a, risk, device) }
     if (next != null && (device.totalSilence || device.muted))
         item(key = "sound-warning") {
             if (device.totalSilence) QuietHours(a) else VolumeWarning(a, device)
@@ -521,6 +524,37 @@ internal fun Options(
             }
             OutlinedButton({ edit(alarm) }, Modifier.fillMaxWidth()) {
                 Text(tr("Edit alarm", "Editar alarma"))
+            }
+            if (alarm.duplicable) {
+                // One copy per tap, even if the person taps again before the first is saved.
+                var copying by remember(alarm.id) { mutableStateOf(false) }
+                var copyFailed by remember(alarm.id) { mutableStateOf(false) }
+                OutlinedButton(
+                    {
+                        copying = true
+                        copyFailed = false
+                        e.duplicate(alarm.id) { copy ->
+                            copying = false
+                            copyFailed = copy == null
+                            e.data.value.alarms.find { it.id == copy }?.let(edit)
+                        }
+                    },
+                    Modifier.fillMaxWidth(),
+                    enabled = !copying,
+                ) {
+                    Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Duplicate", "Duplicar"))
+                }
+                if (copyFailed)
+                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Hint(
+                            tr(
+                                "Couldn’t make a copy. Your alarms didn’t change. Try again.",
+                                "No se pudo duplicar. Tus alarmas no cambiaron. Inténtalo de nuevo.",
+                            ),
+                        )
+                    }
             }
         } else {
             if (!alarm.active || alarm.leadSeconds == 0 || alarm.snoozes > 0)

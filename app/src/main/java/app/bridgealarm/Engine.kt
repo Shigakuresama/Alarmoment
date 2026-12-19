@@ -513,9 +513,9 @@ class Engine internal constructor(private val app: Context) {
         }
     }
 
-    internal fun startSoundTest() = work {
+    internal fun startSoundTest(delayMs: Long = SOUND_TEST_QUICK_MS) = work {
         if (!app.exact() || dao.get(TEST_ALARM_ID) != null) return@work
-        val at = System.currentTimeMillis() + 120_000L
+        val at = System.currentTimeMillis() + delayMs.coerceIn(SOUND_TEST_QUICK_MS, SOUND_TEST_DEEP_MS)
         prefs.edit {
             remove("lastSoundTest")
             remove("audioStartFailed")
@@ -530,6 +530,23 @@ class Engine internal constructor(private val app: Context) {
             ),
         )
         schedule()
+    }
+
+    /**
+     * Save a copy of a personal alarm, then report its ID (or null if nothing was saved) on the main
+     * thread.
+     */
+    internal fun duplicate(id: String, opened: (String?) -> Unit) {
+        var copy: String? = null
+        work(done = { Handler(Looper.getMainLooper()).post { opened(copy) } }) {
+            val original = dao.get(id) ?: return@work
+            val row =
+                original.duplicate(UUID.randomUUID().toString(), System.currentTimeMillis())
+                    ?: return@work
+            save(row)
+            schedule()
+            copy = row.id
+        }
     }
 
     internal fun cancelSoundTest() = work {
