@@ -67,6 +67,7 @@ internal fun LazyListScope.home(
     events: () -> Unit,
     eventsMoved: Boolean,
     dismissEventsMoved: () -> Unit,
+    firstWeek: FirstWeek,
 ) {
     val options = model.options
     val showRepeats = model.showRepeats
@@ -121,9 +122,23 @@ internal fun LazyListScope.home(
             Attention(a, schedule.attention, device) { details = true }
             if (details) PendingAlarms(a, schedule.attention, view, edit) { details = false }
         }
+    // Exact access, Do Not Disturb, volume and over-apps have their own prompts below.
+    val risk = if (next != null) device.ringRisk(linked = view.sources.isNotEmpty()) else null
+    // First-week check-in: near the top, but never above a "may not ring" warning.
+    val ringing = view.ringing.isNotEmpty()
+    val checkIn = firstWeek.checkIn
+    val ask = checkIn.ask(firstWeek.lastStop(), a.homeNow, ringing)
+    val followUp = if (ask == null) checkIn.followUp(ringing) else FollowUp.NONE
+    val firstWeekItem: LazyListScope.() -> Unit = {
+        if (ask != null) item(key = "check-in") { CheckInCard(a, ask, firstWeek, open) }
+        else if (followUp != FollowUp.NONE)
+            item(key = "check-in-follow-up") { FollowUpCard(a, followUp, firstWeek, open) }
+    }
+    if (risk == null) firstWeekItem()
     val fresh =
         view.sources.isEmpty() && schedule.empty && view.alarms.none { it.state == State.PAUSED }
     val test = view.alarms.firstOrNull { it.soundTest }
+    val checks = view.alarms.filter { it.awakeRecheck && it.active }
     val openSource: (() -> Unit)? =
         if (
             next != null &&
@@ -139,9 +154,10 @@ internal fun LazyListScope.home(
     val checkSync =
         view.sources.isNotEmpty() &&
             (!device.calendar || view.error.isNotBlank() || view.automaticSync == false)
-    val hasTools = fresh || test != null || checkSync
+    val hasTools = fresh || test != null || checkSync || checks.isNotEmpty()
     val tools: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            checks.forEach { AwakeCheckCard(a, it) }
             if (fresh && test == null) {
                 FirstAlarm({ edit(null) }, calendar)
                 TextButton(practice, Modifier.fillMaxWidth()) {
@@ -178,16 +194,23 @@ internal fun LazyListScope.home(
     item(key = "hero") {
         if (!model.featured && next != null)
             NextStrip(a, next, model.nextOutside) { update(options.clearFilter()) }
-        else if (wide && hasTools)
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Box(Modifier.weight(1f)) { Hero(a, next, nextSource, openSource, edit, rehearse) }
-                Box(Modifier.weight(1f)) { tools() }
-            }
-        else Hero(a, next, nextSource, openSource, edit, rehearse, wide)
+        else {
+            // The hero passes its own clock, the same one behind its "In X" line.
+            val mascot = { now: Long -> mascotFor(view.alarms, next, now) }
+            if (wide && hasTools)
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        Hero(a, next, nextSource, openSource, edit, rehearse, mascot = mascot)
+                    }
+                    Box(Modifier.weight(1f)) { tools() }
+                }
+            else Hero(a, next, nextSource, openSource, edit, rehearse, wide, mascot)
+        }
     }
-    // Exact access, Do Not Disturb, volume and over-apps have their own prompts below.
-    val risk = if (next != null) device.ringRisk(linked = view.sources.isNotEmpty()) else null
-    if (risk != null) item(key = "ring-risk") { RingRiskBanner(a, risk, device) }
+    if (risk != null) {
+        item(key = "ring-risk") { RingRiskBanner(a, risk, device) }
+        firstWeekItem()
+    }
     if (next != null && (device.totalSilence || device.muted))
         item(key = "sound-warning") {
             if (device.totalSilence) QuietHours(a) else VolumeWarning(a, device)
@@ -300,7 +323,7 @@ internal fun List<Alarm>.recentAlarms(): List<Alarm> {
     val finished = filter {
         it.state == State.DONE || it.state == State.MISSED
     }
-        .filterNot { it.soundTest }
+        .filterNot { it.soundTest || it.awakeRecheck }
         .sortedByDescending { it.fire }
     val others = finished.filterNot { it.manual }.take(5).mapTo(mutableSetOf()) { it.id }
     return finished.filter { it.manual || it.id in others }
@@ -397,6 +420,7 @@ internal fun AlarmRow(
             )
         }
         CompletionNote(a, alarm)
+        PausedNote(a, alarm)
         if (alarm.manual && alarm.canUndoSkip(a.wallTime))
             Hint(tr("Next occurrence skipped", "Omitida la próxima repetición"))
         if (alarm.active && alarm.leadSeconds > 0 && alarm.snoozes == 0) {
@@ -421,6 +445,16 @@ internal fun Options(
         }
         if (alarm.soundTest) {
             OutlinedButton({ e.cancelSoundTest() }) { Text(tr("Cancel test", "Cancelar prueba")) }
+            return@Column
+        }
+        if (alarm.awakeRecheck) {
+            if (alarm.awakeConfirmable)
+                FilledTonalButton(
+                    { e.confirmAwake(alarm.id, alarm.detected) },
+                    Modifier.fillMaxWidth(),
+                ) {
+                    Text(tr("I’m up", "Ya me levanté"))
+                }
             return@Column
         }
         if (alarm.friend) {
@@ -520,7 +554,20 @@ internal fun Options(
                     else tr("Pause alarm", "Pausar alarma"),
                 )
             }
-            if (alarm.daily && alarm.active && alarm.snoozes == 0) {
+            val paused = alarm.pausedOn(a.wallTime)
+            if (alarm.pausable && alarm.active && alarm.snoozes == 0)
+                OutlinedButton(
+                    { a.choosePauseDate(alarm) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Outlined.EventBusy, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (paused) tr("Change pause date", "Cambiar fecha de pausa")
+                        else tr("Pause until…", "Pausar hasta…"),
+                    )
+                }
+            if (alarm.daily && alarm.active && alarm.snoozes == 0 && !paused) {
                 val undo = alarm.canUndoSkip(a.wallTime)
                 OutlinedButton({ e.skipNext(alarm.id) }, Modifier.fillMaxWidth()) {
                     Icon(if (undo) Icons.Outlined.Restore else Icons.Outlined.SkipNext, null)
