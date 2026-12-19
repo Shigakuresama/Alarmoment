@@ -483,6 +483,78 @@ class PauseAndQuickTest {
         assertEquals(first, manualTiming(saved.copy(start = first, fire = first), saved.clock, 0, later, zone).at)
     }
 
+    /** A +1 h quick reminder tapped at 01:10:40 PDT, saved for the second 01:11 (PST). */
+    private val fallBackTap = at("2026-11-01T01:10:40-07:00[America/Los_Angeles]")
+    private val secondEleven = at("2026-11-01T01:11-08:00[America/Los_Angeles]")
+    private val firstEleven = at("2026-11-01T01:11-07:00[America/Los_Angeles]")
+    private val fallBackSaved =
+        Alarm(
+            "quick",
+            "Quick reminder",
+            secondEleven,
+            Task.MATH,
+            clock = "01:11",
+            scheduledDay = day("2026-11-01"),
+            state = State.ARMED,
+        )
+
+    @Test
+    fun aSwitchedOffQuickReminderKeepsItsRepeatedTimeWhenEditedOrSwitchedOn() {
+        val off = fallBackSaved.switchedOff()
+        val later = fallBackTap + 5_000L
+        // Renamed while off, before the first 01:11 (PDT): still the second one.
+        assertEquals(secondEleven, manualTiming(off, off.clock, 0, later, zone).at)
+        // Switched back on before the first 01:11: the second one again.
+        val on = off.resumed(later, zone)
+        assertEquals(secondEleven, on.fire)
+        assertEquals(State.DETECTED, on.state)
+        // One saved for the first 01:11 keeps the first.
+        val early = off.copy(start = firstEleven, fire = firstEleven)
+        assertEquals(firstEleven, manualTiming(early, early.clock, 0, later, zone).at)
+        assertEquals(firstEleven, early.resumed(later, zone).fire)
+    }
+
+    @Test
+    fun aTimeZoneRefreshKeepsTheRepeatedTimeItWasSavedFor() {
+        val later = fallBackTap + 5_000L
+        assertEquals(secondEleven, fallBackSaved.refreshedLocally(later, zone).fire)
+        val early = fallBackSaved.copy(start = firstEleven, fire = firstEleven)
+        assertEquals(firstEleven, early.refreshedLocally(later, zone).fire)
+        // In another zone the saved instant is not its date and clock there: resolved afresh.
+        val denver = ZoneId.of("America/Denver")
+        assertEquals(0L, fallBackSaved.savedTarget(denver))
+        assertEquals(
+            fallBackSaved.nextLocal(later, denver),
+            fallBackSaved.refreshedLocally(later, denver).fire,
+        )
+    }
+
+    @Test
+    fun aPastOneOffResolvesAsBeforeInEveryPath() {
+        // Hours after both 01:11s: a saved target in the past changes nothing.
+        val after = at("2026-11-01T05:00-08:00[America/Los_Angeles]")
+        val plain = fallBackSaved.nextLocal(after, zone)
+        assertTrue(plain <= after)
+        assertEquals(plain, manualTiming(fallBackSaved, "01:11", 0, after, zone).at)
+        assertEquals(plain, manualTiming(fallBackSaved.switchedOff(), "01:11", 0, after, zone).at)
+        assertEquals(plain, fallBackSaved.switchedOff().resumed(after, zone).fire)
+        assertEquals(plain, fallBackSaved.refreshedLocally(after, zone).fire)
+        // Between the two 01:11s the first has passed, so the second is next, as before.
+        val between = at("2026-11-01T01:30-07:00[America/Los_Angeles]")
+        val early = fallBackSaved.copy(start = firstEleven, fire = firstEleven)
+        assertEquals(early.nextLocal(between, zone), early.refreshedLocally(between, zone).fire)
+        assertEquals(early.nextLocal(between, zone), early.switchedOff().resumed(between, zone).fire)
+        // An ordinary day has a single 01:11, saved target or not.
+        val ordinary =
+            fallBackSaved.copy(
+                start = at("2026-12-19T01:11-08:00[America/Los_Angeles]"),
+                scheduledDay = day("2026-12-19"),
+            )
+        val evening = at("2026-12-18T22:00-08:00[America/Los_Angeles]")
+        assertEquals(ordinary.start, ordinary.refreshedLocally(evening, zone).fire)
+        assertEquals(ordinary.start, ordinary.switchedOff().resumed(evening, zone).fire)
+    }
+
     @Test
     fun quickRemindersOnOrdinaryAndSpringForwardDays() {
         val ordinary = at("2026-12-19T10:07:40-08:00[America/Los_Angeles]")
