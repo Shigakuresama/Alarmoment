@@ -55,6 +55,7 @@ fun ManualAlarmEditor(
     val catalog by a.engine().data.collectAsStateWithLifecycle()
     var categoryId by rememberSaveable { mutableStateOf(alarm?.categoryId.orEmpty()) }
     var title by rememberSaveable { mutableStateOf(alarm?.title ?: idea?.title.orEmpty()) }
+    var describedTitle by rememberSaveable { mutableStateOf("") }
     var clock by rememberSaveable { mutableStateOf(alarm?.clock ?: idea?.clock ?: "07:00") }
     val plan = idea?.let { p -> Pattern.entries.find { it.days == p.days } ?: Pattern.CUSTOM }
     var repeat by rememberSaveable { mutableStateOf(alarm?.pattern() ?: plan ?: Pattern.ONCE) }
@@ -157,7 +158,9 @@ fun ManualAlarmEditor(
             // Only a blank new personal alarm. Assistant drafts and edits keep their own values.
             if (alarm == null && idea == null)
                 DescribeAlarm(a, catalog) { draft ->
-                    if (title.isBlank()) title = draft.title
+                    // A second description replaces the first one's title, never a typed one.
+                    if (title.isBlank() || title == describedTitle) title = draft.title
+                    describedTitle = draft.title
                     clock = draft.clock
                     repeat = Pattern.entries.find { it.days == draft.days } ?: Pattern.CUSTOM
                     custom = draft.days

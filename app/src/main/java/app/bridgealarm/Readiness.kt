@@ -168,8 +168,11 @@ internal fun RingRiskBanner(a: MainActivity, risk: RingRisk, device: DeviceStatu
                     )
         }
     Surface(color = colors.tertiaryContainer, shape = Shell) {
+        // Announce the reason too, and again whenever it changes to a different problem.
         Column(
-            Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth()
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
@@ -182,7 +185,7 @@ internal fun RingRiskBanner(a: MainActivity, risk: RingRisk, device: DeviceStatu
                         "Your next alarm may not ring as expected",
                         "Puede que tu próxima alarma no suene como esperas",
                     ),
-                    Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    Modifier.weight(1f),
                     style = type.titleMedium,
                 )
             }
@@ -190,7 +193,7 @@ internal fun RingRiskBanner(a: MainActivity, risk: RingRisk, device: DeviceStatu
             TextButton({
                 if (access != null) access.request(a) else a.openBatterySettings(device.background)
             }) {
-                Text(access?.action ?: tr("App info & battery", "Información y batería"))
+                Text(access?.action ?: device.background.batterySettingsLabel())
             }
         }
     }

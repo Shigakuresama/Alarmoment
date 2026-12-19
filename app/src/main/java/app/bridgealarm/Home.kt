@@ -525,19 +525,25 @@ internal fun Options(
             OutlinedButton({ edit(alarm) }, Modifier.fillMaxWidth()) {
                 Text(tr("Edit alarm", "Editar alarma"))
             }
-            if (alarm.duplicable)
+            if (alarm.duplicable) {
+                // One copy per tap, even if the person taps again before the first is saved.
+                var copying by remember(alarm.id) { mutableStateOf(false) }
                 OutlinedButton(
                     {
+                        copying = true
                         e.duplicate(alarm.id) { copy ->
+                            copying = false
                             e.data.value.alarms.find { it.id == copy }?.let(edit)
                         }
                     },
                     Modifier.fillMaxWidth(),
+                    enabled = !copying,
                 ) {
                     Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Duplicate", "Duplicar"))
                 }
+            }
         } else {
             if (!alarm.active || alarm.leadSeconds == 0 || alarm.snoozes > 0)
                 Hint(alarm.leadSummary(a))

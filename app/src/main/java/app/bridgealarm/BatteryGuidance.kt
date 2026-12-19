@@ -24,9 +24,16 @@ private val galaxy
     get() = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
 
 /** Android 9–11 list battery optimization separately; later versions keep it in App info. */
+internal fun BackgroundAccess.legacyBatteryList() = Build.VERSION.SDK_INT < 31 && !restricted
+
+/** The button text that matches the screen [openBatterySettings] opens. */
+internal fun BackgroundAccess.batterySettingsLabel() =
+    if (legacyBatteryList()) tr("Battery optimization", "Optimización de batería")
+    else tr("App info & battery", "Información y batería")
+
 internal fun MainActivity.openBatterySettings(background: BackgroundAccess) =
     settings(
-        if (Build.VERSION.SDK_INT < 31 && !background.restricted)
+        if (background.legacyBatteryList())
             Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
         else Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
     )

@@ -49,6 +49,12 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                             "If the challenge doesn’t appear, open Alarmoment to stop the test.",
                             "Si no aparece el reto, abre Alarmoment para apagar la prueba.",
                         )
+                // A muted volume is the likeliest reason a past test failed, so name it first.
+                silent ->
+                    tr(
+                        "Raise it first, or the test will ring silently.",
+                        "Súbelo antes, o la prueba sonará en silencio.",
+                    )
                 failed ->
                     tr(
                         "Normal audio couldn’t start. Review the backup alert and test again.",
@@ -63,11 +69,6 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                     tr("A real alarm will ring at ", "Sonará una alarma real a las ") +
                         a.time(test.fire)
                 pending -> checkNotNull(test).state.label()
-                silent ->
-                    tr(
-                        "Raise it first, or the test will ring silently.",
-                        "Súbelo antes, o la prueba sonará en silencio.",
-                    )
                 last == "missed" ->
                     tr(
                         "You didn’t hear the last test. Check volume and Do Not Disturb.",

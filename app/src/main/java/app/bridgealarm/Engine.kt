@@ -530,10 +530,13 @@ class Engine internal constructor(private val app: Context) {
         schedule()
     }
 
-    /** Save a copy of a personal alarm, then hand its ID to the editor on the main thread. */
-    internal fun duplicate(id: String, opened: (String) -> Unit) {
+    /**
+     * Save a copy of a personal alarm, then report its ID (or null if nothing was saved) on the main
+     * thread.
+     */
+    internal fun duplicate(id: String, opened: (String?) -> Unit) {
         var copy: String? = null
-        work(done = { copy?.let { Handler(Looper.getMainLooper()).post { opened(it) } } }) {
+        work(done = { Handler(Looper.getMainLooper()).post { opened(copy) } }) {
             val original = dao.get(id) ?: return@work
             val row =
                 original.duplicate(UUID.randomUUID().toString(), System.currentTimeMillis())

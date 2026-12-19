@@ -18,7 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -227,7 +227,11 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
             Row(
                 Modifier.fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button) { open = !open },
+                    .clickable(role = Role.Button) { open = !open }
+                    .semantics {
+                        stateDescription =
+                            if (open) tr("Expanded", "Desplegado") else tr("Collapsed", "Plegado")
+                    },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -242,13 +246,16 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
                 }
                 Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
             }
+            // Spoken feedback for each outcome: filled in, AM or PM, or not understood.
             if (filled && !open)
-                Hint(
-                    tr(
-                        "Filled in from your words. Check the time, days and challenge before saving.",
-                        "Rellenada con tus palabras. Revisa la hora, los días y el reto antes de guardar.",
-                    ),
-                )
+                Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Hint(
+                        tr(
+                            "Filled in from your words. Check the time, days and challenge before saving.",
+                            "Rellenada con tus palabras. Revisa la hora, los días y el reto antes de guardar.",
+                        ),
+                    )
+                }
             if (open) {
                 OutlinedTextField(
                     value = input,
@@ -275,6 +282,7 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
                 choices?.let { (morning, evening) ->
                     Text(
                         tr("Morning or evening?", "¿Antes o después del mediodía?"),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = type.titleSmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -283,12 +291,14 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
                     }
                 }
                 if (unclear)
-                    Hint(
-                        tr(
-                            "I need one clear time. Try “Tomorrow at 7:30 am with memory”. Nothing changed.",
-                            "Necesito una hora concreta. Prueba «Mañana a las 7:30 con memoria». No cambió nada.",
-                        ),
-                    )
+                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Hint(
+                            tr(
+                                "I need one clear time. Try “Tomorrow at 7:30 am with memory”. Nothing changed.",
+                                "Necesito una hora concreta. Prueba «Mañana a las 7:30 con memoria». No cambió nada.",
+                            ),
+                        )
+                    }
             }
         }
     }
