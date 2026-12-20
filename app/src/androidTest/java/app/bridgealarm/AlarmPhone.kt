@@ -183,23 +183,29 @@ abstract class AlarmPhone {
      * Handle that one system window inside the wait, then require stable focus and live audio.
      * Stability is measured in time, not polls: each poll runs dumpsys, which is slow on CI
      * emulators, so a poll count could outlast the timeout while the alarm was already steady.
+     *
+     * The timeout counts from the later of the call and the last time the tutorial held focus.
+     * The tutorial is Android's own window, shown after the alarm is already in front, so it must
+     * not use up the time the alarm has to settle. On a fresh CI emulator the alarm took 5.4 s to
+     * appear and the tutorial then held focus for 2.4 s, leaving 1.5 s of the 2 s needed.
      */
     protected fun waitForRingingWindow(timeout: Long = 12000) {
         var stable = 0
         var since = 0L
         var focus = ""
         var visible = false
+        var start = SystemClock.elapsedRealtime()
         // Older Android reports the focused window under windows instead of displays.
         val report = if (Build.VERSION.SDK_INT < 30) "windows" else "displays"
         fun details() =
             "focus=$focus, visible=$visible, stablePolls=$stable, " +
                 "stableMs=${if (since == 0L) 0 else SystemClock.elapsedRealtime() - since}, " +
                 "power=${wakefulness()}, state=${row()?.state}, streams=${players()}"
-        waitFor(timeout, ::details) {
+        fun steady(): Boolean {
             if (row()?.state != State.RINGING || players() != 1) {
                 stable = 0
                 since = 0L
-                return@waitFor false
+                return false
             }
             focus =
                 shell("dumpsys window $report")
@@ -207,6 +213,7 @@ abstract class AlarmPhone {
                     .firstOrNull { "mCurrentFocus" in it }
                     .orEmpty()
             if ("ImmersiveModeConfirmation" in focus) {
+                start = SystemClock.elapsedRealtime()
                 val root = instrumentation.uiAutomation.rootInActiveWindow
                 val button =
                     root?.findAccessibilityNodeInfosByText("Got it")?.firstOrNull { it.isClickable }
@@ -221,7 +228,13 @@ abstract class AlarmPhone {
             }
             // Two seconds of unbroken focus and sound (about what nine polls took on a fast device),
             // seen at least three times.
-            stable >= 3 && SystemClock.elapsedRealtime() - since >= 2000
+            return stable >= 3 && SystemClock.elapsedRealtime() - since >= 2000
+        }
+        // Read each snapshot once, as waitFor does, but let the tutorial move the deadline.
+        while (!steady()) {
+            val elapsed = SystemClock.elapsedRealtime() - start
+            if (elapsed >= timeout) error("Timed out after $elapsed ms ${details()}")
+            Thread.sleep(minOf(100L, timeout - elapsed))
         }
     }
 }

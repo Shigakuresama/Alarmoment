@@ -151,8 +151,9 @@ accounts=$(adb shell dumpsys account | tr -d '\r' | sed -n 's/^ *Accounts: *\([0
 adb shell input keyevent 224
 adb shell wm dismiss-keyguard
 adb shell settings put system screen_off_timeout 1800000
-# Keep the device log with the results. It shows which window held focus when a wait failed.
-adb logcat -b main -b system -b events -b crash -v threadtime >"$out/logcat-$port.txt" 2>&1 &
+# Keep the system event log with the results. Its input_focus lines name the window that held
+# focus when a wait failed, and am_anr lines show stalled processes.
+adb logcat -b events -b crash -v threadtime >"$out/logcat-$port.txt" 2>&1 &
 logcat=$!
 
 run_cases() {
