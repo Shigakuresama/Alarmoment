@@ -154,6 +154,41 @@ class AlarmDisplayConsentTest : ToolFlow() {
             prefs.edit().remove(AlarmDisplay.PREFERENCE).commit()
         }
     }
+
+    @Test
+    fun openingDuringCallsIsOfferedOnlyWhileOpeningOverApps() {
+        val label = "Open over other apps"
+        val calls = "Open even during calls"
+        val prefs = engine.prefs
+        prefs.edit().remove(AlarmDisplay.PREFERENCE).remove(AlarmDisplay.DURING_CALLS).commit()
+        assertTrue(AlarmDisplay.granted(ui.activity))
+        try {
+            openTool("Alarm setup")
+            skipGuide()
+            reveal(hasText(label))
+            awaitMainWindow(ui.activity)
+            ui.onNodeWithText(calls).assertDoesNotExist()
+            ui.onNodeWithText(label).performClick()
+            waitFor { AlarmDisplay.enabled(ui.activity) }
+            // Off by default: a call still keeps the alarm as a notification.
+            reveal(hasText(calls))
+            ui.onNodeWithText(calls).assertIsOff()
+            assertFalse(AlarmDisplay.duringCalls(ui.activity))
+            ui.onNodeWithText(calls).performClick()
+            waitFor { AlarmDisplay.duringCalls(ui.activity) }
+            ui.onNodeWithText(calls).assertIsOn()
+            ui.onNodeWithText("even during a call", substring = true).assertExists()
+            ui.activityRule.scenario.recreate()
+            reveal(hasText(calls))
+            ui.onNodeWithText(calls).assertIsOn()
+            reveal(hasText(label))
+            ui.onNodeWithText(label).performClick()
+            waitFor { !AlarmDisplay.enabled(ui.activity) }
+            ui.onNodeWithText(calls).assertDoesNotExist()
+        } finally {
+            prefs.edit().remove(AlarmDisplay.PREFERENCE).remove(AlarmDisplay.DURING_CALLS).commit()
+        }
+    }
 }
 
 class StudioTest : ToolFlow() {

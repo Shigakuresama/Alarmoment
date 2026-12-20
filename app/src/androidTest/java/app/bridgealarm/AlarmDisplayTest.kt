@@ -1,6 +1,8 @@
 package app.bridgealarm
 
 import android.app.Notification
+import android.media.AudioManager
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.edit
 import org.junit.Assert.*
@@ -27,8 +29,17 @@ class AlarmDisplayTest : AlarmPhone() {
         setting: Boolean?,
         inApp: Boolean = false,
         fullScreenAccess: Boolean = true,
+        call: Boolean = false,
+        overCalls: Boolean = false,
+        manualDuringRetry: Boolean = false,
     ) {
         val optedIn = setting == true
+        // A call keeps the alert in front unless the person chose to open over calls too.
+        val opens = optedIn && !manualDuringRetry && (!call || overCalls)
+        // Screenshots document the ordinary journeys only.
+        val shots = !call && !manualDuringRetry
+        val audio = app.getSystemService(AudioManager::class.java)
+        val mode = audio.mode
         val title = "Morning walk"
         val original =
             engine.prefs.takeIf { it.contains(AlarmDisplay.PREFERENCE) }
@@ -45,8 +56,11 @@ class AlarmDisplayTest : AlarmPhone() {
             engine.prefs.edit(commit = true) {
                 if (setting == null) remove(AlarmDisplay.PREFERENCE)
                 else putBoolean(AlarmDisplay.PREFERENCE, setting)
+                putBoolean(AlarmDisplay.DURING_CALLS, overCalls)
+                remove(AlarmDisplay.LAST)
             }
             assertEquals(optedIn, AlarmDisplay.enabled(app))
+            assertEquals(overCalls, AlarmDisplay.duringCalls(app))
             shell("input keyevent 224")
             shell("wm dismiss-keyguard")
             if (inApp) {
@@ -71,8 +85,42 @@ class AlarmDisplayTest : AlarmPhone() {
             dao.put(Alarm(id, title, at, Task.PHRASE, phrase = title, clock = "08:00"))
             engine.refresh()
             waitFor(6500) { row()?.state == State.ARMED }
+            if (call) {
+                // The test runs in the app process, so its own communication mode is what the
+                // alarm sees, like a video or voice chat in another app. Setting it needs the
+                // shell's audio settings permission; the app itself never asks for it. Android
+                // resets a communication mode with no audio after a few seconds, so set it just
+                // before the alarm, whose own playback then keeps it.
+                SystemClock.sleep((at - 1500 - System.currentTimeMillis()).coerceAtLeast(0))
+                instrumentation.uiAutomation.adoptShellPermissionIdentity(
+                    android.Manifest.permission.MODIFY_AUDIO_SETTINGS,
+                )
+                audio.mode = AudioManager.MODE_IN_COMMUNICATION
+                assertEquals(AudioManager.MODE_IN_COMMUNICATION, audio.mode)
+            }
             waitFor(17500) { row()?.state == State.RINGING && players() == 1 && alert() != null }
-            if (!optedIn && !inApp) {
+            val rang = SystemClock.elapsedRealtime()
+            if (call) {
+                assertEquals(AudioManager.MODE_IN_COMMUNICATION, audio.mode)
+                if (!overCalls)
+                    waitFor { AlarmDisplay.last(app)?.second == AlarmDisplay.Outcome.CALL }
+            }
+            if (manualDuringRetry) {
+                // Both automatic starts are skipped. Open it from the alert while the assisted
+                // retry is still waiting: the outcome must stay BLOCKED, never ASSISTED.
+                val open = checkNotNull(alert()).contentIntent
+                SystemClock.sleep((rang + 2000 - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                assertFalse(challengeVisible())
+                assertNull(AlarmDisplay.last(app))
+                open.send()
+                waitForRingingWindow()
+                waitFor(8000) { AlarmDisplay.last(app) != null }
+                val (stored, outcome) = checkNotNull(AlarmDisplay.last(app))
+                // The manual open resumed the challenge before the retry stored its outcome.
+                val storedAt = stored - (System.currentTimeMillis() - SystemClock.elapsedRealtime())
+                assertTrue(RingActivity.resumedAt in rang..storedAt)
+                assertEquals(AlarmDisplay.Outcome.BLOCKED, outcome)
+            } else if (!opens && !inApp) {
                 val note = checkNotNull(alert())
                 assertEquals(Notification.CATEGORY_ALARM, note.category)
                 assertNotNull(note.fullScreenIntent)
@@ -90,7 +138,7 @@ class AlarmDisplayTest : AlarmPhone() {
                 // The OS posts the notification before animating the banner into view.
                 Thread.sleep(1450)
                 assertFalse(challengeVisible())
-                captureScreen("alarm-banner")
+                if (shots) captureScreen("alarm-banner")
                 pressChallenge()
             }
             waitForRingingWindow()
@@ -110,11 +158,14 @@ class AlarmDisplayTest : AlarmPhone() {
             assertEquals(1, players())
             Thread.sleep(850)
             assertTrue(challengeVisible())
-            captureScreen(
-                if (inApp) "alarm-in-app"
-                else if (optedIn) "alarm-over-apps" else "alarm-from-alert",
-            )
-            if (!optedIn && !inApp) {
+            if (call && !overCalls)
+                assertEquals(AlarmDisplay.Outcome.CALL, AlarmDisplay.last(app)?.second)
+            if (shots)
+                captureScreen(
+                    if (inApp) "alarm-in-app"
+                    else if (optedIn) "alarm-over-apps" else "alarm-from-alert",
+                )
+            if (!opens && !inApp && !manualDuringRetry) {
                 // Reopening from the launcher must preserve the typed answer and quiet alert.
                 enterAnswer("Morning")
                 try {
@@ -137,7 +188,7 @@ class AlarmDisplayTest : AlarmPhone() {
                 assertEquals(1, engine.data.value.ringing.size)
                 waitFor { players() == if (engine.audio.pausedFor(id)) 0 else 1 }
             }
-            if (optedIn) {
+            if (opens) {
                 shell("input keyevent 3")
                 waitFor { !challengeVisible() }
                 instrumentation.waitForIdleSync()
@@ -154,11 +205,16 @@ class AlarmDisplayTest : AlarmPhone() {
                     !challengeVisible()
             }
         } finally {
+            if (call) {
+                runCatching { audio.mode = mode }
+                instrumentation.uiAutomation.dropShellPermissionIdentity()
+            }
             if (!fullScreenAccess)
                 shell("appops set ${app.packageName} USE_FULL_SCREEN_INTENT allow")
             engine.prefs.edit(commit = true) {
                 if (original == null) remove(AlarmDisplay.PREFERENCE)
                 else putBoolean(AlarmDisplay.PREFERENCE, original)
+                remove(AlarmDisplay.DURING_CALLS)
             }
             if (row()?.state == State.RINGING) engine.complete(id)
             if (row()?.active == true) engine.enabled(id, false)
@@ -185,6 +241,28 @@ class AlarmDisplayTest : AlarmPhone() {
             waitFor(6000) { AlarmDisplay.last(app)?.second == AlarmDisplay.Outcome.ASSISTED }
         } finally {
             engine.prefs.edit(commit = true) { remove("debugSkipDirectOpen") }
+        }
+    }
+
+    @Test fun callKeepsTheAlertInFront() = ringWhileUnlocked(true, call = true)
+
+    @Test
+    fun openEvenDuringCallsOpensTheChallenge() =
+        ringWhileUnlocked(true, call = true, overCalls = true)
+
+    @Test
+    fun manualOpenDuringTheRetryIsNotAssisted() {
+        engine.prefs.edit(commit = true) {
+            putBoolean("debugSkipDirectOpen", true)
+            putBoolean("debugSkipAssistOpen", true)
+        }
+        try {
+            ringWhileUnlocked(true, manualDuringRetry = true)
+        } finally {
+            engine.prefs.edit(commit = true) {
+                remove("debugSkipDirectOpen")
+                remove("debugSkipAssistOpen")
+            }
         }
     }
 

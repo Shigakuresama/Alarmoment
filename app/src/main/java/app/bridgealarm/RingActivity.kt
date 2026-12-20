@@ -41,6 +41,11 @@ class RingActivity : ComponentActivity() {
         /** Elapsed-realtime of the last time a challenge became visible. */
         @Volatile var resumedAt = 0L
 
+        /** Elapsed-realtime of the last resume caused by the assisted over-apps start. */
+        @Volatile var assistResumedAt = 0L
+
+        const val ASSISTED = "assisted"
+
         /** Every alarm entry point resumes the same single-task challenge and its typed answer. */
         fun intent(context: Context, direct: Boolean) =
             Intent(context, RingActivity::class.java)
@@ -60,6 +65,11 @@ class RingActivity : ComponentActivity() {
     override fun onPostResume() {
         super.onPostResume()
         resumedAt = android.os.SystemClock.elapsedRealtime()
+        // Consumed once, so a later return to the challenge is never credited to the assist.
+        if (intent.getBooleanExtra(ASSISTED, false)) {
+            assistResumedAt = resumedAt
+            intent.removeExtra(ASSISTED)
+        }
         if (intent.getBooleanExtra("direct", false)) engine().delivery.showControls(true)
         // A swipe always restores the system controls. Leave them visible for touch exploration.
         if (!getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) {
