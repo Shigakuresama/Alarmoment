@@ -12,6 +12,9 @@ case "$*" in
   *) echo "Usage: $0 [--bundle]" >&2; exit 2 ;;
 esac
 
+# Every emulator test case must belong to exactly one CI part.
+python3 scripts/check-emulator-shards.py
+
 ./gradlew --no-daemon --console=plain "${tasks[@]}"
 
 if [[ -n "$(git status --porcelain --untracked-files=all -- app/schemas)" ]]; then

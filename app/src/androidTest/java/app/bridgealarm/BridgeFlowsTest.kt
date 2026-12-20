@@ -71,8 +71,21 @@ open class PhoneFlow {
     }
 
     fun ready(what: String, timeout: Long = 10000) {
-        ui.waitUntil(timeout) { ui.onAllNodesWithText(what).fetchSemanticsNodes().isNotEmpty() }
+        ui.waitUntil(timeout) { (countWhileResumed { ui.onAllNodesWithText(what) } ?: 0) > 0 }
     }
+
+    /**
+     * Compose tests only see hierarchies of RESUMED activities. Android briefly pauses the activity
+     * to deliver a new intent, and then fetchSemanticsNodes throws "No compose hierarchies found".
+     * Report that moment as null, meaning not known yet, so a wait keeps its deadline instead of
+     * failing early. Any other error still fails.
+     */
+    fun countWhileResumed(nodes: () -> SemanticsNodeInteractionCollection): Int? =
+        try {
+            nodes().fetchSemanticsNodes().size
+        } catch (e: IllegalStateException) {
+            if (e.message?.startsWith("No compose hierarchies found") == true) null else throw e
+        }
 
     /** The Alarms tab is showing: its header always has the add button. */
     fun readyHome(timeout: Long = 10000) {

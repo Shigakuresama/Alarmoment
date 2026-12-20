@@ -57,7 +57,7 @@ Then run and verify. A shell exit code is not proof; `verify-instrumentation.py`
 
 `-e isolated yes` requires: a qemu emulator, 0 accounts, airplane mode on, exact alarms allowed and no media playing. Android 9 also needs the screen awake and unlocked, or the test fails with "No compose hierarchies".
 
-When you add a test, add a `run_cases <Class> <method>` line to `scripts/emulator-check.sh` in the block with the right permissions, and its screenshot names to the `screens` line.
+When you add a test, add a `run_cases <Class> <method>` line to `scripts/emulator-check.sh` in the `segment_<name>` function with the right permissions, and its screenshot names to the `screens` line. CI runs the segments in parallel parts (`shards=` in the script, `--shard N`); each segment sets up the state it needs at its start, so a new segment must too. `python3 scripts/check-emulator-shards.py` fails if a `run_cases` line is outside a segment or a segment is in no part or in two. Run one segment locally with `./scripts/emulator-check.sh --segments <name>`.
 `run_cases` with **one** method runs only that method. With **several**, it runs the **whole class** and expects exactly the listed methods. A test that needs a different permission state therefore can't go in a separate step for the same class: list every method of the class together, and let the test set and restore its own `appops` with `shell(...)`. (This failed CI once even though every test passed.)
 
 ## Manual poking

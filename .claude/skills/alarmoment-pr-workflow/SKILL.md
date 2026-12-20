@@ -40,7 +40,7 @@ The PR body covers what changes (user-visible), how it works, and test evidence 
 - `docs/releases/<version>-alarmoment.md`: English **and** Spanish sections.
 - `docs/play-release.md`: declaration impacts, such as new permissions or foreground-service behavior.
 - `docs/verification.md`: manual checks.
-- `scripts/emulator-check.sh`: new `run_cases` lines in the right permission block, plus screenshot names.
+- `scripts/emulator-check.sh`: new `run_cases` lines in the right `segment_` function, plus screenshot names. `scripts/check-emulator-shards.py` checks that every segment runs in exactly one CI part.
 - `scripts/verify-play.py`: the REQUIRED permission and service lists, when the manifest changes.
 - `app/build.gradle.kts`: `versionCode` + `versionName` once per release, not per PR.
 
@@ -55,7 +55,7 @@ gh run rerun <run-id> --failed             # infrastructure failures only
 | Check | Notes |
 |---|---|
 | Tests, lint and build | unit tests, lint, schema, signatures |
-| Android 16 journeys and offline alarm delivery | full `scripts/emulator-check.sh`; the long pole |
+| Android 16 journeys and offline alarm delivery | passes when all four `Android 16 journeys, part N` jobs pass; together they run all of `scripts/emulator-check.sh`; the long pole |
 | Isolated accounts and schedule checks | server/accounts |
 | Check Swift rules, simulator and unsigned iPhone builds | `ios/` |
 | qlty check | style; can say "issues" and still pass |

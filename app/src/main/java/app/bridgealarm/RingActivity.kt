@@ -121,29 +121,36 @@ class RingActivity : ComponentActivity() {
                 val a = view.ringing.firstOrNull()
                 if (a != null)
                     key(a.id) {
-                        val engine = engine()
-                        val options = engine.options.read()
-                        val pause by engine.audio.pause.collectAsStateWithLifecycle()
-                        if (a.friend) FriendRing(this@RingActivity, a, view.ringing.size)
-                        else
-                            Challenge(
-                                a.challenge(),
-                                a.phrase,
-                                time(a.fire),
-                                view.ringing.size,
-                                shared = a.shared,
-                                interact = { if (options.quiet) engine.audio.interact(a.id) },
-                                quiet = (pause?.alarmId == a.id).takeIf { options.quiet },
-                                scene =
-                                    engine.options.scene(
-                                        view.category(a)?.id.orEmpty(),
-                                        options.face,
-                                    ),
-                                footer = { SnoozeAction(a, options) },
-                            ) {
-                                engine.audio.solved(a.id)
-                                engine.complete(a.id)
-                            }
+                        // Android may close this hidden window; keep the challenge for its next one.
+                        RingDraft(
+                            "${a.id}@${a.fire}",
+                            live = { engine().data.value.ringing.any { it.id == a.id } },
+                        ) {
+                            val engine = engine()
+                            val options = engine.options.read()
+                            val pause by engine.audio.pause.collectAsStateWithLifecycle()
+                            if (a.friend) FriendRing(this@RingActivity, a, view.ringing.size)
+                            else
+                                Challenge(
+                                    a.challenge(),
+                                    a.phrase,
+                                    time(a.fire),
+                                    view.ringing.size,
+                                    shared = a.shared,
+                                    interact = { if (options.quiet) engine.audio.interact(a.id) },
+                                    quiet = (pause?.alarmId == a.id).takeIf { options.quiet },
+                                    scene =
+                                        engine.options.scene(
+                                            view.category(a)?.id.orEmpty(),
+                                            options.face,
+                                        ),
+                                    footer = { SnoozeAction(a, options) },
+                                ) {
+                                    RingDrafts.clear()
+                                    engine.audio.solved(a.id)
+                                    engine.complete(a.id)
+                                }
+                        }
                     }
                 else if (view.ready) LaunchedEffect(Unit) { closeIfIdle() }
                 else
