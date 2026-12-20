@@ -25,12 +25,20 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
     val access = device.screenStep?.access(device)
     val prefs = a.engine().prefs
     var checked by remember(a.tick) { mutableStateOf(AlarmDisplay.enabled(a)) }
+    var overCalls by remember(a.tick) { mutableStateOf(AlarmDisplay.duringCalls(a)) }
+    // Each stored outcome bumps this, so the last-outcome row below never goes stale.
+    val recorded by AlarmDisplay.records.collectAsState()
     Panel {
         Info(
             Icons.Outlined.PhonelinkLock,
             tr("Full-screen alarms", "Alarmas a pantalla completa"),
             when {
                 access != null -> access.explanation
+                checked && overCalls ->
+                    tr(
+                        "Your challenge opens full screen on the lock screen and while you’re using another app, even during a call.",
+                        "El reto se abre a pantalla completa con el teléfono bloqueado y mientras usas otra app, incluso durante una llamada.",
+                    )
                 checked ->
                     tr(
                         "Your challenge opens full screen on the lock screen and while you’re using another app. Calls stay in front.",
@@ -51,7 +59,14 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
                 checked = on && device.canAlert && AlarmDisplay.granted(a)
             }
         }
-        if (prefs.getBoolean(AlarmDisplay.PREFERENCE, false)) AlarmDisplay.last(a)?.let { (at, outcome) -> LastOverApps(at, outcome) }
+        if (AlarmDisplay.available && prefs.getBoolean(AlarmDisplay.PREFERENCE, false)) {
+            OverCallsSwitch(overCalls) { on ->
+                prefs.edit { putBoolean(AlarmDisplay.DURING_CALLS, on) }
+                overCalls = on
+            }
+        }
+        if (prefs.getBoolean(AlarmDisplay.PREFERENCE, false))
+            recorded.let { AlarmDisplay.last(a) }?.let { (at, outcome) -> LastOverApps(at, outcome) }
         if (access != null) {
             OutlinedButton({ access.request(a) }) { Text(access.action) }
         } else {
@@ -94,8 +109,8 @@ internal fun rememberOverAppsRequest(
 internal val overAppsExplanation
     get() =
         tr(
-            "Android only lets an alarm open full screen over the app you’re using after you allow Display over other apps. Calls stay in front. Alarmoment doesn’t read your screen or track which app is open.",
-            "Android solo permite que una alarma se abra a pantalla completa sobre la app que usas si permites Mostrar sobre otras apps. Las llamadas siguen en primer plano. Alarmoment no lee tu pantalla ni registra qué app está abierta.",
+            "Android only lets an alarm open full screen over the app you’re using after you allow Display over other apps. Calls stay in front unless you turn on Open even during calls. Alarmoment doesn’t read your screen or track which app is open.",
+            "Android solo permite que una alarma se abra a pantalla completa sobre la app que usas si permites Mostrar sobre otras apps. Las llamadas siguen en primer plano, salvo que actives Abrir también durante llamadas. Alarmoment no lee tu pantalla ni registra qué app está abierta.",
         )
 
 @Composable
@@ -160,6 +175,31 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
             }
         },
     )
+}
+
+internal val overCallsLabel
+    get() = tr("Open even during calls", "Abrir también durante llamadas")
+
+/** Off by default: a call or voice/video chat keeps the alarm as a notification. */
+@Composable
+private fun OverCallsSwitch(checked: Boolean, set: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch) { set(it) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(overCallsLabel, style = type.titleMedium)
+            Text(
+                tr(
+                    "The challenge covers video and voice calls too. The call keeps going behind it.",
+                    "El reto también cubre las videollamadas y llamadas de voz. La llamada sigue detrás.",
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Switch(checked, null)
+    }
 }
 
 /** Home asks once Android access is missing. Notifications only records an explicit off. */
