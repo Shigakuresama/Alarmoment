@@ -4,12 +4,28 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioManager
+import android.graphics.PixelFormat
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 
 /** The standard full-screen notification always owns locked and sleeping displays. */
 internal object AlarmDisplay {
     const val PREFERENCE = "openAlarmOverApps"
+    /** "epoch millis|outcome" of the last unlocked-screen attempt, shown in Settings. */
+    const val LAST = "overAppsLast"
+
+    /** Outcomes recorded for the last alarm that rang while the phone was in use. */
+    enum class Outcome { OPENED, ASSISTED, BLOCKED, CALL, NOTIFICATIONS, CHANNEL, NO_ACCESS }
+
+    private val main = Handler(Looper.getMainLooper())
+    private const val CHECK_MS = 1500L
+    private const val ASSIST_MS = 3000L
 
     // Only builds declaring Android's special access can offer the extra unlocked-screen option.
     const val available = BuildConfig.ALARM_OVER_APPS
@@ -37,33 +53,125 @@ internal object AlarmDisplay {
         context.engine().prefs.edit().putBoolean(PREFERENCE, on).apply()
     }
 
+    private fun record(context: Context, outcome: Outcome) {
+        context.engine().prefs.edit().putString(LAST, "${System.currentTimeMillis()}|$outcome").apply()
+    }
+
+    fun last(context: Context): Pair<Long, Outcome>? =
+        context.engine().prefs.getString(LAST, null)?.split('|')?.let { parts ->
+            val at = parts.getOrNull(0)?.toLongOrNull() ?: return null
+            val outcome = runCatching { Outcome.valueOf(parts[1]) }.getOrNull() ?: return null
+            at to outcome
+        }
+
+    /** Unlocked, awake and past the lock screen: the only state this path ever acts in. */
+    private fun inUse(context: Context) =
+        context.unlocked() &&
+            context.getSystemService(PowerManager::class.java).isInteractive &&
+            !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    /** What keeps the challenge from opening over apps right now, or null when nothing does. */
+    private fun blocker(context: Context): Outcome? =
+        when {
+            !context.engine().prefs.getBoolean(PREFERENCE, false) -> Outcome.NO_ACCESS
+            !granted(context) -> Outcome.NO_ACCESS
+            !context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() ->
+                Outcome.NOTIFICATIONS
+            context.channelOff() -> Outcome.CHANNEL
+            // A call or voice chat stays in front; the alert waits as a notification.
+            context.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL ->
+                Outcome.CALL
+            else -> null
+        }
+
     fun openIfAllowed(context: Context) {
-        if (!enabled(context)) return
+        // Turned off or never chosen: stay silent and record nothing.
+        if (!available || !context.engine().prefs.getBoolean(PREFERENCE, false)) return
         // Losing access while the alarm starts must never affect the alert or its audio.
         runCatching {
-            // Display over other apps is enough on an unlocked phone. Full-screen notification
-            // access only matters on the lock screen and is often off for Play installs.
-            if (!context.unlocked() || !granted(context)) return
-            if (
-                !context
-                    .getSystemService(NotificationManager::class.java)
-                    .areNotificationsEnabled() || context.channelOff()
-            )
-                return
-            if (
-                !context.getSystemService(PowerManager::class.java).isInteractive ||
-                    context.getSystemService(KeyguardManager::class.java).isKeyguardLocked ||
-                    context.getSystemService(AudioManager::class.java).mode !=
-                        AudioManager.MODE_NORMAL
-            )
-                return
-            // Open the normal alarm activity once. Never create a window over another app.
-            // Not a user action: a video app in front must not jump to picture-in-picture
-            // and float over the challenge.
-            context.startActivity(
-                RingActivity.intent(context, direct = true)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+            // Locked or asleep: the full-screen notification owns the display, and the last
+            // in-use record stays as it was. Display over other apps is enough on an unlocked
+            // phone; full-screen notification access is often off for Play installs.
+            if (!inUse(context)) return
+            blocker(context)?.let { return record(context, it) }
+            val asked = SystemClock.elapsedRealtime()
+            // Debug builds can skip the direct start to exercise the assisted one.
+            val skipDirect =
+                BuildConfig.DEBUG && context.engine().prefs.getBoolean("debugSkipDirectOpen", false)
+            if (!skipDirect) launch(context)
+            // Some phones (Samsung among them) refuse an activity start from the background even
+            // with Display over other apps. Android does allow it while the app shows a window
+            // of its own, so if the challenge did not appear, briefly show an invisible,
+            // untouchable overlay and ask once more.
+            main.postDelayed(
+                {
+                    runCatching {
+                        if (RingActivity.resumedAt >= asked) return@runCatching record(context, Outcome.OPENED)
+                        if (!stillWanted(context)) return@runCatching
+                        assist(context, asked)
+                    }
+                },
+                CHECK_MS,
             )
         }
+    }
+
+    /** Rechecked before each delayed step: a call, the lock screen or a stop can arrive meanwhile. */
+    private fun stillWanted(context: Context): Boolean {
+        if (context.engine().data.value.ringing.isEmpty() || !inUse(context)) return false
+        blocker(context)?.let {
+            record(context, it)
+            return false
+        }
+        return true
+    }
+
+    private fun launch(context: Context) {
+        // Open the normal alarm activity once. Not a user action: a video app in front must not
+        // jump to picture-in-picture and float over the challenge.
+        context.startActivity(
+            RingActivity.intent(context, direct = true)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+        )
+    }
+
+    private fun assist(context: Context, asked: Long) {
+        val wm = context.getSystemService(WindowManager::class.java)
+        val view = View(context.applicationContext)
+        val params =
+            WindowManager.LayoutParams(
+                    1,
+                    1,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSPARENT,
+                )
+                .apply { gravity = Gravity.TOP or Gravity.START }
+        val added = runCatching { wm.addView(view, params) }.isSuccess
+        val remove = Runnable { if (added) runCatching { wm.removeView(view) } }
+        // Give the window a frame to become visible before asking again.
+        main.postDelayed(
+            {
+                val retry = runCatching { stillWanted(context) }.getOrDefault(false)
+                if (!retry) {
+                    remove.run()
+                    return@postDelayed
+                }
+                runCatching { launch(context) }
+                main.postDelayed(
+                    {
+                        remove.run()
+                        record(
+                            context,
+                            if (RingActivity.resumedAt >= asked) Outcome.ASSISTED else Outcome.BLOCKED,
+                        )
+                    },
+                    ASSIST_MS,
+                )
+            },
+            if (added) 150L else 0L,
+        )
     }
 }

@@ -175,6 +175,19 @@ class AlarmDisplayTest : AlarmPhone() {
 
     @Test fun turnedOnOpensTheChallengeOnce() = ringWhileUnlocked(true)
 
+    @Test
+    fun refusedDirectStartOpensWithTheAssist() {
+        // Some phones refuse the direct start. Skip it to prove the assisted retry opens the
+        // challenge, removes its helper window and reports the outcome in Settings.
+        engine.prefs.edit(commit = true) { putBoolean("debugSkipDirectOpen", true) }
+        try {
+            ringWhileUnlocked(true)
+            waitFor(6000) { AlarmDisplay.last(app)?.second == AlarmDisplay.Outcome.ASSISTED }
+        } finally {
+            engine.prefs.edit(commit = true) { remove("debugSkipDirectOpen") }
+        }
+    }
+
     @Test fun visibleAppAlwaysOpensTheChallenge() = ringWhileUnlocked(false, inApp = true)
 
     @Test
