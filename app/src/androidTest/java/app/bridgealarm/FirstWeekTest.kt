@@ -1,6 +1,7 @@
 package app.bridgealarm
 
 import android.animation.ValueAnimator
+import android.app.AlarmManager
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -30,6 +31,23 @@ class FirstWeekTest : ToolFlow() {
 
     private fun row(id: String) = engine.data.value.alarms.singleOrNull { it.id == id }
 
+    private fun nextAlarm() =
+        ui.activity.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+
+    /**
+     * Removes a seeded row. A direct database delete skips the engine, so release the
+     * registration it armed for the row too; later classes share this device.
+     */
+    private fun remove(dao: Records, id: String) {
+        dao.get(id)?.let {
+            if (it.active)
+                ui.activity.getSystemService(AlarmManager::class.java).cancel(engine.operation(it))
+            dao.remove(it)
+        }
+        engine.refresh()
+        waitFor { row(id) == null }
+    }
+
     /** Start each case without check-in history, as a new install would. */
     private fun freshFirstWeek() {
         val prefs = engine.prefs
@@ -54,18 +72,19 @@ class FirstWeekTest : ToolFlow() {
         val now = System.currentTimeMillis() / 60_000L * 60_000L + 39_000L
         val original =
             Alarm(id, "Morning walk", now, Task.MEMORY, state = State.RINGING, clock = clock)
+        val before = nextAlarm()
         try {
             check(row(id) == null)
+            // Never armed, so Android holds no registration for this ring.
             dao.put(original)
             engine.complete(id)
             waitFor { row(id)?.state == State.DONE }
             body(original)
         } finally {
-            dao.get(id)?.let(dao::remove)
-            engine.refresh()
-            waitFor { row(id) == null }
+            remove(dao, id)
             db.close()
         }
+        assertEquals("Android's next alarm changed", before, nextAlarm())
     }
 
     private fun question(alarm: Alarm): String {
@@ -195,6 +214,7 @@ class FirstWeekTest : ToolFlow() {
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
         val dao = db.records()
         var aside = emptyList<Alarm>()
+        val before = nextAlarm()
         try {
             // A real 7:00 AM alarm armed for its next morning.
             val seven = LocalTime.of(7, 0)
@@ -235,12 +255,12 @@ class FirstWeekTest : ToolFlow() {
             }
         } finally {
             ui.runOnUiThread { homeClockOverride = null }
-            dao.get(id)?.let(dao::remove)
-            engine.refresh()
-            waitFor { row(id) == null }
+            remove(dao, id)
             restore(aside, dao)
             db.close()
         }
+        // The armed 7:00 alarm must not outlive its row with Android.
+        assertEquals("Android's next alarm changed", before, nextAlarm())
     }
 
     private fun turn(index: Int): String {

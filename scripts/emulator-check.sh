@@ -325,9 +325,12 @@ segment_display() {
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
   # The whole class runs. overAppsAccessAloneOpensTheChallenge denies full-screen access itself and
   # restores it: Play installs on Android 14+ often lack it, and Display over other apps must suffice.
-  run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge reopeningAfterAndroidClosedTheChallengeKeepsTheAnswer
+  run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge \
+    reopeningAfterAndroidClosedTheChallengeKeepsTheAnswer refusedDirectStartOpensWithTheAssist callKeepsTheAlertInFront \
+    openEvenDuringCallsOpensTheChallenge manualOpenDuringTheRetryIsNotAssisted
   screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
   run_cases AlarmDisplayConsentTest grantedAccessStaysOffUntilTurnedOnAndCanBeTurnedOff
+  run_cases AlarmDisplayConsentTest openingDuringCallsIsOfferedOnlyWhileOpeningOverApps
   screens alarm-interrupt-consent
   adb shell appops set "$app" USE_FULL_SCREEN_INTENT deny
   run_cases AlarmDisplayConsentTest losingFullScreenAccessDoesNotPreventTurningOffInterruptions
@@ -364,6 +367,8 @@ segment_studio_a() {
   adb shell settings put secure show_ime_with_hard_keyboard 0
   run_cases OpeningTipsTest spacedTipsSurviveRotationAndCanBeTurnedOff
   screens opening-tip
+  run_cases TipsTest geminiCalendarTipOpensFromSettingsInEnglishAndSpanish
+  screens tips-en tips-prefixes-en tips-es
   run_cases CategorySceneTest selectingAndRemovingACategoryChangesOnlyItsOwnScreen
   screens category-choices category-photo category-alarm
   run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel

@@ -30,9 +30,9 @@ android {
         buildConfigField("boolean", "ALARM_OVER_APPS", "true")
         minSdk = 28
         targetSdk = 36
-        versionCode = 19
+        versionCode = 20
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.5.8"
+        versionName = "0.5.9"
         buildConfigField("String", "PLAY_KEY", "\"\"")
         buildConfigField("boolean", "CHECKOUT", "false")
         buildConfigField("boolean", "PRO_PREVIEW", "false")
@@ -129,10 +129,23 @@ dependencies {
 // The standalone demo can ship more than once while a Play build is under review.
 // Keep its installation sequence independent of the Play version code.
 androidComponents.onVariants(androidComponents.selector().withBuildType("demo")) { variant ->
-    val demoRevision = 1
+    val demoRevision = 3
     require(demoRevision in 1..99)
     variant.outputs.forEach { output ->
         output.versionCode.set(output.versionCode.get() * 100 + demoRevision)
+    }
+}
+
+// A preview without the sharing origin ships with Groups switched off. The release recipe
+// passes -PpreviewRelease so a published preview can't be built without it; CI's demo build
+// (scripts/ci.sh --bundle) stays origin-free.
+val demoHasOrigin = sharingOrigin.isNotEmpty()
+val previewRelease = providers.gradleProperty("previewRelease").isPresent
+tasks.matching { it.name == "preDemoBuild" }.configureEach {
+    doFirst {
+        check(!previewRelease || demoHasOrigin) {
+            "Set ALARMOMENT_ORIGIN (or -PalarmomentOrigin) for the preview release, or Groups is disabled."
+        }
     }
 }
 
