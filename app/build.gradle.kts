@@ -136,6 +136,19 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("demo"))
     }
 }
 
+// A preview without the sharing origin ships with Groups switched off. The release recipe
+// passes -PpreviewRelease so a published preview can't be built without it; CI's demo build
+// (scripts/ci.sh --bundle) stays origin-free.
+val demoHasOrigin = sharingOrigin.isNotEmpty()
+val previewRelease = providers.gradleProperty("previewRelease").isPresent
+tasks.matching { it.name == "preDemoBuild" }.configureEach {
+    doFirst {
+        check(!previewRelease || demoHasOrigin) {
+            "Set ALARMOMENT_ORIGIN (or -PalarmomentOrigin) for the preview release, or Groups is disabled."
+        }
+    }
+}
+
 androidComponents.onVariants(androidComponents.selector().withBuildType("beta")) {
     it.applicationId.set("app.bridgealarm")
 }
