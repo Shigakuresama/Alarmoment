@@ -176,7 +176,7 @@ class HomeShortcutsFlowTest : ToolFlow() {
             )
         }
         ready("Manual alarm")
-        waitFor { ui.onAllNodesWithText("Exit practice").fetchSemanticsNodes().isEmpty() }
+        waitFor { countWhileResumed { ui.onAllNodesWithText("Exit practice") } == 0 }
         assertEquals(1, ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().size)
     }
 
