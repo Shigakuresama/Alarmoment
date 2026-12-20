@@ -38,6 +38,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class RingActivity : ComponentActivity() {
     companion object {
+        /** Elapsed-realtime of the last time a challenge became visible. */
+        @Volatile var resumedAt = 0L
+
         /** Every alarm entry point resumes the same single-task challenge and its typed answer. */
         fun intent(context: Context, direct: Boolean) =
             Intent(context, RingActivity::class.java)
@@ -56,6 +59,7 @@ class RingActivity : ComponentActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
+        resumedAt = android.os.SystemClock.elapsedRealtime()
         if (intent.getBooleanExtra("direct", false)) engine().delivery.showControls(true)
         // A swipe always restores the system controls. Leave them visible for touch exploration.
         if (!getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) {

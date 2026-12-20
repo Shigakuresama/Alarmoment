@@ -51,6 +51,7 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
                 checked = on && device.canAlert && AlarmDisplay.granted(a)
             }
         }
+        if (checked) AlarmDisplay.last(a)?.let { (at, outcome) -> LastOverApps(at, outcome) }
         if (access != null) {
             OutlinedButton({ access.request(a) }) { Text(access.action) }
         } else {
@@ -203,4 +204,46 @@ internal fun OverAppsPrompt(a: MainActivity) {
             }
         }
     }
+}
+
+/** What happened the last time an alarm rang while the phone was in use. */
+@Composable
+private fun LastOverApps(at: Long, outcome: AlarmDisplay.Outcome) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val time =
+        android.text.format.DateUtils.formatDateTime(
+            ctx,
+            at,
+            android.text.format.DateUtils.FORMAT_SHOW_TIME or
+                android.text.format.DateUtils.FORMAT_SHOW_DATE or
+                android.text.format.DateUtils.FORMAT_ABBREV_MONTH,
+        )
+    val text =
+        when (outcome) {
+            AlarmDisplay.Outcome.OPENED,
+            AlarmDisplay.Outcome.ASSISTED ->
+                tr("Last alarm in use ($time): opened full screen.", "Última alarma en uso ($time): se abrió a pantalla completa.")
+            AlarmDisplay.Outcome.BLOCKED ->
+                tr(
+                    "Last alarm in use ($time): Android kept it as a notification.",
+                    "Última alarma en uso ($time): Android la dejó como notificación.",
+                )
+            AlarmDisplay.Outcome.CALL ->
+                tr(
+                    "Last alarm in use ($time): stayed a notification during a call or voice chat.",
+                    "Última alarma en uso ($time): se quedó como notificación durante una llamada o chat de voz.",
+                )
+            AlarmDisplay.Outcome.NOTIFICATIONS,
+            AlarmDisplay.Outcome.CHANNEL ->
+                tr(
+                    "Last alarm in use ($time): alarm alerts were turned down.",
+                    "Última alarma en uso ($time): los avisos de alarma estaban desactivados.",
+                )
+            AlarmDisplay.Outcome.NO_ACCESS ->
+                tr(
+                    "Last alarm in use ($time): Display over other apps was off.",
+                    "Última alarma en uso ($time): Mostrar sobre otras apps estaba desactivado.",
+                )
+        }
+    Text(text, style = MaterialTheme.typography.bodySmall)
 }
