@@ -136,6 +136,16 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("demo"))
     }
 }
 
+// A preview without the sharing origin ships with Groups switched off. Refuse to build one.
+val demoHasOrigin = sharingOrigin.isNotEmpty()
+tasks.matching { it.name == "preDemoBuild" }.configureEach {
+    doFirst {
+        check(demoHasOrigin) {
+            "Set ALARMOMENT_ORIGIN (or -PalarmomentOrigin) for the demo preview, or Groups is disabled."
+        }
+    }
+}
+
 androidComponents.onVariants(androidComponents.selector().withBuildType("beta")) {
     it.applicationId.set("app.bridgealarm")
 }

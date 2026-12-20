@@ -24,8 +24,14 @@ Always pass `--prerelease`. The preview package is `com.alarmoment.myapp.preview
 ```sh
 git switch main && git pull --ff-only
 export JAVA_HOME=~/Library/BridgeAlarmTools/jdk PATH=$JAVA_HOME/bin:$PATH; source scripts/env.sh
+# Groups need the sharing origin baked in; the demo build refuses to run without it. The
+# origin lives only on this Mac (not in Git), in ~/.android/alarmoment/preview-origin.
+export ALARMOMENT_ORIGIN="$(cat ~/.android/alarmoment/preview-origin)"
 ./gradlew -q :app:assembleDemo
-W=$(mktemp -d); V=0.5.7; CODE=1801
+W=$(mktemp -d)
+# Take the version from the build itself, never from an example.
+V=$(aapt2 dump badging app/build/outputs/apk/demo/app-demo.apk | sed -nE "s/.*versionName='([0-9.]+)-preview'.*/\\1/p")
+CODE=$(aapt2 dump badging app/build/outputs/apk/demo/app-demo.apk | sed -nE "s/.*versionCode='([0-9]+)'.*/\\1/p")
 cp app/build/outputs/apk/demo/app-demo.apk $W/demo.apk
 
 # Sign with the preview key. The password lives only in the Keychain, never printed or echoed.
@@ -47,7 +53,7 @@ aapt2 dump badging $W/Alarmoment-$V-preview.apk | head -1     # versionCode=$COD
 
 The preview signer's SHA-256 starts with `2e91378f` and ends `6b3016`. Stop if it differs: a different signer cannot update testers' installed copy.
 
-Prove the in-place update on an emulator before publishing: install the previous preview, then the new one with `adb install -r`, and check that alarms survive.
+Prove the in-place update on an emulator before publishing: install the previous preview, then the new one with `adb install -r`, and check that alarms survive. Also open **Groups** and check it offers sign-up, not "Online sharing isn’t enabled in this build" (0.5.9 first shipped that way).
 
 ## Notes and publish
 
