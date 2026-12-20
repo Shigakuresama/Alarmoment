@@ -22,6 +22,7 @@ internal fun LazyListScope.calendars(
     mode: CalendarView,
     hidden: Set<String>,
     setHidden: (Set<String>) -> Unit,
+    openTips: () -> Unit,
     select: (CalendarView) -> Unit,
 ) {
     val e = a.engine()
@@ -67,6 +68,7 @@ internal fun LazyListScope.calendars(
             }
         }
         if (v.categories.isNotEmpty()) groupedCalendars(a, v.copy(choices = emptyList()), browse)
+        item(key = "calendar-tip") { CalendarTipLink(openTips) }
     } else if (!v.calendarReady)
         item {
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -104,6 +106,7 @@ internal fun LazyListScope.calendars(
             }
         groupedCalendars(a, visible, browse)
         item(key = "calendar-category") { AddCategory(a, visible) }
+        item(key = "calendar-tip") { CalendarTipLink(openTips) }
         if (v.sources.isNotEmpty())
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -98,6 +98,14 @@ internal fun LazyListScope.preferences(
     item(key = "help") {
         SettingsGroup {
             Setting(
+                Destination.TIPS,
+                tr(
+                    "Ideas like alarms from Gemini calendar events",
+                    "Ideas como alarmas desde citas creadas con Gemini",
+                ),
+                open,
+            )
+            Setting(
                 Destination.GUIDES,
                 tr("Replay any quick guide", "Repite cualquier guía"),
                 open,
@@ -263,6 +271,7 @@ internal fun LazyListScope.settingsPage(
                 }
             }
         Destination.ABOUT -> aboutAlarmoment(a)
+        Destination.TIPS -> tipsPage(open, manual, calendar)
         else -> error("Not a settings page")
     }
 }

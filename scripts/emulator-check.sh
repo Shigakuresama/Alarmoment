@@ -272,6 +272,8 @@ screens editor-es editor-keyboard
 adb shell settings put secure show_ime_with_hard_keyboard 0
 run_cases OpeningTipsTest spacedTipsSurviveRotationAndCanBeTurnedOff
 screens opening-tip
+run_cases TipsTest geminiCalendarTipOpensFromSettingsInEnglishAndSpanish
+screens tips-en tips-prefixes-en tips-es
 run_cases CategorySceneTest selectingAndRemovingACategoryChangesOnlyItsOwnScreen
 screens category-choices category-photo category-alarm
 run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel
