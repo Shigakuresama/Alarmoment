@@ -43,6 +43,7 @@ internal enum class Destination(val en: String, val es: String, val icon: ImageV
     ASSISTANT("Alarm assistant", "Asistente de alarmas", Icons.Outlined.AutoAwesome),
     BACKUP("Cloud backup", "Copia en la nube", Icons.Outlined.CloudUpload),
     GUIDES("Tutorials", "Tutoriales", Icons.Outlined.School),
+    TIPS("Tips", "Consejos", Icons.Outlined.Lightbulb),
     ABOUT("About & privacy", "Información y privacidad", Icons.Outlined.PrivacyTip);
 
     val label

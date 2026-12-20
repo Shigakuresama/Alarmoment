@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 
 /** Guides are local, dismissible, and never grant access or change the feature they explain. */
 internal val Destination.hasGuide
-    get() = this != Destination.GUIDES
+    get() = this != Destination.GUIDES && this != Destination.TIPS
 
 private fun Destination.steps(): List<String> =
     when (this) {
@@ -184,7 +184,8 @@ private fun Destination.steps(): List<String> =
                     "Escribe a alarmomentapp@gmail.com si necesitas ayuda. No envíes contraseñas ni códigos privados.",
                 ),
             )
-        Destination.GUIDES -> emptyList()
+        Destination.GUIDES,
+        Destination.TIPS -> emptyList()
     }
 
 internal fun Destination.lesson() = Lesson(name, label, art, steps())

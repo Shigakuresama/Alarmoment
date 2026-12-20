@@ -562,6 +562,7 @@ fun App(a: MainActivity) {
                             hiddenCalendars = hidden
                             e.prefs.edit { putStringSet(HIDDEN_CALENDARS, hidden) }
                         },
+                        { navigate(Destination.TIPS) },
                     ) {
                         calendarView = it
                     }

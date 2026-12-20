@@ -132,6 +132,7 @@ internal val Destination.art: Artwork
             Destination.ASSISTANT -> Artwork.STARS
             Destination.BACKUP -> Artwork.CLOUD
             Destination.GUIDES -> Artwork.WRITE
+            Destination.TIPS -> Artwork.SUN
             Destination.SETUP -> Artwork.NAP
             Destination.ABOUT -> Artwork.LOCK
         }
