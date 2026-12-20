@@ -151,6 +151,11 @@ accounts=$(adb shell dumpsys account | tr -d '\r' | sed -n 's/^ *Accounts: *\([0
 adb shell input keyevent 224
 adb shell wm dismiss-keyguard
 adb shell settings put system screen_off_timeout 1800000
+# A freshly booted emulator can stall its own launcher. Android then shows "Pixel Launcher isn't
+# responding" over the app until someone taps it, and every focus check fails. Without the dialog
+# Android restarts the stalled process instead. Each ANR is still in the event log (am_anr), and
+# an ANR or crash in Alarmoment still ends its test.
+adb shell settings put global hide_error_dialogs 1
 # Keep the system event log with the results. Its input_focus lines name the window that held
 # focus when a wait failed, and am_anr lines show stalled processes.
 adb logcat -b events -b crash -v threadtime >"$out/logcat-$port.txt" 2>&1 &
