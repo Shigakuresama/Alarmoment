@@ -1,0 +1,146 @@
+"""Fail unless every emulator test case runs in exactly one CI shard.
+
+scripts/emulator-check.sh groups its run_cases lines into segment_<name> functions. The CI matrix
+in .github/workflows/android.yml runs one shard per job. This check fails when a run_cases line sits
+outside a segment, a segment is in no shard or in two, a shard lists segments out of their original
+order, or the workflow matrix and the shard list disagree. With --list it prints each shard's tests.
+"""
+
+from pathlib import Path
+import re
+import shlex
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts/emulator-check.sh"
+WORKFLOW = ROOT / ".github/workflows/android.yml"
+# The QR camera segments. "--challenges" runs them, and a shard names them "challenges".
+CHALLENGES = ("qr", "live")
+
+
+def logical_lines(text):
+    """Join backslash continuations, keeping the first physical line number."""
+    lines, pending, start = [], "", 0
+    for number, line in enumerate(text.splitlines(), 1):
+        if not pending:
+            start = number
+        if line.endswith("\\"):
+            pending += line[:-1] + " "
+            continue
+        lines.append((start, pending + line))
+        pending = ""
+    if pending:
+        lines.append((start, pending))
+    return lines
+
+
+def parse(text):
+    lines = logical_lines(text)
+    order = None
+    shards = None
+    segments = {}
+    current = None
+    loops = {}
+    cases = []
+    collecting = None
+    for number, line in lines:
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            continue
+        if collecting is not None:
+            if stripped == ")":
+                shards = collecting
+                collecting = None
+            else:
+                collecting.append(shlex.split(stripped)[0] if stripped else "")
+            continue
+        if stripped == "shards=(":
+            collecting = []
+            continue
+        match = re.fullmatch(r"order=\((.*)\)", stripped)
+        if match:
+            order = match.group(1).split()
+            continue
+        match = re.fullmatch(r"segment_(\w+)\(\) \{", line)
+        if match:
+            current = match.group(1)
+            if current in segments:
+                raise SystemExit(f"Segment {current} is defined twice")
+            segments[current] = []
+            continue
+        if line == "}":
+            current = None
+            continue
+        match = re.search(r"\bfor (\w+) in ([^;]*); do", stripped)
+        if match:
+            loops[match.group(1)] = match.group(2).split()
+        if re.match(r"(.*[;&|] *)?run_cases ", stripped) and not stripped.startswith("run_cases()"):
+            words = shlex.split(stripped[stripped.index("run_cases ") :].split(";")[0])
+            suite, names = words[1], words[2:]
+            expanded = []
+            for name in names:
+                var = re.fullmatch(r"\$\{?(\w+)\}?", name)
+                expanded += loops[var.group(1)] if var else [name]
+            if current is None:
+                raise SystemExit(f"emulator-check.sh:{number}: run_cases outside a segment_ function")
+            segments[current].append((suite, expanded))
+            cases.append((number, current, suite, expanded))
+    if order is None or shards is None:
+        raise SystemExit("emulator-check.sh must define order=(...) and shards=( ... )")
+    return order, shards, segments, cases
+
+
+def check(text, workflow):
+    order, shards, segments, cases = parse(text)
+    problems = []
+    for name in order + list(CHALLENGES):
+        if name not in segments:
+            problems.append(f"Segment {name} has no segment_{name} function")
+        elif not segments[name]:
+            problems.append(f"Segment {name} runs no tests")
+    for name in segments:
+        if name not in order and name not in CHALLENGES:
+            problems.append(f"segment_{name} is not in order=(...) and never runs")
+    if shards[:1] != [""]:
+        problems.append('The first shards entry must be "" so shard numbers start at 1')
+    seen = {}
+    for number, entry in enumerate(shards[1:], 1):
+        names = entry.split()
+        if not names:
+            problems.append(f"Shard {number} is empty")
+        for name in names:
+            if name not in order and name != "challenges":
+                problems.append(f"Shard {number} names unknown segment {name}")
+            if name in seen:
+                problems.append(f"{name} is in shards {seen[name]} and {number}")
+            seen.setdefault(name, number)
+        device = [n for n in names if n in order]
+        if device != sorted(device, key=order.index):
+            problems.append(f"Shard {number} must keep its segments in their original order")
+    for name in order + ["challenges"]:
+        if name not in seen:
+            problems.append(f"{name} is not assigned to any shard")
+    matrix = re.search(r"^\s*shard: \[([0-9, ]+)\]\s*$", workflow, re.MULTILINE)
+    expected = list(range(1, len(shards)))
+    if not matrix or [int(n) for n in matrix.group(1).split(",")] != expected:
+        problems.append(f"The workflow matrix must be exactly shard: {expected}")
+    total = sum(len(names) for *_, names in cases)
+    if problems:
+        raise SystemExit("\n".join(problems))
+    return shards, segments, total
+
+
+def main():
+    shards, segments, total = check(SCRIPT.read_text(), WORKFLOW.read_text())
+    if "--list" in sys.argv[1:]:
+        for number, entry in enumerate(shards[1:], 1):
+            print(f"Shard {number}:")
+            for name in entry.split():
+                for segment in CHALLENGES if name == "challenges" else [name]:
+                    for suite, names in segments[segment]:
+                        print(f"  {segment}: {suite} {' '.join(names)}")
+    print(f"{total} emulator test cases, each in exactly one of {len(shards) - 1} shards.")
+
+
+if __name__ == "__main__":
+    main()
