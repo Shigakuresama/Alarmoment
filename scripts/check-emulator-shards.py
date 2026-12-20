@@ -74,7 +74,7 @@ def parse(text):
         match = re.search(r"\bfor (\w+) in ([^;]*); do", stripped)
         if match:
             loops[match.group(1)] = match.group(2).split()
-        if re.match(r"(.*[;&|] *)?run_cases ", stripped) and not stripped.startswith("run_cases()"):
+        if re.match(r"(.*(?:[;&|]|\b(?:then|do|else)) +)?run_cases ", stripped) and not stripped.startswith("run_cases()"):
             words = shlex.split(stripped[stripped.index("run_cases ") :].split(";")[0])
             suite, names = words[1], words[2:]
             expanded = []

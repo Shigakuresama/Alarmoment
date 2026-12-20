@@ -188,6 +188,7 @@ abstract class AlarmPhone {
      * The tutorial is Android's own window, shown after the alarm is already in front, so it must
      * not use up the time the alarm has to settle. On a fresh CI emulator the alarm took 5.4 s to
      * appear and the tutorial then held focus for 2.4 s, leaving 1.5 s of the 2 s needed.
+     * A tutorial that never closes still fails: the whole wait never exceeds twice the timeout.
      */
     protected fun waitForRingingWindow(timeout: Long = 12000) {
         var stable = 0
@@ -195,6 +196,7 @@ abstract class AlarmPhone {
         var focus = ""
         var visible = false
         var start = SystemClock.elapsedRealtime()
+        val hardStop = start + 2 * timeout
         // Older Android reports the focused window under windows instead of displays.
         val report = if (Build.VERSION.SDK_INT < 30) "windows" else "displays"
         fun details() =
@@ -232,9 +234,12 @@ abstract class AlarmPhone {
         }
         // Read each snapshot once, as waitFor does, but let the tutorial move the deadline.
         while (!steady()) {
-            val elapsed = SystemClock.elapsedRealtime() - start
-            if (elapsed >= timeout) error("Timed out after $elapsed ms ${details()}")
-            Thread.sleep(minOf(100L, timeout - elapsed))
+            val now = SystemClock.elapsedRealtime()
+            val elapsed = now - start
+            if (elapsed >= timeout || now >= hardStop) {
+                error("Timed out after $elapsed ms (${now - hardStop + 2 * timeout} ms in all) ${details()}")
+            }
+            Thread.sleep(minOf(100L, timeout - elapsed, hardStop - now))
         }
     }
 }

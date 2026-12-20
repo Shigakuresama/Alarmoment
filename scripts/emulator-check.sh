@@ -278,7 +278,8 @@ segment_journeys() {
   adb shell wm size 1080x1780
   run_cases AlarmJourneyTest aSectionRetainsScrollAndReselectingItReturnsToTheTop
   adb shell wm size reset
-  if [[ -z "$previous" ]]; then run_cases SetupJourneyTest upgradeWithHistoryDoesNotCoverExistingAlarms; fi
+  # The upgrade in segment_setup already ran this check when it installed the previous build.
+  if [[ "$upgrade" == no ]]; then run_cases SetupJourneyTest upgradeWithHistoryDoesNotCoverExistingAlarms; fi
   screens category calendar-title prefix confirm calendars agenda smart fixed personal-home defaults-confirm lead-review advance-calendar gemini-verified calendar-home current-status
   access deny
   run_cases AlarmJourneyTest accessDeniedNeverShowsAnArmedTime
