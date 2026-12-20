@@ -33,9 +33,11 @@ set -eo pipefail; umask 077; PF=$W/.p
 /usr/bin/security find-generic-password -a com.alarmoment.myapp.preview -s com.alarmoment.myapp.preview -w > $PF
 zipalign -c -P 16 4 $W/demo.apk
 apksigner sign --ks ~/.android/alarmoment/alarmoment-preview.p12 --ks-type PKCS12 \
-  --ks-key-alias alarmoment-preview --ks-pass file:$PF --key-pass file:$PF \
+  --ks-key-alias alarmoment-preview --ks-pass file:$PF \
   --out $W/Alarmoment-$V-preview.apk $W/demo.apk
 rm -f $PF
+# Pass the file once: apksigner reads one line per password from the same file, and the
+# PKCS12 key uses the keystore password. Repeating it as --key-pass fails with "end of file".
 
 # Verify the signer and version
 apksigner verify --print-certs $W/Alarmoment-$V-preview.apk | grep SHA-256
