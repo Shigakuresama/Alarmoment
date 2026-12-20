@@ -325,7 +325,7 @@ segment_display() {
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
   # The whole class runs. overAppsAccessAloneOpensTheChallenge denies full-screen access itself and
   # restores it: Play installs on Android 14+ often lack it, and Display over other apps must suffice.
-  run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge
+  run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge reopeningAfterAndroidClosedTheChallengeKeepsTheAnswer
   screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
   run_cases AlarmDisplayConsentTest grantedAccessStaysOffUntilTurnedOnAndCanBeTurnedOff
   screens alarm-interrupt-consent

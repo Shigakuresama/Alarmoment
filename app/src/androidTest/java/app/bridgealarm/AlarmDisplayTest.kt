@@ -3,6 +3,8 @@ package app.bridgealarm
 import android.app.Notification
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.edit
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -176,6 +178,76 @@ class AlarmDisplayTest : AlarmPhone() {
     @Test fun turnedOnOpensTheChallengeOnce() = ringWhileUnlocked(true)
 
     @Test fun visibleAppAlwaysOpensTheChallenge() = ringWhileUnlocked(false, inApp = true)
+
+    private fun ringActivity(): RingActivity? {
+        var ring: RingActivity? = null
+        instrumentation.runOnMainSync {
+            ring =
+                ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<RingActivity>()
+                    .firstOrNull { !it.isFinishing }
+        }
+        return ring
+    }
+
+    /**
+     * Android can close a hidden challenge that is left out of recents. CI logs caught it as
+     * "recent-task-trimmed" right after Home, before the app reopened. A new challenge window
+     * must still bring back the answer the person had typed.
+     */
+    @Test
+    fun reopeningAfterAndroidClosedTheChallengeKeepsTheAnswer() {
+        val title = "Morning walk"
+        val db = Store.open(app.createDeviceProtectedStorageContext())
+        val dao = db.records()
+        try {
+            check(dao.alarms().isEmpty() && manager.areNotificationsEnabled())
+            shell("input keyevent 224")
+            shell("wm dismiss-keyguard")
+            shell("am start -W -n app.bridgealarm.dev/app.bridgealarm.MainActivity")
+            waitFor {
+                var resumed = false
+                instrumentation.runOnMainSync { resumed = engine.delivery.mainResumed }
+                resumed
+            }
+            val at = System.currentTimeMillis() + 8000
+            dao.put(Alarm(id, title, at, Task.PHRASE, phrase = title, clock = "08:00"))
+            engine.refresh()
+            waitFor(6500) { row()?.state == State.ARMED }
+            waitFor(17500) { row()?.state == State.RINGING && players() == 1 }
+            waitForRingingWindow()
+            waitFor { liveNode { it.isEditable } != null }
+            enterAnswer("Morning")
+            waitFor { liveNode { it.isEditable && it.text?.toString() == "Morning" } != null }
+            val first = checkNotNull(ringActivity())
+            // Do what Android's recent-task trim did: finish the hidden challenge, then Home.
+            instrumentation.runOnMainSync { first.finish() }
+            waitFor { first.isDestroyed }
+            shell("input keyevent 3")
+            waitFor { !challengeVisible() }
+            shell("am start -W -n app.bridgealarm.dev/app.bridgealarm.MainActivity")
+            waitFor { challengeVisible() && ringActivity().let { it != null && it !== first } }
+            try {
+                waitFor { liveNode { it.isEditable && it.text?.toString() == "Morning" } != null }
+            } catch (e: IllegalStateException) {
+                throw AssertionError("Reopened answer missing: ${describeWindows()}", e)
+            }
+            assertEquals(1, engine.data.value.ringing.size)
+            enterAnswer(title)
+            waitFor {
+                row()?.state == State.DONE && players() == 0 && alert() == null &&
+                    !challengeVisible()
+            }
+        } finally {
+            if (row()?.state == State.RINGING) engine.complete(id)
+            if (row()?.active == true) engine.enabled(id, false)
+            waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
+            dao.get(id)?.let(dao::remove)
+            engine.load()
+            db.close()
+        }
+    }
 
     @Test
     fun overAppsAccessAloneOpensTheChallenge() {
