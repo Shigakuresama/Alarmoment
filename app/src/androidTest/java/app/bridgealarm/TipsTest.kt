@@ -36,6 +36,16 @@ class TipsTest : ToolFlow() {
         waitFor { ui.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().size == 1 }
         ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         ready("Unmissable alarms with Gemini")
+        // A button to a Settings page keeps Tips as its Back destination.
+        val library = hasText("Challenge library") and hasClickAction()
+        reveal(library)
+        ui.onNode(library).performClick()
+        skipGuide()
+        waitFor { ui.onAllNodesWithContentDescription("Back to Tips").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithContentDescription("Back to Tips").performClick()
+        waitFor { ui.onAllNodesWithContentDescription("Back to settings").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        ready("Unmissable alarms with Gemini")
         // The calendar tip's button jumps to the Calendars tab.
         reveal(hasText("Open Calendars"))
         tap("Open Calendars")
@@ -46,6 +56,10 @@ class TipsTest : ToolFlow() {
         reveal(link)
         ui.onNode(link).performClick()
         ready("Unmissable alarms with Gemini")
-        ui.onNodeWithContentDescription("Back to Calendars").assertExists()
+        // Calendars → Tips → Back returns to Calendars.
+        ui.onNodeWithContentDescription("Back to Calendars").performClick()
+        // Calendars keeps its scroll position, so look for the link rather than the heading.
+        waitFor { ui.onAllNodes(link).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Unmissable alarms with Gemini").assertDoesNotExist()
     }
 }
