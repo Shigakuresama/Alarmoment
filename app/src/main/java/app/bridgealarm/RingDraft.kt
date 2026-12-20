@@ -38,8 +38,9 @@ internal object RingDrafts {
 /**
  * Gives [content] a saved-state registry for this ring. It restores from the activity's own saved
  * state when Android recreates the window, otherwise from [RingDrafts]. It copies the state to
- * [RingDrafts] whenever the window stops while the ring is [live], which comes before Android can
- * close it.
+ * [RingDrafts] whenever the window pauses while the ring is [live]. Android pauses a window before
+ * it closes it and before it starts the next one, while stopping can come later: CI showed the
+ * app open a replacement 40 ms after the old window finished, before the old one stopped.
  */
 @Composable
 internal fun RingDraft(key: String, live: () -> Boolean, content: @Composable () -> Unit) {
@@ -58,7 +59,7 @@ internal fun RingDraft(key: String, live: () -> Boolean, content: @Composable ()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, key, registry) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && live())
+            if (event == Lifecycle.Event.ON_PAUSE && live())
                 RingDrafts.put(key, registry.performSave())
         }
         lifecycle.addObserver(observer)
