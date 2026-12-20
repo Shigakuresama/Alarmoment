@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import android.app.AlarmManager
 import androidx.compose.ui.test.*
 import java.time.LocalTime
 import org.junit.Assert.*
@@ -18,8 +19,12 @@ class FinishedAlarmTest : ToolFlow() {
         ui.onNode(action).performClick()
     }
 
+    private fun nextAlarm() =
+        ui.activity.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+
     private fun stopped(daily: Boolean, action: (Alarm) -> Unit) {
         check(current() == null)
+        val before = nextAlarm()
         skipGuide()
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
         val dao = db.records()
@@ -47,12 +52,20 @@ class FinishedAlarmTest : ToolFlow() {
                 engine.modify(id, true)
                 waitFor { current() == null }
             } else {
+                // A direct delete skips the engine. Release anything it armed for this row.
+                current()?.let {
+                    if (it.active)
+                        ui.activity.getSystemService(AlarmManager::class.java)
+                            .cancel(engine.operation(it))
+                }
                 dao.remove(original)
                 engine.refresh()
                 waitFor { current() == null }
             }
             db.close()
         }
+        // Later classes share this device without clearing it. Leave no alarm armed with Android.
+        assertEquals("Android's next alarm changed", before, nextAlarm())
     }
 
     @Test
