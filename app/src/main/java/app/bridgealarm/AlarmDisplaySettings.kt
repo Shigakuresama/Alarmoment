@@ -51,7 +51,7 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
                 checked = on && device.canAlert && AlarmDisplay.granted(a)
             }
         }
-        if (checked) AlarmDisplay.last(a)?.let { (at, outcome) -> LastOverApps(at, outcome) }
+        if (prefs.getBoolean(AlarmDisplay.PREFERENCE, false)) AlarmDisplay.last(a)?.let { (at, outcome) -> LastOverApps(at, outcome) }
         if (access != null) {
             OutlinedButton({ access.request(a) }) { Text(access.action) }
         } else {
@@ -220,9 +220,13 @@ private fun LastOverApps(at: Long, outcome: AlarmDisplay.Outcome) {
         )
     val text =
         when (outcome) {
-            AlarmDisplay.Outcome.OPENED,
-            AlarmDisplay.Outcome.ASSISTED ->
+            AlarmDisplay.Outcome.OPENED ->
                 tr("Last alarm in use ($time): opened full screen.", "Última alarma en uso ($time): se abrió a pantalla completa.")
+            AlarmDisplay.Outcome.ASSISTED ->
+                tr(
+                    "Last alarm in use ($time): opened full screen on the second try.",
+                    "Última alarma en uso ($time): se abrió a pantalla completa al segundo intento.",
+                )
             AlarmDisplay.Outcome.BLOCKED ->
                 tr(
                     "Last alarm in use ($time): Android kept it as a notification.",

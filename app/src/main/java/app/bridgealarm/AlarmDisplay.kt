@@ -64,26 +64,36 @@ internal object AlarmDisplay {
             at to outcome
         }
 
+    /** Unlocked, awake and past the lock screen: the only state this path ever acts in. */
+    private fun inUse(context: Context) =
+        context.unlocked() &&
+            context.getSystemService(PowerManager::class.java).isInteractive &&
+            !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    /** What keeps the challenge from opening over apps right now, or null when nothing does. */
+    private fun blocker(context: Context): Outcome? =
+        when {
+            !context.engine().prefs.getBoolean(PREFERENCE, false) -> Outcome.NO_ACCESS
+            !granted(context) -> Outcome.NO_ACCESS
+            !context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() ->
+                Outcome.NOTIFICATIONS
+            context.channelOff() -> Outcome.CHANNEL
+            // A call or voice chat stays in front; the alert waits as a notification.
+            context.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL ->
+                Outcome.CALL
+            else -> null
+        }
+
     fun openIfAllowed(context: Context) {
-        if (!enabled(context)) return
+        // Turned off or never chosen: stay silent and record nothing.
+        if (!available || !context.engine().prefs.getBoolean(PREFERENCE, false)) return
         // Losing access while the alarm starts must never affect the alert or its audio.
         runCatching {
-            // Display over other apps is enough on an unlocked phone. Full-screen notification
-            // access only matters on the lock screen and is often off for Play installs.
-            if (!context.unlocked()) return
-            if (!granted(context)) return record(context, Outcome.NO_ACCESS)
-            if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled())
-                return record(context, Outcome.NOTIFICATIONS)
-            if (context.channelOff()) return record(context, Outcome.CHANNEL)
-            // Locked or asleep: the full-screen notification owns the display.
-            if (
-                !context.getSystemService(PowerManager::class.java).isInteractive ||
-                    context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-            )
-                return
-            // A call stays in front; the alert waits as a notification.
-            if (context.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL)
-                return record(context, Outcome.CALL)
+            // Locked or asleep: the full-screen notification owns the display, and the last
+            // in-use record stays as it was. Display over other apps is enough on an unlocked
+            // phone; full-screen notification access is often off for Play installs.
+            if (!inUse(context)) return
+            blocker(context)?.let { return record(context, it) }
             val asked = SystemClock.elapsedRealtime()
             // Debug builds can skip the direct start to exercise the assisted one.
             val skipDirect =
@@ -97,13 +107,23 @@ internal object AlarmDisplay {
                 {
                     runCatching {
                         if (RingActivity.resumedAt >= asked) return@runCatching record(context, Outcome.OPENED)
-                        if (context.engine().data.value.ringing.isEmpty()) return@runCatching
+                        if (!stillWanted(context)) return@runCatching
                         assist(context, asked)
                     }
                 },
                 CHECK_MS,
             )
         }
+    }
+
+    /** Rechecked before each delayed step: a call, the lock screen or a stop can arrive meanwhile. */
+    private fun stillWanted(context: Context): Boolean {
+        if (context.engine().data.value.ringing.isEmpty() || !inUse(context)) return false
+        blocker(context)?.let {
+            record(context, it)
+            return false
+        }
+        return true
     }
 
     private fun launch(context: Context) {
@@ -116,7 +136,6 @@ internal object AlarmDisplay {
     }
 
     private fun assist(context: Context, asked: Long) {
-        if (!granted(context)) return record(context, Outcome.BLOCKED)
         val wm = context.getSystemService(WindowManager::class.java)
         val view = View(context.applicationContext)
         val params =
@@ -135,7 +154,12 @@ internal object AlarmDisplay {
         // Give the window a frame to become visible before asking again.
         main.postDelayed(
             {
-                runCatching { if (context.engine().data.value.ringing.isNotEmpty()) launch(context) }
+                val retry = runCatching { stillWanted(context) }.getOrDefault(false)
+                if (!retry) {
+                    remove.run()
+                    return@postDelayed
+                }
+                runCatching { launch(context) }
                 main.postDelayed(
                     {
                         remove.run()
