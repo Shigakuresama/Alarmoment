@@ -139,7 +139,9 @@ class AlarmDeliveryTest : AlarmPhone() {
             engine.refresh()
             waitFor(6500) { row()?.state == State.ARMED }
             confirmSleepingAfterScheduling()
-            waitForRingingWindow(17000)
+            // Count from when the alarm is due, not from when the phone fell asleep: on the
+            // software-rendered CI emulator waking and focusing the alarm can take ~11 s.
+            waitForRingingWindow(maxOf(8000L, at + 17_000L - System.currentTimeMillis()))
             assertEquals(AudioManager.RINGER_MODE_SILENT, audio.ringerMode)
             assertEquals(level, audio.getStreamVolume(AudioManager.STREAM_ALARM))
             val note = checkNotNull(foreground())
