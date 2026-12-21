@@ -70,7 +70,8 @@ internal fun LazyListScope.preferences(
                 tr("Pick or practice challenges quietly", "Elige o practica retos sin sonido"),
                 open,
             )
-            AccountabilityGuardSettings(a)
+            if (BuildConfig.STRICT_DEVICE_GUARD) AccountabilityGuardSettings(a)
+            else AdbReliabilityPanel(a)
         }
     }
     item(key = "assistant-heading") { Section(tr("Assistant & backup", "Asistente y copia")) }

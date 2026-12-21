@@ -28,6 +28,8 @@ android {
         buildConfigField("String", "SHARING_ORIGIN", "\"" + sharingOrigin + "\"")
         // Opt-in: lets a ringing alarm open its own screen while the phone is unlocked.
         buildConfigField("boolean", "ALARM_OVER_APPS", "true")
+        // Disabled in Google Play release bundles; enabled in debug and standalone demo APKs.
+        buildConfigField("boolean", "STRICT_DEVICE_GUARD", "false")
         minSdk = 28
         targetSdk = 36
         versionCode = 20
@@ -56,6 +58,7 @@ android {
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
             signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "STRICT_DEVICE_GUARD", "true")
         }
         create("beta") {
             initWith(getByName("release"))
@@ -66,6 +69,7 @@ android {
         debug {
             versionNameSuffix = "-beta10"
             buildConfigField("boolean", "PRO_PREVIEW", "true")
+            buildConfigField("boolean", "STRICT_DEVICE_GUARD", "true")
         }
     }
     for (variant in listOf("debug", "beta")) {

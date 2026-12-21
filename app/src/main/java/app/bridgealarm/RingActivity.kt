@@ -82,6 +82,7 @@ class RingActivity : ComponentActivity() {
         if (AccountabilityLock.isStrictLockActive(this)) {
             AccountabilityLock.noteBattery(this)
             CheatDetector.check(this)
+            DeviceOwnerLock.engage(this)
         }
         // A swipe always restores the system controls. Leave them visible for touch exploration.
         if (!getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) {
@@ -114,7 +115,10 @@ class RingActivity : ComponentActivity() {
         // Only the live alarm consumes Back. Silent practice and preview remain dismissible.
         fun closeIfIdle() {
             val view = engine().data.value
-            if (view.ringWindowMayClose) finishAndRemoveTask()
+            if (view.ringWindowMayClose) {
+                DeviceOwnerLock.release(this@RingActivity, this@RingActivity)
+                finishAndRemoveTask()
+            }
             else if (view.ringing.isNotEmpty()) {
                 Toast.makeText(
                         this@RingActivity,

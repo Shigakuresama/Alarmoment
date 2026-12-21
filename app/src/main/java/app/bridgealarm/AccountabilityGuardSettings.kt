@@ -1,8 +1,11 @@
 package app.bridgealarm
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -143,5 +146,109 @@ internal fun AccountabilityGuardSettings(a: MainActivity) {
             OutlinedButton({ openAccessibility() }, Modifier.fillMaxWidth()) {
                 Text(tr("Turn off in Android Settings", "Desactivar en Ajustes de Android"))
             }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        DeviceOwnerSection(a)
+        AdbCommandsSection(a)
+    }
+}
+
+private fun copyCommand(a: MainActivity, text: String) {
+    a.getSystemService(ClipboardManager::class.java)
+        .setPrimaryClip(ClipData.newPlainText("adb", text))
+    Toast.makeText(a, tr("Command copied", "Comando copiado"), Toast.LENGTH_SHORT).show()
+}
+
+@Composable
+private fun DeviceOwnerSection(a: MainActivity) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var owner by remember { mutableStateOf(DeviceOwnerLock.isDeviceOwner(a)) }
+    val activeLock = AccountabilityLock.isStrictLockActive(a)
+    LifecycleResumeEffect(Unit) {
+        owner = DeviceOwnerLock.isDeviceOwner(a)
+        onPauseOrDispose {}
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
+            Text(
+                if (owner)
+                    tr("ADB Device-Owner Lock: Active", "Bloqueo Device-Owner (ADB): activo")
+                else
+                    tr(
+                        "Optional ADB / Wireless Debugging setup",
+                        "Configuración opcional ADB / Depuración inalámbrica",
+                    ),
+                Modifier.weight(1f),
+            )
+        }
+        if (expanded) {
+            Text(
+                tr(
+                    "Device-Owner Lock Mode uses Android’s native kiosk lock (no Shizuku needed) and survives reboots. Provisioning via ADB requires no Google account on the phone during initial setup.",
+                    "El modo Device-Owner usa el bloqueo nativo de Android (sin Shizuku) y sobrevive reinicios. Configurarlo por ADB requiere que no haya cuentas de Google en el teléfono durante el ajuste inicial.",
+                ),
+                style = type.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            val setup = DeviceOwnerLock.setupCommand(a.packageName)
+            OutlinedButton({ copyCommand(a, setup) }, Modifier.fillMaxWidth()) {
+                Text(tr("Copy Device-Owner command", "Copiar comando Device-Owner"))
+            }
+            if (owner)
+                OutlinedButton(
+                    {
+                        if (DeviceOwnerLock.clearDeviceOwner(a)) owner = false
+                    },
+                    Modifier.fillMaxWidth(),
+                    enabled = !activeLock,
+                ) {
+                    Text(
+                        if (activeLock)
+                            tr("Locked · solve alarm to remove", "Bloqueado · resuelve la alarma")
+                        else tr("Remove Device Owner", "Quitar Device Owner"),
+                    )
+                }
+        }
+    }
+}
+
+@Composable
+private fun AdbCommandsSection(a: MainActivity) {
+    val commands = remember(a.packageName) { DeviceOwnerLock.reliabilityCommands(a.packageName) }
+    val all = remember(commands) { commands.joinToString("\n") }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            tr("ADB reliability commands (optional)", "Comandos ADB de fiabilidad (opcional)"),
+            style = type.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            tr(
+                "Run over USB or Wireless Debugging to exempt Alarmoment from Doze and grant exact-alarm and overlay access without changing system apps.",
+                "Ejecútalos por USB o Depuración inalámbrica para eximir a Alarmoment de Doze y permitir alarmas exactas y superposición sin modificar apps del sistema.",
+            ),
+            style = type.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+        OutlinedButton({ copyCommand(a, all) }, Modifier.fillMaxWidth()) {
+            Text(tr("Copy reliability commands", "Copiar comandos de fiabilidad"))
+        }
+    }
+}
+
+/** Play-safe subset: copyable Doze/appops ADB commands only (no Accessibility or Device Admin). */
+@Composable
+internal fun AdbReliabilityPanel(a: MainActivity) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
+            Text(
+                tr("Advanced: ADB reliability commands", "Avanzado: comandos ADB de fiabilidad"),
+                Modifier.weight(1f),
+            )
+        }
+        if (expanded) AdbCommandsSection(a)
     }
 }

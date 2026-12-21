@@ -182,6 +182,7 @@ internal object AccountabilityLock {
                 ))
                 remove(key)
         }
+        DeviceOwnerLock.release(context)
         changed.value++
     }
 

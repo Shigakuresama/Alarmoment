@@ -54,7 +54,7 @@ class AccountabilityGuardService : AccessibilityService() {
     private var lastAction = 0L
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (event == null || !BuildConfig.STRICT_DEVICE_GUARD) return
         if (!optedIn(this) || !AccountabilityLock.isStrictLockActive(this)) return
         val type = event.eventType
         if (
