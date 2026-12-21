@@ -1,0 +1,278 @@
+package app.bridgealarm
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.media.ExifInterface
+import android.net.Uri
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Local names, pictures and encrypted cards. Fictitious accounts only; nothing goes online. */
+class AccountProfileFlowTest : PhoneFlow() {
+    private val uid = "00000000-0000-4000-8000-00000000a11c"
+    private val friend = "sam_example"
+    private val secret = "studio lantern 42"
+
+    private val store
+        get() = AccountProfileStore(InstrumentationRegistry.getInstrumentation().targetContext)
+
+    @After
+    fun forgetTestProfiles() {
+        store.clearOwn(uid)
+        store.clearPeer(friend)
+    }
+
+    private fun screen(body: @Composable () -> Unit) {
+        val a = ui.activity
+        ui.runOnUiThread {
+            a.setContent {
+                BridgeTheme {
+                    Surface(Modifier.fillMaxSize(), color = colors.background) { body() }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun ownAndFriendProfilesStayOnThisPhoneAndClearOnDelete() {
+        val before = store.revision.value
+        store.saveOwn(uid, AccountProfile("  Studio\nDemo  ", Artwork.PAW))
+        assertTrue(store.revision.value > before)
+        // A new store reads the same saved choice, as after a restart.
+        assertEquals(AccountProfile("Studio Demo", Artwork.PAW), store.readOwn(uid))
+        store.savePeer("@Sam_Example", AccountProfile("Señora Ñandú", Artwork.MOON))
+        assertEquals(AccountProfile("Señora Ñandú", Artwork.MOON), store.readPeer(friend))
+        store.clearOwn(uid)
+        assertEquals(AccountProfile(), store.readOwn(uid))
+        assertEquals("Señora Ñandú", store.readPeer(friend).displayName)
+        store.clearPeer(friend)
+        assertTrue(store.readPeer(friend).isEmpty)
+    }
+
+    @Test
+    fun importedPhotoIsSquareSmallAndWithoutLocation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = File(context.cacheDir, "profile-source.jpg")
+        val image = Bitmap.createBitmap(1600, 900, Bitmap.Config.ARGB_8888)
+        image.eraseColor(Color.rgb(84, 70, 183))
+        source.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        image.recycle()
+        ExifInterface(source.path).apply {
+            setAttribute(ExifInterface.TAG_GPS_LATITUDE, "40/1,25/1,0/1")
+            setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, "N")
+            setAttribute(ExifInterface.TAG_MAKE, "Example Camera")
+            saveAttributes()
+        }
+        assertNotNull(ExifInterface(source.path).getAttribute(ExifInterface.TAG_GPS_LATITUDE))
+        val key = store.ownKey(uid)
+        val draft = store.importPhoto(Uri.fromFile(source), AccountProfileStore.draftKey(key))
+        source.delete()
+        assertNotNull(draft)
+        val saved = store.saveOwn(uid, AccountProfile("Studio Demo", photoPath = draft!!))
+        assertFalse(File(draft).exists())
+        val photo = File(saved.photoPath)
+        assertEquals(File(context.filesDir, "profiles").canonicalFile, photo.canonicalFile.parentFile)
+        assertEquals(digest(key) + ".jpg", photo.name)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(photo.path, bounds)
+        assertEquals(256, bounds.outWidth)
+        assertEquals(256, bounds.outHeight)
+        val exif = ExifInterface(photo.path)
+        assertNull(exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE))
+        assertNull(exif.getAttribute(ExifInterface.TAG_MAKE))
+        assertEquals(saved, store.readOwn(uid))
+        // Paths outside the profiles folder are never decoded.
+        assertNull(AccountProfileStore.safePhoto(context, File(photo.parentFile, "../x.jpg").path))
+        assertNull(AccountProfileStore.safePhoto(context, "/system/etc/hosts"))
+        assertNull(store.importPhoto(Uri.fromFile(File(context.cacheDir, "missing.jpg")), key))
+        store.saveOwn(uid, saved.copy(photoPath = ""))
+        assertFalse(photo.exists())
+        store.saveOwn(uid, saved.copy(photoPath = ""))
+        store.clearOwn(uid)
+        assertFalse(photo.exists())
+    }
+
+    @Test
+    fun privateCardRoundTripsOnThisPhone() {
+        val card =
+            PrivateEnvelope(
+                "profile",
+                friend,
+                "Señora Ñandú 🌙",
+                "Bring the water.\nTrae el agua.",
+                Artwork.MOON.name,
+                1_700_000_000_000L,
+            )
+        val encoded = PrivateTransfer.encrypt(card, secret)
+        assertTrue(encoded.startsWith("AMPRIV1:"))
+        assertEquals(card, PrivateTransfer.decrypt(encoded, secret))
+        assertNull(PrivateTransfer.decrypt(encoded, "studio lantern 43"))
+    }
+
+    @Test
+    fun editorSavesDisplayNameAndIllustration() {
+        val a = ui.activity
+        var saved: AccountProfile? = null
+        var open by mutableStateOf(true)
+        screen {
+            if (open)
+                ProfileEditorDialog(
+                    a,
+                    "Name & picture",
+                    AccountProfile(),
+                    "studio_demo",
+                    store.ownKey(uid),
+                    { saved = store.saveOwn(uid, it) },
+                ) {
+                    open = false
+                }
+        }
+        ready("Display name")
+        ui.onNodeWithText(
+                "Saved only on this phone — never uploaded to Alarmoment’s server.",
+            )
+            .assertExists()
+        ui.onNodeWithText("Pick photo").assertExists()
+        ui.onNodeWithText("Remove photo").assertDoesNotExist()
+        fill("Display name", "Studio Demo")
+        ui.onNodeWithContentDescription("Paw").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Paw").assertIsSelected()
+        ui.onNodeWithContentDescription("Moon").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Moon").assertIsSelected()
+        ui.onNodeWithContentDescription("Paw").assertIsNotSelected()
+        shot("profile-editor")
+        tap("Save")
+        waitFor { !open }
+        assertEquals(AccountProfile("Studio Demo", Artwork.MOON), saved)
+        assertEquals(AccountProfile("Studio Demo", Artwork.MOON), store.readOwn(uid))
+    }
+
+    @Test
+    fun accountShowsLocalNameAndEditButton() {
+        val a = ui.activity
+        store.saveOwn(uid, AccountProfile("Studio Demo", Artwork.SUN))
+        val view = SharedView(uid, "studio_demo", emptyList(), 1L)
+        screen { AccountSheet(a, GroupState(ready = true, view = view), view) {} }
+        ready("Studio Demo")
+        ui.onNodeWithText("@studio_demo").assertExists()
+        ui.onNodeWithText("Delete account").assertExists()
+        choose("Edit name & picture")
+        ready("Display name")
+        tap("Cancel")
+        ready("Edit name & picture")
+        assertEquals("Studio Demo", store.readOwn(uid).displayName)
+    }
+
+    @Test
+    fun transferDialogSendsAndOpensAFriendCard() {
+        val a = ui.activity
+        val imported = mutableListOf<Pair<String, AccountProfile>>()
+        val card =
+            PrivateEnvelope(
+                "profile",
+                friend,
+                "Señora Ñandú",
+                "See you at the studio.",
+                Artwork.MOON.name,
+                1_700_000_000_000L,
+            )
+        val encoded = PrivateTransfer.encrypt(card, secret)
+        screen {
+            PrivateTransferDialog(
+                a,
+                "studio_demo",
+                AccountProfile("Studio Demo", Artwork.SUN),
+                friend,
+                { h, p -> imported += h to p },
+            ) {}
+        }
+        ready("Encrypt & share")
+        ui.onNodeWithText("Send").assertIsSelected()
+        ui.onNodeWithText("Include my name and avatar").assertExists()
+        ui.onNodeWithText(
+                "Encrypted on this phone and shared directly via your own apps. Never sent to or stored in Alarmoment’s database.",
+            )
+            .assertExists()
+        ui.onNodeWithText("Encrypt & share").assertIsNotEnabled()
+        fill("Shared secret", "12345")
+        ui.onNodeWithText("Encrypt & share").assertIsNotEnabled()
+        fill("Shared secret", secret)
+        ui.onNodeWithText("Encrypt & share").assertIsEnabled()
+        choose("Receive")
+        ready("Decrypt locally")
+        fill("Paste the AMPRIV1 text", encoded)
+        fill("Shared secret", "wrong secret")
+        choose("Decrypt locally")
+        appears("Couldn’t open it.", substring = true)
+        fill("Shared secret", secret)
+        choose("Decrypt locally")
+        appears("Señora Ñandú", timeout = 20000)
+        ui.onNodeWithText("See you at the studio.").assertExists()
+        ui.onNodeWithText("@$friend").assertExists()
+        shot("private-card")
+        choose("Save friend’s name & avatar locally")
+        ready("Saved on this phone")
+        assertEquals(listOf(friend to AccountProfile("Señora Ñandú", Artwork.MOON)), imported)
+    }
+
+    @Test
+    fun spanishLabelsForProfileAndPrivateTools() {
+        switchLocale("es")
+        try {
+            val a = ui.activity
+            var editor by mutableStateOf(true)
+            screen {
+                if (editor)
+                    ProfileEditorDialog(
+                        a,
+                        "Nombre e imagen",
+                        AccountProfile(),
+                        "studio_demo",
+                        store.ownKey(uid),
+                        {},
+                    ) {
+                        editor = false
+                    }
+                else
+                    PrivateTransferDialog(a, "studio_demo", AccountProfile(), friend, { _, _ -> }) {}
+            }
+            ready("Nombre visible")
+            ui.onNodeWithText("Elegir foto").assertExists()
+            ui.onNodeWithContentDescription("Huella").assertExists()
+            ui.onNodeWithText(
+                    "Se guarda solo en este teléfono; nunca se sube al servidor de Alarmoment.",
+                )
+                .assertExists()
+            shot("profile-editor-es")
+            tap("Cancelar")
+            ready("Cifrar y compartir")
+            ui.onNodeWithText("Enviar").assertIsSelected()
+            ui.onNodeWithText("Mensaje o perfil privado").assertExists()
+            ui.onNodeWithText(
+                    "Se cifra en este teléfono y se comparte por tus propias apps. Nunca se envía ni se guarda en la base de datos de Alarmoment.",
+                )
+                .assertExists()
+            choose("Recibir")
+            ready("Descifrar en este teléfono")
+            shot("private-transfer-es")
+        } finally {
+            switchLocale("")
+        }
+    }
+
+    private fun appears(what: String, substring: Boolean = false, timeout: Long = 10000) {
+        ui.waitUntil(timeout) {
+            ui.onAllNodesWithText(what, substring = substring).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+}
