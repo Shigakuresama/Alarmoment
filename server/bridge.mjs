@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { backupActions, backup } from './backups.mjs'
 import { identity } from './auth.mjs'
-import { minute, requireThat } from './clock.mjs'
+import { day, minute, requireThat } from './clock.mjs'
 import { digest, prune } from './store.mjs'
 import { pairs } from './pair.mjs'
 
@@ -53,7 +53,11 @@ async function apply(tx, groups, user, input, token, now) {
       const { applied, fingerprint } = await operation(tx, name, input)
       if (!applied) {
         requireThat(!user.restricted, 'restricted', 403)
-        await groups.change(name, input, now)
+        const result = await groups.change(name, input, now)
+        if (input.action === 'reportCheat' || (input.action === 'block' && result === true)) {
+          user.cheatedUntil = Math.max(user.cheatedUntil || 0, now + 7 * day)
+          await tx.run('UPDATE accounts SET cheated_until=$1 WHERE name=$2', user.cheatedUntil, name)
+        }
         if (['invite','inviteMany','join'].includes(input.action) && input.phoneZone !== undefined)
           await groups.zone(name, input.phoneZone, now)
         await tx.run('INSERT INTO operations(name,id,at,fingerprint) VALUES($1,$2,$3,$4)', name, input.op, now, fingerprint)
@@ -98,7 +102,7 @@ export function bridge({ store, clock = Date.now, ...options }) {
       const notices = await tx.all(`SELECT seq,kind,gid,at FROM notices WHERE name=$1 AND seq>$2
         ORDER BY seq DESC LIMIT 30`, name, Number.isSafeInteger(input.after) ? input.after : 0)
       return { protocol: 1, now, name, uid: user.uid, restored: user.restored, restricted: user.restricted, linked: Boolean(user.linked), google: auth.enabled,
-        expires: user.expires, ...(result?.token ? { token: result.token } : {}), ...outcome,
+        cheatedUntil: user.cheatedUntil, expires: user.expires, ...(result?.token ? { token: result.token } : {}), ...outcome,
         muted: await groups.muted(name), groups: await groups.list(name, now), notices: notices.reverse() }
     })
   }

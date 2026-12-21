@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
 
     internal val tips by lazy { TipStore(engine().prefs) }
     internal var tipLaunch by mutableStateOf(false)
+    /** The topic the Tips page shows, or null for all of them. */
+    internal val tipsTopic = mutableStateOf<String?>(null)
 
     private fun route(intent: Intent) {
         tipLaunch =
@@ -255,6 +257,8 @@ fun App(a: MainActivity) {
     var backwards by remember { mutableStateOf(false) }
     fun navigate(target: Destination) {
         if (target == page) return
+        // Tips opens on every topic. Coming back to it keeps the topic that was chosen.
+        if (target == Destination.TIPS && target !in trail) a.tipsTopic.value = null
         backwards =
             if (target == target.tab) {
                 target == page.tab ||

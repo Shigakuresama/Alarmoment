@@ -250,7 +250,9 @@ internal fun CompactAlarm(
                     CompletionNote(a, alarm)
                     PausedNote(a, alarm)
                 }
-                if (alarm.editableFor(null))
+                val lockNow = rememberLockNow(a.wallTime, listOf(alarm))
+                if (alarm.editsLocked(lockNow)) LockMark(a, alarm)
+                else if (alarm.editableFor(null))
                     IconButton({ edit(alarm) }) {
                         Icon(
                             Icons.Outlined.Edit,

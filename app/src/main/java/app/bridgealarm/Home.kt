@@ -78,6 +78,7 @@ internal fun LazyListScope.home(
     item(key = "brand") {
         Column {
             BrandHeader(a, open) { edit(null) }
+            CheatBanner(a)
             BubbleTally(a)
         }
     }
@@ -388,6 +389,7 @@ internal fun AlarmRow(
     rehearse: ((String) -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val lockNow = rememberLockNow(a.wallTime, listOf(alarm))
     Panel(Modifier.clickable { open = !open }) {
         Info(
             when {
@@ -406,7 +408,8 @@ internal fun AlarmRow(
             alarm.manual,
             category = view.category(alarm),
         ) {
-            if (alarm.editableFor(null))
+            if (alarm.editsLocked(lockNow)) LockMark(a, alarm)
+            else if (alarm.editableFor(null))
                 IconButton({ edit(alarm) }) {
                     Icon(
                         Icons.Outlined.Edit,
@@ -534,6 +537,12 @@ internal fun Options(
             )
             return@Column
         }
+        val lockNow = rememberLockNow(a.wallTime, listOf(alarm))
+        if (alarm.manual && alarm.editsLocked(lockNow)) {
+            Hint(alarm.repeatLabel())
+            Hint(alarm.lockNote(lockNow))
+            return@Column
+        }
         if (alarm.manual) {
             Hint(alarm.repeatLabel())
             val expired = alarm.state == State.PAUSED && alarm.expiredDate(a.wallTime)
@@ -625,6 +634,18 @@ internal fun Options(
             )
         }
     }
+}
+
+/** Shown in place of the edit button while an alarm's edits are locked. */
+@Composable
+internal fun LockMark(a: MainActivity, alarm: Alarm) {
+    val note = alarm.lockNote(a.wallTime)
+    Icon(
+        Icons.Outlined.Lock,
+        note,
+        Modifier.padding(12.dp).size(21.dp).semantics { contentDescription = note },
+        tint = colors.primary,
+    )
 }
 
 @Composable

@@ -53,7 +53,20 @@ data class SharedCheck(
     val sent: Boolean = false,
     val code: String = "",
     val remaining: Int = 5,
-)
+    // Strict accountability. Older services send none of these, so each has a safe default.
+    val strict: Boolean = false,
+    val checkinIntervalMs: Long = 0L,
+    val responseWindowMs: Long = 0L,
+    val lockEditsBeforeMs: Long = 0L,
+    val nextCheckinAt: Long = 0L,
+    val checkinDeadlineAt: Long = 0L,
+    val checkinDue: Boolean = false,
+    val cheatReason: String = "",
+) {
+    /** The requester may no longer cancel: the service would answer "locked". */
+    fun cancelLocked(now: Long) =
+        state == "accepted" && strict && lockEditsBeforeMs > 0 && now >= at - lockEditsBeforeMs
+}
 
 data class SharedTime(
     val id: String,
@@ -174,6 +187,8 @@ data class SharedView(
     val muted: Boolean = false,
     val restricted: Boolean = false,
     val restored: Boolean = false,
+    // Epoch ms until which this account shows the cheat banner. Kept by the service.
+    val cheatedUntil: Long = 0L,
 ) {
     fun excluding(exits: Set<String>) =
         if (exits.isEmpty()) this
@@ -260,6 +275,14 @@ data class SharedView(
                                 it.getBoolean("sent"),
                                 it.optString("code", ""),
                                 it.optInt("remaining", 5),
+                                it.optBoolean("strict", false),
+                                it.optLong("checkinIntervalMs", 0L),
+                                it.optLong("responseWindowMs", 0L),
+                                it.optLong("lockEditsBeforeMs", 0L),
+                                it.optLong("nextCheckinAt", 0L),
+                                it.optLong("checkinDeadlineAt", 0L),
+                                it.optBoolean("checkinDue", false),
+                                it.optString("cheatReason", ""),
                             )
                         }
                     val receipts =
@@ -359,6 +382,7 @@ data class SharedView(
                 root.optBoolean("muted"),
                 root.optBoolean("restricted"),
                 root.optBoolean("restored"),
+                root.optLong("cheatedUntil", 0L),
             )
         }
     }

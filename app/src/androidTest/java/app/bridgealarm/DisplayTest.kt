@@ -32,6 +32,12 @@ class DisplayTest : PhoneFlow() {
             Configuration.UI_MODE_NIGHT_YES,
             current.uiMode and Configuration.UI_MODE_NIGHT_MASK,
         )
+        // Standalone CI shard starts from a cleared app; dismiss the Spanish welcome guide if shown.
+        ui.waitUntil(10000) {
+            ui.onAllNodesWithText("Ahora no").fetchSemanticsNodes().isNotEmpty() ||
+                ui.onAllNodesWithContentDescription("Añadir alarma").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (ui.onAllNodesWithText("Ahora no").fetchSemanticsNodes().isNotEmpty()) choose("Ahora no")
         labels()
         ui.onNodeWithContentDescription("Añadir alarma").assertIsDisplayed()
         shot("es-home")

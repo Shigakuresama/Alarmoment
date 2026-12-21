@@ -120,6 +120,8 @@ class AllMigrationsTest {
 
     @Test fun schema10() = upgrade(10)
 
+    @Test fun schema11() = upgrade(11)
+
     private fun upgrade(version: Int) {
         // The first exported schema is v2. Its only addition over v1 was the armed timestamp.
         val file = "app.bridgealarm.Store/${maxOf(2,version)}.json"
@@ -177,6 +179,10 @@ class AllMigrationsTest {
                 // Version 11: nothing is paused and no wake-up check is turned on by an update.
                 assertEquals(0L, row.pausedUntil)
                 assertFalse(row.awakeCheck)
+                // Version 12: an update never locks edits or turns on strict accountability.
+                assertEquals(0, row.lockEditsMinutes)
+                assertFalse(row.strictAccountability)
+                assertFalse(row.editsLocked(whenDue - 1))
                 assertEquals(127, row.days)
                 assertEquals("08:10", row.clock)
                 assertEquals(ManualPhrase.FIXED, row.phraseMode)
@@ -191,6 +197,8 @@ class AllMigrationsTest {
                 assertEquals(600, feed.leadSeconds)
                 val appointment = checkNotNull(records.get("appointment"))
                 assertEquals(900, appointment.leadSeconds)
+                assertEquals(0, appointment.lockEditsMinutes)
+                assertFalse(appointment.strictAccountability)
                 assertEquals(whenDue - 900_000L, appointment.fire)
                 assertEquals(0, row.leadSeconds)
                 assertNull(feed.prefix)

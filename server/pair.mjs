@@ -22,6 +22,12 @@ function occurrences(pair, now) {
   return result.sort(alertOrder(now))
 }
 
+// Keep a report visible for the seven days following the report, even for a multi-day check.
+function checkExpiry(item) {
+  const start = item.state === 'cheated' ? item.finished : Math.min(item.at, item.finished ?? Infinity)
+  return start + 7 * day
+}
+
 function compact(pair, now) {
   pair.history = (pair.history ?? []).filter(item => item.at > now - 7 * day).slice(-12)
   pair.alarms = pair.alarms.filter(a => a.days || a.at >= now - 120 * minute)
@@ -29,7 +35,7 @@ function compact(pair, now) {
     const lower = Temporal.Instant.fromEpochMilliseconds(now - 2 * day).toZonedDateTimeISO(alarm.zone).toPlainDate().toString()
     alarm.skipped = alarm.skipped.filter(date => date >= lower)
   }
-  pair.checks = pair.checks.filter(c => c.at > now - 7 * day && (!c.finished || c.finished > now - 7 * day))
+  pair.checks = pair.checks.filter(c => checkExpiry(c) > now)
   for (const f of pair.feeds) f.entries = f.entries.filter(e => e.at >= now - 120 * minute)
   return pair
 }
@@ -39,9 +45,7 @@ function compact(pair, now) {
 function nextCleanup(pair) {
   let due = pair.joined ? Infinity : pair.invited + 7 * day
   for (const entry of pair.history ?? []) due = Math.min(due, entry.at + 7 * day)
-  for (const item of pair.checks) {
-    due = Math.min(due, Math.min(item.at, item.finished ?? Infinity) + 7 * day)
-  }
+  for (const item of pair.checks) due = Math.min(due, checkExpiry(item))
   for (const alarm of pair.alarms) {
     if (!alarm.days) due = Math.min(due, alarm.at + 120 * minute + 1)
     for (const skipped of alarm.skipped ?? []) {
@@ -113,7 +117,23 @@ export function pairs(store) {
   }
 
   function record(pair, by, kind, at) {
-    pair.history = [...(pair.history ?? []), { by, kind, at }].slice(-12)
+    const history = [...(pair.history ?? [])]
+    const last = history.at(-1)
+    // Repeated partner confirmations update the latest entry rather than evicting older events.
+    if (kind === 'partner_confirmed' && last?.by === by && last.kind === kind) {
+      history[history.length - 1] = { by, kind, at }
+      pair.history = history
+      return
+    }
+    pair.history = [...history, { by, kind, at }].slice(-12)
+  }
+
+  function lockedStrictChecks(pair, actor, now) {
+    return (pair.checks ?? []).filter(c => {
+      if (c.by !== actor || !c.strict || c.state !== 'accepted') return false
+      if (now < c.at - (c.lockEditsBeforeMs || 0)) return false
+      return publicCheck(store.codeKey, c, actor, now).state === 'accepted'
+    })
   }
 
   async function get(actor, id, now) {
@@ -197,8 +217,19 @@ export function pairs(store) {
           case_id=excluded.case_id, decision=NULL, reviewed=NULL`, actor, other, input.report, now)
     }
     await store.run('INSERT INTO blocks VALUES($1,$2) ON CONFLICT DO NOTHING', actor, other)
-    for (const row of await memberRows(actor))
-      if (row.owner === other || row.guest === other) await remove(row, other, now)
+    let cheated = false
+    for (const row of await memberRows(actor)) {
+      if (row.owner === other || row.guest === other) {
+        const pair = decode(row)
+        if (lockedStrictChecks(pair, actor, now).length > 0) cheated = true
+        await remove(row, other, now)
+      }
+    }
+    if (cheated) {
+      await store.run('UPDATE accounts SET cheated_until=GREATEST(cheated_until,$1) WHERE name=$2',
+        now + 7 * day, actor)
+    }
+    return cheated
   }
 
   const teams = teamActions({ invite, write, remove, notify, record, editAlarm, block })
@@ -229,9 +260,10 @@ export function pairs(store) {
       requireThat(['join','decline','leave','block'].includes(input.action), 'permission', 403)
     }
     // A confirmed opt-out follows the immutable pair ID through schedule changes.
-    // Invitation revocation and all other actions still require the exact reviewed version.
+    // Cheat reports are idempotent by op/check ID and must not fail after a partner confirm bump.
     const withdrawing = input.action === 'leave' && input.scope === 'membership' && pair.joined
-    requireThat(pair.rev === input.rev || withdrawing, 'stale', 409)
+    const reportingCheat = input.action === 'reportCheat'
+    requireThat(pair.rev === input.rev || withdrawing || reportingCheat, 'stale', 409)
     let notice = input.action
     switch (input.action) {
       case 'join':
@@ -242,6 +274,7 @@ export function pairs(store) {
         break
       case 'leave':
         requireThat(pair.joined || owner, 'permission', 403)
+        requireThat(lockedStrictChecks(pair, actor, now).length === 0, 'locked', 409)
         return remove(pair, other, now)
       case 'block':
         return block(actor, other, input, now)

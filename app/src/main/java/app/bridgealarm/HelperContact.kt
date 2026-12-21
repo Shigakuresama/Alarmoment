@@ -104,10 +104,16 @@ internal fun FriendDialer(a: RingActivity, alarm: Alarm, number: String) {
             text = {
                 Text(
                     (if (number.isEmpty()) "" else "$number\n\n") +
-                        tr(
-                            "Choose whether to place the call in Phone. Your check-in stays open. Come back to Alarmoment for the code or safety stop.",
-                            "Elige si quieres llamar en Teléfono. El reto queda pendiente. Vuelve a Alarmoment para introducir el código o usar la parada segura.",
-                        ),
+                        if (alarm.strictAccountability)
+                            tr(
+                                "Choose whether to place the call in Phone. Your check-in stays locked. Come back to Alarmoment for your friend’s code.",
+                                "Elige si quieres llamar en Teléfono. El reto sigue bloqueado. Vuelve a Alarmoment para introducir el código de tu amigo.",
+                            )
+                        else
+                            tr(
+                                "Choose whether to place the call in Phone. Your check-in stays open. Come back to Alarmoment for the code or safety stop.",
+                                "Elige si quieres llamar en Teléfono. El reto queda pendiente. Vuelve a Alarmoment para introducir el código o usar la parada segura.",
+                            ),
                 )
             },
             confirmButton = {
@@ -116,15 +122,23 @@ internal fun FriendDialer(a: RingActivity, alarm: Alarm, number: String) {
                     if (
                         !a.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
                     ) {
+                        val prevLeave = RingActivity.leaveAllowedUntil
+                        val dial = Intent(Intent.ACTION_DIAL)
+                        if (number.isNotBlank() && dialNumber(number) == number)
+                            dial.data = Uri.fromParts("tel", number, null)
+                        val dialPkg = dial.resolveActivity(a.packageManager)?.packageName
                         try {
-                            val dial = Intent(Intent.ACTION_DIAL)
-                            if (number.isNotBlank() && dialNumber(number) == number)
-                                dial.data = Uri.fromParts("tel", number, null)
+                            RingActivity.allowLeave(a)
+                            DeviceOwnerLock.allowDialerTemporarily(a, dialPkg)
                             a.startActivity(dial)
                             if (a.engine().options.read().quiet) a.engine().audio.interact(alarm.id)
                         } catch (_: ActivityNotFoundException) {
+                            RingActivity.restoreLeave(prevLeave)
+                            DeviceOwnerLock.restoreAlarmOnly(a)
                             missing = true
                         } catch (_: SecurityException) {
+                            RingActivity.restoreLeave(prevLeave)
+                            DeviceOwnerLock.restoreAlarmOnly(a)
                             missing = true
                         }
                     }

@@ -164,7 +164,8 @@ internal fun OverAppsPage(a: MainActivity, status: DeviceStatus, advance: () -> 
             Spacer(Modifier.weight(1.4f))
             GuideAction(tr("Continue", "Continuar")) {
                 // Leaving it off here is a decision, so Home doesn't ask again right away.
-                if (status.canAlert && !a.engine().prefs.contains(AlarmDisplay.PREFERENCE))
+                // An update may already have settled it on: never overwrite that.
+                if (status.canAlert && AlarmDisplay.undecided(a))
                     AlarmDisplay.choose(a, false)
                 advance()
             }

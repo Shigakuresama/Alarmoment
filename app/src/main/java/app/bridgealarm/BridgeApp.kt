@@ -6,6 +6,8 @@ class BridgeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         BridgeLanguage.refresh(this)
+        // Off the main thread: a force stop is only visible when the app starts again.
+        Thread({ CheatDetector.checkOnStart(this) }, "accountability").start()
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {

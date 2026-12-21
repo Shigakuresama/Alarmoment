@@ -388,12 +388,14 @@ class GroupService internal constructor(private val app: Context) {
     fun signOut(delete: Boolean = false, disable: Boolean = false, done: (Boolean) -> Unit = {}) =
         submit(done) {
             val s = login
+            val deletedUid = s?.uid.orEmpty()
             if (delete) {
                 requireNotNull(s).api.send(groupAction("closeAccount"), s.token)
             } else if (s != null && pinned(s.server)) {
                 runCatching { s.api.send(groupAction("logout"), s.token) }
             }
             clear()
+            if (delete && deletedUid.isNotEmpty()) AccountProfileStore(app).clearOwn(deletedUid)
             if (disable) check(access.disable())
         }
 
@@ -494,6 +496,12 @@ class GroupService internal constructor(private val app: Context) {
         val id = body.getString("group")
         val before = checkNotNull(state.value.view)
         require(body.getBoolean("confirm") && before.group(id)?.joined == true)
+        val now = System.currentTimeMillis()
+        // Never remove a protected strict check-in locally; wait until the lock window ends.
+        if (before.group(id)?.checks?.any { it.by == before.me && it.cancelLocked(now) } == true) {
+            failure(RemoteError("locked"))
+            return
+        }
         s.exits = s.exits + (id to body.getString("op"))
         s.grants = s.grants.filterNot { it.group == id }
         s.contacts = s.contacts - id
@@ -513,6 +521,7 @@ class GroupService internal constructor(private val app: Context) {
 
     private fun finishExits(s: Login, initial: JSONObject): JSONObject {
         var reply = initial
+        var lockedRejected = false
         for ((id, op) in s.exits) {
             val group = SharedView.parse(reply).group(id)
             if (group != null) {
@@ -520,6 +529,17 @@ class GroupService internal constructor(private val app: Context) {
                 try {
                     reply = s.api.send(action, s.token)
                 } catch (e: RemoteError) {
+                    if (e.kind == "locked") {
+                        // Roll back the queued exit so the protected alarm returns and cheat sync proceeds.
+                        s.exits = s.exits - id
+                        s.snapshot = redact(reply)
+                        vault.store(s.encode())
+                        val restored = SharedView.parse(reply).excluding(s.exits.keys)
+                        app.engine().useGroups(restored).get(20, TimeUnit.SECONDS)
+                        GroupNotices.sync(app, restored)
+                        lockedRejected = true
+                        continue
+                    }
                     if (e.kind != "missing") throw e
                     reply = fetch(s)
                 }
@@ -530,6 +550,7 @@ class GroupService internal constructor(private val app: Context) {
                 vault.store(s.encode())
             }
         }
+        if (lockedRejected) state.update { it.copy(leaving = s.exits.size, issue = "locked") }
         return reply
     }
 
@@ -543,13 +564,69 @@ class GroupService internal constructor(private val app: Context) {
     // Emergency exit and the backup answer must work on a train or before first unlock.
     // Queue only opaque ids and the outcome. Never persist or log an entered code.
     fun finishCheck(row: Alarm, outcome: String) {
-        if (!row.friend || outcome !in listOf("skipped", "backup")) return
+        if (!row.friend || row.strictAccountability || outcome !in listOf("skipped", "backup")) return
         app.engine().prefs.edit(commit = true) {
             putString("friend.${row.series}.${row.event}", outcome)
         }
         app.engine().audio.solved(row.id)
         app.engine().complete(row.id)
         if (app.unlocked()) refresh()
+    }
+
+    /** Partner only: "I'm still available", so the strict check-in stays locked. */
+    fun confirmPartner(g: AlarmGroup, checkId: String, done: (Boolean) -> Unit = {}) =
+        mutate(g.action("confirmPartner", "check" to checkId), done)
+
+    /** Requester only: tell the service a strict check-in was bypassed. */
+    fun reportCheat(g: AlarmGroup, checkId: String, reason: String, done: (Boolean) -> Unit = {}) {
+        if (reason !in cheatReasons) return done(false)
+        mutate(g.action("reportCheat", "check" to checkId, "reason" to reason), done)
+    }
+
+    /**
+     * Leave a strict check-in on purpose. It counts as cheating: a 7-day banner here, and the
+     * report waits on this phone until the service has it, even if it is offline now.
+     */
+    fun emergencyExit(row: Alarm, groupId: String, checkId: String) {
+        if (!row.friend) return
+        val ownerUid = row.series
+        AccountabilityLock.start(app, row.id, checkId, groupId, ownerUid)
+        AccountabilityLock.recordCheat(app, "emergency_exit")
+        app.engine().audio.solved(row.id)
+        app.engine().complete(row.id)
+        if (app.unlocked()) refresh()
+    }
+
+    // Reports queued while offline, before first unlock, or after a restart caught at boot.
+    private fun finishCheats(s: Login, initial: JSONObject): JSONObject {
+        var reply = initial
+        for (report in AccountabilityLock.pendingReports(app)) {
+            if (report.ownerUid.isNotEmpty() && report.ownerUid != s.uid) continue
+            val view = SharedView.parse(reply)
+            val group = view.group(report.groupId)
+            val check = group?.checks?.find { it.id == report.checkId && it.by == view.me }
+            if (group == null || check == null || check.state == "cheated") {
+                AccountabilityLock.reported(app, report.checkId)
+                continue
+            }
+            try {
+                reply =
+                    s.api.send(
+                        group.action(
+                            "reportCheat",
+                            "check" to report.checkId,
+                            "reason" to report.reason,
+                        ),
+                        s.token,
+                    )
+                AccountabilityLock.reported(app, report.checkId)
+            } catch (error: RemoteError) {
+                // Keep queued on transient errors (rate limits, server errors, stale rev).
+                if (error.kind in setOf("missing", "unavailable", "action", "personal"))
+                    AccountabilityLock.reported(app, report.checkId)
+            }
+        }
+        return reply
     }
 
     private fun finishPending(s: Login, initial: JSONObject): JSONObject {
@@ -597,6 +674,7 @@ class GroupService internal constructor(private val app: Context) {
         val remoteNow = read().now
         if (!clockAgrees(remoteNow, System.currentTimeMillis())) throw RemoteError("clock")
         reply = finishExits(session, reply)
+        reply = finishCheats(session, reply)
         reply = finishPending(session, reply)
         val data = app.engine().data.value
         val paused = mutableSetOf<String>()
@@ -625,6 +703,8 @@ class GroupService internal constructor(private val app: Context) {
             published[f.rule] = checked
         }
         var view = read()
+        // The banner outlives a reinstall: the service remembers it for this account.
+        AccountabilityLock.rememberServer(app, view.cheatedUntil)
         val receipts = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
         val signature = digest(receipts.toString())
         if (receipts.length() > 0 && (signature != lastReceipt || now - sentAt !in 0..300000)) {

@@ -54,12 +54,21 @@ internal fun GroupPage(
     val view = state.view
     var selected by rememberSaveable { mutableStateOf("") }
     var account by remember { mutableStateOf(false) }
+    val profiles = remember(a) { AccountProfileStore(a) }
+    val revision by profiles.revision.collectAsStateWithLifecycle()
+    val own = remember(revision, view?.uid) { view?.let { profiles.readOwn(it.uid) } }
     val draft = a.groupDraft
     val pending by service.pending.collectAsStateWithLifecycle()
     LaunchedEffect(state.ready, view?.uid, view?.restricted) {
         if (state.ready) draft.resetFor(view?.takeUnless { it.restricted }?.uid.orEmpty())
     }
     val group = view?.group(selected)
+    val peer = group?.takeIf { !it.organizerView }?.other(view.me).orEmpty()
+    val peerProfile =
+        remember(revision, view?.uid, peer) {
+            val uid = view?.uid.orEmpty()
+            peer.takeIf { it.isNotBlank() && uid.isNotBlank() }?.let { profiles.readPeer(uid, it) }
+        }
     val current = draft.form.takeIf { draft.owner == view?.uid }
     val change: (ReviewChange) -> Unit = { r ->
         service.dismiss()
@@ -112,23 +121,34 @@ internal fun GroupPage(
                                 tr("All groups", "Todos los grupos"),
                             )
                         }
-                    Box(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f)) {
                         Heading(
                             group?.name ?: tr("Alarm groups", "Grupos"),
                             when {
                                 group?.organizerView == true ->
                                     tr("Organized by you", "Tú organizas")
                                 group != null -> group.people()
-                                else -> view?.let { "@" + it.me }
+                                else ->
+                                    view?.let {
+                                        own?.displayName?.takeIf { n -> n.isNotBlank() }
+                                            ?.let { n -> "$n · @${it.me}" } ?: ("@" + it.me)
+                                    }
                             },
                         )
+                        if (peerProfile != null && !peerProfile.isEmpty)
+                            Box(Modifier.padding(top = 8.dp)) { ProfileLine(peerProfile, peer) }
                     }
                     if (view != null && pinned(state.server)) {
                         IconButton({ service.refresh() }) {
                             Icon(Icons.Outlined.Refresh, tr("Sync now", "Sincronizar ahora"))
                         }
-                        FilledTonalIconButton({ account = true }) {
-                            Icon(Icons.Outlined.PersonOutline, tr("Account", "Cuenta"))
+                        val label = tr("Account", "Cuenta")
+                        FilledTonalIconButton(
+                            { account = true },
+                            Modifier.semantics { contentDescription = label },
+                        ) {
+                            if (own != null && !own.isEmpty) ProfileAvatar(own, view.me, 32.dp)
+                            else Icon(Icons.Outlined.PersonOutline, null)
                         }
                     }
                 }
@@ -188,6 +208,10 @@ internal fun GroupPage(
                 localGroupAccess(a, device)
                 if (group != null) {
                     groupDetails(a, view, group, data, state, open, change)
+                    if (group.joined)
+                        item(key = "private-transfer") {
+                            PrivateTools(a, view, group, own ?: AccountProfile(), profiles)
+                        }
                 } else {
                     item {
                         Action(tr("New group", "Nuevo grupo"), Icons.Outlined.GroupAdd) {
@@ -215,7 +239,7 @@ internal fun GroupPage(
                             }
                         }
                     items(view.groups.sortedBy { it.joined }, key = { it.id }) { g ->
-                        GroupSummary(a, view, g, { selected = g.id }, change)
+                        GroupSummary(a, view, g, { selected = g.id }, change, profiles, revision)
                     }
                     item {
                         Hint(
@@ -238,9 +262,16 @@ private fun GroupSummary(
     g: AlarmGroup,
     open: () -> Unit,
     review: (ReviewChange) -> Unit,
+    profiles: AccountProfileStore,
+    revision: Int,
 ) {
     val mine = view.me == g.owner
     val other = g.other(view.me)
+    val friend =
+        remember(revision, view.uid, other, g.organizerView) {
+            if (g.organizerView || other.isBlank()) null
+            else profiles.readPeer(view.uid, other).takeUnless { it.isEmpty }
+        }
     val upcoming = g.upcoming(view.me, a.wallTime)
     val next = upcoming.firstOrNull()
     val summary =
@@ -258,6 +289,7 @@ private fun GroupSummary(
             !g.joined,
             art = if (g.joined) Artwork.PEOPLE else null,
         )
+        if (friend != null) ProfileLine(friend, other)
         if (!g.organizerView && !g.joined && g.expires > 0L)
             Hint(tr("Expires", "Caduca") + " · " + a.stamp(g.expires))
         if (!g.joined && !mine) {
@@ -370,4 +402,71 @@ internal fun blockChange(
         ),
         g.action("block").apply { if (g.organizerView) put("member", other) },
     )
+}
+
+/** Local-only tools for one friend: an encrypted note or card, and a nickname and picture. */
+@Composable
+private fun PrivateTools(
+    a: MainActivity,
+    view: SharedView,
+    group: AlarmGroup,
+    own: AccountProfile,
+    profiles: AccountProfileStore,
+) {
+    val other = group.takeIf { !it.organizerView }?.other(view.me).orEmpty()
+    var transfer by remember { mutableStateOf(false) }
+    var nickname by remember { mutableStateOf(false) }
+    if (transfer)
+        PrivateTransferDialog(
+            a,
+            view.me,
+            own,
+            other,
+            { handle, card ->
+                val known = profiles.readPeer(view.uid, handle)
+                profiles.savePeer(
+                    view.uid,
+                    handle,
+                    known.copy(
+                        displayName = card.displayName.ifBlank { known.displayName },
+                        avatarArt = card.avatarArt ?: known.avatarArt,
+                    ),
+                )
+            },
+        ) {
+            transfer = false
+        }
+    if (nickname && other.isNotBlank())
+        ProfileEditorDialog(
+            a,
+            tr("Friend nickname & picture", "Apodo e imagen del amigo"),
+            profiles.readPeer(view.uid, other),
+            other,
+            profiles.peerKey(view.uid, other),
+            { profiles.savePeer(view.uid, other, it) },
+        ) {
+            nickname = false
+        }
+    Panel {
+        Info(
+            Icons.Outlined.Lock,
+            tr("Private between you", "Privado entre ustedes"),
+            tr(
+                "Only on your phones. Alarmoment’s server never sees these.",
+                "Solo en sus teléfonos. El servidor de Alarmoment nunca los ve.",
+            ),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            OutlinedButton({ transfer = true }) {
+                Text(tr("Private message / profile", "Mensaje o perfil privado"))
+            }
+            if (other.isNotBlank())
+                OutlinedButton({ nickname = true }) {
+                    Text(tr("Friend nickname & picture", "Apodo e imagen del amigo"))
+                }
+        }
+    }
 }

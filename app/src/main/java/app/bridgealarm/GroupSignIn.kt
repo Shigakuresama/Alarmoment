@@ -25,6 +25,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -36,6 +37,11 @@ internal fun groupError(code: String) =
             tr(
                 "Groups is offline. Alarms already scheduled on this phone can still ring. Reconnect to check for changes.",
                 "Grupos sin conexión. Las alarmas programadas en este teléfono pueden seguir sonando. Conéctate para ver los cambios.",
+            )
+        "locked" ->
+            tr(
+                "This check-in is locked. Changes are no longer allowed this close to the alarm.",
+                "Este reto está bloqueado. Ya no se permiten cambios tan cerca de la alarma.",
             )
         "restricted" ->
             tr(
@@ -433,7 +439,22 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
 @Composable
 internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, close: () -> Unit) {
     var request by remember { mutableStateOf("") }
-    if (request.isNotEmpty()) {
+    val store = remember(a) { AccountProfileStore(a) }
+    val revision by store.revision.collectAsStateWithLifecycle()
+    val profile = remember(revision, view.uid) { store.readOwn(view.uid) }
+    var editing by remember { mutableStateOf(false) }
+    if (editing)
+        ProfileEditorDialog(
+            a,
+            tr("Name & picture", "Nombre e imagen"),
+            profile,
+            view.me,
+            store.ownKey(view.uid),
+            { store.saveOwn(view.uid, it) },
+        ) {
+            editing = false
+        }
+    else if (request.isNotEmpty()) {
         val delete = request == "delete"
         val link = request == "google"
         val invites = request == "invites"
@@ -496,12 +517,34 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
     } else
         AlertDialog(
             onDismissRequest = close,
-            title = { Text("@" + view.me) },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ProfileAvatar(profile, view.me, 44.dp)
+                    Column {
+                        Text(profile.displayName.ifBlank { "@" + view.me })
+                        if (profile.displayName.isNotBlank()) Hint("@" + view.me)
+                    }
+                }
+            },
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    OutlinedButton({ editing = true }) {
+                        Icon(Icons.Outlined.Face, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("Edit name & picture", "Editar nombre e imagen"))
+                    }
+                    Hint(
+                        tr(
+                            "Display names, pictures and private messages stay on this phone and never reach Alarmoment’s server.",
+                            "Los nombres, imágenes y mensajes privados se quedan en este teléfono y nunca llegan al servidor de Alarmoment.",
+                        ),
+                    )
                     if (view.restored)
                         Hint(
                             tr(

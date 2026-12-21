@@ -148,6 +148,7 @@ data class WakeOptions(
     val keepScreenOn: Boolean = false,
     val fadeStartPercent: Int = 1,
     val backgroundMotion: Boolean = true,
+    val audioOutput: AlarmAudioOutput = AlarmAudioOutput.SYSTEM,
 ) {
     fun defer(alarm: Alarm, now: Long): Alarm? {
         if (alarm.state != State.RINGING || alarm.snoozes >= limit || minutes <= 0) return null
@@ -226,6 +227,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             } ?: 0
         // Existing enabled ramps began at 20%. A newly enabled ramp starts softly.
         val start = prefs.getInt("fadeStartPercent", if (duration == 0) 1 else 20)
+        val output = prefs.getString("audioOutput", null)
         return WakeOptions(
             prefs.getInt("minutes", 5),
             prefs.getInt("limit", 3),
@@ -236,6 +238,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             prefs.getBoolean("keepScreenOn", false),
             start.takeIf { it in AlarmRamp.starts } ?: 1,
             prefs.getBoolean("backgroundMotion", true),
+            AlarmAudioOutput.entries.find { it.name == output } ?: AlarmAudioOutput.SYSTEM,
         )
     }
 
@@ -250,6 +253,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             putString("face", o.face.name)
             putBoolean("backgroundMotion", o.backgroundMotion)
             putBoolean("keepScreenOn", o.keepScreenOn)
+            putString("audioOutput", o.audioOutput.name)
         }
     }
 }

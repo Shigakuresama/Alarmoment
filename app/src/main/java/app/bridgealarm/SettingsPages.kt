@@ -70,6 +70,8 @@ internal fun LazyListScope.preferences(
                 tr("Pick or practice challenges quietly", "Elige o practica retos sin sonido"),
                 open,
             )
+            if (BuildConfig.STRICT_DEVICE_GUARD) AccountabilityGuardSettings(a)
+            else AdbReliabilityPanel(a)
         }
     }
     item(key = "assistant-heading") { Section(tr("Assistant & backup", "Asistente y copia")) }
@@ -271,7 +273,7 @@ internal fun LazyListScope.settingsPage(
                 }
             }
         Destination.ABOUT -> aboutAlarmoment(a)
-        Destination.TIPS -> tipsPage(open, manual, calendar)
+        Destination.TIPS -> tipsPage(a.tipsTopic, open, manual, calendar)
         else -> error("Not a settings page")
     }
 }

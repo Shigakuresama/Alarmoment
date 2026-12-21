@@ -433,6 +433,8 @@ class Engine internal constructor(private val app: Context) {
         leadSeconds: Int = 0,
         awakeCheck: Boolean = false,
         notBefore: Long = 0L,
+        lockEditsMinutes: Int = 0,
+        strictAccountability: Boolean = false,
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -447,6 +449,9 @@ class Engine internal constructor(private val app: Context) {
             // A stale editor must never re-arm an alarm that just rang or was removed.
             if (id != null && existing?.editableFor(reuseFire) != true) return@work
             if (id == null && reuseFire != null) return@work
+            // An edit lock cannot be dodged by an editor opened before the lock began.
+            if (existing?.editsLocked(System.currentTimeMillis()) == true) return@work
+            if (lockEditsMinutes !in editLockPresets) return@work
             val updated =
                 manualRow(
                     id ?: request,
@@ -465,7 +470,12 @@ class Engine internal constructor(private val app: Context) {
                     awakeCheck,
                     notBefore,
                 ) ?: return@work
-            save(updated)
+            save(
+                updated.copy(
+                    lockEditsMinutes = lockEditsMinutes,
+                    strictAccountability = strictAccountability,
+                ),
+            )
             // Editing the alarm shows the person is up: a waiting check is withdrawn.
             dropAwakeCheck(updated.id)
             stored = true
@@ -593,9 +603,14 @@ class Engine internal constructor(private val app: Context) {
 
     /** Undo a batch: remove exactly these personal alarms unless one is ringing now. */
     internal fun removeBatch(ids: Collection<String>) = work {
+        val now = System.currentTimeMillis()
         val rows =
             dao.alarms().filter {
-                it.id in ids && it.manual && !it.shared && it.state != State.RINGING
+                it.id in ids &&
+                    it.manual &&
+                    !it.shared &&
+                    it.state != State.RINGING &&
+                    !it.editsLocked(now)
             }
         db.runInTransaction { rows.forEach { dao.remove(it) } }
         rows.filter { it.active }.forEach(::cancel)
@@ -679,6 +694,7 @@ class Engine internal constructor(private val app: Context) {
     fun enabled(id: String, enabled: Boolean) = work {
         val alarm = dao.get(id) ?: return@work
         if (!alarm.manual) return@work
+        if (!enabled && alarm.editsLocked(System.currentTimeMillis())) return@work
         when {
             enabled &&
                 alarm.state == State.PAUSED &&
@@ -693,6 +709,7 @@ class Engine internal constructor(private val app: Context) {
 
     fun skipNext(id: String) = work {
         val current = dao.get(id) ?: return@work
+        if (current.editsLocked(System.currentTimeMillis())) return@work
         val updated = current.skipOnce(System.currentTimeMillis()) ?: return@work
         save(updated)
         dropAwakeCheck(id)
@@ -700,7 +717,9 @@ class Engine internal constructor(private val app: Context) {
     }
 
     fun pauseUntil(id: String, day: Long) = work {
-        val updated = dao.get(id)?.pauseUntil(day, System.currentTimeMillis()) ?: return@work
+        val current = dao.get(id) ?: return@work
+        if (current.editsLocked(System.currentTimeMillis())) return@work
+        val updated = current.pauseUntil(day, System.currentTimeMillis()) ?: return@work
         save(updated)
         dropAwakeCheck(id)
         schedule()
@@ -767,6 +786,7 @@ class Engine internal constructor(private val app: Context) {
                 it.id == id && (it.active || it.state == State.SKIP || it.state == State.PAUSED)
             } ?: return@work
         if (a.shared) return@work
+        if (a.editsLocked(System.currentTimeMillis())) return@work
         if (a.manual) {
             dao.remove(a)
             cancel(a)
@@ -831,6 +851,8 @@ class Engine internal constructor(private val app: Context) {
 
     fun snooze(id: String, failed: () -> Unit) = work {
         val a = dao.get(id) ?: return@work
+        // Strict accountability: only the challenge stops it.
+        if (a.strictAccountability) return@work
         val now = System.currentTimeMillis()
         val next = options.read().defer(a, now) ?: return@work
         try {
@@ -935,6 +957,19 @@ class Engine internal constructor(private val app: Context) {
             ringers.forEach {
                 dao.put(it.ringing())
                 cancel(it)
+                // A strict personal or friend alarm watches for restarts, force stops and clock changes.
+                if (it.strictAccountability) {
+                    val activeIds =
+                        dao.alarms().filter { row -> row.state == State.RINGING }.map { row -> row.id }.toSet()
+                    AccountabilityLock.start(
+                        app,
+                        it.id,
+                        checkId = if (it.friend) it.event else "",
+                        groupId = if (it.friend) it.source.removePrefix("check:") else "",
+                        ownerUid = if (it.friend) it.series else "",
+                        activeRingingIds = activeIds,
+                    )
+                }
                 if (it.awakeRecheck) AwakeNotice.clear(app, it.id)
             }
             publish()
@@ -945,6 +980,22 @@ class Engine internal constructor(private val app: Context) {
     fun complete(id: String) = work {
         val a = dao.alarms().find { it.id == id && it.state == State.RINGING } ?: return@work
         val now = System.currentTimeMillis()
+        // Solved fairly: the strict lock for this alarm ends without a penalty. If another strict
+        // alarm is still ringing, transfer ownership without dropping Device Owner policy.
+        val nextStrict =
+            dao.alarms().firstOrNull {
+                it.id != id && it.state == State.RINGING && it.strictAccountability
+            }
+        AccountabilityLock.clear(app, a.id, releaseDevicePolicy = nextStrict == null)
+        nextStrict?.let { next ->
+            AccountabilityLock.start(
+                app,
+                next.id,
+                checkId = if (next.friend) next.event else "",
+                groupId = if (next.friend) next.source.removePrefix("check:") else "",
+                ownerUid = if (next.friend) next.series else "",
+            )
+        }
         if (a.awakeRecheck) {
             // Clearing the check's challenge ends it. It never schedules another check, and it
             // is not a first-week alarm of its own.

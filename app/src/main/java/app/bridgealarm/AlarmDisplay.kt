@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -27,7 +28,8 @@ internal object AlarmDisplay {
     /** Outcomes recorded for the last alarm that rang while the phone was in use. */
     enum class Outcome { OPENED, ASSISTED, BLOCKED, CALL, NOTIFICATIONS, CHANNEL, NO_ACCESS }
 
-    private val main = Handler(Looper.getMainLooper())
+    // Lazy, so the pure update rule can be unit-tested off the device.
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private const val CHECK_MS = 1500L
     private const val ASSIST_MS = 3000L
 
@@ -37,19 +39,113 @@ internal object AlarmDisplay {
     fun granted(context: Context) =
         available && runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
+    /** Set once this install has applied the update rule in [settle]. */
+    internal const val SETTLED = "openAlarmOverAppsSettled"
+
+    /** The version that last settled the choice. Installs older than 0.5.10 never stored it. */
+    internal const val SEEN_VERSION = "overAppsSeenVersion"
+
+    /**
+     * Keeps alarms opening over other apps for people who had that before updating. Builds made
+     * during 0.5.7 development (version 18) read an unset choice as on; the 0.5.7 release made it
+     * off until chosen, so updating turned it off without anyone choosing. The published 0.5.6
+     * preview (17) already read unset as off and kept only an explicit on, which is stored and
+     * wins here. So the first run of 0.5.10 or later after an update from 0.5.9 or earlier
+     * (version 20 or lower, which never stored [SEEN_VERSION], so it reads 0) records on only
+     * when everything below holds:
+     * - no choice is stored. Since 0.5.7, Continue on the setup page and turning on bubbles
+     *   there both store off, so anyone who went through that page, bubble users included,
+     *   keeps their off;
+     * - setup was finished;
+     * - Android already allows Display over other apps; without it the option never applied;
+     * - bubble reminders are not showing on the phone screen. The Bubble reminder screen grants
+     *   the same access without storing a choice, so a bubbles-only person never gets alarms
+     *   over apps from an update.
+     * Blind spot: access granted only for bubbles outside setup, with phone-screen bubbles
+     * turned off again before updating, looks the same as an earlier on and gets it on.
+     * Fresh installs and updates from 0.5.10 or later never turn it on: it stays undecided.
+     */
+    internal fun settle(
+        stored: Boolean?,
+        updated: Boolean,
+        setupDone: Boolean,
+        granted: Boolean,
+        bubblesOutside: Boolean,
+        priorVersionCode: Int,
+    ): Boolean? =
+        stored
+            ?: if (updated && setupDone && granted && !bubblesOutside && priorVersionCode in 0..17)
+                true
+            else null
+
+    private fun stored(prefs: android.content.SharedPreferences): Boolean? =
+        if (prefs.contains(PREFERENCE)) prefs.getBoolean(PREFERENCE, false) else null
+
+    private fun updatedInPlace(context: Context) =
+        runCatching {
+                val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                info.lastUpdateTime > info.firstInstallTime
+            }
+            .getOrDefault(false)
+
+    /**
+     * The person's choice: true on, false off, null not decided yet. The first call after
+     * installing or updating applies [settle] once, so an alarm that rings before the app is
+     * opened already sees the settled value.
+     */
+    internal fun choice(context: Context): Boolean? {
+        val prefs = context.engine().prefs
+        if (!prefs.contains(SETTLED)) settleOnce(context, updatedInPlace(context))
+        return stored(prefs)
+    }
+
+    /** Applies [settle] once. [updated] is a parameter so tests can stand in for an update. */
+    internal fun settleOnce(context: Context, updated: Boolean) {
+        val prefs = context.engine().prefs
+        // Bubble settings live in credential storage, which is unreadable before the first
+        // unlock after a reboot. Settle on a later call rather than guess; the screen is locked
+        // then, so this path doesn't act anyway.
+        if (!context.unlocked()) return
+        val bubblesOutside =
+            runCatching {
+                    context
+                        .getSharedPreferences("gentle_reminders", Context.MODE_PRIVATE)
+                        .getBoolean("outside", false)
+                }
+                .getOrElse { return }
+        val settled =
+            settle(
+                stored = stored(prefs),
+                updated = updated,
+                setupDone = prefs.getBoolean(SETUP_DONE, false),
+                granted = granted(context),
+                bubblesOutside = bubblesOutside,
+                priorVersionCode = prefs.getInt(SEEN_VERSION, 0),
+            )
+        prefs.edit {
+            settled?.let { putBoolean(PREFERENCE, it) }
+            putBoolean(SETTLED, true)
+            putInt(SEEN_VERSION, BuildConfig.VERSION_CODE)
+        }
+    }
+
     /**
      * Opening over other apps stays off until the person turns it on. Android access granted
      * for another reason, such as bubble reminders, never turns it on by itself.
      */
-    fun enabled(context: Context) =
-        available && context.engine().prefs.getBoolean(PREFERENCE, false) && granted(context)
+    fun enabled(context: Context) = available && choice(context) == true && granted(context)
+
+    /** Not decided yet: setup and Home may offer it, and leaving setup records off. */
+    fun undecided(context: Context) = available && choice(context) == null
 
     /** Not decided yet, or turned on while Android access is missing: Home offers it. */
     fun wanted(context: Context): Boolean {
         if (!available) return false
-        val prefs = context.engine().prefs
-        if (!prefs.contains(PREFERENCE)) return true
-        return prefs.getBoolean(PREFERENCE, false) && !granted(context)
+        return when (choice(context)) {
+            null -> true
+            true -> !granted(context)
+            false -> false
+        }
     }
 
     /** Records the choice; turning it on only takes effect once Android allows it. */
@@ -85,7 +181,7 @@ internal object AlarmDisplay {
     /** What keeps the challenge from opening over apps right now, or null when nothing does. */
     private fun blocker(context: Context): Outcome? =
         when {
-            !context.engine().prefs.getBoolean(PREFERENCE, false) -> Outcome.NO_ACCESS
+            choice(context) != true -> Outcome.NO_ACCESS
             !granted(context) -> Outcome.NO_ACCESS
             !context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() ->
                 Outcome.NOTIFICATIONS
@@ -100,7 +196,7 @@ internal object AlarmDisplay {
 
     fun openIfAllowed(context: Context) {
         // Turned off or never chosen: stay silent and record nothing.
-        if (!available || !context.engine().prefs.getBoolean(PREFERENCE, false)) return
+        if (!available || choice(context) != true) return
         // Losing access while the alarm starts must never affect the alert or its audio.
         runCatching {
             // Locked or asleep: the full-screen notification owns the display, and the last
@@ -134,7 +230,7 @@ internal object AlarmDisplay {
     private fun stillWanted(context: Context): Boolean {
         if (context.engine().data.value.ringing.isEmpty() || !inUse(context)) return false
         // Turned off meanwhile: stop quietly, as openIfAllowed does, without a stale record.
-        if (!context.engine().prefs.getBoolean(PREFERENCE, false)) return false
+        if (choice(context) != true) return false
         blocker(context)?.let {
             record(context, it)
             return false
@@ -145,11 +241,17 @@ internal object AlarmDisplay {
     private fun launch(context: Context, assisted: Boolean = false) {
         // Open the normal alarm activity once. Not a user action: a video app in front must not
         // jump to picture-in-picture and float over the challenge.
-        context.startActivity(
-            RingActivity.intent(context, direct = true)
-                .putExtra(RingActivity.ASSISTED, assisted)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION),
-        )
+        // Log a refused start and rethrow it, so callers keep handling it as before.
+        try {
+            context.startActivity(
+                RingActivity.intent(context, direct = true)
+                    .putExtra(RingActivity.ASSISTED, assisted)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+            )
+        } catch (e: RuntimeException) {
+            android.util.Log.w("AlarmDisplay", "Full screen did not open", e)
+            throw e
+        }
     }
 
     private fun assist(context: Context, asked: Long) {
@@ -205,6 +307,28 @@ internal object AlarmDisplay {
                 )
             },
             if (added) 150L else 0L,
+        )
+    }
+
+    /** Strict accountability: bring the challenge back after it left the screen. */
+    fun reopenStrictLock(context: Context) {
+        val app = context.applicationContext
+        main.postDelayed(
+            {
+                runCatching {
+                    val calling =
+                        app.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
+                    if (
+                        AccountabilityLock.isStrictLockActive(app) &&
+                            app.engine().data.value.ringing.isNotEmpty() &&
+                            inUse(app) &&
+                            !calling &&
+                            SystemClock.elapsedRealtime() >= RingActivity.leaveAllowedUntil
+                    )
+                        launch(app)
+                }
+            },
+            400L,
         )
     }
 }

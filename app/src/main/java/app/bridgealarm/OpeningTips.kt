@@ -4,7 +4,9 @@ import android.content.SharedPreferences
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -171,13 +173,10 @@ private fun SuggestionDialog(
     Dialog(onDismiss) {
         Surface(color = colors.surface, shape = Shell) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(21.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(
-                    Modifier.fillMaxWidth()
-                        .background(colors.secondaryContainer, RoundedCornerShape(20.dp))
-                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -185,32 +184,47 @@ private fun SuggestionDialog(
                     LaunchedEffect(Unit) {
                         intro.animateTo(1f, tween(390, easing = FastOutSlowInEasing))
                     }
-                    Illustration(
+                    ArtTile(
                         tip.page.art,
-                        Modifier.size(65.dp).graphicsLayer {
+                        72.dp,
+                        Modifier.graphicsLayer {
                             scaleX = intro.value
                             scaleY = intro.value
                         },
                     )
-                    Text(
-                        tr("Quick tip", "Consejo"),
-                        style = type.titleMedium,
-                        color = colors.onSecondaryContainer,
-                    )
+                    Row(
+                        Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Outlined.Lightbulb, null, Modifier.size(18.dp), tint = colors.primary)
+                        Text(tr("Quick tip", "Consejo"), color = colors.primary, style = type.labelLarge)
+                    }
                 }
-                Text(
-                    tip.title,
-                    Modifier.semantics { heading() },
-                    style = type.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Hint(tip.description)
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Button(onOpen, Modifier.fillMaxWidth()) { Text(tip.page.label) }
-                    OutlinedButton(onDismiss, Modifier.fillMaxWidth()) {
+                // Title and text take the full width, so large Spanish text wraps between words.
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        tip.title,
+                        Modifier.semantics { heading() },
+                        style = type.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Hint(tip.description)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Button(onOpen, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(tip.page.label, Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowForward,
+                            null,
+                            Modifier.size(ButtonDefaults.IconSize),
+                        )
+                    }
+                    OutlinedButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(tr("Not now", "Ahora no"))
                     }
-                    TextButton(onDisable, Modifier.fillMaxWidth()) {
+                    TextButton(onDisable, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(tr("Turn off tips", "Desactivar consejos"))
                     }
                 }

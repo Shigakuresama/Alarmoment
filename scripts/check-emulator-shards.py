@@ -108,6 +108,8 @@ def check(text, workflow):
         names = entry.split()
         if not names:
             problems.append(f"Shard {number} is empty")
+        if "challenges" in names and len(names) != 1:
+            problems.append(f"Shard {number} must run challenges on its own QR camera device")
         for name in names:
             if name not in order and name != "challenges":
                 problems.append(f"Shard {number} names unknown segment {name}")

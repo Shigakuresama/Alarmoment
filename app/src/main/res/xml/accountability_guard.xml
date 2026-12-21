@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional Accountability Guard. Not an accessibility tool: Play needs a declaration and a
+     prominent disclosure. It reads window labels only while a strict lock rings. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/accountability_guard_desc"
+    android:isAccessibilityTool="false"
+    android:notificationTimeout="100"/>

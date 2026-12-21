@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import android.annotation.SuppressLint
 import android.app.*
 import android.app.job.*
 import android.content.*
@@ -80,6 +81,12 @@ class ResetReceiver : BroadcastReceiver() {
         if (i.action == Intent.ACTION_BOOT_COMPLETED) BridgeLanguage.refresh(c)
         val zone =
             i.action == Intent.ACTION_TIMEZONE_CHANGED || i.action == Intent.ACTION_TIME_CHANGED
+        // A strict lock that was on when the phone restarted, or whose clock was moved.
+        when (i.action) {
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_BOOT_COMPLETED -> CheatDetector.onBoot(c)
+            Intent.ACTION_TIME_CHANGED -> CheatDetector.onTimeChanged(c)
+        }
         GroupNotices.restore(c)
         c.engine().refresh(reset = !zone, zone = zone) {
             if (c.unlocked()) c.groups().refresh()
@@ -224,6 +231,9 @@ class SoundService : Service() {
 
     override fun onBind(i: Intent?) = null
 
+    // AGP 8.13.2 lint misses foregroundServiceType when src/debug/AndroidManifest.xml exists;
+    // main manifest declares mediaPlayback and verify-play.py checks the merged release bundle.
+    @SuppressLint("ForegroundServiceType")
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         try {
             startForeground(
