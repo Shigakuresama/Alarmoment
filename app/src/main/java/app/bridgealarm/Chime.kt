@@ -12,11 +12,16 @@ class Chime(private val c: Context) : AlarmAudio {
     private val main = Handler(Looper.getMainLooper())
     private val library = c.engine().sounds
     private val vibrator = c.getSystemService(Vibrator::class.java)
-    private val attributes =
+    private val audioManager = c.getSystemService(AudioManager::class.java)
+    private var routeCallback: AudioDeviceCallback? = null
+    private val alarmAttributes = audioAttributesFor(AudioAttributes.USAGE_ALARM)
+
+    private fun audioAttributesFor(usage: Int) =
         AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setUsage(usage)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
+
     private var player: MediaPlayer? = null
     private var shaper: VolumeShaper? = null
     private var fallback: Ringtone? = null
@@ -31,7 +36,7 @@ class Chime(private val c: Context) : AlarmAudio {
         val options = engine.options.read()
         if (options.vibrate) vibrate()
         val ramp = AlarmRamp.from(options.fadeSeconds, options.fadeStartPercent, elapsedMillis)
-        prepare(library.sound(requested), true, ramp)
+        prepare(library.sound(requested), true, ramp, options.audioOutput)
     }
 
     fun preview(sound: Sound, completed: (Boolean) -> Unit) {
@@ -41,10 +46,16 @@ class Chime(private val c: Context) : AlarmAudio {
             return
         }
         finished = completed
-        prepare(sound, false, null)
+        prepare(sound, false, null, c.engine().options.read().audioOutput)
     }
 
-    private fun prepare(sound: Sound, loop: Boolean, ramp: AlarmRamp?) {
+    private fun prepare(
+        sound: Sound,
+        loop: Boolean,
+        ramp: AlarmRamp?,
+        output: AlarmAudioOutput,
+        forceSpeaker: Boolean = false,
+    ) {
         val media = runCatching { MediaPlayer() }.getOrNull()
         if (media == null) {
             if (loop) useSystemAlarm() else endPreview(false)
@@ -54,18 +65,56 @@ class Chime(private val c: Context) : AlarmAudio {
         val started = SystemClock.elapsedRealtime()
         fun currentRamp() = ramp?.after(SystemClock.elapsedRealtime() - started)
 
+        val choice = if (forceSpeaker) AlarmAudioOutput.SPEAKER else output
+        val plan = AudioOutputPolicy.resolve(choice, audioManager.outputTypes())
+        val bluetooth = choice == AlarmAudioOutput.BLUETOOTH && !plan.fellBackToSpeaker
+
+        fun switchToSpeaker() {
+            if (player !== media) return
+            releaseMedia()
+            prepare(sound, loop, currentRamp(), output, forceSpeaker = true)
+        }
+
         fun failed() {
             if (player !== media) return
             releaseMedia()
             if (!loop) endPreview(false)
             else if (sound.id != DEFAULT_SOUND) {
                 Log.w("Alarmoment", "Sound unavailable · using bundled fallback")
-                prepare(library.sound(DEFAULT_SOUND), true, currentRamp())
+                prepare(
+                    library.sound(DEFAULT_SOUND),
+                    true,
+                    currentRamp(),
+                    output,
+                    forceSpeaker = forceSpeaker || plan.fellBackToSpeaker,
+                )
             } else useSystemAlarm()
         }
         val watchdog = Runnable { failed() }
         try {
-            media.setAudioAttributes(attributes)
+            media.setAudioAttributes(audioAttributesFor(plan.usage))
+            val target = findOutputDevice(audioManager, plan.preferredDeviceType)
+            val accepted =
+                target != null &&
+                    runCatching { media.setPreferredDevice(target) }.getOrDefault(false)
+            if (bluetooth && !accepted) return switchToSpeaker()
+            // A later connection must never interrupt an alarm already playing on the speaker.
+            if (loop && bluetooth) {
+                val callback =
+                    object : AudioDeviceCallback() {
+                        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
+                            if (player === media && !hasBluetoothOutput(audioManager))
+                                switchToSpeaker()
+                        }
+                    }
+                routeCallback = callback
+                val registered = runCatching {
+                    audioManager.registerAudioDeviceCallback(callback, main)
+                }
+                // A disconnect between enumeration and registration won't send a removal event.
+                if (registered.isFailure || !hasBluetoothOutput(audioManager))
+                    return switchToSpeaker()
+            }
             if (sound.imported) {
                 FileInputStream(checkNotNull(library.file(sound.id))).use {
                     media.setDataSource(it.fd)
@@ -128,7 +177,7 @@ class Chime(private val c: Context) : AlarmAudio {
                     effect,
                     VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
                 )
-            else @Suppress("DEPRECATION") vibrator.vibrate(effect, attributes)
+            else @Suppress("DEPRECATION") vibrator.vibrate(effect, alarmAttributes)
             vibrating = true
         }
     }
@@ -139,7 +188,7 @@ class Chime(private val c: Context) : AlarmAudio {
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             fallback =
                 RingtoneManager.getRingtone(c, uri)?.apply {
-                    audioAttributes = attributes
+                    audioAttributes = audioAttributesFor(AudioAttributes.USAGE_ALARM)
                     isLooping = true
                     play()
                 }
@@ -155,6 +204,8 @@ class Chime(private val c: Context) : AlarmAudio {
     private fun releaseMedia() {
         val current = player
         player = null
+        routeCallback?.let { runCatching { audioManager.unregisterAudioDeviceCallback(it) } }
+        routeCallback = null
         main.removeCallbacksAndMessages(null)
         runCatching { current?.release() }
         runCatching { shaper?.close() }

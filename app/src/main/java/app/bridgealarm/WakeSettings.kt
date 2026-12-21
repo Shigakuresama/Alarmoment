@@ -25,6 +25,7 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
     }
     SoundPanel(a)
     AlarmVolume(a, o, ::update)
+    AudioOutputPanel(a, o, ::update)
     Panel {
         Info(
             Icons.Outlined.Snooze,
