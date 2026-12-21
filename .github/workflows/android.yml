@@ -61,8 +61,39 @@ jobs:
           compression-level: 0
           retention-days: 5
 
+  build-apks:
+    name: Build test APKs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+          cache-provider: basic
+          cache-read-only: ${{ github.event_name != 'push' }}
+      - name: Assemble debug and androidTest APKs once
+        run: ./gradlew --console=plain -PalarmomentOrigin= :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Share test APKs across shards
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alarmoment-test-apks
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
   journeys-shard:
     name: Android 16 journeys, part ${{ matrix.shard }}
+    needs: build-apks
     runs-on: ubuntu-24.04
     # Each part boots its own fresh emulator. scripts/emulator-check.sh lists what each part runs,
     # and scripts/check-emulator-shards.py keeps every test case in exactly one part.
@@ -79,11 +110,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Download shared test APKs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          validate-wrappers: true
-          cache-provider: basic
-          cache-read-only: ${{ github.event_name != 'push' }}
+          name: alarmoment-test-apks
+          path: app/build/outputs/apk
       - name: Prepare the disposable API 36 device
         run: |
           source scripts/env.sh
@@ -94,9 +125,7 @@ jobs:
         id: journeys
         env:
           SHARD: ${{ matrix.shard }}
-        run: |
-          ./gradlew --console=plain -PalarmomentOrigin= :app:assembleDebug :app:assembleDebugAndroidTest
-          ./scripts/emulator-check.sh --shard "$SHARD"
+        run: ./scripts/emulator-check.sh --shard "$SHARD"
       - name: Save disposable device results
         if: always() && steps.journeys.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
