@@ -36,12 +36,26 @@ internal fun ConnectCalendarEditor(
             mutableStateOf(s?.sharedMinutePreset())
         }
     val grant =
-        remember(g.id, s, data.alarms, sharedMinutes, replace?.id) {
+        remember(g.id, s, data.alarms, data.reports, sharedMinutes, replace?.id) {
             val minutes = sharedMinutes
             if (s == null || minutes == null) null
             else if (replace == null)
-                CalendarGrant.create(g.id, s, data.alarms, sharedMinutes = minutes)
-            else CalendarGrant.create(g.id, s, data.alarms, replace.id, minutes)
+                CalendarGrant.create(
+                    g.id,
+                    s,
+                    data.alarms,
+                    sharedMinutes = minutes,
+                    report = data.reports[s.id],
+                )
+            else
+                CalendarGrant.create(
+                    g.id,
+                    s,
+                    data.alarms,
+                    replace.id,
+                    minutes,
+                    report = data.reports[s.id],
+                )
         }
     val entries = grant?.preview(data, System.currentTimeMillis())
     val name = selected?.let { data.calendarLabels[it]?.full }.orEmpty()

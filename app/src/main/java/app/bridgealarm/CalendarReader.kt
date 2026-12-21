@@ -90,7 +90,9 @@ internal class CalendarReader(
 
             val checked = System.currentTimeMillis()
             val changes = CalendarPlanner.changes(reads, saved, checked, request.selection, smart)
-            val reports = reads.associate { it.source.id to CalendarReport.from(it.scan, checked) }
+            val reports = reads.associate {
+                it.source.id to CalendarReport.from(it.scan, checked, it.source.allDayMinutes)
+            }
             if (reads.any { it.scan.seriesUnavailable })
                 error =
                     tr(

@@ -150,7 +150,7 @@ internal object AlarmDisplay {
 
     /** Records the choice; turning it on only takes effect once Android allows it. */
     fun choose(context: Context, on: Boolean) {
-        context.engine().prefs.edit().putBoolean(PREFERENCE, on).apply()
+        context.engine().prefs.edit { putBoolean(PREFERENCE, on) }
     }
 
     fun duringCalls(context: Context) = context.engine().prefs.getBoolean(DURING_CALLS, false)
@@ -161,7 +161,7 @@ internal object AlarmDisplay {
     val records: StateFlow<Int> = recorded
 
     private fun record(context: Context, outcome: Outcome) {
-        context.engine().prefs.edit().putString(LAST, "${System.currentTimeMillis()}|$outcome").apply()
+        context.engine().prefs.edit { putString(LAST, "${System.currentTimeMillis()}|$outcome") }
         recorded.value++
     }
 

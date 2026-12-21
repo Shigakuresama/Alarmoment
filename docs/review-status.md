@@ -1,6 +1,25 @@
 # Android review coverage
 
-The supplied review describes Beta 9. This branch starts at the repository’s [Beta 10](releases/0.5.0-beta10.md) and keeps the earlier iPhone pilot separate. This table maps the changes and the tests that exercise them. The [verification guide](verification.md) covers device and hosted checks that code tests cannot establish.
+## Android changes for 0.5.10
+
+The [release notes](releases/0.5.10-alarmoment.md) describe 0.5.10 (21). Currently, the features are merged but [Gradle](../app/build.gradle.kts) still declares 0.5.9 (20). Verify the version of the signed artifact and its distribution separately.
+
+The [Android workflow](../.github/workflows/android.yml) shares one offline APK pair from `build-apks` across 11 fresh emulators. [The shard checker](../scripts/check-emulator-shards.py) compares Kotlin `@Test` methods against `run_cases`, rejects stale exceptions and checks segment order and matrix membership. This inventory includes conditional upgrade tests. See [verification](verification.md) for the separate fixtures and hardware checks.
+
+| Area | Automated coverage | Separate verification |
+| --- | --- | --- |
+| Strict accountability and protocol 1 | `EditLockTest`, `AccountabilityFlowTest`, `StrictCheckEditorTest` and [server tests](../server/test/accountability.test.mjs) cover edit locks, the seven-day bypass notice and partner deadlines. | On two staging phones verify code release, partner confirmation and a penalty-free timeout, cancellation or 72-hour cap. |
+| Device guards | `DeviceOwnerLockTest` and `GuardWindowClassifierTest` cover commands and window rules. | Inspect the Play manifest for absence of the accessibility service and admin receiver. Play offers only copyable Doze and app-ops reliability commands. Check the optional Accessibility Guard and native Device-Owner Lock Task on disposable Demo or Debug phones. |
+| Alarm output | `AudioOutputPolicyTest` and `AudioOutputSettingsTest` check routing policy and saved choices. | Listen to Default, Speaker and Bluetooth, including speaker fallback after disconnect. |
+| Local profiles and encrypted transfers | `AccountProfileTest` and `AccountProfileFlowTest` cover local photos, names and `AMPRIV1:` cards. | Confirm direct exchange through a chosen app without storing profile or message content in the server database. |
+| Tips and the [PR #24](https://github.com/Shigakuresama/Alarmoment/pull/24) redo | `TipsTest` covers topic filters, examples and navigation. `AlarmDisplayChoiceTest` and `AlarmDisplayTest` check the upgrade decision. | Verify that a saved off choice or on-screen bubbles prevent an automatic opt-in, and that an eligible upgrade preserves full-screen opening. |
+| All-day calendar events | `AllDayCalendarTest`, `AllDayCalendarFlowTest` and `AllMigrationsTest#schema12` cover UTC-to-local conversion, extreme timezones, `Mode.SELECT` sharing isolation, EN/ES UI at 200% text, and the 12 → 13 upgrade. | Confirm recurring all-day exceptions and vendor calendars on a physical phone. |
+
+Before deploying the updated service, apply outstanding migrations in order through [003-accountability.sql](../server/migrations/003-accountability.sql) for `cheated_until`. Follow the [server guide](../server/README.md) and keep deployment evidence separate from tests.
+
+## Earlier review
+
+The supplied review describes Beta 9. The [Beta 10](releases/0.5.0-beta10.md) follow-up keeps the earlier iPhone pilot separate. This table maps the changes and the tests that exercise them. The [verification guide](verification.md) covers device and hosted checks that code tests cannot establish.
 
 | Review | What changed on Android | How to check |
 | --- | --- | --- |

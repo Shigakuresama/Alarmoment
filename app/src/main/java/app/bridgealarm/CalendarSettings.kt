@@ -1,6 +1,8 @@
 package app.bridgealarm
 
+import android.app.TimePickerDialog
 import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -36,6 +38,8 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     var prefix by rememberSaveable(current) { mutableStateOf(current?.prefix) }
     var review by rememberSaveable(current) { mutableStateOf(false) }
     var leadSeconds by rememberSaveable(current) { mutableIntStateOf(current?.leadSeconds ?: 0) }
+    var allDayMinutes by
+        rememberSaveable(current) { mutableIntStateOf(current?.allDayMinutes ?: -1) }
     var task by rememberSaveable(current) { mutableStateOf(current?.task ?: e.defaultTask) }
     var style by
         rememberSaveable(current) {
@@ -58,6 +62,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
             prefix
                 ?.takeIf { mode == Mode.PREFIX || PrefixRule.valid(it) }
                 ?.let(PrefixRule::normalize) ?: if (mode != Mode.PREFIX) current?.prefix else null,
+            allDayMinutes = allDayMinutes,
         )
     // Read a disconnected calendar only while its owner is setting up this specific rule.
     val initial by
@@ -99,6 +104,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
         current == null ||
             current.mode != updated.mode ||
             current.leadSeconds != updated.leadSeconds ||
+            current.allDayMinutes != updated.allDayMinutes ||
             (updated.mode == Mode.PREFIX && updated.prefix != current.prefix)
     if (review) ReviewCalendarRule(a, c, label.full, updated, impact, { review = false }, save)
     if (confirmPrimary)
@@ -107,10 +113,16 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
             title = { Text(tr("Alarm for every appointment?", "¿Alarma para cada cita?")) },
             text = {
                 Text(
-                    tr(
-                        "This is your primary calendar. Every timed event will create an alarm. Choose Prefix to limit this to named alarms.",
-                        "Este es tu calendario principal. Cada cita con hora activará una alarma. Para limitarlo a alarmas, elige Prefijo.",
-                    ),
+                    if (allDayMinutes in 0..1439)
+                        tr(
+                            "This is your primary calendar. Timed and all-day events will create alarms. Choose Prefix to limit them by title.",
+                            "Este es tu calendario principal. Las citas con hora y los eventos de todo el día activarán alarmas. Elige Prefijo para limitarlas por título.",
+                        )
+                    else
+                        tr(
+                            "This is your primary calendar. Every timed event will create an alarm. Choose Prefix to limit this to named alarms.",
+                            "Este es tu calendario principal. Cada cita con hora activará una alarma. Para limitarlo a alarmas, elige Prefijo.",
+                        ),
                 )
             },
             confirmButton = {
@@ -118,7 +130,10 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                     confirmPrimary = false
                     review = true
                 }) {
-                    Text(tr("Use all timed events", "Usar todas las citas"))
+                    Text(
+                        if (allDayMinutes in 0..1439) tr("Use all events", "Usar todos los eventos")
+                        else tr("Use all timed events", "Usar todas las citas"),
+                    )
                 }
             },
             dismissButton = {
@@ -179,6 +194,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         current.task.label() + " · " + current.phraseStyle.label()
                     else current.task.label()
                 Hint(rule + " · " + offset)
+                if (!expanded && current.allDayMinutes in 0..1439) Hint(current.allDayLabel(a))
             }
             OutlinedButton({ browse(c.id) }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.DateRange, null)
@@ -246,6 +262,35 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                     )
                             },
                         )
+                    Toggle(
+                        tr("Ring all-day events", "Sonar en eventos de todo el día"),
+                        allDayMinutes in 0..1439,
+                    ) { enabled ->
+                        allDayMinutes = if (enabled) 9 * 60 else -1
+                    }
+                    if (allDayMinutes in 0..1439) {
+                        OutlinedButton(
+                            onClick = {
+                                TimePickerDialog(
+                                        a,
+                                        { _, hour, minute -> allDayMinutes = hour * 60 + minute },
+                                        allDayMinutes / 60,
+                                        allDayMinutes % 60,
+                                        DateFormat.is24HourFormat(a),
+                                    )
+                                    .show()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(updated.allDayLabel(a))
+                        }
+                        Hint(
+                            tr(
+                                "Once on the first day, in local time. Early reminders count back from this time.",
+                                "Una vez el primer día, en hora local. El aviso anticipado se calcula a partir de esta hora.",
+                            ),
+                        )
+                    }
                     CalendarAdvance(leadSeconds) { leadSeconds = it }
                     if (leadSeconds > 0)
                         Hint(

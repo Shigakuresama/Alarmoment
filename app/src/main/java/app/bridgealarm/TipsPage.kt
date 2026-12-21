@@ -146,8 +146,8 @@ internal fun tipTopics(): List<TipTopic> =
                     "which-events",
                     tr("Other ways to choose events", "Otras formas de elegir citas"),
                     tr(
-                        "With All timed, every event with a start time rings, no prefix needed. With Pick events, you turn on each one in View events. All-day events don’t ring.",
-                        "Con «Con hora», suena cada cita que tenga hora, sin prefijo. Con «Elegir eventos», activas tú cada una en Ver eventos. Las citas de todo el día no suenan.",
+                        "With All timed, every event with a start time rings, no prefix needed. With Pick events, you turn on each one in View events. To include all-day events, turn on Ring all-day events and choose a time for that calendar.",
+                        "Con «Con hora», suena cada cita que tenga hora, sin prefijo. Con «Elegir eventos», activas tú cada una en Ver eventos. Para incluir eventos de todo el día, activa «Sonar en eventos de todo el día» y elige una hora en ese calendario.",
                     ),
                     icon = Icons.Outlined.EventAvailable,
                 ),

@@ -1,5 +1,7 @@
 package app.bridgealarm
 
+import java.time.ZoneId
+
 data class CalendarChange(val previous: Alarm?, val next: Alarm)
 
 data class EventSelection(val source: String, val key: EventKey)
@@ -21,6 +23,7 @@ object CalendarPlanner {
         enable: EventSelection? = null,
         model: TitleGenerator? = null,
     ): List<CalendarChange> {
+        val zone = ZoneId.systemDefault()
         val bySource = saved.groupBy { it.source }
         val candidates = reads.flatMap { read ->
             val before = bySource[read.source.id].orEmpty()
@@ -29,8 +32,12 @@ object CalendarPlanner {
                 before
                     .filter { it.rowId != 0L && it.event == digest("local:" + it.rowId) }
                     .associateBy { it.rowId to it.slot }
-            read.scan.events.map { item ->
-                Candidate(read, item, index[item.eventKey()] ?: temporary[item.rowId to item.slot])
+            read.scan.events.mapNotNull { raw ->
+                val item = raw.forCalendarTime(read.source.allDayMinutes, zone)
+                val old = index[item.eventKey()] ?: temporary[item.rowId to item.slot]
+                // A new all-day event may already have passed at the chosen local time.
+                if (item.allDay && old == null && item.start <= now) return@mapNotNull null
+                Candidate(read, item, old)
             }
         }
         val gone = candidates.filter {

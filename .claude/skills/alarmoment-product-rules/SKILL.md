@@ -25,11 +25,12 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 - The owner wants the alarm to take over the screen like Alarmy or Samsung's clock, not just post a notification.
 - **Locked or asleep:** the full-screen notification (`USE_FULL_SCREEN_INTENT`) opens the challenge.
 - **Unlocked, using another app:** the challenge opens over that app only when **all** of these hold:
-  - the person turned on **Alarms open over apps** (`AlarmDisplay.PREFERENCE`), and
+  - **Open over other apps** is on (`AlarmDisplay.PREFERENCE`), and
   - Android allows **Display over other apps** (`SYSTEM_ALERT_WINDOW`), and
-  - the phone is unlocked and interactive, notifications and the alarm channel are on, and no call is active.
+  - the phone is unlocked and interactive, notifications and the alarm channel are on, and no call is active unless the person separately opted into opening during calls.
 - **Full-screen notification access is not required for this.** Play installs on Android 14+ often lack it; requiring it was the 0.5.7 bug.
-- **It stays off until the person turns it on.** Granting Display over other apps for bubble reminders must never turn on the alarm takeover. An explicit "off" ("Notifications only", "Keep off") survives later grants.
+- **New installs start off.** Granting Display over other apps for bubble reminders must never turn on the alarm takeover. An explicit "off" ("Notifications only", "Keep off") survives later grants.
+- **0.5.10 upgrade (PR #24 redo).** Preserve explicit choices. On an in-place update from 0.5.9 or earlier, settle an unset choice to on only with setup complete, Android access already granted and no on-screen bubble reminders. Defer the decision until credential storage is readable. Continue must preserve on. With access granted but the switch off, explain the switch.
 - First-run setup has an **Over your other apps** page that explains the shared permission, with two independent switches (alarms, bubble reminders), both starting off. Turning one on must never turn the other on.
 - The takeover launch uses `FLAG_ACTIVITY_NO_USER_ACTION`, so a video app does not float a picture-in-picture window over the challenge.
 - Settings → Alarm setup shows Android's real state; never show "on" while Android has it off.
@@ -38,6 +39,15 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 
 - With **Pause sound during challenges**, the alarm goes quiet the moment the answer box is tapped or focused, before any letter is typed. Leaving the challenge brings the sound back.
 - The challenge types are code, phrase, math, combo, random, photo, QR and memory. Calendar-based phrases relate to the event or calendar name.
+- **Sound & snooze** routes alarms and previews. Default and Speaker use alarm volume. Bluetooth uses audible media output and falls back to speaker at alarm volume when unavailable or disconnected. Test audibility on hardware.
+
+## Strict accountability and sharing (0.5.10)
+
+- Keep personal edit locks separate from strict ringing. Protect edits, pause, skip and deletion in the lock window. Strict ringing hides snooze and may reopen when allowed. A detected bypass shows a non-dismissible seven-day Home banner.
+- Protocol 1 strict partner checks require two consenting adults. Keep the response window (1–60 minutes) shorter than the chosen interval (up to 24 hours). The partner can share the one-time code once due or confirm availability to reset the interval. A missed window, partner cancellation or the 72-hour cap releases the requester without penalty.
+- Play release (`STRICT_DEVICE_GUARD=false`) offers optional copyable ADB / Wireless Debugging reliability commands for Doze and app-ops. Keep the accessibility service and admin receiver out of its manifest. Demo and Debug alone offer the opt-in Accessibility Guard after disclosure and separately provisioned native Device-Owner Lock Task mode. Preserve emergency, dialer and lock-screen access.
+- Display names and cropped photos for the account and friends stay on device. Encrypt `AMPRIV1:` private notes and cards locally and share through the user's chosen app. Keep profile and message content out of the server database.
+- **Settings → Tips** has illustrated topics, examples and direct actions. All restores every topic. Back from a Settings detail returns to Tips. Tab actions switch tabs. Keep occasional tips independently optional.
 
 ## Bubble reminders
 
@@ -51,8 +61,8 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 ## Calendar
 
 - A failed or partial read never erases alarms. Time-only edits keep dates that are already scheduled. A daily alarm completed today stays editable.
-- **Backlog:** all-day events (for example Birthdays) are excluded today (`CalendarFeed`: all-day, cancelled or declined). The planned fix is a per-calendar "Ring all-day events at [9:00 AM]" option.
+- **All-day events (0.5.10, Room schema 13):** off by default (`Source.allDayMinutes = -1`). Each calendar can opt in to ring all-day events at a chosen local time (default 9:00 AM, extracted from UTC midnight first before applying the phone timezone). Multi-day events ring once on day 1, and shared feeds exclude all-day events (including `Mode.SELECT` picks).
 
-## Dropped
+## Test coverage
 
-- The power-off guard (an Alarmy-style feature): the owner said to forget it.
+The Android `build-apks` job supplies 11 offline shards. Register new instrumented `@Test` methods in `scripts/emulator-check.sh`. Run `python3 scripts/check-emulator-shards.py --list` to check coverage, stale exceptions and matrix assignments. Report hosted checks and physical-device results separately.

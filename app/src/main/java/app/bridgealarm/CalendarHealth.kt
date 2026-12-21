@@ -177,6 +177,7 @@ fun EventsSheet(
                                         "  ·  " +
                                         src.mode.label(),
                                 )
+                                if (src.allDayMinutes in 0..1439) Hint(src.allDayLabel(a))
                                 if (report.allDay > 0 || report.declined > 0)
                                     Hint(
                                         tr(
