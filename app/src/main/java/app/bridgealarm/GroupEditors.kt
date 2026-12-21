@@ -239,6 +239,8 @@ internal fun SharedAlarmEditor(
         )
     }
     var others by rememberSaveable { mutableIntStateOf(old?.others ?: Rights.OTHERS) }
+    var strictness by
+        rememberSaveable(stateSaver = strictDraftSaver) { mutableStateOf(StrictCheckDraft()) }
     val custom = rememberSaveable {
         mutableStateOf(old?.days != null && old.days !in listOf(0, 127, 31, 96))
     }
@@ -251,7 +253,11 @@ internal fun SharedAlarmEditor(
                 .toInstant()
                 .toEpochMilli()
         else nextForDays(repeat, clock, now, zone)
-    val valid = at > now && validText(title.trim(), 48) && (!custom.value || repeat != 0)
+    val valid =
+        at > now &&
+            validText(title.trim(), 48) &&
+            (!custom.value || repeat != 0) &&
+            (!friend || strictness.problem() == null)
     val repeatLabel =
         Pattern.entries.find { it.days == repeat }?.label()
             ?: DayOfWeek.entries.filter { it.bit() and repeat != 0 }.joinToString { it.shortName() }
@@ -278,6 +284,7 @@ internal fun SharedAlarmEditor(
                     else -> "edit"
                 }
             val body = g.action(action, "title" to title.trim(), "at" to at)
+            if (friend) strictness.applyTo(body)
             if (!friend) {
                 body
                     .put("days", repeat)
@@ -290,7 +297,14 @@ internal fun SharedAlarmEditor(
                     tr(
                         "Ask @$other to help @${view.me} with “${title.trim()}”?\n$whenText\n\nOnly your phone rings, and only if @$other agrees first. Your friend gets a notification when it starts.",
                         "¿Pedir a @$other que ayude a @${view.me} con «${title.trim()}»?\n$whenText\n\nSolo sonará tu teléfono si @$other acepta. Tu amigo recibirá un aviso al empezar.",
-                    )
+                    ) +
+                        (if (strictness.strict)
+                            "\n\n" +
+                                tr(
+                                    "Strict accountability · @$other checks in every ${durationLabel(strictness.intervalMinutes)} with ${durationLabel(strictness.windowMinutes)} to answer. No backup phrase or safety stop.",
+                                    "Responsabilidad estricta · @$other confirma cada ${durationLabel(strictness.intervalMinutes)} con ${durationLabel(strictness.windowMinutes)} para responder. Sin frase alternativa ni parada segura.",
+                                )
+                        else "")
                 else
                     buildString {
                         append("${title.trim()}\n$whenText\n$repeatLabel · $zoneName\n\n")
@@ -432,12 +446,14 @@ internal fun SharedAlarmEditor(
             Text(tr("Choose a future time", "Elige una hora futura"), color = colors.error)
         else Hint(whenText + " · " + zoneName)
         if (friend) {
-            Hint(
-                tr(
-                    "If they’re unavailable, a backup phrase opens after two minutes. You can always use a safety stop.",
-                    "Si no puede responder, tendrás una frase alternativa tras dos minutos. Siempre puedes usar la salida de emergencia.",
-                ),
-            )
+            if (!strictness.strict)
+                Hint(
+                    tr(
+                        "If they’re unavailable, a backup phrase opens after two minutes. You can always use a safety stop.",
+                        "Si no puede responder, tendrás una frase alternativa tras dos minutos. Siempre puedes usar la salida de emergencia.",
+                    ),
+                )
+            StrictCheckOptions(strictness) { strictness = it }
         } else if (!g.team && (old == null || old.by == view.me)) {
             Text(
                 tr("Permissions for this alarm", "Permisos de esta alarma"),

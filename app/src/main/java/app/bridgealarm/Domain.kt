@@ -217,6 +217,10 @@ data class Alarm(
     @ColumnInfo(defaultValue = "0") val pausedUntil: Long = 0,
     // After the challenge is cleared, ask "Still awake?" 5 minutes later and ring again if ignored.
     @ColumnInfo(defaultValue = "0") val awakeCheck: Boolean = false,
+    // Minutes before the alarm when edits stop. Zero = never, negative = from saving until it rings.
+    @ColumnInfo(defaultValue = "0") val lockEditsMinutes: Int = 0,
+    // While it rings, only the challenge (or the accountability flow) can stop it.
+    @ColumnInfo(defaultValue = "0") val strictAccountability: Boolean = false,
 ) {
     val active
         get() = state in setOf(State.DETECTED, State.QUEUED, State.ARMED, State.ERROR)

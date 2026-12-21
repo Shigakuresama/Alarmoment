@@ -309,4 +309,26 @@ internal object AlarmDisplay {
             if (added) 150L else 0L,
         )
     }
+
+    /** Strict accountability: bring the challenge back after it left the screen. */
+    fun reopenStrictLock(context: Context) {
+        val app = context.applicationContext
+        main.postDelayed(
+            {
+                runCatching {
+                    val calling =
+                        app.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
+                    if (
+                        AccountabilityLock.isStrictLockActive(app) &&
+                            app.engine().data.value.ringing.isNotEmpty() &&
+                            inUse(app) &&
+                            !calling &&
+                            SystemClock.elapsedRealtime() >= RingActivity.leaveAllowedUntil
+                    )
+                        launch(app)
+                }
+            },
+            400L,
+        )
+    }
 }

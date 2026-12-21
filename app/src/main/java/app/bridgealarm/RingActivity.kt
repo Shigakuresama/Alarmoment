@@ -46,6 +46,13 @@ class RingActivity : ComponentActivity() {
 
         const val ASSISTED = "assisted"
 
+        /** Elapsed-realtime until which leaving the challenge is on purpose, such as the dialer. */
+        @Volatile var leaveAllowedUntil = 0L
+
+        fun allowLeave(ms: Long = 60_000L) {
+            leaveAllowedUntil = android.os.SystemClock.elapsedRealtime() + ms
+        }
+
         /** Every alarm entry point resumes the same single-task challenge and its typed answer. */
         fun intent(context: Context, direct: Boolean) =
             Intent(context, RingActivity::class.java)
@@ -71,6 +78,11 @@ class RingActivity : ComponentActivity() {
             intent.removeExtra(ASSISTED)
         }
         if (intent.getBooleanExtra("direct", false)) engine().delivery.showControls(true)
+        // Back from Settings: access turned off during a strict lock counts as cheating.
+        if (AccountabilityLock.isStrictLockActive(this)) {
+            AccountabilityLock.noteBattery(this)
+            CheatDetector.check(this)
+        }
         // A swipe always restores the system controls. Leave them visible for touch exploration.
         if (!getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) {
             WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -85,6 +97,15 @@ class RingActivity : ComponentActivity() {
         engine().delivery.showControls(false)
         // Home, screen off or a different app should never extend a typing pause.
         if (!isChangingConfigurations) engine().audio.leftChallenge()
+        // A strict lock brings the challenge back over Home or another app. Never over a call,
+        // the lock screen, or the dialer the person opened from the check-in.
+        if (
+            !isChangingConfigurations &&
+                !isFinishing &&
+                AccountabilityLock.isStrictLockActive(this) &&
+                android.os.SystemClock.elapsedRealtime() >= leaveAllowedUntil
+        )
+            AlarmDisplay.reopenStrictLock(this)
         super.onStop()
     }
 
@@ -144,7 +165,10 @@ class RingActivity : ComponentActivity() {
                                             view.category(a)?.id.orEmpty(),
                                             options.face,
                                         ),
-                                    footer = { SnoozeAction(a, options) },
+                                    // Strict accountability has no snooze.
+                                    footer = {
+                                        if (!a.strictAccountability) SnoozeAction(a, options)
+                                    },
                                 ) {
                                     RingDrafts.clear()
                                     engine.audio.solved(a.id)

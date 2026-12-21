@@ -7,4 +7,6 @@
     <string name="widget_sample_time">7:00</string>
     <string name="widget_sample_detail">Mañana · Llevar el agua</string>
     <string name="tile_bubbles">Burbujas</string>
+    <string name="accountability_guard_label">Guardia de responsabilidad de Alarmoment</string>
+    <string name="accountability_guard_desc">Opcional. Solo mientras suena una alarma con responsabilidad estricta, cierra el menú de apagado y las pantallas que desinstalarían, forzarían la detención o desactivarían Alarmoment, y vuelve a mostrar la alarma. Lee etiquetas breves de la pantalla solo para reconocer esas pantallas; no guarda ni envía nada. Las llamadas de emergencia siempre funcionan. No puede bloquear un reinicio físico de 10–15 segundos.</string>
 </resources>

@@ -30,6 +30,9 @@ internal fun checkLabel(state: String) =
         "confirmed" -> tr("Friend confirmed", "Confirmado por un amigo")
         "backup" -> tr("Backup used", "Se usó la alternativa")
         "skipped" -> tr("Skipped", "Omitido")
+        "partner_timeout" ->
+            tr("Partner timed out · unlocked fairly", "Tu amigo no respondió · desbloqueado")
+        "cheated" -> tr("Bypassed (cheat recorded)", "Evadido (trampa registrada)")
         else -> tr("Expired", "Caducado")
     }
 
@@ -56,6 +59,9 @@ internal fun FriendCard(
     }
     Panel {
         Info(Icons.Outlined.Handshake, summary, checkLabel(c.state) + " · @" + other)
+        if (c.strict) StrictSummary(c)
+        if (c.state == "cheated" && c.cheatReason.isNotBlank()) Hint(cheatReasonLabel(c.cheatReason))
+        if (c.strict && c.state == "accepted" && !mine) PartnerCheckin(a, g, c)
         if (c.state == "pending" && !mine) {
             Text(
                 tr(
@@ -83,7 +89,7 @@ internal fun FriendCard(
                 Text(tr("Decline", "Rechazar"))
             }
         }
-        if (c.state == "accepted" && !mine && due) {
+        if (c.state == "accepted" && !mine && (due || c.strict)) {
             if (c.asked)
                 Text(
                     tr(
@@ -115,7 +121,17 @@ internal fun FriendCard(
                     tr("Reconnect to get the code.", "Vuelve a conectarte para obtener el código."),
                 )
         }
-        if ((mine && c.state == "pending") || c.state == "accepted" && (!mine || !due))
+        val cancelable =
+            (mine && c.state == "pending") || c.state == "accepted" && (!mine || !due)
+        // Inside a strict check-in's lock the service refuses the requester's cancel.
+        if (mine && c.cancelLocked(System.currentTimeMillis()))
+            Hint(
+                tr(
+                    "Locked · This check-in can no longer be cancelled.",
+                    "Bloqueado · Ya no se puede cancelar este reto.",
+                ),
+            )
+        else if (cancelable)
             TextButton({
                 act(
                     "cancelCheck",
@@ -125,6 +141,76 @@ internal fun FriendCard(
             }) {
                 Text(tr("Cancel check-in", "Cancelar reto"))
             }
+    }
+}
+
+@Composable
+private fun StrictSummary(c: SharedCheck) {
+    val parts =
+        listOfNotNull(
+            tr("Strict accountability", "Responsabilidad estricta"),
+            tr(
+                "check-in every ${durationLabel(c.checkinIntervalMs / MINUTE_MS)}",
+                "aviso cada ${durationLabel(c.checkinIntervalMs / MINUTE_MS)}",
+            ).takeIf { c.checkinIntervalMs > 0 },
+            tr(
+                "${durationLabel(c.responseWindowMs / MINUTE_MS)} to answer",
+                "${durationLabel(c.responseWindowMs / MINUTE_MS)} para responder",
+            ).takeIf { c.responseWindowMs > 0 },
+        )
+    Hint(parts.joinToString(" · "))
+}
+
+/** Partner's side of a strict check-in: say you're still there, or send the code at any time. */
+@Composable
+private fun PartnerCheckin(a: MainActivity, g: AlarmGroup, c: SharedCheck) {
+    val service = a.groups()
+    val state by service.state.collectAsStateWithLifecycle()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(c.id) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(15_000)
+        }
+    }
+    val urgent = c.checkinDue
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = if (urgent) colors.errorContainer else colors.secondaryContainer,
+    ) {
+        Column(
+            Modifier.padding(14.dp).semantics(mergeDescendants = true) {
+                if (urgent) liveRegion = LiveRegionMode.Polite
+            },
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (urgent) {
+                val left = minutesToDeadline(c.checkinDeadlineAt, now)
+                Text(
+                    tr(
+                        "Check in now · Unlocks for your friend in $left min",
+                        "Confirma ahora · Se desbloquea para tu amigo en $left min",
+                    ),
+                    color = colors.onErrorContainer,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else if (c.nextCheckinAt > now)
+                Text(
+                    tr(
+                        "Next check-in in ${minutesToDeadline(c.nextCheckinAt, now)} min",
+                        "Próximo aviso en ${minutesToDeadline(c.nextCheckinAt, now)} min",
+                    ),
+                    color = colors.onSecondaryContainer,
+                )
+            Button(
+                { service.confirmPartner(g, c.id) },
+                Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                enabled = !state.saving,
+            ) {
+                Text(tr("I'm still available (keep locked)", "Sigo disponible (mantener bloqueo)"))
+            }
+        }
     }
 }
 
@@ -148,6 +234,10 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
     var wrong by rememberSaveable { mutableStateOf(false) }
     var ask by remember { mutableStateOf<ReviewChange?>(null) }
     var finished by remember { mutableStateOf(false) }
+    var exitReview by rememberSaveable { mutableStateOf(false) }
+    // Strict: no snooze, no backup phrase and no safety stop. Only the friend's code, the
+    // friend timing out, or an emergency exit that counts as cheating end it.
+    val strict = item?.strict == true
     val seconds = ((row.start + 120000L - now + 999L) / 1000L).coerceAtLeast(0)
     val guard = a.getSystemService(android.app.KeyguardManager::class.java)
     val unlocked = remember(now) { a.unlocked() && !guard.isDeviceLocked }
@@ -160,10 +250,16 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
             now >= row.start
     WhileVisible(a, true)
     LaunchedEffect(row.id) {
+        var tick = 0
         while (true) {
             now = System.currentTimeMillis()
+            if (tick++ % 30 == 0) AccountabilityLock.noteBattery(a)
             delay(1000)
         }
+    }
+    LaunchedEffect(strict, item?.id) {
+        if (strict && item != null && g != null && !finished)
+            AccountabilityLock.start(a, row.id, item.id, g.id)
     }
     fun exit(outcome: String) {
         if (finished) return
@@ -173,10 +269,54 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
     LaunchedEffect(item?.state) {
         if (item?.state == "confirmed" && !finished) {
             finished = true
+            AccountabilityLock.clear(a, row.id)
+            engine.audio.solved(row.id)
+            engine.complete(row.id)
+        }
+        // The friend didn't answer a check-in in time. Fair: no cheat is recorded.
+        if (item?.state == "partner_timeout" && !finished) {
+            finished = true
+            AccountabilityLock.clear(a, row.id)
+            android.widget.Toast.makeText(
+                    a,
+                    tr(
+                        "Your friend didn't respond in time. Unlocked fairly.",
+                        "Tu amigo no respondió a tiempo. Desbloqueado sin penalización.",
+                    ),
+                    android.widget.Toast.LENGTH_LONG,
+                )
+                .show()
             engine.audio.solved(row.id)
             engine.complete(row.id)
         }
     }
+    if (exitReview && item != null && g != null)
+        AlertDialog(
+            onDismissRequest = { exitReview = false },
+            title = { Text(tr("Use the emergency exit?", "¿Usar la salida de emergencia?")) },
+            text = {
+                Text(
+                    tr(
+                        "This stops the alarm now and counts as cheating. Your friend is told, and a reminder stays on Home for 7 days.",
+                        "Detiene la alarma ahora y cuenta como trampa. Se avisará a tu amigo y verás un recordatorio en Inicio durante 7 días.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton({
+                    exitReview = false
+                    if (!finished) {
+                        finished = true
+                        service.emergencyExit(row, g.id, item.id)
+                    }
+                }) {
+                    Text(tr("Exit and record cheat", "Salir y registrar trampa"), color = colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton({ exitReview = false }) { Text(tr("Stay", "Quedarme")) }
+            },
+        )
     ask?.let { review ->
         ConfirmChange(
             review,
@@ -206,16 +346,35 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                     Modifier.weight(1f),
                     style = type.titleMedium,
                 )
-                TextButton({ exit("skipped") }, enabled = !finished) {
-                    Text(tr("Safety stop", "Parada segura"), color = colors.error)
-                }
+                if (!strict)
+                    TextButton({ exit("skipped") }, enabled = !finished) {
+                        Text(tr("Safety stop", "Parada segura"), color = colors.error)
+                    }
             }
-            Hint(
-                tr(
-                    "Safety stop ends the alarm now and marks it skipped.",
-                    "La parada segura silencia la alarma y marca el reto como omitido.",
-                ),
-            )
+            if (strict) {
+                Hint(
+                    tr(
+                        "Strict accountability · Only your friend's code ends this. If your friend stops checking in, it unlocks fairly.",
+                        "Responsabilidad estricta · Solo el código de tu amigo lo termina. Si tu amigo deja de responder, se desbloquea sin penalización.",
+                    ),
+                )
+                OutlinedButton(
+                    { exitReview = true },
+                    Modifier.fillMaxWidth(),
+                    enabled = !finished,
+                ) {
+                    Text(
+                        tr("Emergency exit (counts as cheating)", "Salida de emergencia (cuenta como trampa)"),
+                        color = colors.error,
+                    )
+                }
+            } else
+                Hint(
+                    tr(
+                        "Safety stop ends the alarm now and marks it skipped.",
+                        "La parada segura silencia la alarma y marca el reto como omitido.",
+                    ),
+                )
             if (!backup) {
                 if (!unlocked)
                     OutlinedButton({ guard.requestDismissKeyguard(a, null) }) {
@@ -226,6 +385,13 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                             ),
                         )
                     }
+                else if (strict && (state.offline || item?.state != "accepted"))
+                    Text(
+                        tr(
+                            "Friend code unavailable. Reconnect, or wait for your friend.",
+                            "Código no disponible. Vuelve a conectarte o espera a tu amigo.",
+                        ),
+                    )
                 else if (state.offline || item == null || item.state != "accepted")
                     Text(
                         tr(
@@ -272,7 +438,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                             Text(tr("Message my friend", "Escribir a mi amigo"))
                         }
                     }
-                    if (item.remaining == 0)
+                    if (item.remaining == 0 && !strict)
                         Text(
                             tr(
                                 "No attempts left. Use backup or safety stop.",
@@ -334,7 +500,8 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                     Text(tr("Verify and stop", "Verificar y parar"))
                 }
                 if (unlocked && g != null) FriendDialer(a, row, state.contacts[g.id].orEmpty())
-                if (seconds > 0)
+                if (strict) Unit
+                else if (seconds > 0)
                     Hint(tr("Backup phrase in $seconds s", "Frase alternativa en $seconds s"))
                 else
                     OutlinedButton(

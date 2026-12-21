@@ -54,8 +54,12 @@ object GroupNotices {
     const val OPEN = "app.bridgealarm.SHOW_GROUPS"
     const val GROUP = 64
     const val HELPER = 65
+    const val CHECKIN = 66
     private const val WAITS = "helperTimes"
     private const val CHANNEL = "group_updates"
+    private const val CHECKIN_CHANNEL = "partner_checkins"
+    // Strict check-in reminders use their own keys, so they never replace the first notice.
+    private const val CHECKIN_PREFIX = "checkin-"
 
     private fun operation(c: Context, key: String) =
         PendingIntent.getBroadcast(
@@ -65,15 +69,23 @@ object GroupNotices {
             PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun notify(c: Context, title: String, detail: String, id: Int) {
+    private fun notify(c: Context, title: String, detail: String, id: Int, urgent: Boolean = false) {
         val manager = c.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
+        val channel = if (urgent) CHECKIN_CHANNEL else CHANNEL
         manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL,
-                tr("Alarm groups", "Grupos de alarmas"),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ),
+            if (urgent)
+                NotificationChannel(
+                    CHECKIN_CHANNEL,
+                    tr("Friend check-ins", "Avisos de amigos"),
+                    NotificationManager.IMPORTANCE_HIGH,
+                )
+            else
+                NotificationChannel(
+                    CHANNEL,
+                    tr("Alarm groups", "Grupos de alarmas"),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ),
         )
         val open =
             PendingIntent.getActivity(
@@ -86,8 +98,12 @@ object GroupNotices {
             )
         manager.notify(
             id,
-            NotificationCompat.Builder(c, CHANNEL)
+            NotificationCompat.Builder(c, channel)
                 .setGroup("bridge.updates.$id")
+                .setPriority(
+                    if (urgent) NotificationCompat.PRIORITY_HIGH
+                    else NotificationCompat.PRIORITY_DEFAULT,
+                )
                 .setSmallIcon(R.drawable.notice)
                 .setContentTitle(title)
                 .setContentText(detail)
@@ -115,6 +131,15 @@ object GroupNotices {
                 "confirmed" -> tr("Friend confirmed", "Confirmado por un amigo")
                 "backup" -> tr("Backup used", "Se usó la alternativa")
                 "skipped" -> tr("Check-in skipped", "Reto omitido")
+                "partner_confirmed" ->
+                    tr("Your friend is still there", "Tu amigo sigue disponible")
+                "partner_timeout" ->
+                    tr(
+                        "Partner timed out · unlocked fairly",
+                        "Tu amigo no respondió · desbloqueado",
+                    )
+                "cheated" ->
+                    tr("Bypassed (cheat recorded)", "Evadido (trampa registrada)")
                 else -> tr("Alarm group updated", "Se actualizó el grupo")
             }
         notify(
@@ -138,6 +163,16 @@ object GroupNotices {
                 if (item.at + 1800000L > now && !prefs.getBoolean("notice.$key", false))
                     wanted.add(key)
             }
+        // A strict check-in asks the friend to confirm at each interval.
+        if (view != null)
+            for (g in view.groups.filter { it.joined }) for (item in g.checks) {
+                if (item.by == view.me || !item.strict || item.state != "accepted") continue
+                if (item.nextCheckinAt <= 0L) continue
+                val window = (item.responseWindowMs / 60_000L).coerceAtLeast(1L)
+                val key = CHECKIN_PREFIX + digest(item.id) + "-" + window + "-" + item.nextCheckinAt
+                if (item.nextCheckinAt + item.responseWindowMs > now && !prefs.getBoolean("notice.$key", false))
+                    wanted.add(key)
+            }
         val previous = prefs.getStringSet(WAITS, emptySet()).orEmpty()
         val manager = c.getSystemService(AlarmManager::class.java)
         for (key in previous - wanted) manager.cancel(operation(c, key))
@@ -155,6 +190,7 @@ object GroupNotices {
             val alerts = c.getSystemService(NotificationManager::class.java)
             alerts.cancel(GROUP)
             alerts.cancel(HELPER)
+            alerts.cancel(CHECKIN)
         }
         arm(c, wanted - previous)
     }
@@ -195,7 +231,21 @@ object GroupNotices {
             putStringSet(WAITS, pending - key)
             putBoolean("notice.$key", true)
         }
-        if (System.currentTimeMillis() < at + 1800000L)
+        if (key.startsWith(CHECKIN_PREFIX)) {
+            val window = key.removePrefix(CHECKIN_PREFIX).split('-').getOrNull(1)?.toLongOrNull() ?: 1L
+            val left = minutesToDeadline(at + window * 60_000L, System.currentTimeMillis())
+            if (left > 0)
+                notify(
+                    c,
+                    tr("Check in for your friend", "Confirma para tu amigo"),
+                    tr(
+                        "Tap “I'm still available” within $left min, or their alarm unlocks.",
+                        "Toca «Sigo disponible» en $left min o su alarma se desbloqueará.",
+                    ),
+                    CHECKIN,
+                    urgent = true,
+                )
+        } else if (System.currentTimeMillis() < at + 1800000L)
             notify(
                 c,
                 tr("Time to help your friend", "Es hora de ayudar a tu amigo"),

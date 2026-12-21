@@ -37,8 +37,13 @@ internal fun NextActions(
     val view by a.engine().data.collectAsStateWithLifecycle()
     val category = view.category(alarm)
     val undo = alarm.manual && alarm.canUndoSkip(a.wallTime)
+    val locked = alarm.editsLocked(a.wallTime)
     val canSkip =
-        alarm.manual && alarm.daily && alarm.snoozes == 0 && !alarm.pausedOn(a.wallTime)
+        alarm.manual &&
+            alarm.daily &&
+            alarm.snoozes == 0 &&
+            !alarm.pausedOn(a.wallTime) &&
+            !locked
     Panel {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Give the name the whole first line before moving the action to its own line.
@@ -76,7 +81,9 @@ internal fun NextActions(
                         if (category != null && category.name != schedule) Hint(schedule)
                     }
                 }
-                if (alarm.manual)
+                if (alarm.manual && locked)
+                    Box(Modifier.align(Alignment.CenterVertically)) { LockMark(a, alarm) }
+                else if (alarm.manual)
                     TextButton(edit, Modifier.align(Alignment.CenterVertically)) {
                         if (category == null) {
                             Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))

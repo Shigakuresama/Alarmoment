@@ -120,6 +120,7 @@ internal fun FriendDialer(a: RingActivity, alarm: Alarm, number: String) {
                             val dial = Intent(Intent.ACTION_DIAL)
                             if (number.isNotBlank() && dialNumber(number) == number)
                                 dial.data = Uri.fromParts("tel", number, null)
+                            RingActivity.allowLeave()
                             a.startActivity(dial)
                             if (a.engine().options.read().quiet) a.engine().audio.interact(alarm.id)
                         } catch (_: ActivityNotFoundException) {

@@ -73,6 +73,10 @@ fun ManualAlarmEditor(
         mutableStateOf(alarm?.task ?: idea?.task ?: a.engine().defaultTask)
     }
     var awakeCheck by rememberSaveable { mutableStateOf(alarm?.awakeCheck ?: false) }
+    var lockMinutes by rememberSaveable { mutableIntStateOf(alarm?.lockEditsMinutes ?: 0) }
+    var strict by rememberSaveable { mutableStateOf(alarm?.strictAccountability ?: false) }
+    // An alarm already inside its lock can't be changed here, even by an editor opened earlier.
+    val locked = alarm?.editsLocked(a.wallTime) == true
     var leadSeconds by rememberSaveable {
         mutableIntStateOf(alarm?.leadSeconds ?: idea?.leadSeconds ?: 0)
     }
@@ -131,7 +135,7 @@ fun ManualAlarmEditor(
     val next = timingLabel(prefix, timing.at, leadSeconds)
     AlarmEditorLayout(
         saving = saving,
-        valid = !passed && !needsDays && answer != null,
+        valid = !passed && !needsDays && answer != null && !locked,
         error = current != null && !saving && !current.stored,
         saveLabel =
             if (reuseFire != null) tr("Schedule again", "Volver a programar")
@@ -155,6 +159,8 @@ fun ManualAlarmEditor(
                         leadSeconds = leadSeconds,
                         awakeCheck = awakeCheck,
                         notBefore = notBefore,
+                        lockEditsMinutes = lockMinutes,
+                        strictAccountability = strict,
                     )
             },
         close = close,
@@ -164,6 +170,7 @@ fun ManualAlarmEditor(
             Text(a.time(timing.at), style = type.titleLarge)
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
+            if (locked) Hint(checkNotNull(alarm).lockNote(a.wallTime))
             if (alarm == null) GuideCard(a, manualLesson())
             // Only a blank new alarm: a one-time reminder counted from now, saved like any other.
             if (alarm == null && idea == null)
@@ -279,6 +286,37 @@ fun ManualAlarmEditor(
             Panel {
                 EditorSection(tr("Alarm sound", "Sonido de alarma"))
                 SoundChoice(a, sound) { sound = it }
+            }
+            Panel {
+                EditorSection(tr("Accountability", "Responsabilidad"))
+                Text(
+                    tr("Prevent last-minute edits", "Impedir cambios de último minuto"),
+                    style = type.titleSmall,
+                )
+                Choices(editLockPresets, lockMinutes, ::editLockLabel) { lockMinutes = it }
+                Hint(
+                    if (lockMinutes == 0)
+                        tr(
+                            "You can change, pause or delete this alarm at any time.",
+                            "Puedes cambiar, pausar o eliminar esta alarma cuando quieras.",
+                        )
+                    else
+                        tr(
+                            "Once locked, you can't edit, pause, skip or delete it until it rings.",
+                            "Una vez bloqueada, no podrás editarla, pausarla, omitirla ni eliminarla hasta que suene.",
+                        ),
+                )
+                ToggleLine(
+                    tr("Strict accountability lock", "Bloqueo estricto de responsabilidad"),
+                    strict,
+                    detail =
+                        tr(
+                            "No snooze. Restarting the phone, force-stopping the app or changing the clock while it rings counts as cheating.",
+                            "Sin posponer. Reiniciar el teléfono, forzar la detención o cambiar la hora mientras suena cuenta como trampa.",
+                        ),
+                ) {
+                    strict = it
+                }
             }
         }
     }

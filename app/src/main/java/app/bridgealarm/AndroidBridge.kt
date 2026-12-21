@@ -80,6 +80,12 @@ class ResetReceiver : BroadcastReceiver() {
         if (i.action == Intent.ACTION_BOOT_COMPLETED) BridgeLanguage.refresh(c)
         val zone =
             i.action == Intent.ACTION_TIMEZONE_CHANGED || i.action == Intent.ACTION_TIME_CHANGED
+        // A strict lock that was on when the phone restarted, or whose clock was moved.
+        when (i.action) {
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_BOOT_COMPLETED -> CheatDetector.onBoot(c)
+            Intent.ACTION_TIME_CHANGED -> CheatDetector.onTimeChanged(c)
+        }
         GroupNotices.restore(c)
         c.engine().refresh(reset = !zone, zone = zone) {
             if (c.unlocked()) c.groups().refresh()

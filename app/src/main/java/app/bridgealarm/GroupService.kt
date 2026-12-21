@@ -552,6 +552,58 @@ class GroupService internal constructor(private val app: Context) {
         if (app.unlocked()) refresh()
     }
 
+    /** Partner only: "I'm still available", so the strict check-in stays locked. */
+    fun confirmPartner(g: AlarmGroup, checkId: String, done: (Boolean) -> Unit = {}) =
+        mutate(g.action("confirmPartner", "check" to checkId), done)
+
+    /** Requester only: tell the service a strict check-in was bypassed. */
+    fun reportCheat(g: AlarmGroup, checkId: String, reason: String, done: (Boolean) -> Unit = {}) {
+        if (reason !in cheatReasons) return done(false)
+        mutate(g.action("reportCheat", "check" to checkId, "reason" to reason), done)
+    }
+
+    /**
+     * Leave a strict check-in on purpose. It counts as cheating: a 7-day banner here, and the
+     * report waits on this phone until the service has it, even if it is offline now.
+     */
+    fun emergencyExit(row: Alarm, groupId: String, checkId: String) {
+        if (!row.friend) return
+        AccountabilityLock.start(app, row.id, checkId, groupId)
+        AccountabilityLock.recordCheat(app, "emergency_exit")
+        app.engine().audio.solved(row.id)
+        app.engine().complete(row.id)
+        if (app.unlocked()) refresh()
+    }
+
+    // Reports queued while offline, before first unlock, or after a restart caught at boot.
+    private fun finishCheats(s: Login, initial: JSONObject): JSONObject {
+        var reply = initial
+        for (report in AccountabilityLock.pendingReports(app)) {
+            val view = SharedView.parse(reply)
+            val group = view.group(report.groupId)
+            val check = group?.checks?.find { it.id == report.checkId && it.by == view.me }
+            if (group == null || check == null || check.state == "cheated") {
+                AccountabilityLock.reported(app, report.checkId)
+                continue
+            }
+            try {
+                reply =
+                    s.api.send(
+                        group.action(
+                            "reportCheat",
+                            "check" to report.checkId,
+                            "reason" to report.reason,
+                        ),
+                        s.token,
+                    )
+            } catch (_: RemoteError) {
+                // A definitive answer. Never retry a report the service refused.
+            }
+            AccountabilityLock.reported(app, report.checkId)
+        }
+        return reply
+    }
+
     private fun finishPending(s: Login, initial: JSONObject): JSONObject {
         val prefs = app.engine().prefs
         val prefix = "friend.${s.uid}."
@@ -597,6 +649,7 @@ class GroupService internal constructor(private val app: Context) {
         val remoteNow = read().now
         if (!clockAgrees(remoteNow, System.currentTimeMillis())) throw RemoteError("clock")
         reply = finishExits(session, reply)
+        reply = finishCheats(session, reply)
         reply = finishPending(session, reply)
         val data = app.engine().data.value
         val paused = mutableSetOf<String>()
@@ -625,6 +678,8 @@ class GroupService internal constructor(private val app: Context) {
             published[f.rule] = checked
         }
         var view = read()
+        // The banner outlives a reinstall: the service remembers it for this account.
+        AccountabilityLock.rememberServer(app, view.cheatedUntil)
         val receipts = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
         val signature = digest(receipts.toString())
         if (receipts.length() > 0 && (signature != lastReceipt || now - sentAt !in 0..300000)) {

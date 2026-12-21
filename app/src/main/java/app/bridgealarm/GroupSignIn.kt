@@ -38,6 +38,11 @@ internal fun groupError(code: String) =
                 "Groups is offline. Alarms already scheduled on this phone can still ring. Reconnect to check for changes.",
                 "Grupos sin conexión. Las alarmas programadas en este teléfono pueden seguir sonando. Conéctate para ver los cambios.",
             )
+        "locked" ->
+            tr(
+                "This check-in is locked. Changes are no longer allowed this close to the alarm.",
+                "Este reto está bloqueado. Ya no se permiten cambios tan cerca de la alarma.",
+            )
         "restricted" ->
             tr(
                 "Sharing is restricted for this account.",
