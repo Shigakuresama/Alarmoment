@@ -71,6 +71,7 @@ internal data class AllDayEntry(
     val title: String,
     val repeats: Boolean,
     val declined: Boolean,
+    val spanEnd: Long = 0,
 ) {
     val date: LocalDate
         get() = Instant.ofEpochMilli(begin).atZone(ZoneOffset.UTC).toLocalDate()
@@ -91,8 +92,8 @@ internal data class AllDayPreview(
 internal fun allDayPreview(rows: Sequence<AllDayEntry>, todayUtc: Long): AllDayPreview {
     val from = Instant.ofEpochMilli(todayUtc).atZone(ZoneOffset.UTC).toLocalDate()
     val end = from.plusDays(PREVIEW_DAYS)
-    // A long event that began before today rings on its first day only, which has passed.
-    val read = rows.filter { it.date in from..end }.take(PREVIEW_LIMIT + 1).toList()
+    // Include a live span for explicit opt-in only.
+    val read = rows.filter { it.date in from..end || it.spanEnd >= from.toEpochDay() && it.date < from }.take(PREVIEW_LIMIT + 1).toList()
     val entries = read.take(PREVIEW_LIMIT)
     val truncated = read.size > PREVIEW_LIMIT
     return AllDayPreview(entries, from, if (truncated) entries.last().date else end, truncated)
@@ -127,16 +128,15 @@ internal class BirthdayDiscovery(private val resolver: ContentResolver) {
                     ContentUris.appendId(this, today + PREVIEW_DAYS * 86_400_000L)
                 }
                 .build()
-        val cursor =
-            checkNotNull(
-                resolver.query(
-                    uri,
-                    arrayOf(I.EVENT_ID, I.BEGIN, I.TITLE, I.RRULE, I.SELF_ATTENDEE_STATUS),
-                    SELECTION,
-                    arrayOf(calendar.local.toString()),
-                    I.BEGIN + " ASC",
-                ),
-            )
+        val base = arrayOf(I.EVENT_ID, I.BEGIN, I.TITLE, I.RRULE, I.SELF_ATTENDEE_STATUS)
+        fun query(columns: Array<String>) = checkNotNull(resolver.query(uri, columns, SELECTION,
+            arrayOf(calendar.local.toString()), I.BEGIN + " ASC"))
+        val cursor = try {
+            query(base + I.END)
+        } catch (failure: RuntimeException) {
+            if (failure !is IllegalArgumentException && failure !is android.database.sqlite.SQLiteException) throw failure
+            query(base)
+        }
         return cursor.use { c ->
             val rows =
                 generateSequence { if (c.moveToNext()) c else null }
@@ -149,6 +149,7 @@ internal class BirthdayDiscovery(private val resolver: ContentResolver) {
                             },
                             !it.getString(3).isNullOrEmpty(),
                             it.getInt(4) == C.Attendees.ATTENDEE_STATUS_DECLINED,
+                            if (it.columnCount > 5) inclusiveEndDay(it.getLong(1), it.getLong(5), true) else 0L,
                         )
                     }
             allDayPreview(rows, today)

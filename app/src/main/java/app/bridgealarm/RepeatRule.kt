@@ -1,0 +1,131 @@
+package app.bridgealarm
+
+import java.time.*
+
+data class LocalMinuteWindow(val from: Int, val until: Int) {
+    init {
+        require(from in 0..1439 && until in 0..1439 && (from - until + 1440) % 1440 >= 60)
+    }
+    companion object {
+        // Equal endpoints mean all day only for legacy bubbles.
+        fun contains(from: Int, until: Int, minute: Int) =
+            if (from < until) minute in from until until else minute >= from || minute < until
+    }
+    fun inWindow(minute: Int) = contains(from, until, minute)
+    fun suppresses(at: Long, zone: ZoneId) =
+        Instant.ofEpochMilli(at).atZone(zone).let { inWindow(it.hour * 60 + it.minute) }
+
+    fun nextOpening(at: Long, zone: ZoneId): Long {
+        if (!suppresses(at, zone)) return at
+        val local = Instant.ofEpochMilli(at).atZone(zone)
+        val change = zone.rules.nextTransition(local.toInstant())?.instant
+        for (offset in 0L..2L) {
+            val end = local.toLocalDate().plusDays(offset).atTime(until / 60, until % 60)
+            val first = end.atZone(zone)
+            val transition = zone.rules.getTransition(end)
+            val candidates = listOfNotNull(first.toInstant(), first.withLaterOffsetAtOverlap().toInstant(),
+                transition?.instant, change?.takeIf { it.atZone(zone).toLocalDate() == end.toLocalDate() }).map { it.toEpochMilli() }
+            candidates.filter { it > at && !suppresses(it, zone) }.minOrNull()?.let { return it }
+        }
+        error("No local opening")
+    }
+}
+
+/** Count is a bound on scheduled ticks, including skipped and quiet ticks. */
+data class RepeatRule(
+    val anchor: Long,
+    val days: Int = 127,
+    val intervalHours: Int = 0,
+    val endDay: Long = 0,
+    val count: Int = 0,
+    val leadSeconds: Int = 0,
+) {
+    init {
+        require(days in 0..127 && intervalHours >= 0 && count >= 0)
+    }
+    fun next(after: Long, zone: ZoneId = ZoneId.systemDefault(), quiet: LocalMinuteWindow? = null,
+             skip: Long = 0): Long? {
+        val lead = leadSeconds * 1000L
+        val origin = Instant.ofEpochMilli(anchor).atZone(zone)
+        val day = origin.toLocalDate()
+        var floor = after + lead + 1
+        // At most 24 distinct wall hours per offset. Bound independently of elapsed time.
+        repeat(50) {
+            val index: Long
+            val target: Long
+            if (intervalHours > 0) {
+                val step = intervalHours * 3600000L
+                index = (floor - anchor + step - 1).coerceAtLeast(0) / step
+                target = anchor + index * step
+            } else if (days == 0) {
+                return (anchor - lead).takeIf { anchor >= floor && it != skip }
+            } else {
+                val date = maxOf(day, Instant.ofEpochMilli(floor).atZone(zone).toLocalDate())
+                val candidate = (0L..7L).asSequence().map { date.plusDays(it) }
+                    .filter { it.dayOfWeek.bit() and days != 0 }
+                    .map { it.atTime(origin.toLocalTime()).atZone(zone).toInstant().toEpochMilli() }
+                    .firstOrNull { it >= floor } ?: return null
+                target = candidate
+                val delta = target.localDay(zone) - day.toEpochDay()
+                index = delta / 7 * Integer.bitCount(days) +
+                    (0L until delta % 7).count { day.plusDays(it).dayOfWeek.bit() and days != 0 }
+            }
+            if (count > 0 && index >= count || endDay != 0L && target.localDay(zone) > endDay) return null
+            val fire = target - lead
+            floor = when {
+                skip != 0L && fire == skip -> target + 1
+                intervalHours > 0 && quiet != null && quiet.suppresses(fire, zone) ->
+                    quiet.nextOpening(fire, zone) + lead
+                else -> return fire
+            }
+        }
+        return null
+    }
+}
+
+val Alarm.isHourly get() = hours > 0
+val Alarm.repeats get() = !stopped && (daily || isHourly)
+val Alarm.localOverride get() = !manual && (repeats || stopped || pickedMinute >= 0)
+fun Alarm.hasFutureRepeat(now: Long) = repeats && active && fire > now
+fun Alarm.canStopSeriesEarly(now: Long) = repeats && active && !editsLocked(now)
+fun Alarm.canSkipSingleRing(now: Long) = hasFutureRepeat(now) && snoozes == 0 && !editsLocked(now)
+fun Alarm.nextRing(after: Long, quiet: LocalMinuteWindow? = null, zone: ZoneId = ZoneId.systemDefault()): Long? {
+    if (!repeats) return null
+    if (anchor == 0L && !isHourly && clock.isNotBlank()) return nextLocal(after, zone)
+    val floor = if (pausedUntil > 0) maxOf(after, LocalDate.ofEpochDay(pausedUntil)
+        .atStartOfDay(zone).toInstant().toEpochMilli() - advanceMillis - 1) else after
+    return RepeatRule(anchor.takeIf { it != 0L } ?: start, days.takeIf { it > 0 } ?: 127,
+        hours, if (followSpan) spanEnd else endDay, ticks, leadSeconds)
+        .next(floor, zone, quiet.takeUnless { bypassQuiet }, skipFire)
+}
+
+fun Alarm.project(after: Long, quiet: LocalMinuteWindow? = null): Alarm =
+    nextRing(after, quiet)?.let { rearmedAt(it) } ?: copy(state = State.DONE, armed = 0)
+
+fun List<Alarm>.hourlyRoom(id: String) =
+    count { it.id != id && it.isHourly && (it.active || it.state == State.RINGING) } < 10
+
+data class RepeatOptions(
+    val hours: Int = 0,
+    val ticks: Int = 0,
+    val endDay: Long = 0,
+    val bypass: Boolean = false,
+    val span: Boolean = false,
+    val daily: Boolean = false,
+) : java.io.Serializable {
+    val valid get() = hours >= 0 && ticks >= 0 && endDay >= 0 && !(ticks > 0 && endDay > 0)
+    fun allowsLock(minutes: Int) = hours == 0 || minutes < hours * 60L
+
+    fun apply(row: Alarm, origin: Long, now: Long, quiet: LocalMinuteWindow?): Alarm {
+        if (!daily && hours == 0 && !span) return row
+        val updated = row.copy(anchor = origin, hours = hours, ticks = ticks, endDay = endDay,
+            daily = true, days = 127, bypassQuiet = bypass, followSpan = span)
+        return if (row.state == State.PAUSED || row.snoozes > 0) updated else updated.project(now, quiet)
+    }
+}
+
+fun Alarm.repeatOptions() = RepeatOptions(hours, ticks, endDay, bypassQuiet, followSpan,
+    repeats && !isHourly && days == 127)
+
+fun Alarm.suppressed(window: LocalMinuteWindow?) = isHourly && !bypassQuiet &&
+    window?.suppresses(fire, ZoneId.systemDefault()) == true

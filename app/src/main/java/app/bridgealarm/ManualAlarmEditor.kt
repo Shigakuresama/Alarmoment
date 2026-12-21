@@ -76,6 +76,9 @@ internal fun ManualAlarmEditor(
     val scheduledDay = if (repeat == Pattern.ONCE) selectedDay else 0L
     var custom by rememberSaveable { mutableIntStateOf(seed?.days ?: idea?.days ?: 0) }
     val days = if (repeat == Pattern.CUSTOM) custom else repeat.days
+    var options by rememberSaveable { mutableStateOf(seed?.repeatOptions() ?: RepeatOptions()) }
+    val recurrence = if (days == 127) options.copy(daily = options.hours == 0 &&
+        (options.ticks > 0 || options.endDay > 0)) else RepeatOptions()
     var task by rememberSaveable {
         mutableStateOf(seed?.task ?: idea?.task ?: a.engine().defaultTask)
     }
@@ -140,10 +143,18 @@ internal fun ManualAlarmEditor(
             isPast(at) -> tr("Choose a future time or date", "Elige una hora o fecha futura")
             else -> "$label · " + a.stamp(at)
         }
-    val next = timingLabel(prefix, timing.at, leadSeconds)
+    val preview = if (recurrence.hours > 0 || recurrence.daily) {
+        val origin = alarm?.takeIf { it.anchor > 0 && it.clock == clock && it.hours == recurrence.hours }?.anchor
+            ?: (timing.at + leadSeconds * 1000L)
+        RepeatRule(origin, 127, recurrence.hours, recurrence.endDay, recurrence.ticks, leadSeconds)
+            .next(a.wallTime, quiet = a.engine().options.hourlyWindow().takeUnless { recurrence.bypass })
+    } else timing.at
+    val next = if (preview == null) tr("No rings before the end. Check quiet hours or the end date.",
+        "No quedan alarmas. Revisa el horario de silencio o la fecha final.")
+        else timingLabel(prefix, preview, leadSeconds)
     AlarmEditorLayout(
         saving = saving,
-        valid = !passed && !needsDays && answer != null && !locked,
+        valid = preview != null && !(strict && !task.allowedWithStrictLock) && recurrence.allowsLock(lockMinutes) && !passed && !needsDays && answer != null && !locked,
         error = current != null && !saving && !current.stored,
         saveLabel =
             if (reuseFire != null) tr("Schedule again", "Volver a programar")
@@ -166,7 +177,8 @@ internal fun ManualAlarmEditor(
                         reuseFire = reuseFire,
                         categoryId = categoryId,
                         leadSeconds = leadSeconds,
-                        awakeCheck = awakeCheck,
+                        recurrence = recurrence,
+                        awakeCheck = awakeCheck && recurrence.hours != 1,
                         notBefore = notBefore,
                         lockEditsMinutes = lockMinutes,
                         strictAccountability = strict,
@@ -236,7 +248,7 @@ internal fun ManualAlarmEditor(
 
             EditorClock(a, clock, next, needsDays || passed) { clock = it }
             if (!needsDays) {
-                if (!passed) PersonalOverlapNote(catalog.alarms, timing.at, alarm?.id)
+                if (!passed) PersonalOverlapNote(catalog.alarms, preview ?: timing.at, alarm?.id)
                 if (
                     alarm != null &&
                         alarm.skippedDay > 0 &&
@@ -259,10 +271,17 @@ internal fun ManualAlarmEditor(
                     custom,
                     selectedDay,
                     timing.at + leadSeconds * 1000L,
-                    selectRepeat = { repeat = it },
+                    selectRepeat = { repeat = it; options = RepeatOptions() },
                     selectCustom = { custom = it },
                     selectDay = { selectedDay = it },
                 )
+                if (days == 127) RepeatEditor(a, options) { options = it }
+                else TextButton({
+                    repeat = Pattern.EVERY_DAY
+                    options = RepeatOptions(hours = 1)
+                }) { Text(tr("Repeat hourly", "Repetir por hora")) }
+                if (recurrence.hours > 0 && !catalog.alarms.hourlyRoom(alarm?.id.orEmpty()))
+                    Hint(tr("Only 10 hourly alarms can be active.", "Solo puedes activar 10 alarmas por hora."))
                 AdvancePicker(
                     leadSeconds,
                     preview = { advance ->
@@ -304,7 +323,10 @@ internal fun ManualAlarmEditor(
                         { trying = it },
                     )
                 }
-                AwakeCheckSwitch(awakeCheck) { awakeCheck = it }
+                if (strict && !task.allowedWithStrictLock)
+                    Hint(tr("Strict accountability requires a challenge", "La responsabilidad estricta requiere un reto"))
+                if (recurrence.hours == 1) Hint(tr("Hourly alarms skip awake checks.", "Las alarmas cada hora omiten la comprobación."))
+                else AwakeCheckSwitch(awakeCheck) { awakeCheck = it }
             }
             Panel {
                 EditorSection(tr("Alarm sound", "Sonido de alarma"))
@@ -323,7 +345,7 @@ internal fun ManualAlarmEditor(
                     tr("Prevent last-minute edits", "Impedir cambios de último minuto"),
                     style = type.titleSmall,
                 )
-                Choices(editLockPresets, lockMinutes, ::editLockLabel) { lockMinutes = it }
+                Choices(editLockPresets.filter(recurrence::allowsLock), lockMinutes, ::editLockLabel) { lockMinutes = it }
                 Hint(
                     if (lockMinutes == 0)
                         tr(
@@ -337,12 +359,13 @@ internal fun ManualAlarmEditor(
                         ),
                 )
                 // Only a repeating alarm reopens: a one-time alarm is finished once it rings.
+                if (!recurrence.allowsLock(lockMinutes)) Hint(tr("Choose a shorter edit lock.", "Elige un bloqueo más corto."))
                 if (lockMinutes == LOCK_UNTIL_RINGS && repeat != Pattern.ONCE)
                     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         Hint(
                             tr(
-                                "Each time you stop it, you have 15 minutes to edit it. Then it locks again until the next ring.",
-                                "Cada vez que la detengas, tendrás 15 minutos para cambiarla. Luego se bloquea otra vez hasta que vuelva a sonar.",
+                                "When another ring remains, you have 15 minutes to edit it. Then it locks again until the next ring.",
+                                "Si queda otra repetición, tendrás 15 minutos para cambiarla. Luego se bloquea otra vez hasta que vuelva a sonar.",
                             ),
                         )
                     }

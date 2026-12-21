@@ -104,6 +104,7 @@ internal fun Task.lesson() =
                         "Enter the result. For example, for 12 ÷ 3 enter 4.",
                         "Escribe el resultado. Por ejemplo, para 12 ÷ 3 escribe 4.",
                     )
+                Task.SIMPLE -> tr("Release early to keep ringing.", "Suelta antes para que siga sonando.")
                 Task.MEMORY ->
                     tr(
                         "Turn over two cards. Matching animals in the same pose stay visible. Find all three pairs.",

@@ -159,6 +159,7 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
         val cancelled: Boolean,
         val declined: Boolean,
         val transfer: String,
+        val end: Long,
     ) {
         val recurring
             get() = recurrence != null
@@ -195,7 +196,7 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
             checkNotNull(resolver.query(E.CONTENT_URI, cols, filter, args, null))
         val cursor =
             try {
-                query(base + arrayOf(E.ORIGINAL_SYNC_ID, E.EXRULE, E.UID_2445))
+                query(base + arrayOf(E.ORIGINAL_SYNC_ID, E.EXRULE, E.UID_2445, E.DTEND, E.DURATION))
             } catch (e: RuntimeException) {
                 if (e !is IllegalArgumentException && e !is android.database.sqlite.SQLiteException)
                     throw e
@@ -237,6 +238,7 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                         num(E.DELETED) != 0L || num(E.STATUS).toInt() == E.STATUS_CANCELED,
                         num(E.SELF_ATTENDEE_STATUS).toInt() == C.Attendees.ATTENDEE_STATUS_DECLINED,
                         if (iCal.isBlank()) "" else digest(iCal),
+                        num(E.DTEND).takeIf { it > start } ?: durationEnd(start, str(E.DURATION)),
                     )
             }
             check(rows.size == expected)
@@ -250,7 +252,7 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                 }
         val known = previous.groupBy { it.event }
         val keys = rows.mapValues { digest(it.value.uid) }
-        fun emit(e: Event, start: Long) {
+        fun emit(e: Event, start: Long, instanceEnd: Long = 0L) {
             // A move may leave a cancelled shadow row next to a live row with the same
             // Google ID. Prefer the live copy, regardless of cursor order. Exceptions
             // get the last word over the original slot, including a cancelled exception.
@@ -276,11 +278,13 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                     allDay = e.allDay,
                     declined = e.declined || parent.declined,
                     cancelled = e.cancelled || parent.cancelled,
+                    spanEnd = inclusiveEndDay(start, instanceEnd.takeIf { it > start }
+                        ?: (start + (e.end - e.start)), e.allDay),
                 )
             out[occurrence.eventKey()] = occurrence
         }
         // Today's UTC midnight may be more than 24 hours ago in a western zone.
-        // Keep the first date only, even if an event spans several days.
+        // Read ongoing spans for opt-in. Default emission is still day one.
         val todayUtc = calendarDayStart(now)
         fun inWindow(start: Long, allDay: Boolean) = start >= (if (allDay) todayUtc else now)
         val end = now + 45L * 86400000
@@ -296,21 +300,22 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
         // must never hide a moved, non-recurring appointment on the same calendar.
         if (rows.values.any { it.recurring })
             try {
-                checkNotNull(
-                        resolver.query(
-                            uri,
-                            arrayOf(I.EVENT_ID, I.BEGIN),
-                            filter,
-                            args,
-                            "begin ASC",
-                        ),
-                    )
+                fun instances(columns: Array<String>) =
+                    checkNotNull(resolver.query(uri, columns, filter, args, "begin ASC"))
+                val instances = try {
+                    instances(arrayOf(I.EVENT_ID, I.BEGIN, I.END))
+                } catch (failure: RuntimeException) {
+                    if (failure !is IllegalArgumentException && failure !is android.database.sqlite.SQLiteException) throw failure
+                    reduced = true
+                    instances(arrayOf(I.EVENT_ID, I.BEGIN))
+                }
+                instances
                     .use { c ->
                         val count = c.count
                         var read = 0
                         while (c.moveToNext()) {
                             read++
-                            rows[c.num(I.EVENT_ID)]?.let { emit(it, c.num(I.BEGIN)) }
+                            rows[c.num(I.EVENT_ID)]?.let { emit(it, c.num(I.BEGIN), c.num(I.END)) }
                         }
                         check(read == count)
                     }
@@ -359,7 +364,7 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                             allDay = e.allDay,
                         )
                 }
-            if (!e.recurring && (e.original != 0L || key in known || inWindow(e.start, e.allDay)))
+            if (!e.recurring && (e.original != 0L || key in known || e.allDay && e.end > todayUtc || inWindow(e.start, e.allDay)))
                 emit(e, e.start)
         }
         val parents = byUid.values.associateBy { keys.getValue(it.local) }
@@ -368,6 +373,14 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
             if (key in out || (!a.active && a.state != State.SKIP)) continue
             val master = parents[a.event]
             if (master != null) {
+                if (master.recurring && a.slot == 0L && a.repeats) {
+                    out[key] = Occurrence(a.event, 0, a.title, a.start, excluded = true, cancelled = true)
+                    continue
+                }
+                if (a.pickedMinute >= 0 && a.slot in todayUtc..end && !incomplete && !reduced) {
+                    out[key] = Occurrence(a.event, a.slot, a.title, a.start, missing = true)
+                    continue
+                }
                 if (
                     !incomplete &&
                         !reduced &&
@@ -394,9 +407,21 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
         if (out.values.any { it.missing })
             check(choices().any { it.id == calendar.id && it.sync && it.local == calendar.local })
         return CalendarScan(
-            out.values.filter { it.event in known || inWindow(it.start, it.allDay) },
+            out.values.filter { it.event in known || it.allDay && it.spanEnd >= todayUtc / 86400000 || inWindow(it.start, it.allDay) },
             incomplete || keptDates,
             reduced,
         )
     }
 }
+
+internal fun inclusiveEndDay(start: Long, end: Long, allDay: Boolean): Long {
+    val zone = if (allDay) java.time.ZoneOffset.UTC else java.time.ZoneId.systemDefault()
+    return if (allDay) maxOf(start.localDay(zone), end.localDay(zone) - 1)
+        else maxOf(start, end - 1).localDay(zone)
+}
+
+internal fun durationEnd(start: Long, duration: String): Long = runCatching {
+    val length = if (duration.endsWith("W")) java.time.Duration.ofDays(duration.drop(1).dropLast(1).toLong() * 7)
+        else java.time.Duration.parse(duration)
+    Math.addExact(start, length.toMillis())
+}.getOrDefault(start)

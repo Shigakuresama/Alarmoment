@@ -14,6 +14,7 @@ internal fun List<Alarm>.hasPersonalOverlap(
     at: Long,
     exceptId: String? = null,
     zone: ZoneId = ZoneId.systemDefault(),
+    quiet: LocalMinuteWindow? = null,
 ): Boolean {
     val second = at / 1000L
     return any { row ->
@@ -24,8 +25,8 @@ internal fun List<Alarm>.hasPersonalOverlap(
                 row.awakeRecheck ||
                 row.id == exceptId -> false
             row.fire / 1000L == second -> true
-            !row.daily || row.fire > at || row.clock.isBlank() -> false
-            else -> row.nextLocal(second * 1000L - 1L, zone) / 1000L == second
+            !row.repeats || row.fire > at || row.clock.isBlank() -> false
+            else -> row.nextRing(second * 1000L - 1L, quiet, zone)?.div(1000L) == second
         }
     }
 }
@@ -33,9 +34,10 @@ internal fun List<Alarm>.hasPersonalOverlap(
 @Composable
 internal fun PersonalOverlapNote(alarms: List<Alarm>, at: Long, exceptId: String? = null) {
     val zone = ZoneId.systemDefault()
+    val quiet = androidx.compose.ui.platform.LocalContext.current.engine().options.hourlyWindow()
     val sameTime =
-        remember(alarms, at, exceptId, zone) {
-            alarms.hasPersonalOverlap(at, exceptId, zone)
+        remember(alarms, at, exceptId, zone, quiet) {
+            alarms.hasPersonalOverlap(at, exceptId, zone, quiet)
         }
     if (!sameTime) return
     Surface(color = colors.tertiaryContainer, shape = MaterialTheme.shapes.medium) {

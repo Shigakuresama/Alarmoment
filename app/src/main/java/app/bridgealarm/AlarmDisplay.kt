@@ -262,7 +262,7 @@ internal object AlarmDisplay {
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION),
             )
         } catch (e: RuntimeException) {
-            android.util.Log.w("AlarmDisplay", "Full screen did not open", e)
+            android.util.Log.w("Alarmoment", "Full screen did not open " + e.javaClass.simpleName)
             throw e
         }
     }

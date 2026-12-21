@@ -23,6 +23,7 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
         DisplayPanel(a, o, ::update)
         return
     }
+    Panel { HourlySettings(a) }
     SoundPanel(a)
     AlarmVolume(a, o, ::update)
     AudioOutputPanel(a, o, ::update)

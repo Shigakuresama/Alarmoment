@@ -19,7 +19,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.DayOfWeek
 
 internal fun Alarm.repeatLabel(): String =
-    if (pattern() == Pattern.CUSTOM)
+    if (isHourly) tr("Every $hours h", "Cada $hours h")
+    else if (pattern() == Pattern.CUSTOM)
         DayOfWeek.entries.filter { days and it.bit() != 0 }.joinToString(" · ") { it.shortName() }
     else pattern().label()
 
@@ -40,8 +41,7 @@ internal fun NextActions(
     val lockNow = LocalLockNow.current
     val locked = alarm.editsLocked(lockNow)
     val canSkip =
-        alarm.manual &&
-            alarm.daily &&
+        alarm.canSkipSingleRing(lockNow) &&
             alarm.snoozes == 0 &&
             !alarm.pausedOn(a.wallTime) &&
             !locked
@@ -64,7 +64,7 @@ internal fun NextActions(
                         Icon(
                             when {
                                 !alarm.manual -> Icons.Outlined.DateRange
-                                alarm.daily -> Icons.Outlined.Repeat
+                                alarm.repeats -> Icons.Outlined.Repeat
                                 else -> Icons.Outlined.Alarm
                             },
                             null,
@@ -146,11 +146,26 @@ internal fun NextActions(
                         Spacer(Modifier.width(5.dp))
                         Text(
                             if (undo) tr("Undo skip", "Deshacer")
-                            else tr("Skip next", "Omitir una"),
+                            else alarm.skipLabel(a),
                         )
                     }
             }
         }
         AnimatedVisibility(why) { TimeReason(a, alarm) }
     }
+}
+
+internal class AlarmScheduleSummary(alarm: Alarm, a: MainActivity) {
+    val text = alarm.repeatLabel() + " · " + a.stamp(alarm.fire) +
+        (a.engine().options.hourlyWindow()?.takeIf { alarm.isHourly && !alarm.bypassQuiet }?.let {
+            tr(" · Quiet ", " · Silencio ") + minuteLabel(it.from) + "–" + minuteLabel(it.until)
+        } ?: "")
+}
+
+internal fun Alarm.skipLabel(a: MainActivity): String {
+    if (!isHourly) return tr("Skip next alarm", "Omitir la próxima alarma")
+    val ring = a.time(fire)
+    val next = nextRing(fire, a.engine().options.hourlyWindow())?.let { a.time(it) }
+        ?: tr("None", "Ninguna")
+    return tr("Skip $ring ring · Next: $next", "Omitir $ring · Siguiente: $next")
 }

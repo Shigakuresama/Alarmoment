@@ -16,6 +16,12 @@ class SharedPlanTest {
     private val armed = plan().write.single().copy(state = State.ARMED)
 
     @Test
+    fun simpleCannotBeInheritedFromPhone() {
+        val row = SharedPlan.forPhone(user, emptyList(), now, Task.SIMPLE, "x").write.single()
+        assertTrue(row.task.isChallenge)
+    }
+
+    @Test
     fun joiningOnceSchedulesSubsequentAlarmsWithNoExtraConfirmation() {
         assertTrue(plan(group.copy(joined = false)).write.isEmpty())
         val next =

@@ -69,7 +69,7 @@ internal fun Alarm.editEventRule(expected: Alarm, early: Int, challenge: Task, n
             start != expected.start ||
             fire != expected.fire ||
             leadSeconds != expected.leadSeconds ||
-            task != expected.task
+            repeatOptions() != expected.repeatOptions() || task != expected.task
     )
         return null
     return copy(

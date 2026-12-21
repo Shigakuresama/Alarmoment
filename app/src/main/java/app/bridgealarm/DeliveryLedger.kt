@@ -96,6 +96,7 @@ internal data class LedgerState(
         rows: List<Alarm>,
         clock: DeliveryClock,
         clockMoved: Boolean = false,
+        quiet: LocalMinuteWindow? = null,
     ): LedgerState {
         val overdue = active.filter { it.firedAt == 0L && it.fire < clock.now - MISSED_AFTER_MS }
         val expected = rows.associateBy { it.id }
@@ -107,7 +108,7 @@ internal data class LedgerState(
             overdue.filter { entry ->
                 val row = expected[entry.alarmId]
                 row != null &&
-                    row.fire == entry.fire &&
+                    !row.suppressed(quiet) && row.fire == entry.fire &&
                     (row.state == State.ARMED || row.state == State.DETECTED) &&
                     !entry.clockJumped(clock, clockMoved)
             }
@@ -260,7 +261,10 @@ internal class DeliveryLedger(device: Context) {
     fun resolve(id: String) = edit { it.resolve(id, System.currentTimeMillis()) }
 
     fun captureOverdue(rows: List<Alarm>, clockMoved: Boolean) = edit {
-        it.captureOverdue(rows, clock(), clockMoved).expire(System.currentTimeMillis())
+        val engine = app.engine()
+        it.captureOverdue(rows, clock(), clockMoved, engine.options.hourlyWindow()).also { next ->
+            if (next.incidents.size > it.incidents.size) engine.diagnostics.record(Diagnostic.OVERDUE_DETECTED)
+        }.expire(System.currentTimeMillis())
     }
 
     fun dismissAll() = edit { it.dismissAll() }

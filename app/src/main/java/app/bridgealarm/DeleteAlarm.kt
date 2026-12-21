@@ -27,12 +27,12 @@ internal fun Alarm.deleteSummary(
                     "Pospuesta. Próximo aviso: ${stamp(fire)}.",
                 ),
             )
-        daily -> add(repeatLabel() + " · " + time(fire))
+        repeats -> add(repeatLabel() + " · " + time(fire))
         paused -> add(time(fire))
         else -> add(tr("Rings once: ${stamp(fire)}.", "Suena una vez: ${stamp(fire)}."))
     }
     if (paused) add(tr("This alarm is paused.", "Esta alarma está en pausa."))
-    if (daily) {
+    if (repeats) {
         if (snoozed) add(repeatLabel())
         add(tr("This removes every future ring.", "Se eliminan todos los avisos futuros."))
     }

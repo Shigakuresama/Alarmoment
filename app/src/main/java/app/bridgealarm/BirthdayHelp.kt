@@ -257,7 +257,7 @@ private fun LazyListScope.previewItems(
             val source = view.sources.find { it.id == calendar.id }
             item(key = "range") { PreviewRange(view, calendar, source, preview, browse) }
             items(preview.entries, key = { "${it.event}:${it.begin}" }) { entry ->
-                PreviewEntry(a, view, source, entry)
+                PreviewEntry(a, view, calendar, source, entry)
             }
         }
     }
@@ -301,15 +301,15 @@ private fun PreviewRange(
                 source == null ->
                     Hint(
                         tr(
-                            "This calendar isn’t connected, so these dates won’t ring. Connect it in Calendars and turn on all-day events.",
-                            "Este calendario no está conectado y estas fechas no sonarán. Conéctalo en Calendarios y activa los eventos de todo el día.",
+                            "Picking a date connects this calendar for individual selections only.",
+                            "Elegir una fecha conecta el calendario solo para selecciones individuales.",
                         ),
                     )
                 source.allDayMinutes < 0 -> {
                     Hint(
                         tr(
-                            "All-day events are off for this calendar, so these dates won’t ring. Its rules haven’t changed.",
-                            "Los eventos de todo el día están desactivados en este calendario y estas fechas no sonarán. Sus reglas no han cambiado.",
+                            "All-day alarms are off. Pick individual dates below.",
+                            "Las alarmas de todo el día están desactivadas. Elige fechas individuales abajo.",
                         ),
                     )
                     OutlinedButton({ browse(source.id) }, Modifier.fillMaxWidth()) {
@@ -321,7 +321,7 @@ private fun PreviewRange(
 }
 
 @Composable
-private fun PreviewEntry(a: MainActivity, view: ViewData, source: Source?, entry: AllDayEntry) {
+private fun PreviewEntry(a: MainActivity, view: ViewData, calendar: CalendarChoice, source: Source?, entry: AllDayEntry) {
     val zone = ZoneId.systemDefault()
     val now = a.wallTime
     val ring = source?.let { entry.ringAt(it, now, zone) }
@@ -362,22 +362,25 @@ private fun PreviewEntry(a: MainActivity, view: ViewData, source: Source?, entry
                 )
             }
         }
-        // Only a calendar where the person picks each event, with all-day events already on.
-        if (source?.mode == Mode.SELECT && ring != null && ring > now && !scheduled) {
-            if (loaded != null)
-                OutlinedButton(
-                    { a.engine().include(source.id, loaded) },
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Text(tr("Set this alarm", "Activar esta alarma"))
+        if (!entry.declined) {
+            var minute by rememberSaveable(entry.event, entry.begin) { mutableIntStateOf(540) }
+            val first = entry.date.atTime(minute / 60, minute % 60).atZone(zone).toInstant().toEpochMilli()
+            val saved = view.alarms.find { it.source == calendar.id && it.rowId == entry.event &&
+                it.slot == (if (entry.repeats) entry.begin else 0L) && it.active }
+            if (saved != null) Hint(tr("Alarm set · ", "Alarma programada · ") + a.stamp(saved.fire))
+            TextButton({ a.pickMinute(minute) { minute = it } }) {
+                Text(tr("Local time · ", "Hora local · ") + minuteLabel(minute))
+            }
+            if (first > now) OutlinedButton({ a.engine().pickDate(calendar, entry, minute, false) }) {
+                Text(tr("Set only this date · ", "Solo esta fecha · ") + a.stamp(first))
+            }
+            if (entry.spanEnd > entry.date.toEpochDay() && !entry.repeats) {
+                val next = RepeatRule(first, endDay = entry.spanEnd).next(now, zone)
+                if (next != null) OutlinedButton({ a.engine().pickDate(calendar, entry, minute, true) }) {
+                    Text(tr("Every day of this event", "Cada día de este evento") +
+                        " (${entry.date} – ${LocalDate.ofEpochDay(entry.spanEnd)}) · " + a.stamp(next))
                 }
-            else
-                Hint(
-                    tr(
-                        "You can set this alarm once the date is within 45 days.",
-                        "Podrás activar esta alarma cuando falten 45 días o menos.",
-                    ),
-                )
+            }
         }
     }
 }

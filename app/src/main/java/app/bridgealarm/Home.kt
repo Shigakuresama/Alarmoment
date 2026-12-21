@@ -548,6 +548,21 @@ internal fun Options(
             return@Column
         }
         val lockNow = LocalLockNow.current
+        if (alarm.repeats) {
+            if (!alarm.manual) Hint(tr("Alarmoment repeat · Calendar unchanged", "Repetición en Alarmoment · No cambia tu calendario"))
+            if (alarm.canStopSeriesEarly(lockNow)) {
+                var confirm by rememberSaveable(alarm.id) { mutableStateOf(false) }
+                val label = tr("Stop repeating", "Detener repetición")
+                TextButton({ confirm = true }) { Text(label) }
+                if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+                    title = { Text("$label?") },
+                    text = { Text(tr("All future rings will stop.", "Se cancelarán las próximas alarmas.")) },
+                    confirmButton = { TextButton({ confirm = false; e.stopRepeating(alarm.id) }) { Text(label) } },
+                    dismissButton = { TextButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } })
+            }
+            if (!alarm.manual && alarm.canSkipSingleRing(lockNow))
+                TextButton({ e.skipNext(alarm.id) }) { Text(alarm.skipLabel(a)) }
+        }
         if (alarm.manual && alarm.editsLocked(lockNow)) {
             Hint(alarm.repeatLabel())
             Hint(alarm.lockNote(lockNow))
@@ -586,14 +601,14 @@ internal fun Options(
                         else tr("Pause until…", "Pausar hasta…"),
                     )
                 }
-            if (alarm.daily && alarm.active && alarm.snoozes == 0 && !paused) {
+            if (alarm.repeats && alarm.active && alarm.snoozes == 0 && !paused) {
                 val undo = alarm.canUndoSkip(a.wallTime)
                 OutlinedButton({ e.skipNext(alarm.id) }, Modifier.fillMaxWidth()) {
                     Icon(if (undo) Icons.Outlined.Restore else Icons.Outlined.SkipNext, null)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         if (undo) tr("Undo skip", "Deshacer omisión")
-                        else tr("Skip next alarm", "Omitir la próxima alarma"),
+                        else alarm.skipLabel(a),
                     )
                 }
             }
@@ -654,6 +669,7 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
                         "Snoozed on this phone. Next alarm · $at",
                         "Pospuesta en este teléfono. Próxima alarma · $at",
                     )
+                alarm.isHourly -> AlarmScheduleSummary(alarm, a).text
                 alarm.manual -> alarm.pattern().label() + " · $at · " + ZoneId.systemDefault().id
                 alarm.shared && alarm.custom && !alarm.atStartInsteadOfLead ->
                     tr(

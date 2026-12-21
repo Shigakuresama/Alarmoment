@@ -148,6 +148,8 @@ private fun BackupControls(
                         "Couldn’t confirm the account backup. Check your connection and backup status before trying again.",
                         "No se pudo confirmar la copia de la cuenta. Revisa la conexión y el estado de la copia antes de reintentar.",
                     )
+            } catch (large: OversizedBackup) {
+                status = large.message.orEmpty()
             } catch (unsupported: UnsupportedBackupVersionException) {
                 status =
                     unsupported.message

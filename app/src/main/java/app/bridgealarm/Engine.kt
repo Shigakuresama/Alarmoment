@@ -20,6 +20,7 @@ fun Task.label() =
         Task.PHRASE -> tr("Phrase", "Frase")
         Task.CODE -> tr("Code", "Código")
         Task.MATH -> tr("Math", "Cálculo")
+        Task.SIMPLE -> tr("Simple dismiss", "Apagado simple")
         Task.MEMORY -> tr("Memory", "Memoria")
         Task.PHOTO -> tr("Photo", "Foto")
         Task.QR -> tr("Scan QR", "Escanear QR")
@@ -87,6 +88,54 @@ class Engine internal constructor(private val app: Context) {
     private val device = app.createDeviceProtectedStorageContext()
     val prefs = device.getSharedPreferences("wake", Context.MODE_PRIVATE)
     val options = OptionStore(prefs)
+    internal val diagnostics = AlarmDiagnostics(prefs)
+
+    private fun allowedHourly(id: String): Boolean {
+        if (dao.alarms().hourlyRoom(id)) return true
+        error = tr("Only 10 hourly alarms can be active.", "Solo puedes activar 10 alarmas por hora.")
+        return false
+    }
+
+    fun quietHours(window: LocalMinuteWindow?) = work {
+        options.setWindow(window)
+        reprojectHourly(System.currentTimeMillis())
+        schedule()
+    }
+
+    private fun projectRepeat(row: Alarm, after: Long): Alarm {
+        val window = options.hourlyWindow()
+        val next = row.project(after, window)
+        if (row.isHourly && window != null && !row.bypassQuiet &&
+            row.nextRing(after)?.let { window.suppresses(it, java.time.ZoneId.systemDefault()) } == true)
+            diagnostics.record(Diagnostic.QUIET_HOURS_SUPPRESSED_HOURLY)
+        if (!next.active) diagnostics.record(Diagnostic.REPEAT_ENDED_DURATION)
+        return next
+    }
+
+    private fun reprojectHourly(now: Long) {
+        val window = options.hourlyWindow()
+        val changes = dao.alarms().filter { it.active && it.isHourly }.mapNotNull { old ->
+            if (old.snoozes > 0 && !old.suppressed(window)) return@mapNotNull null
+            val next = old.project(now, window)
+            if (next.fire == old.fire && next.active) null else old to next
+        }
+        db.runInTransaction { changes.forEach { dao.put(it.second) } }
+        changes.forEach { (old, next) ->
+            cancel(old)
+            if (old.suppressed(window)) diagnostics.record(Diagnostic.QUIET_HOURS_SUPPRESSED_HOURLY)
+            if (!next.active) diagnostics.record(Diagnostic.REPEAT_ENDED_DURATION)
+        }
+    }
+
+    fun stopRepeating(id: String) = work {
+        val row = dao.get(id) ?: return@work
+        if (!row.canStopSeriesEarly(System.currentTimeMillis())) return@work
+        save(row.copy(state = State.DONE, stopped = true, armed = 0))
+        dropAwakeCheck(id)
+        diagnostics.record(Diagnostic.REPEAT_STOPPED_EARLY)
+        schedule()
+    }
+
     val sounds = SoundLibrary(device)
     val importing = MutableStateFlow(false)
     val imported = MutableStateFlow<ImportResult?>(null)
@@ -135,7 +184,7 @@ class Engine internal constructor(private val app: Context) {
     val defaultTask: Task
         get() {
             val saved = prefs.getString("task", null)
-            return Task.entries.firstOrNull { it.name == saved } ?: Task.PHRASE
+            return Task.entries.firstOrNull { it.isChallenge && it.name == saved } ?: Task.PHRASE
         }
 
     internal val ledger = DeliveryLedger(device)
@@ -226,19 +275,24 @@ class Engine internal constructor(private val app: Context) {
         beforeScan(ScanRequest(askAdapter = askAdapter || reset, completions = listOf(done))) {
             val now = System.currentTimeMillis()
             // Before anything below re-arms, moves or expires an alarm that should have rung.
+            if (zone || clockMoved) reprojectHourly(now)
             ledger.captureOverdue(dao.alarms(), clockMoved)
             if (reset || zone || !reconciled) {
                 reconciled = true
                 for (a in dao.alarms()) {
                     if (
                         zone &&
-                            a.manual &&
+                            a.manual && !a.isHourly &&
                             !a.soundTest &&
                             a.snoozes == 0 &&
                             a.active &&
                             a.clock.isNotEmpty()
                     ) {
-                        save(a.refreshedLocally(now))
+                        if (a.anchor != 0L) {
+                            val local = java.time.LocalDate.ofEpochDay(a.scheduledDay.takeIf { it > 0 } ?: a.anchor.localDay())
+                            val shifted = local.atTime(java.time.LocalTime.parse(a.clock)).atZone(java.time.ZoneId.systemDefault())
+                            save(a.copy(anchor = shifted.toInstant().toEpochMilli()).project(now))
+                        } else save(a.refreshedLocally(now))
                     } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
                     else if (reset && a.state == State.RINGING) {
                         // Re-enter via an exact alarm, never start media playback directly at boot.
@@ -340,7 +394,14 @@ class Engine internal constructor(private val app: Context) {
         reports = batch.reports
         automaticSync = batch.automatic
         if (batch.changes.isNotEmpty()) {
-            db.runInTransaction { batch.changes.forEach { dao.put(it.next) } }
+            db.runInTransaction {
+                // Apply releases first. A canceled calendar series may become active again.
+                for ((_, next) in batch.changes.sortedBy { it.next.active && it.next.isHourly }) {
+                    val row = if (next.active && next.isHourly && !allowedHourly(next.id))
+                        next.copy(state = State.CANCELLED, armed = 0) else next
+                    dao.put(row)
+                }
+            }
             for ((old, next) in batch.changes) {
                 if (old != null && old.active && (old.fire != next.fire || !next.active))
                     cancel(old)
@@ -379,6 +440,28 @@ class Engine internal constructor(private val app: Context) {
     }
 
     // Re-query before accepting. An item can be cancelled while the list is open.
+    internal fun pickDate(calendar: CalendarChoice, entry: AllDayEntry, minute: Int, span: Boolean) = work {
+        if (entry.declined || minute !in 0..1439 || !app.has(android.Manifest.permission.READ_CALENDAR)) return@work
+        val existing = dao.sources().find { it.id == calendar.id }
+        val source = existing ?: Source(calendar.id, Mode.SELECT, 0, defaultTask)
+        val now = System.currentTimeMillis()
+        val slot = if (entry.repeats) entry.begin else 0L
+        val old = dao.alarms().find { it.source == source.id && it.rowId == entry.event && it.slot == slot }
+        if (old?.state == State.RINGING || old?.editsLocked(now) == true) return@work
+        val raw = Occurrence(old?.event ?: digest("local:" + entry.event), slot, entry.title,
+            entry.begin, rowId = entry.event, allDay = true, spanEnd = entry.spanEnd)
+        val item = raw.forCalendarTime(minute, java.time.ZoneId.systemDefault())
+        val base = Rules.merge(source.copy(mode = Mode.TIMED, leadSeconds = 0), item, null, now,
+            CalendarPhrases.neutral(BridgeLanguage.spanish)) ?: return@work
+        val picked = base.copy(id = old?.id ?: base.id, custom = true, pickedMinute = minute)
+        val row = if (span) RepeatOptions(span = true, daily = true).apply(picked, item.start, now, null) else picked
+        if (!row.active) return@work
+        if (existing == null) dao.put(source)
+        save(row)
+        schedule()
+        enqueue(ScanRequest())
+    }
+
     fun include(sourceId: String, item: Occurrence) =
         beforeScan(ScanRequest(selection = EventSelection(sourceId, item.eventKey())))
 
@@ -476,6 +559,7 @@ class Engine internal constructor(private val app: Context) {
         lockEditsMinutes: Int = 0,
         strictAccountability: Boolean = false,
         copiedPhrase: String = "",
+        recurrence: RepeatOptions = RepeatOptions(),
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -497,7 +581,10 @@ class Engine internal constructor(private val app: Context) {
             }
             // An edit lock cannot be dodged by an editor opened before the lock began.
             if (existing?.editsLocked(System.currentTimeMillis()) == true) return@work
-            if (lockEditsMinutes !in editLockPresets) return@work
+            if (lockEditsMinutes !in editLockPresets || !recurrence.allowsLock(lockEditsMinutes) ||
+                !recurrence.valid || strictAccountability && !task.allowedWithStrictLock ||
+                recurrence.hours == 1 && awakeCheck ||
+                recurrence.hours > 0 && (days != 127 || !allowedHourly(id ?: request))) return@work
             val updated =
                 manualRow(
                     id ?: request,
@@ -517,8 +604,12 @@ class Engine internal constructor(private val app: Context) {
                     notBefore,
                     copiedPhrase,
                 ) ?: return@work
+            val origin = existing?.takeIf { it.anchor != 0L && it.clock == time &&
+                it.hours == recurrence.hours }?.anchor ?: updated.start
+            val projected = recurrence.apply(updated, origin, System.currentTimeMillis(), options.hourlyWindow())
+            if (projected.state == State.DONE) return@work
             save(
-                updated.copy(
+                projected.copy(
                     lockEditsMinutes = lockEditsMinutes,
                     strictAccountability = strictAccountability,
                 ),
@@ -725,13 +816,13 @@ class Engine internal constructor(private val app: Context) {
 
     fun enabled(id: String, enabled: Boolean) = work {
         val alarm = dao.get(id) ?: return@work
-        if (!alarm.manual) return@work
+        if (!alarm.manual || enabled && alarm.isHourly && !allowedHourly(id)) return@work
         if (!enabled && alarm.editsLocked(System.currentTimeMillis())) return@work
         when {
             enabled &&
                 alarm.state == State.PAUSED &&
                 !alarm.expiredDate(System.currentTimeMillis()) ->
-                save(alarm.resumed(System.currentTimeMillis()))
+                save(if (alarm.anchor != 0L) alarm.project(System.currentTimeMillis(), options.hourlyWindow()) else alarm.resumed(System.currentTimeMillis()))
             !enabled && alarm.active -> save(alarm.switchedOff())
             else -> return@work
         }
@@ -742,7 +833,9 @@ class Engine internal constructor(private val app: Context) {
     fun skipNext(id: String) = work {
         val current = dao.get(id) ?: return@work
         if (current.editsLocked(System.currentTimeMillis())) return@work
-        val updated = current.skipOnce(System.currentTimeMillis()) ?: return@work
+        if (!current.canSkipSingleRing(System.currentTimeMillis())) return@work
+        val updated = if (current.anchor != 0L) current.copy(skipFire = current.fire).project(current.fire, options.hourlyWindow())
+            else current.skipOnce(System.currentTimeMillis()) ?: return@work
         save(updated)
         dropAwakeCheck(id)
         schedule()
@@ -784,14 +877,22 @@ class Engine internal constructor(private val app: Context) {
         AwakeNotice.clear(app, row.id)
     }
 
-    fun editEvent(expected: Alarm, leadSeconds: Int, task: Task, finished: (Boolean) -> Unit) {
+    fun editEvent(expected: Alarm, leadSeconds: Int, task: Task, recurrence: RepeatOptions = expected.repeatOptions(), finished: (Boolean) -> Unit) {
         var saved = false
         work(done = { Handler(Looper.getMainLooper()).post { finished(saved) } }) {
             val change =
                 dao.get(expected.id)
                     ?.editEventRule(expected, leadSeconds, task, System.currentTimeMillis())
                     ?: return@work
-            save(change)
+            if (!recurrence.valid || change.strictAccountability && !task.allowedWithStrictLock ||
+                recurrence.hours > 0 && !allowedHourly(change.id) || change.editsLocked(System.currentTimeMillis())) return@work
+            val base = change.copy(daily = false, hours = 0, ticks = 0, endDay = 0, followSpan = false,
+                anchor = 0, bypassQuiet = false, skipFire = 0)
+            val updated = recurrence.apply(base, change.anchor.takeIf { it != 0L } ?: change.start,
+                System.currentTimeMillis(), options.hourlyWindow())
+            if (!updated.active) return@work
+            if (expected.repeats && !updated.repeats) return@work
+            save(updated)
             schedule()
             saved = true
         }
@@ -818,7 +919,7 @@ class Engine internal constructor(private val app: Context) {
      */
     fun modify(id: String, skip: Boolean, refused: () -> Unit = {}) = work {
         val a = dao.get(id) ?: return@work
-        if (a.shared) return@work
+        if (a.shared || !skip && a.isHourly && !allowedHourly(id)) return@work
         if (a.state == State.RINGING || a.editsLocked(System.currentTimeMillis())) {
             Handler(Looper.getMainLooper()).post(refused)
             return@work
@@ -921,6 +1022,11 @@ class Engine internal constructor(private val app: Context) {
     /** [focus] is the alarm the person just saved. The confirmation describes it first. */
     private fun schedule(returningReceipts: Boolean = false, focus: String? = null) {
         val now = System.currentTimeMillis()
+        val window = options.hourlyWindow()
+        dao.alarms().filter { it.active && it.suppressed(window) }.forEach {
+            diagnostics.record(Diagnostic.QUIET_HOURS_SUPPRESSED_HOURLY)
+            save(it.project(maxOf(now, it.fire), window))
+        }
         ledger.captureOverdue(dao.alarms(), clockMoved = false)
         dao.expireHistory(now)
         val active =
@@ -935,12 +1041,11 @@ class Engine internal constructor(private val app: Context) {
                         AwakeNotice.clear(app, row.id)
                         return@mapNotNull null
                     }
-                    if (!row.daily) {
+                    if (!row.repeats) {
                         save(row.copy(state = State.MISSED))
                         return@mapNotNull null
                     }
-                    val at = row.nextLocal(now)
-                    row.rearmedAt(at).also { save(it) }
+                    projectRepeat(row, now).also { save(it) }.takeIf { it.active }
                 }
         val queue = selectPhoneAlarms(active, now)
         val confirmed = mutableListOf<Alarm>()
@@ -948,6 +1053,7 @@ class Engine internal constructor(private val app: Context) {
         var receiptsChanged = false
         fun hold(row: Alarm, state: State) {
             if (row.state == state) return
+            if (state == State.QUEUED) diagnostics.record(Diagnostic.SLOT_DISPLACED_128)
             // Release displaced registrations before filling slots, even on a full device.
             cancel(row)
             dao.put(row.copy(state = state, armed = 0))
@@ -960,6 +1066,8 @@ class Engine internal constructor(private val app: Context) {
                 a.state != State.ARMED -> {
                     try {
                         val armed = arm(a, now)
+                        if (a.isHourly) diagnostics.record(Diagnostic.HOURLY_NEXT_COMPUTED)
+                        else if (window != null) diagnostics.record(Diagnostic.QUIET_HOURS_BYPASSED_NON_HOURLY)
                         receiptsChanged = true
                         if (!a.awakeRecheck && (a.armed == 0L || a.detected > a.armed)) {
                             confirmed.add(armed)
@@ -979,8 +1087,13 @@ class Engine internal constructor(private val app: Context) {
 
     fun fire(id: String?, revision: Long?, done: () -> Unit) =
         work(done) {
-            val rows = dao.alarms()
             val now = System.currentTimeMillis()
+            val window = options.hourlyWindow()
+            var rows = dao.alarms()
+            if (rows.any { it.active && it.suppressed(window) }) {
+                schedule()
+                rows = dao.alarms()
+            }
             if (
                 rows.none {
                     it.id == id && it.fire == revision && it.active && it.fire <= now + 1000
@@ -989,7 +1102,7 @@ class Engine internal constructor(private val app: Context) {
                 return@work
             val due =
                 rows.filter {
-                    it.active && it.fire <= now + 500 && it.fire >= now - MISSED_AFTER_MS
+                    it.active && !it.suppressed(window) && it.fire <= now + 500 && it.fire >= now - MISSED_AFTER_MS
                 }
             // A wake-up check first asks quietly. The same row rings a minute later if ignored.
             val (prompts, ringers) = due.partition { it.awakePromptDue }
@@ -1054,7 +1167,7 @@ class Engine internal constructor(private val app: Context) {
             AwakeNotice.clear(app, a.id)
         } else {
             val finished =
-                if (a.daily) a.rearmedAt(a.nextLocal(maxOf(now, a.fire)))
+                if (a.repeats) projectRepeat(a, maxOf(now, a.fire))
                 else a.copy(state = State.DONE)
             // A real alarm (never the sound test) can earn one first-week check-in on Home.
             if (!a.soundTest) FirstWeek.recordStop(prefs, AlarmStop(a.id, a.fire, now))

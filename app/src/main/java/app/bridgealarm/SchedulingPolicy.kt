@@ -60,7 +60,7 @@ internal fun manualTiming(
             previous.clock == clock &&
             previous.days == days &&
             previous.scheduledDay == scheduledDay &&
-            previous.daily == (days > 0)
+            previous.repeats == (days > 0)
     if (previous != null && same) {
         if (
             previous.snoozes > 0 &&
@@ -129,6 +129,11 @@ internal fun Alarm.duplicate(
             scheduledDay = dated,
             categoryId = categoryId,
             awakeCheck = awakeCheck,
+            hours = hours,
+            ticks = ticks,
+            endDay = endDay,
+            bypassQuiet = bypassQuiet,
+            anchor = if (anchor == 0L) 0L else next.at + advanceMillis,
         )
     return next.applyTo(draft, paused = false)
 }
@@ -154,6 +159,7 @@ internal data class DuplicateDraft(
     val originalPaused: Boolean,
     /** The original had an edit lock or strict accountability. A copy starts without either. */
     val accountabilityOff: Boolean,
+    val recurrence: RepeatOptions = RepeatOptions(),
 ) : java.io.Serializable {
     /** Starting values for the editor. This row is never saved. */
     fun template(): Alarm =
@@ -172,6 +178,10 @@ internal data class DuplicateDraft(
             scheduledDay = scheduledDay,
             categoryId = categoryId,
             awakeCheck = awakeCheck,
+            hours = recurrence.hours,
+            ticks = recurrence.ticks,
+            endDay = recurrence.endDay,
+            bypassQuiet = recurrence.bypass,
         )
 }
 
@@ -195,6 +205,7 @@ internal fun Alarm.duplicateDraft(
         copy.categoryId,
         copy.awakeCheck,
         originalPaused = state == State.PAUSED || pausedOn(now, zone),
+        recurrence = copy.repeatOptions(),
         accountabilityOff = lockEditsMinutes != 0 || strictAccountability,
     )
 }

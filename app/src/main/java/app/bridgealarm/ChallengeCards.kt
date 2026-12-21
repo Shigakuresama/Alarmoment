@@ -18,6 +18,7 @@ internal val Task.art: Artwork
             Task.COMBO -> Artwork.PUZZLE
             Task.PHOTO -> Artwork.CAMERA
             Task.QR -> Artwork.QR
+            Task.SIMPLE -> Artwork.DISMISS
             Task.MEMORY -> Artwork.PAIRS
         }
 
@@ -46,6 +47,7 @@ internal fun Task.description(): String =
                 "Scan any QR code. Links never open.",
                 "Escanea cualquier código QR. No se abren enlaces.",
             )
+        Task.SIMPLE -> tr("Hold to stop without a puzzle.", "Mantén pulsado para apagar sin reto.")
         Task.MEMORY ->
             tr(
                 "Match three pairs of capybaras and red pandas.",

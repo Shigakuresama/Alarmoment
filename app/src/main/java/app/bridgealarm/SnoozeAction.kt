@@ -41,6 +41,7 @@ internal fun SnoozeAction(alarm: Alarm, options: WakeOptions) {
     }
     val issue =
         when {
+            !alarm.task.isChallenge && (!allowed || retry) -> tr("Can’t snooze. Use Stop.", "No se puede posponer. Usa Detener.")
             !allowed ->
                 tr(
                     "Snooze needs the Alarms & reminders permission. Solve the challenge to stop.",

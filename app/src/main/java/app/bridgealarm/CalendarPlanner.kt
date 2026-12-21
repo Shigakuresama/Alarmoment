@@ -33,13 +33,18 @@ object CalendarPlanner {
                     .filter { it.rowId != 0L && it.event == digest("local:" + it.rowId) }
                     .associateBy { it.rowId to it.slot }
             read.scan.events.mapNotNull { raw ->
-                val item = raw.forCalendarTime(read.source.allDayMinutes, zone)
-                val old = index[item.eventKey()] ?: temporary[item.rowId to item.slot]
+                val old = index[raw.eventKey()] ?: temporary[raw.rowId to raw.slot]
+                val minute = old?.pickedMinute?.takeIf { it >= 0 } ?: read.source.allDayMinutes
+                val item = raw.forCalendarTime(minute, zone)
                 // A new all-day event may already have passed at the chosen local time.
                 if (item.allDay && old == null && item.start <= now) return@mapNotNull null
                 Candidate(read, item, old)
             }
         }
+        // A native series replaces the former standalone master. Retire the rolling
+        // row even when a provider returns only the new instances and no old master.
+        val superseded = candidates.filter { it.item.slot != 0L && it.item.series.isNotEmpty() &&
+            !it.item.excluded && !it.item.missing }.map { it.read.source.id to it.item.event }.toSet()
         val gone = candidates.filter {
             (it.item.missing || it.item.cancelled) &&
                 it.old != null &&
@@ -84,6 +89,12 @@ object CalendarPlanner {
                 .filterValues { group -> group.map { it.item.event }.distinct().size >= 2 }
                 .keys
         val changes = mutableListOf<CalendarChange>()
+        for (old in saved) {
+            if (old.slot == 0L && old.active && old.repeats && (old.source to old.event) in superseded) {
+                changes.add(CalendarChange(old, old.copy(state = State.CANCELLED, armed = 0)))
+                retired += old.id
+            }
+        }
         val allocated = saved.mapTo(hashSetOf()) { it.id }
         for (candidate in candidates) {
             val (read, item, existing) = candidate

@@ -48,7 +48,7 @@ internal val Alarm.awakePromptDue: Boolean
  * is derived from the alarm, so a second stop replaces the pending check instead of stacking.
  */
 internal fun Alarm.awakeFollowUp(now: Long): Alarm? {
-    if (!awakeCheck || !manual || shared || soundTest || awakeRecheck) return null
+    if (hours == 1 || !awakeCheck || !manual || shared || soundTest || awakeRecheck) return null
     val ring = now + AWAKE_DELAY_MS + AWAKE_WINDOW_MS
     return Alarm(
         awakeIdFor(id),

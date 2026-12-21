@@ -23,7 +23,7 @@ private const val CLOCK_SKEW_MS = 60_000L
  * null outside that window. The end never moves, so a clock set back can't extend it.
  */
 internal fun Alarm.editGraceUntil(now: Long): Long? {
-    if (!active || !daily || lockEditsMinutes >= 0 || completedAt <= 0L || fire <= now) return null
+    if (!hasFutureRepeat(now) || lockEditsMinutes >= 0 || completedAt <= 0L || fire <= now) return null
     if (now - completedAt !in -CLOCK_SKEW_MS until EDIT_WINDOW_AFTER_ANSWER_MS) return null
     return completedAt + EDIT_WINDOW_AFTER_ANSWER_MS
 }

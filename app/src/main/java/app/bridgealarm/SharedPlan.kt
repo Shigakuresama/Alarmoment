@@ -70,7 +70,7 @@ data class SharedPlan(
             val local =
                 saved
                     .filter {
-                        !it.manual &&
+                        !it.manual && !it.localOverride &&
                             !it.shared &&
                             (it.active || it.state == State.RINGING || it.state == State.DONE)
                     }
@@ -161,7 +161,7 @@ data class SharedPlan(
                                 id = id,
                                 title = name,
                                 start = e.at,
-                                task = if (check) Task.PHRASE else personal?.task ?: task,
+                                task = if (check) Task.PHRASE else (personal?.task ?: task).takeIf { it.isChallenge } ?: Task.PHRASE,
                                 source = source,
                                 event = e.id,
                                 slot = e.revision,

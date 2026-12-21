@@ -23,15 +23,15 @@ internal const val DEFAULT_PAUSE_DAYS = 7L
 
 /** Repeating personal alarms only. Calendar, group, test and wake-check rows have owners. */
 internal val Alarm.pausable: Boolean
-    get() = manual && !shared && !soundTest && !awakeRecheck && daily && clock.isNotBlank()
+    get() = manual && !shared && !soundTest && !awakeRecheck && repeats && clock.isNotBlank()
 
 /**
  * The local date of the repeat that would ring next without a pause, counting an advance and a
  * skipped date. Null for rows without a repeating clock.
  */
 internal fun Alarm.unpausedDay(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long? {
-    if (!daily || clock.isBlank()) return null
-    return (copy(pausedUntil = 0L).nextLocal(now, zone) + advanceMillis).localDay(zone)
+    if (!repeats || clock.isBlank()) return null
+    return ((copy(pausedUntil = 0L).nextRing(now, zone = zone) ?: return null) + advanceMillis).localDay(zone)
 }
 
 /**
@@ -63,7 +63,7 @@ internal fun Alarm.pauseDays(now: Long, zone: ZoneId = ZoneId.systemDefault()): 
 internal fun Alarm.pauseUntil(day: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm? {
     if (!pausable || !active || snoozes != 0 || day !in pauseDays(now, zone)) return null
     val edited = copy(pausedUntil = day, skippedDay = 0L)
-    return edited.rearmedAt(edited.nextLocal(now, zone)).copy(detected = now)
+    return edited.rearmedAt(edited.nextRing(now, zone = zone) ?: return null).copy(detected = now)
 }
 
 /** Switching off supersedes a dated pause, so nothing reads "Paused until" while it is off. */
@@ -74,7 +74,7 @@ internal fun Alarm.resumeNow(now: Long, zone: ZoneId = ZoneId.systemDefault()): 
     if (!manual || pausedUntil == 0L || state == State.RINGING) return null
     val edited = copy(pausedUntil = 0L)
     if (!active || snoozes != 0) return edited
-    return edited.rearmedAt(edited.nextLocal(now, zone)).copy(detected = now)
+    return edited.rearmedAt(edited.nextRing(now, zone = zone) ?: return null).copy(detected = now)
 }
 
 internal fun pauseDateLabel(day: Long): String =

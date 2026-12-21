@@ -72,11 +72,14 @@ class Chime(private val c: Context) : AlarmAudio {
                 audioManager.outputTypes(),
                 mediaAudible = isMediaAudible(audioManager),
             )
+        Log.i("Alarmoment", "route=$choice usage=${plan.usage} device=${plan.preferredDeviceType} fallback=${plan.fellBackToSpeaker}")
+        c.engine().diagnostics.record(Diagnostic.AUDIO_ROUTE_RESOLVED)
         val bluetooth = choice == AlarmAudioOutput.BLUETOOTH && !plan.fellBackToSpeaker
 
         fun switchToSpeaker() {
             if (player !== media) return
             releaseMedia()
+            Log.i("Alarmoment", "Speaker fallback")
             prepare(sound, loop, currentRamp(), output, forceSpeaker = true)
         }
 
@@ -111,6 +114,7 @@ class Chime(private val c: Context) : AlarmAudio {
             val accepted =
                 target != null &&
                     runCatching { media.setPreferredDevice(target) }.getOrDefault(false)
+            Log.i("Alarmoment", "setPreferredDevice=$accepted")
             if (bluetooth && !accepted) return switchToSpeaker()
             // A later connection must never interrupt an alarm already playing on the speaker.
             if (loop && bluetooth && target != null) {
@@ -202,7 +206,7 @@ class Chime(private val c: Context) : AlarmAudio {
                     isLooping = true
                     play()
                 }
-        }
+        }.onFailure { Log.w("Alarmoment", "System alarm " + it.javaClass.simpleName) }
     }
 
     private fun endPreview(success: Boolean) {

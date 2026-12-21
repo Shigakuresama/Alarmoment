@@ -25,6 +25,17 @@ class DeliveryLedgerTest {
         DeliveryClock(wall, if (boot == 7) 500_000L + wall - now else 20_000L, boot)
 
     @Test
+    fun hourlyQuietTicksDoNotGenerateIncidents() {
+        val time = java.time.Instant.ofEpochMilli(fire).atZone(java.time.ZoneId.systemDefault())
+        val minute = time.hour * 60 + time.minute
+        val quiet = LocalMinuteWindow(minute, (minute + 120) % 1440)
+        fun incidents(alarm: Alarm) = waiting.captureOverdue(listOf(alarm), at(late), quiet = quiet).incidents
+        assertTrue(incidents(row.copy(hours = 1)).isEmpty())
+        assertEquals(1, incidents(row).size)
+        assertEquals(1, incidents(row.copy(hours = 1, bypassQuiet = true)).size)
+    }
+
+    @Test
     fun anOverdueAlarmIsReportedAfterARestart() {
         val after = waiting.captureOverdue(listOf(row), at(late, boot = 8))
         assertTrue(after.active.isEmpty())

@@ -49,6 +49,7 @@ internal object AlarmInterpreter {
     private val dayRange = Regex("""$weekday\s*(?:to|through|hasta|a|[-–—])\s*$weekday""")
     private val taskWords =
         mapOf(
+                Task.SIMPLE to "simple dismiss|apagado simple",
                 Task.MEMORY to "memory|matching|cards?|memoria|cartas?|parejas?",
                 Task.MATH to "maths?|arithmetic|calculation|calculo|cuentas?|matematicas?",
                 Task.QR to "qr|barcode",
