@@ -44,11 +44,11 @@ data class RepeatRule(
         require(days in 0..127 && intervalHours >= 0 && count >= 0)
     }
     fun next(after: Long, zone: ZoneId = ZoneId.systemDefault(), quiet: LocalMinuteWindow? = null,
-             skip: Long = 0): Long? {
+             skip: Long = 0, wallTime: LocalTime? = null): Long? {
         val lead = leadSeconds * 1000L
         val origin = Instant.ofEpochMilli(anchor).atZone(zone)
         val day = origin.toLocalDate()
-        var floor = after + lead + 1
+        var floor = (if (skip != 0L) maxOf(after, skip) else after) + lead + 1
         // At most 24 distinct wall hours per offset. Bound independently of elapsed time.
         repeat(50) {
             val index: Long
@@ -58,12 +58,13 @@ data class RepeatRule(
                 index = (floor - anchor + step - 1).coerceAtLeast(0) / step
                 target = anchor + index * step
             } else if (days == 0) {
-                return (anchor - lead).takeIf { anchor >= floor && it != skip }
+                return (anchor - lead).takeIf { anchor >= floor && it > skip }
             } else {
+                val time = wallTime ?: origin.toLocalTime()
                 val date = maxOf(day, Instant.ofEpochMilli(floor).atZone(zone).toLocalDate())
                 val candidate = (0L..7L).asSequence().map { date.plusDays(it) }
                     .filter { it.dayOfWeek.bit() and days != 0 }
-                    .map { it.atTime(origin.toLocalTime()).atZone(zone).toInstant().toEpochMilli() }
+                    .map { it.atTime(time).atZone(zone).toInstant().toEpochMilli() }
                     .firstOrNull { it >= floor } ?: return null
                 target = candidate
                 val delta = target.localDay(zone) - day.toEpochDay()
@@ -73,7 +74,7 @@ data class RepeatRule(
             if (count > 0 && index >= count || endDay != 0L && target.localDay(zone) > endDay) return null
             val fire = target - lead
             floor = when {
-                skip != 0L && fire == skip -> target + 1
+                skip != 0L && fire <= skip -> target + 1
                 intervalHours > 0 && quiet != null && quiet.suppresses(fire, zone) ->
                     quiet.nextOpening(fire, zone) + lead
                 else -> return fire
@@ -94,13 +95,30 @@ fun Alarm.nextRing(after: Long, quiet: LocalMinuteWindow? = null, zone: ZoneId =
     if (anchor == 0L && !isHourly && clock.isNotBlank()) return nextLocal(after, zone)
     val floor = if (pausedUntil > 0) maxOf(after, LocalDate.ofEpochDay(pausedUntil)
         .atStartOfDay(zone).toInstant().toEpochMilli() - advanceMillis - 1) else after
+    val wall = clock.takeIf { !isHourly && it.isNotBlank() }?.let(LocalTime::parse)
     return RepeatRule(anchor.takeIf { it != 0L } ?: start, days.takeIf { it > 0 } ?: 127,
         hours, if (followSpan) spanEnd else endDay, ticks, leadSeconds)
-        .next(floor, zone, quiet.takeUnless { bypassQuiet }, skipFire)
+        .next(floor, zone, quiet.takeUnless { bypassQuiet }, skipFire, wall)
 }
 
-fun Alarm.project(after: Long, quiet: LocalMinuteWindow? = null): Alarm =
-    nextRing(after, quiet)?.let { rearmedAt(it) } ?: copy(state = State.DONE, armed = 0)
+fun Alarm.project(
+    after: Long,
+    quiet: LocalMinuteWindow? = null,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Alarm {
+    nextRing(after, quiet, zone)?.let { return rearmedAt(it) }
+    if (quiet != null && isHourly && !bypassQuiet) {
+        nextRing(after, null, zone)?.let { return rearmedAt(it).copy(state = State.QUEUED) }
+    }
+    return copy(state = State.DONE, armed = 0)
+}
+
+internal fun Alarm.reanchoredForZone(previousZone: ZoneId, newZone: ZoneId, now: Long): Alarm {
+    val localDate = LocalDate.ofEpochDay(scheduledDay.takeIf { it > 0L } ?: anchor.localDay(previousZone))
+    val shifted = localDate.atTime(LocalTime.parse(clock)).atZone(newZone)
+    return copy(anchor = shifted.toInstant().toEpochMilli(), skipFire = 0L)
+        .project(now, null, newZone)
+}
 
 fun List<Alarm>.hourlyRoom(id: String) =
     count { it.id != id && it.isHourly && (it.active || it.state == State.RINGING) } < 10
@@ -118,8 +136,11 @@ data class RepeatOptions(
 
     fun apply(row: Alarm, origin: Long, now: Long, quiet: LocalMinuteWindow?): Alarm {
         if (!daily && hours == 0 && !span) return row
+        val scheduleChanged = row.anchor != origin || row.hours != hours || row.ticks != ticks ||
+            row.endDay != endDay || row.followSpan != span || !row.daily
         val updated = row.copy(anchor = origin, hours = hours, ticks = ticks, endDay = endDay,
-            daily = true, days = 127, bypassQuiet = bypass, followSpan = span)
+            daily = true, days = 127, bypassQuiet = bypass, followSpan = span,
+            skipFire = if (scheduleChanged) 0L else row.skipFire, stopped = false)
         return if (row.state == State.PAUSED || row.snoozes > 0) updated else updated.project(now, quiet)
     }
 }
@@ -128,4 +149,5 @@ fun Alarm.repeatOptions() = RepeatOptions(hours, ticks, endDay, bypassQuiet, fol
     repeats && !isHourly && days == 127)
 
 fun Alarm.suppressed(window: LocalMinuteWindow?) = isHourly && !bypassQuiet &&
+    snoozes == 0 && state != State.RINGING && fire <= start &&
     window?.suppresses(fire, ZoneId.systemDefault()) == true

@@ -108,22 +108,24 @@ class Engine internal constructor(private val app: Context) {
         if (row.isHourly && window != null && !row.bypassQuiet &&
             row.nextRing(after)?.let { window.suppresses(it, java.time.ZoneId.systemDefault()) } == true)
             diagnostics.record(Diagnostic.QUIET_HOURS_SUPPRESSED_HOURLY)
-        if (!next.active) diagnostics.record(Diagnostic.REPEAT_ENDED_DURATION)
+        if (next.state == State.DONE) diagnostics.record(Diagnostic.REPEAT_ENDED_DURATION)
         return next
     }
 
     private fun reprojectHourly(now: Long) {
         val window = options.hourlyWindow()
         val changes = dao.alarms().filter { it.active && it.isHourly }.mapNotNull { old ->
-            if (old.snoozes > 0 && !old.suppressed(window)) return@mapNotNull null
+            if (old.snoozes > 0 || old.fire > old.start) return@mapNotNull null
             val next = old.project(now, window)
-            if (next.fire == old.fire && next.active) null else old to next
+            val unchanged = next.fire == old.fire && next.state == old.state &&
+                (next.state != State.QUEUED || old.armed == 0L)
+            if (unchanged) null else old to next
         }
         db.runInTransaction { changes.forEach { dao.put(it.second) } }
         changes.forEach { (old, next) ->
             cancel(old)
             if (old.suppressed(window)) diagnostics.record(Diagnostic.QUIET_HOURS_SUPPRESSED_HOURLY)
-            if (!next.active) diagnostics.record(Diagnostic.REPEAT_ENDED_DURATION)
+            if (next.state == State.DONE) diagnostics.record(Diagnostic.REPEAT_ENDED_DURATION)
         }
     }
 
@@ -274,9 +276,13 @@ class Engine internal constructor(private val app: Context) {
     ) =
         beforeScan(ScanRequest(askAdapter = askAdapter || reset, completions = listOf(done))) {
             val now = System.currentTimeMillis()
+            val currentZone = java.time.ZoneId.systemDefault()
+            val previousZone = prefs.getString("lastZone", null)?.let {
+                runCatching { java.time.ZoneId.of(it) }.getOrNull()
+            } ?: currentZone
             // Before anything below re-arms, moves or expires an alarm that should have rung.
-            if (zone || clockMoved) reprojectHourly(now)
             ledger.captureOverdue(dao.alarms(), clockMoved)
+            if (zone || clockMoved) reprojectHourly(now)
             if (reset || zone || !reconciled) {
                 reconciled = true
                 for (a in dao.alarms()) {
@@ -288,11 +294,8 @@ class Engine internal constructor(private val app: Context) {
                             a.active &&
                             a.clock.isNotEmpty()
                     ) {
-                        if (a.anchor != 0L) {
-                            val local = java.time.LocalDate.ofEpochDay(a.scheduledDay.takeIf { it > 0 } ?: a.anchor.localDay())
-                            val shifted = local.atTime(java.time.LocalTime.parse(a.clock)).atZone(java.time.ZoneId.systemDefault())
-                            save(a.copy(anchor = shifted.toInstant().toEpochMilli()).project(now))
-                        } else save(a.refreshedLocally(now))
+                        if (a.anchor != 0L) save(a.reanchoredForZone(previousZone, currentZone, now))
+                        else save(a.refreshedLocally(now))
                     } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
                     else if (reset && a.state == State.RINGING) {
                         // Re-enter via an exact alarm, never start media playback directly at boot.
@@ -303,6 +306,8 @@ class Engine internal constructor(private val app: Context) {
                     if (reset && a.awakePromptShowing(now)) AwakeNotice.show(app, a)
                 }
             }
+            if (prefs.getString("lastZone", null) != currentZone.id)
+                prefs.edit { putString("lastZone", currentZone.id) }
             schedule()
             // Existing alarms are armed before any optional text work. Android's
             // alarm receiver only loads the finished answer and never runs inference.
@@ -604,9 +609,10 @@ class Engine internal constructor(private val app: Context) {
                     notBefore,
                     copiedPhrase,
                 ) ?: return@work
-            val origin = existing?.takeIf { it.anchor != 0L && it.clock == time &&
+            val origin = existing?.takeIf { reuseFire == null && it.anchor != 0L && it.clock == time &&
                 it.hours == recurrence.hours }?.anchor ?: updated.start
-            val projected = recurrence.apply(updated, origin, System.currentTimeMillis(), options.hourlyWindow())
+            val base = if (reuseFire != null) updated.copy(stopped = false, skipFire = 0L) else updated
+            val projected = recurrence.apply(base, origin, System.currentTimeMillis(), options.hourlyWindow())
             if (projected.state == State.DONE) return@work
             save(
                 projected.copy(
@@ -929,6 +935,17 @@ class Engine internal constructor(private val app: Context) {
             dao.remove(a)
             cancel(a)
             if (a.awakeRecheck) AwakeNotice.clear(app, a.id) else dropAwakeCheck(a.id)
+        } else if (!skip && a.repeats) {
+            val now = System.currentTimeMillis()
+            save(
+                a.copy(
+                    custom = true,
+                    snoozes = 0,
+                    stopped = false,
+                    armed = 0,
+                    detected = now,
+                ).project(now, options.hourlyWindow()),
+            )
         } else {
             val fire = CalendarTiming.alertAt(a.start, a.leadSeconds, System.currentTimeMillis())
             save(
@@ -1024,14 +1041,18 @@ class Engine internal constructor(private val app: Context) {
         val now = System.currentTimeMillis()
         val window = options.hourlyWindow()
         dao.alarms().filter { it.active && it.suppressed(window) }.forEach {
-            diagnostics.record(Diagnostic.QUIET_HOURS_SUPPRESSED_HOURLY)
-            save(it.project(maxOf(now, it.fire), window))
+            val next = it.project(now, window)
+            if (next.fire != it.fire || next.state != it.state || (next.state == State.QUEUED && it.armed != 0L)) {
+                diagnostics.record(Diagnostic.QUIET_HOURS_SUPPRESSED_HOURLY)
+                if (next.state == State.QUEUED && it.armed != 0L) cancel(it)
+                save(next)
+            }
         }
         ledger.captureOverdue(dao.alarms(), clockMoved = false)
         dao.expireHistory(now)
         val active =
             dao.alarms()
-                .filter { it.active }
+                .filter { it.active && !it.suppressed(window) }
                 .mapNotNull { row ->
                     if (row.fire >= now - MISSED_AFTER_MS) return@mapNotNull row
                     if (row.awakeRecheck) {
@@ -1045,7 +1066,7 @@ class Engine internal constructor(private val app: Context) {
                         save(row.copy(state = State.MISSED))
                         return@mapNotNull null
                     }
-                    projectRepeat(row, now).also { save(it) }.takeIf { it.active }
+                    projectRepeat(row, now).also { save(it) }.takeIf { it.active && !it.suppressed(window) }
                 }
         val queue = selectPhoneAlarms(active, now)
         val confirmed = mutableListOf<Alarm>()
@@ -1167,7 +1188,10 @@ class Engine internal constructor(private val app: Context) {
             AwakeNotice.clear(app, a.id)
         } else {
             val finished =
-                if (a.repeats) projectRepeat(a, maxOf(now, a.fire))
+                if (a.repeats) {
+                    val cleared = if (a.skipFire != 0L && a.skipFire < maxOf(now, a.fire)) a.copy(skipFire = 0L) else a
+                    projectRepeat(cleared, maxOf(now, a.fire))
+                }
                 else a.copy(state = State.DONE)
             // A real alarm (never the sound test) can earn one first-week check-in on Home.
             if (!a.soundTest) FirstWeek.recordStop(prefs, AlarmStop(a.id, a.fire, now))

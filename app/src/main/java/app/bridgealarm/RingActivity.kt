@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
@@ -282,13 +283,33 @@ internal fun Challenge(
                     RingStatus(count, shared)
                     val stop = if (repeating) tr("Stop this ring", "Detener esta alarma") else tr("Stop", "Detener")
                     // Semantics click is independent of touch gestures for TalkBack and switches.
-                    Surface(Modifier.fillMaxWidth().semantics {
-                        role = Role.Button
-                        onClick(stop) { finishStep(); true }
-                    }.pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { finishStep() })
-                    }, shape = Shell, color = colors.primary) {
-                        Text(tr("Hold · ", "Mantén pulsado · ") + stop, Modifier.padding(24.dp))
+                    Surface(
+                        Modifier.fillMaxWidth()
+                            .focusable()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyUp && event.key in setOf(
+                                        Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter,
+                                    )
+                                ) {
+                                    finishStep()
+                                    true
+                                } else false
+                            }
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Button
+                                onClick(stop) { finishStep(); true }
+                            }
+                            .pointerInput(Unit) {
+                                detectTapGestures(onLongPress = { finishStep() })
+                            },
+                        shape = Shell,
+                        color = colors.primary,
+                    ) {
+                        Text(
+                            tr("Hold · ", "Mantén pulsado · ") + stop,
+                            Modifier.padding(24.dp),
+                            color = colors.onPrimary,
+                        )
                     }
                 }
                 Spacer(Modifier.height(32.dp))

@@ -17,10 +17,12 @@ internal fun MainActivity.pickMinute(value: Int, changed: (Int) -> Unit) {
 @Composable
 internal fun HourlySettings(a: MainActivity) {
     var window by remember { mutableStateOf(a.engine().options.hourlyWindow()) }
-    var invalid by remember { mutableStateOf(false) }
+    var draftFrom by remember(window) { mutableIntStateOf(window?.from ?: 1320) }
+    var draftUntil by remember(window) { mutableIntStateOf(window?.until ?: 420) }
     fun update(next: LocalMinuteWindow?) {
         window = next
-        invalid = false
+        draftFrom = next?.from ?: 1320
+        draftUntil = next?.until ?: 420
         a.engine().quietHours(next)
     }
     Toggle(tr("Quiet hours for hourly alarms", "Horas de silencio para alarmas por hora"), window != null) {
@@ -29,17 +31,20 @@ internal fun HourlySettings(a: MainActivity) {
     Hint(tr("Only pauses hourly repeating alarms. Regular, daily, and calendar alarms still ring.",
         "Solo pausa alarmas cada hora. Las alarmas normales, diarias y de calendario siguen sonando."))
     window?.let { w ->
-        fun change(from: Int, until: Int) {
-            val valid = runCatching { LocalMinuteWindow(from, until) }.getOrNull()
-            if (valid == null) invalid = true else update(valid)
+        val valid = (draftFrom - draftUntil + 1440) % 1440 >= 60
+        val dirty = draftFrom != w.from || draftUntil != w.until
+        TextButton({ a.pickMinute(draftFrom) { draftFrom = it } }) {
+            Text(tr("From ", "Desde ") + minuteLabel(draftFrom))
         }
-        TextButton({ a.pickMinute(w.from) { change(it, w.until) } }) {
-            Text(tr("From ", "Desde ") + minuteLabel(w.from))
+        TextButton({ a.pickMinute(draftUntil) { draftUntil = it } }) {
+            Text(tr("Until ", "Hasta ") + minuteLabel(draftUntil))
         }
-        TextButton({ a.pickMinute(w.until) { change(w.from, it) } }) {
-            Text(tr("Until ", "Hasta ") + minuteLabel(w.until))
+        if (!valid) Hint(tr("Leave at least one hour awake.", "Deja al menos una hora activa."))
+        if (dirty && valid) {
+            Button({ update(LocalMinuteWindow(draftFrom, draftUntil)) }) {
+                Text(tr("Apply", "Aplicar"))
+            }
         }
-        if (invalid) Hint(tr("Leave at least one hour awake.", "Deja al menos una hora activa."))
     }
 }
 

@@ -70,7 +70,7 @@ data class SharedPlan(
             val local =
                 saved
                     .filter {
-                        !it.manual && !it.localOverride &&
+                        !it.manual && it.pickedMinute < 0 &&
                             !it.shared &&
                             (it.active || it.state == State.RINGING || it.state == State.DONE)
                     }

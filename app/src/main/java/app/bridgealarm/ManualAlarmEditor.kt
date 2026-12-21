@@ -144,10 +144,20 @@ internal fun ManualAlarmEditor(
             else -> "$label · " + a.stamp(at)
         }
     val preview = if (recurrence.hours > 0 || recurrence.daily) {
-        val origin = alarm?.takeIf { it.anchor > 0 && it.clock == clock && it.hours == recurrence.hours }?.anchor
+        val origin = alarm?.takeIf { reuseFire == null && it.anchor > 0 && it.clock == clock && it.hours == recurrence.hours }?.anchor
             ?: (timing.at + leadSeconds * 1000L)
-        RepeatRule(origin, 127, recurrence.hours, recurrence.endDay, recurrence.ticks, leadSeconds)
-            .next(a.wallTime, quiet = a.engine().options.hourlyWindow().takeUnless { recurrence.bypass })
+        RepeatRule(
+            origin,
+            127,
+            recurrence.hours,
+            recurrence.endDay,
+            recurrence.ticks,
+            leadSeconds,
+        ).next(
+            a.wallTime,
+            quiet = a.engine().options.hourlyWindow().takeUnless { recurrence.bypass },
+            wallTime = java.time.LocalTime.parse(clock).takeIf { recurrence.hours == 0 },
+        )
     } else timing.at
     val next = if (preview == null) tr("No rings before the end. Check quiet hours or the end date.",
         "No quedan alarmas. Revisa el horario de silencio o la fecha final.")

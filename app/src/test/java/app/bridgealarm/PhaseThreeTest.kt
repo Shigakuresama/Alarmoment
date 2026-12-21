@@ -140,10 +140,177 @@ class PhaseThreeTest {
         val updated = CalendarPlanner.changes(listOf(read), listOf(picked), now).single().next
         assertEquals(item.forCalendarTime(540, ZoneId.systemDefault()).start, updated.fire)
         assertEquals(-1, source.allDayMinutes)
-        val alarms = listOf(updated, row.copy(source = "cal", custom = true, event = "repeat"))
+        val repeat = row.copy(source = "cal", custom = true, event = "repeat")
+        val alarms = listOf(updated, repeat)
         val grant = CalendarGrant.create("group", source, alarms)
-        assertTrue(grant.selected.isEmpty())
+        assertEquals(setOf(sharedEvent("group", repeat.eventKey())), grant.selected)
         assertFalse(grant.differs(source, alarms))
+    }
+
+    @Test fun quietWindowHoldsHourlyAlarmRecoverableInsteadOfEnding() {
+        val anchor = Instant.parse("2026-12-09T08:00:00Z").toEpochMilli()
+        val now = anchor - hour
+        val hourly = row.copy(start = anchor, fire = anchor, anchor = anchor, hours = 2, ticks = 4, state = State.ARMED)
+        // Transient window 08:00–07:00 covers every 2h tick before count expires, so stay QUEUED.
+        val transient = LocalMinuteWindow(480, 420)
+        val held = hourly.project(now, transient, utc)
+        assertEquals(State.QUEUED, held.state)
+        assertTrue(held.active)
+        assertEquals(0L, held.armed)
+        // Removing or widening quiet hours recovers the series cleanly.
+        val revived = held.project(now, null, utc)
+        assertEquals(State.DETECTED, revived.state)
+        assertEquals(anchor, revived.fire)
+    }
+
+    @Test fun snoozedAndRecoveredRingsBypassQuietHours() {
+        val zone = ZoneId.systemDefault()
+        val baseDay = LocalDate.of(2026, 12, 9)
+        val start = baseDay.atTime(21, 55).atZone(zone).toInstant().toEpochMilli()
+        val snoozedAt = baseDay.atTime(22, 5).atZone(zone).toInstant().toEpochMilli()
+        val quietNight = LocalMinuteWindow(22 * 60, 7 * 60)
+        val hourly = row.copy(start = start, fire = start, anchor = start, hours = 1, state = State.ARMED)
+        assertFalse(hourly.copy(snoozes = 1, fire = snoozedAt).suppressed(quietNight))
+        val recovered = hourly.copy(state = State.RINGING).recoveredRing(baseDay.atTime(22, 1).atZone(zone).toInstant().toEpochMilli())
+        assertTrue(recovered.fire > recovered.start)
+        assertFalse(recovered.suppressed(quietNight))
+    }
+
+    @Test fun zoneShiftPreservesLimitedDailyAnchorBothWays() {
+        val east = ZoneId.of("America/New_York")
+        // Eastward: daily 23:00 (3 ticks) created in LA on Dec 9. Flying to NY at 21:00 EST Dec 9 keeps tonight's ring.
+        val laAnchor = LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(west).toInstant().toEpochMilli()
+        val laRow = row.copy(clock = "23:00", hours = 0, ticks = 3, anchor = laAnchor, start = laAnchor, fire = laAnchor)
+        val nyNow = LocalDate.of(2026, 12, 9).atTime(21, 0).atZone(east).toInstant().toEpochMilli()
+        val eastward = laRow.reanchoredForZone(west, east, nyNow)
+        assertEquals(LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(east).toInstant().toEpochMilli(), eastward.fire)
+        // Westward: daily 01:00 (3 ticks) created in NY on Dec 10. Flying to LA preserves Dec 10, 11, 12.
+        val nyAnchor = LocalDate.of(2026, 12, 10).atTime(1, 0).atZone(east).toInstant().toEpochMilli()
+        val nyRow = row.copy(clock = "01:00", hours = 0, ticks = 3, anchor = nyAnchor, start = nyAnchor, fire = nyAnchor)
+        val laNow = LocalDate.of(2026, 12, 10).atTime(0, 10).atZone(west).toInstant().toEpochMilli()
+        val westward = nyRow.reanchoredForZone(east, west, laNow)
+        assertEquals(LocalDate.of(2026, 12, 10).atTime(1, 0).atZone(west).toInstant().toEpochMilli(), westward.fire)
+        val finalRing = westward.nextRing(LocalDate.of(2026, 12, 11).atTime(2, 0).atZone(west).toInstant().toEpochMilli(), null, west)
+        assertEquals(LocalDate.of(2026, 12, 12).atTime(1, 0).atZone(west).toInstant().toEpochMilli(), finalRing)
+    }
+
+    @Test fun skipCursorAndScheduleEditReset() {
+        val anchor = Instant.parse("2026-12-09T12:00:00Z").toEpochMilli()
+        val now = anchor + 10 * 60000L
+        val rule = RepeatRule(anchor, intervalHours = 1)
+        // Skipped 13:00 and then 14:00 -> reprojecting from 12:10 keeps 15:00.
+        assertEquals(anchor + 3 * hour, rule.next(now, utc, skip = anchor + 2 * hour))
+        val skipped = row.copy(anchor = anchor, start = anchor + 3 * hour, fire = anchor + 3 * hour,
+            skipFire = anchor + 2 * hour, stopped = true, state = State.DONE)
+        val edited = RepeatOptions(hours = 2).apply(skipped, anchor, now, null)
+        assertEquals(0L, edited.skipFire)
+        assertFalse(edited.stopped)
+        assertTrue(edited.repeats)
+    }
+
+    @Test fun unknownEndAndCompactDurationPreserveCalendarSpan() {
+        assertEquals(first + hour, durationEnd(first, "P3600S"))
+        assertEquals(first + 90 * 60000L, durationEnd(first, "P1H30M"))
+        val source = Source("cal", Mode.TIMED, 0, Task.MATH)
+        val endDay = first.localDay(utc) + 7
+        val item = Occurrence("span", 0, "Trip", first, spanEnd = endDay)
+        val initial = Rules.merge(source, item, null, first - day, "x")!!
+        val repeating = RepeatOptions(span = true, daily = true).apply(initial, first, first + 2 * day, null)
+        val merged = Rules.merge(source, item.copy(spanEnd = 0L), repeating, first + 2 * day, "x")!!
+        assertEquals(endDay, merged.spanEnd)
+        assertTrue(merged.active)
+    }
+
+    @Test fun localRepeatKeepsNativeSharedEventAndDeduplicatesOwner() {
+        val source = Source("cal", Mode.TIMED, 0, Task.CODE)
+        val choice = CalendarChoice("cal", 1, "Work", "", true, false)
+        val eventStart = first + day
+        val native = Occurrence("meeting", 0, "Standup", eventStart)
+        val birthday = Occurrence("bday", 0, "Birthday", eventStart, allDay = true)
+        val repeatingLocal = row.copy(
+            id = "local-repeat",
+            source = "cal",
+            event = "meeting",
+            start = eventStart,
+            fire = eventStart,
+            custom = true,
+            state = State.ARMED,
+        )
+        val pickedBirthday = row.copy(
+            id = "picked-bday",
+            source = "cal",
+            event = "bday",
+            start = eventStart,
+            fire = eventStart,
+            custom = true,
+            pickedMinute = 540,
+            hours = 0,
+            daily = false,
+            state = State.ARMED,
+        )
+        val report = CalendarReport(upcoming = listOf(native, birthday), checkedAt = first)
+        val view = ViewData(
+            alarms = listOf(repeatingLocal, pickedBirthday),
+            sources = listOf(source),
+            choices = listOf(choice),
+            reports = mapOf("cal" to report),
+            calendarReady = true,
+        )
+        val grant = CalendarGrant.create("g", source, view.alarms, feed = "feed-1", report = report)
+        val entries = grant.preview(view, first)!!
+        assertEquals(listOf(sharedEvent("g", native.eventKey())), entries.map { it.key })
+        val feed = SharedFeed("feed-1", "alex", sharedSource("g", "cal"), grant.rule, 0, 1, first)
+        val shared = SharedTime("feed-1/" + entries.single().key, 1, eventStart, feed = "feed-1", title = "")
+        val group = AlarmGroup("g", "Team", "alex", "sam", 2, 3, true, events = listOf(shared), feeds = listOf(feed))
+        val plan = SharedPlan.forPhone(SharedView("uid", "alex", listOf(group), first), view.alarms, first, Task.PHRASE, "x")
+        assertTrue(plan.write.isEmpty())
+        assertEquals("local-repeat", plan.slots.single().rowId)
+    }
+
+    @Test fun movingPickedAllDayEventToDisabledCalendarKeepsPick() {
+        val zone = ZoneId.systemDefault()
+        val sourceA = Source("a", Mode.SELECT, 0, Task.CODE, allDayMinutes = 540)
+        val sourceB = Source("b", Mode.SELECT, 0, Task.CODE, allDayMinutes = -1)
+        val calA = CalendarChoice("a", 1, "A", "acct", true, false)
+        val calB = CalendarChoice("b", 2, "B", "acct", true, false)
+        val eventDay = first + 10 * day
+        val old = row.copy(
+            id = "picked",
+            source = "a",
+            event = "bday",
+            start = eventDay,
+            fire = eventDay,
+            custom = true,
+            hours = 0,
+            daily = false,
+            pickedMinute = 540,
+            state = State.ARMED,
+        )
+        val reads = listOf(
+            ReadCalendar(sourceA, calA, CalendarScan(listOf(Occurrence("bday", 0, "Birthday", eventDay, missing = true, allDay = true)))),
+            ReadCalendar(sourceB, calB, CalendarScan(listOf(Occurrence("bday", 0, "Birthday", eventDay, allDay = true)))),
+        )
+        val change = CalendarPlanner.changes(reads, listOf(old), first).single().next
+        assertEquals("b", change.source)
+        assertEquals(540, change.pickedMinute)
+        assertTrue(change.custom)
+        assertEquals(Occurrence("bday", 0, "Birthday", eventDay, allDay = true).forCalendarTime(540, zone).start, change.fire)
+    }
+
+    @Test fun dailyAlarmOnDstGapUsesConfiguredWallTime() {
+        val gapStart = LocalDate.of(2027, 3, 14).atTime(2, 30).atZone(west).toInstant().toEpochMilli()
+        val daily = row.copy(
+            clock = "02:30",
+            hours = 0,
+            daily = true,
+            days = 127,
+            ticks = 3,
+            anchor = gapStart,
+            start = gapStart,
+            fire = gapStart,
+        )
+        val expected = LocalDate.of(2027, 3, 15).atTime(2, 30).atZone(west).toInstant().toEpochMilli()
+        assertEquals(expected, daily.nextRing(gapStart, null, west))
     }
 
     @Test fun simpleIsPersonalAndBackupIsAdditive() {

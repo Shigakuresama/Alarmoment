@@ -188,6 +188,8 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                 E.STATUS,
                 E.DELETED,
                 E.SELF_ATTENDEE_STATUS,
+                E.DTEND,
+                E.DURATION,
             )
         val filter = E.CALENDAR_ID + "=?"
         val args = arrayOf(calendar.local.toString())
@@ -196,7 +198,7 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
             checkNotNull(resolver.query(E.CONTENT_URI, cols, filter, args, null))
         val cursor =
             try {
-                query(base + arrayOf(E.ORIGINAL_SYNC_ID, E.EXRULE, E.UID_2445, E.DTEND, E.DURATION))
+                query(base + arrayOf(E.ORIGINAL_SYNC_ID, E.EXRULE, E.UID_2445))
             } catch (e: RuntimeException) {
                 if (e !is IllegalArgumentException && e !is android.database.sqlite.SQLiteException)
                     throw e
@@ -238,7 +240,9 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                         num(E.DELETED) != 0L || num(E.STATUS).toInt() == E.STATUS_CANCELED,
                         num(E.SELF_ATTENDEE_STATUS).toInt() == C.Attendees.ATTENDEE_STATUS_DECLINED,
                         if (iCal.isBlank()) "" else digest(iCal),
-                        num(E.DTEND).takeIf { it > start } ?: durationEnd(start, str(E.DURATION)),
+                        num(E.DTEND).takeIf { it > start }
+                            ?: durationEnd(start, str(E.DURATION)).takeIf { it > start }
+                            ?: 0L,
                     )
             }
             check(rows.size == expected)
@@ -265,6 +269,8 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                     e.recurring -> start
                     else -> 0L
                 }
+            val resolvedEnd = instanceEnd.takeIf { it > start }
+                ?: if (e.end > e.start) start + (e.end - e.start) else 0L
             val occurrence =
                 Occurrence(
                     keys.getValue(parent.local),
@@ -278,8 +284,7 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                     allDay = e.allDay,
                     declined = e.declined || parent.declined,
                     cancelled = e.cancelled || parent.cancelled,
-                    spanEnd = inclusiveEndDay(start, instanceEnd.takeIf { it > start }
-                        ?: (start + (e.end - e.start)), e.allDay),
+                    spanEnd = if (resolvedEnd > start) inclusiveEndDay(start, resolvedEnd, e.allDay) else 0L,
                 )
             out[occurrence.eventKey()] = occurrence
         }
@@ -421,7 +426,14 @@ internal fun inclusiveEndDay(start: Long, end: Long, allDay: Boolean): Long {
 }
 
 internal fun durationEnd(start: Long, duration: String): Long = runCatching {
-    val length = if (duration.endsWith("W")) java.time.Duration.ofDays(duration.drop(1).dropLast(1).toLong() * 7)
-        else java.time.Duration.parse(duration)
+    val trimmed = duration.trim()
+    val normalized =
+        if (trimmed.startsWith("P") && !trimmed.startsWith("PT") &&
+            trimmed.none { it == 'D' || it == 'W' } &&
+            trimmed.lastOrNull() in setOf('H', 'M', 'S')
+        ) "PT" + trimmed.drop(1)
+        else trimmed
+    val length = if (normalized.endsWith("W")) java.time.Duration.ofDays(normalized.drop(1).dropLast(1).toLong() * 7)
+        else java.time.Duration.parse(normalized)
     Math.addExact(start, length.toMillis())
 }.getOrDefault(start)

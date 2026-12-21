@@ -12,6 +12,7 @@ data class EventSelection(val source: String, val key: EventKey)
 object CalendarPlanner {
     private data class Candidate(
         val read: ReadCalendar,
+        val raw: Occurrence,
         val item: Occurrence,
         val old: Alarm?,
     )
@@ -32,13 +33,11 @@ object CalendarPlanner {
                 before
                     .filter { it.rowId != 0L && it.event == digest("local:" + it.rowId) }
                     .associateBy { it.rowId to it.slot }
-            read.scan.events.mapNotNull { raw ->
+            read.scan.events.map { raw ->
                 val old = index[raw.eventKey()] ?: temporary[raw.rowId to raw.slot]
                 val minute = old?.pickedMinute?.takeIf { it >= 0 } ?: read.source.allDayMinutes
                 val item = raw.forCalendarTime(minute, zone)
-                // A new all-day event may already have passed at the chosen local time.
-                if (item.allDay && old == null && item.start <= now) return@mapNotNull null
-                Candidate(read, item, old)
+                Candidate(read, raw, item, old)
             }
         }
         // A native series replaces the former standalone master. Retire the rolling
@@ -54,7 +53,7 @@ object CalendarPlanner {
         val retired = hashSetOf<String>()
         if (gone.isNotEmpty()) {
             val arrivals = candidates.filter {
-                !it.item.excluded && !it.item.missing && it.old == null
+                !it.raw.excluded && !it.item.missing && it.old == null
             }
             val matches =
                 arrivals
@@ -97,9 +96,15 @@ object CalendarPlanner {
         }
         val allocated = saved.mapTo(hashSetOf()) { it.id }
         for (candidate in candidates) {
-            val (read, item, existing) = candidate
+            val (read, raw, initialItem, existing) = candidate
             if (existing != null && existing.id in retired) continue
-            val previous = moved[EventSelection(read.source.id, item.eventKey())] ?: existing
+            val previous = moved[EventSelection(read.source.id, initialItem.eventKey())] ?: existing
+            val item =
+                if (previous != null && existing == null && previous.pickedMinute >= 0)
+                    raw.forCalendarTime(previous.pickedMinute, zone)
+                else initialItem
+            // A new all-day event may already have passed at the chosen local time.
+            if (item.allDay && previous == null && item.start <= now) continue
             val rule = read.source
             val selecting =
                 enable != null &&
@@ -127,12 +132,14 @@ object CalendarPlanner {
                         fresh.copy(id = previous?.id ?: fresh.id, custom = true)
                     }
                     previous != null && previous.source != rule.id -> {
-                        // A move uses destination defaults. Keep a deliberate exclusion, even
-                        // across calendars. A title change alone never changes the alarm's ID.
+                        // A move uses destination defaults. Keep a deliberate exclusion or picked
+                        // all-day alarm, even across calendars. A title change alone never changes the alarm's ID.
                         val skip = previous.custom && previous.state == State.SKIP
+                        val keepPick = previous.pickedMinute >= 0
                         previous.copy(
                             source = rule.id,
-                            custom = skip,
+                            custom = skip || keepPick,
+                            pickedMinute = if (keepPick) previous.pickedMinute else -1,
                             state = if (skip) State.SKIP else State.CANCELLED,
                             armed = 0,
                             snoozes = 0,

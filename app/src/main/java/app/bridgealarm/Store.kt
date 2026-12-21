@@ -55,7 +55,7 @@ interface Records {
 
     @Query(
         "DELETE FROM Alarm WHERE fire < :before AND completedAt < :completedBefore " +
-            "AND stopped=0 AND state IN ('DONE','SKIP','CANCELLED','MISSED')",
+            "AND (stopped=0 OR source='') AND state IN ('DONE','SKIP','CANCELLED','MISSED')",
     )
     fun prune(before: Long, completedBefore: Long)
 }
