@@ -150,4 +150,50 @@ class AllDayCalendarTest {
         assertEquals(0, status.allDay)
         assertTrue(CalendarGrant.create("group", on, rows).preview(view, now)!!.isEmpty())
     }
+
+    @Test
+    fun extremeTimeZonesKeepTheSameLocalDate() {
+        val farEast = ZoneId.of("Pacific/Kiritimati") // UTC+14
+        val farWest = ZoneId.of("Etc/GMT+12") // UTC-12
+        assertEquals(instant("2026-07-17T19:00:00Z"), day.forCalendarTime(540, farEast).start)
+        assertEquals(instant("2026-07-18T21:00:00Z"), day.forCalendarTime(540, farWest).start)
+        assertEquals(instant("2026-07-18T00:00:00Z"), calendarDayStart(instant("2026-07-17T10:30:00Z"), farEast))
+        assertEquals(instant("2026-07-18T00:00:00Z"), calendarDayStart(instant("2026-07-19T11:30:00Z"), farWest))
+    }
+
+    @Test
+    fun pickedAllDayEventsStayOutOfSharedSelectGrants() {
+        val select = Source(choice.id, Mode.SELECT, 0, Task.CODE, allDayMinutes = 540)
+        val pickedAllDay = plan(select, pick = true).single().copy(state = State.ARMED)
+        val report = CalendarReport.from(CalendarScan(listOf(day)), now, select.allDayMinutes)
+        val grant = CalendarGrant.create("group", select, listOf(pickedAllDay), report = report)
+        assertTrue(grant.selected.isEmpty())
+        assertFalse(grant.differs(select, listOf(pickedAllDay), report))
+        // Even if the same event is later edited into a timed event, it must not leak unreviewed.
+        val turnedTimed = day.copy(allDay = false, start = now + 3_600_000L)
+        val timedReport = CalendarReport.from(CalendarScan(listOf(turnedTimed)), now, select.allDayMinutes)
+        val view =
+            ViewData(
+                alarms = listOf(pickedAllDay),
+                sources = listOf(select),
+                choices = listOf(choice),
+                reports = mapOf(select.id to timedReport),
+                calendarReady = true,
+            )
+        assertTrue(grant.preview(view, now)!!.isEmpty())
+    }
+
+    @Test
+    fun activeSnoozedAllDayAlarmIsNotReportedAsRemovedAfterStartTime() {
+        val localStart = day.forCalendarTime(540, ZoneId.systemDefault()).start
+        val snoozed =
+            plan(on).single().copy(
+                state = State.ARMED,
+                start = localStart,
+                fire = localStart + 900_000L,
+                snoozes = 1,
+            )
+        val report = CalendarReport.from(CalendarScan(listOf(day)), localStart + 300_000L, on.allDayMinutes)
+        assertTrue(ruleImpact(on, report, listOf(snoozed), localStart + 300_000L).removals.isEmpty())
+    }
 }

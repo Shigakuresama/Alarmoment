@@ -188,7 +188,8 @@ internal fun Source.allDayLabel(context: android.content.Context): String {
     val clock = android.text.format.DateFormat.getTimeFormat(context)
     clock.timeZone = java.util.TimeZone.getTimeZone("UTC")
     val time = clock.format(java.util.Date(allDayMinutes * 60_000L))
-    return tr("All-day at $time", "Todo el día a las $time")
+    val prep = spanishAt(allDayMinutes / 60, android.text.format.DateFormat.is24HourFormat(context))
+    return tr("All-day at $time", "Todo el día $prep $time")
 }
 
 // Use the provider's date encoding to include today's entries even after UTC midnight.

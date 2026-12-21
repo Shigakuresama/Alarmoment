@@ -230,8 +230,7 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                     slot,
                     e.title,
                     start,
-                    // Keep timed overrides of an all-day series out of timed and shared feeds.
-                    e.excluded || parent.excluded || (parent.allDay && !e.allDay),
+                    e.excluded || parent.excluded,
                     parent.series,
                     parent.local,
                     transfer = parent.transfer,

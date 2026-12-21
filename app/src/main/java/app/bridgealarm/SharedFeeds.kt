@@ -50,15 +50,15 @@ data class CalendarGrant(
                 if (prefix != null) put("prefix", prefix)
             }
 
-    fun differs(now: Source, alarms: List<Alarm>): Boolean =
+    fun differs(now: Source, alarms: List<Alarm>, report: CalendarReport? = null): Boolean =
         now.mode != mode ||
             now.leadSeconds != personalLeadSeconds ||
             (mode == Mode.PREFIX && now.prefix != prefix) ||
-            (mode == Mode.SELECT && pick(group, now, alarms) != selected)
+            (mode == Mode.SELECT && pick(group, now, alarms, report) != selected)
 
     fun stillMatches(data: ViewData, reviewed: List<SharedEntry>, now: Long): Boolean {
         val current = data.sources.firstOrNull { it.id == source } ?: return false
-        return !differs(current, data.alarms) && preview(data, now) == reviewed
+        return !differs(current, data.alarms, data.reports[source]) && preview(data, now) == reviewed
     }
 
     fun overlappingTimes(g: AlarmGroup, entries: List<SharedEntry>): Int {
@@ -138,11 +138,26 @@ data class CalendarGrant(
     }
 
     companion object {
-        private fun pick(group: String, s: Source, alarms: List<Alarm>) =
-            alarms
-                .filter { it.source == s.id && it.custom && it.active }
+        private fun pick(
+            group: String,
+            s: Source,
+            alarms: List<Alarm>,
+            report: CalendarReport? = null,
+        ): Set<String> {
+            val allDayKeys =
+                if (report == null) emptySet()
+                else
+                    buildSet {
+                        report.allDayDates.forEach { add(it.eventKey()) }
+                        report.upcoming.filter { it.allDay }.forEach { add(it.eventKey()) }
+                    }
+            return alarms
+                .filter {
+                    it.source == s.id && it.custom && it.active && it.eventKey() !in allDayKeys
+                }
                 .map { sharedEvent(group, it.eventKey()) }
                 .toSet()
+        }
 
         fun create(
             group: String,
@@ -150,6 +165,7 @@ data class CalendarGrant(
             alarms: List<Alarm>,
             feed: String = UUID.randomUUID().toString(),
             sharedMinutes: Int = requireNotNull(s.sharedMinutePreset()),
+            report: CalendarReport? = null,
         ): CalendarGrant {
             require(sharedMinutes in sharedLeadMinutes)
             return CalendarGrant(
@@ -160,7 +176,7 @@ data class CalendarGrant(
                 s.mode,
                 s.prefix.takeIf { s.mode == Mode.PREFIX },
                 sharedMinutes,
-                if (s.mode == Mode.SELECT) pick(group, s, alarms) else emptySet(),
+                if (s.mode == Mode.SELECT) pick(group, s, alarms, report) else emptySet(),
                 s.leadSeconds,
             )
         }

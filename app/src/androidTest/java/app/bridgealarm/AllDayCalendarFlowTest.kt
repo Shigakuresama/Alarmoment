@@ -9,6 +9,7 @@ import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.view.View
 import android.widget.TimePicker
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.UiController
@@ -68,6 +69,7 @@ class AllDayCalendarFlowTest : ToolFlow() {
 
     @Test
     fun configureAllDayAlarmsInEnglishAndSpanish() {
+        assertTrue(ui.activity.has(Manifest.permission.READ_CALENDAR))
         val resolver = ui.activity.contentResolver
         val date = LocalDate.now().plusDays(2)
         val calendar = writeFixture {
@@ -124,10 +126,12 @@ class AllDayCalendarFlowTest : ToolFlow() {
             skipGuide()
             reveal(hasText(name))
             tap(name)
-            choose("Prefix")
+            reveal(hasText("Prefix"))
+            tap("Prefix")
             ready("0 matching alarms")
             fun save(action: String, confirm: String) {
-                choose(action)
+                reveal(hasText(action))
+                tap(action)
                 ready(confirm)
                 tap(confirm)
             }
@@ -135,7 +139,8 @@ class AllDayCalendarFlowTest : ToolFlow() {
                 if (spanish) {
                     reveal(hasText("Edit rules"))
                     tap("Edit rules")
-                    choose("Ring all-day events")
+                    reveal(hasText("Ring all-day events"))
+                    tap("Ring all-day events")
                     save("Save rules", "Confirm rule")
                     waitFor { source()?.allDayMinutes == -1 && alarms().isEmpty() }
                     switchLocale("es")
@@ -147,12 +152,16 @@ class AllDayCalendarFlowTest : ToolFlow() {
                 reveal(hasText(toggle))
                 ui.onNodeWithText(toggle).assertIsOff().performClick()
                 fits(toggle, 6)
-                val clock =
-                    hasText(
-                        if (spanish) "Todo el día a las " else "All-day at ",
-                        substring = true,
-                    ) and hasClickAction()
+                val clockPrefix = if (spanish) "Todo el día a " else "All-day at "
+                val clock = hasText(clockPrefix, substring = true) and hasClickAction()
                 reveal(clock)
+                fits(
+                    ui.onNode(clock).fetchSemanticsNode().config
+                        .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+                        ?.joinToString("")
+                        .orEmpty(),
+                    3,
+                )
                 ui.onNode(clock).assertIsDisplayed().performClick()
                 val hour = if (spanish) 14 else 10
                 setTime(hour)
@@ -171,11 +180,14 @@ class AllDayCalendarFlowTest : ToolFlow() {
                 assertEquals(0, engine.data.value.reports.getValue(id).allDay)
                 assertTrue(engine.data.value.reports.getValue(id).upcoming.single().allDay)
             }
-            switchLocale("")
         } finally {
+            runCatching { switchLocale("") }
             val id = engine.data.value.choices.firstOrNull { it.account == account }?.id
-            engine.data.value.sources.singleOrNull { it.id == id }?.let { engine.disconnect(it) }
-            writeFixture { resolver.delete(calendar, null, null) }
+            engine.data.value.sources.singleOrNull { it.id == id }?.let {
+                engine.disconnect(it)
+                waitFor { engine.data.value.sources.none { row -> row.id == id } }
+            }
+            writeFixture { resolver.delete(calendar.asAdapter(), null, null) }
         }
     }
 }

@@ -31,6 +31,7 @@ These features are in the Android source. The public preview above predates them
 - **Settings → Sound & snooze** lets alarms and previews follow Android, use the phone speaker or use Bluetooth. Bluetooth uses media volume. If the connection drops, the app falls back to the speaker at alarm volume. Test both volumes before relying on it.
 - **Profiles and private cards** keep names and pictures on your phone. Share an encrypted note or profile card (`AMPRIV1:`) through a messaging app you choose. Alarmoment stores none of that content in its server database.
 - **Settings → Tips** now groups illustrated examples by topic and links straight to each tool.
+- **All-day calendar events** (off by default, Room schema 13) let each calendar ring all-day events at a chosen local time (default 9:00 AM), firing once on day 1 for multi-day events and staying out of shared feeds.
 - **Open over other apps** stays on for eligible upgrades with setup complete, Android access already granted, no saved choice and no on-screen bubbles. Saved choices always win. New installs start off.
 
 Play offers optional ADB or Wireless Debugging commands for alarm reliability. Only the standalone Demo and Debug builds offer the optional Accessibility Guard and native Device-Owner Lock Task mode. See the [Android workflow](docs/Android-workflow.md#state-and-boundaries) for the upgrade and device rules.

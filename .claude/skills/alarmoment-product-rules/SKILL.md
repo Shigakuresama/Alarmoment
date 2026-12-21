@@ -61,7 +61,7 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 ## Calendar
 
 - A failed or partial read never erases alarms. Time-only edits keep dates that are already scheduled. A daily alarm completed today stays editable.
-- **Backlog:** all-day events (for example Birthdays) are excluded today (`CalendarFeed`: all-day, cancelled or declined). The planned fix is a per-calendar "Ring all-day events at [9:00 AM]" option.
+- **All-day events (0.5.10, Room schema 13):** off by default (`Source.allDayMinutes = -1`). Each calendar can opt in to ring all-day events at a chosen local time (default 9:00 AM, extracted from UTC midnight first before applying the phone timezone). Multi-day events ring once on day 1, and shared feeds exclude all-day events (including `Mode.SELECT` picks).
 
 ## Test coverage
 

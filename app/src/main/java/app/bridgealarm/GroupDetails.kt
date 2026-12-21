@@ -375,7 +375,11 @@ internal fun LazyListScope.groupDetails(
                             "Actualizaciones en pausa. Se guardan las horas confirmadas. Revisa el acceso y la regla.",
                         ),
                     )
-                if (grant != null && local != null && grant.differs(local, data.alarms))
+                if (
+                    grant != null &&
+                        local != null &&
+                        grant.differs(local, data.alarms, data.reports[local.id])
+                )
                     Hint(
                         tr(
                             "Your personal rule changed. The shared rule stays the same until you confirm an update.",

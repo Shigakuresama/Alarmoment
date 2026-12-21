@@ -13,6 +13,7 @@ The [Android workflow](../.github/workflows/android.yml) shares one offline APK 
 | Alarm output | `AudioOutputPolicyTest` and `AudioOutputSettingsTest` check routing policy and saved choices. | Listen to Default, Speaker and Bluetooth, including speaker fallback after disconnect. |
 | Local profiles and encrypted transfers | `AccountProfileTest` and `AccountProfileFlowTest` cover local photos, names and `AMPRIV1:` cards. | Confirm direct exchange through a chosen app without storing profile or message content in the server database. |
 | Tips and the [PR #24](https://github.com/Shigakuresama/Alarmoment/pull/24) redo | `TipsTest` covers topic filters, examples and navigation. `AlarmDisplayChoiceTest` and `AlarmDisplayTest` check the upgrade decision. | Verify that a saved off choice or on-screen bubbles prevent an automatic opt-in, and that an eligible upgrade preserves full-screen opening. |
+| All-day calendar events | `AllDayCalendarTest`, `AllDayCalendarFlowTest` and `AllMigrationsTest#schema12` cover UTC-to-local conversion, extreme timezones, `Mode.SELECT` sharing isolation, EN/ES UI at 200% text, and the 12 → 13 upgrade. | Confirm recurring all-day exceptions and vendor calendars on a physical phone. |
 
 Before deploying the updated service, apply outstanding migrations in order through [003-accountability.sql](../server/migrations/003-accountability.sql) for `cheated_until`. Follow the [server guide](../server/README.md) and keep deployment evidence separate from tests.
 

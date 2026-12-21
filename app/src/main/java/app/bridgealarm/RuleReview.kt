@@ -53,7 +53,17 @@ fun ruleImpact(
     val included = preview.upcoming.mapTo(hashSetOf()) { it.eventKey() }
     for (date in preview.allDayDates) {
         val old = current[date.eventKey()] ?: continue
-        if (old.active && date.eventKey() !in included) remove.add(date.copy(start = old.start))
+        if (old.active && date.eventKey() !in included) {
+            val merged =
+                Rules.merge(
+                    candidate,
+                    date.forCalendarTime(candidate.allDayMinutes, java.time.ZoneId.systemDefault()),
+                    old,
+                    now,
+                    "",
+                )
+            if (merged?.active != true) remove.add(date.copy(start = old.start))
+        }
     }
     for (event in preview.upcoming) {
         if (
