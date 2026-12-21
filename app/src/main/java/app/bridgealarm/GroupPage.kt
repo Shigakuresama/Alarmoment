@@ -63,7 +63,7 @@ internal fun GroupPage(
         if (state.ready) draft.resetFor(view?.takeUnless { it.restricted }?.uid.orEmpty())
     }
     val group = view?.group(selected)
-    val peer = group?.takeIf { !it.organizerView }?.other(view?.me.orEmpty()).orEmpty()
+    val peer = group?.takeIf { !it.organizerView }?.other(view.me).orEmpty()
     val peerProfile =
         remember(revision, view?.uid, peer) {
             val uid = view?.uid.orEmpty()

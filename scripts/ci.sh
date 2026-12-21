@@ -53,7 +53,7 @@ if [[ "$*" == "--bundle" ]]; then
     echo 'Missing the optional alarm presentation permission in Demo.' >&2
     exit 1
   }
-  if grep -Eq 'PACKAGE_USAGE_STATS|FOREGROUND_SERVICE_SPECIAL_USE|com.android.vending.BILLING|permission.AD_ID' <<<"$badging"; then
+  if grep -Eq 'PACKAGE_USAGE_STATS|com.android.vending.BILLING|permission.AD_ID' <<<"$badging"; then
     echo 'A development permission leaked into the standalone preview.' >&2
     exit 1
   fi

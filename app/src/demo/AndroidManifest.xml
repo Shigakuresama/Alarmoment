@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <!-- Included only in debug and standalone demo APKs, never in the Google Play bundle. -->
-        <service android:name="app.bridgealarm.AccountabilityGuardService" android:exported="false"
+        <service android:name=".AccountabilityGuardService" android:exported="false"
             android:label="@string/accountability_guard_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
@@ -10,7 +10,7 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accountability_guard"/>
         </service>
         <!-- Optional ADB / Wireless Debugging Device-Owner lock mode (no Shizuku required). -->
-        <receiver android:name="app.bridgealarm.AccountabilityAdminReceiver" android:exported="true"
+        <receiver android:name=".AccountabilityAdminReceiver" android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data android:name="android.app.device_admin" android:resource="@xml/accountability_admin"/>
             <intent-filter>

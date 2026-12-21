@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import android.annotation.SuppressLint
 import android.app.*
 import android.app.job.*
 import android.content.*
@@ -230,6 +231,9 @@ class SoundService : Service() {
 
     override fun onBind(i: Intent?) = null
 
+    // AGP 8.13.2 lint misses foregroundServiceType when src/debug/AndroidManifest.xml exists;
+    // main manifest declares mediaPlayback and verify-play.py checks the merged release bundle.
+    @SuppressLint("ForegroundServiceType")
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         try {
             startForeground(

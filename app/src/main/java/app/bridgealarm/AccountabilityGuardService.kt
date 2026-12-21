@@ -69,7 +69,7 @@ class AccountabilityGuardService : AccessibilityService() {
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isEmpty() || pkg == packageName) return
         val texts = buildList {
-            event.text?.forEach { add(it.toString()) }
+            event.text.forEach { add(it.toString()) }
             addAll(labels())
         }
         val action =

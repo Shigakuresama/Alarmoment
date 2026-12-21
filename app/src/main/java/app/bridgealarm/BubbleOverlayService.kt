@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -93,6 +94,9 @@ class BubbleOverlayService : Service() {
         return startReminders(intent)
     }
 
+    // AGP 8.13.2 lint misses foregroundServiceType when src/debug/AndroidManifest.xml exists;
+    // main manifest declares specialUse and verify-play.py checks the merged release bundle.
+    @SuppressLint("ForegroundServiceType")
     private fun enterForeground() {
         if (Build.VERSION.SDK_INT >= 34)
             startForeground(752, controls(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)

@@ -264,7 +264,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
         }
     }
     LaunchedEffect(strict, item?.id) {
-        if (strict && item != null && g != null && !finished)
+        if (strict && item != null && !finished)
             AccountabilityLock.start(a, row.id, item.id, g.id, row.series)
     }
     fun exit(outcome: String) {
@@ -310,7 +310,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
             engine.complete(row.id)
         }
     }
-    if (exitReview && item != null && g != null)
+    if (exitReview && item != null)
         AlertDialog(
             onDismissRequest = { exitReview = false },
             title = { Text(tr("Use the emergency exit?", "¿Usar la salida de emergencia?")) },

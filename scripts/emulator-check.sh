@@ -14,14 +14,15 @@ app=app.bridgealarm.dev
 
 # Segments of the emulated-camera run, in their original order. Each one sets up the app and device
 # state its tests rely on, so a shard can start with any of them on a fresh emulator.
-order=(setup journeys display studio_a1 studio_a2 studio_b1 studio_b2 group_reminder category_fold spanish_welcome bubble_overlay)
+order=(setup journeys_a journeys_b display studio_a1 studio_a2 studio_b1 studio_b2 group_reminder category_fold spanish_welcome bubble_overlay)
 # The CI matrix runs one shard per job. "challenges" needs the QR camera, so it gets its own device.
 # scripts/check-emulator-shards.py fails unless every segment is in exactly one shard, in order, and
-# every run_cases line belongs to a segment. Keep each shard near 15 minutes of test time.
+# every run_cases line belongs to a segment. Keep each shard near 10-15 minutes of test time.
 shards=(
   ""
   "setup"
-  "journeys"
+  "journeys_a"
+  "journeys_b"
   "display"
   "studio_a1"
   "studio_a2"
@@ -249,7 +250,7 @@ segment_setup() {
   screens welcome timing notifications lock-screen over-apps clean-home
 }
 
-segment_journeys() {
+segment_journeys_a() {
   # Fresh start with the core grants and Calendar still denied.
   adb shell pm clear "$app"
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
@@ -285,6 +286,16 @@ segment_journeys() {
   run_cases AlarmJourneyTest accessDeniedNeverShowsAnArmedTime
   screens needs-access pending-alarms why-calendar
   access allow
+}
+
+segment_journeys_b() {
+  # Standalone Spanish 200% dark-mode pass plus offline audio/delivery checks.
+  is_ours || exit 1
+  adb shell pm clear "$app"
+  adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+  access allow
+  ./scripts/seed-emulator.sh "$ANDROID_SERIAL"
+  adb shell pm grant "$app" android.permission.READ_CALENDAR
   adb shell wm size 840x1910
   adb shell settings put system font_scale 2.0
   adb shell cmd uimode night yes
