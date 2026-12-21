@@ -52,9 +52,11 @@ class FindAlarmTest : ToolFlow() {
             androidx.test.espresso.Espresso.pressBack()
             // A slow keyboard can consume Back even after the IME action.
             try {
-                ui.waitUntil(1500L) { !ui.onNode(label).isDisplayed() }
+                ui.waitUntil(1500L) { ui.onAllNodes(label).fetchSemanticsNodes().isEmpty() }
             } catch (_: ComposeTimeoutException) {
-                if (ui.onNode(label).isDisplayed()) androidx.test.espresso.Espresso.pressBack()
+                if (ui.onAllNodes(label).fetchSemanticsNodes().isNotEmpty()) {
+                    androidx.test.espresso.Espresso.pressBack()
+                }
             }
             // The list behind the sheet already says “Todas”. Wait for the sheet and its
             // keyboard window to give Home control before triggering the language change.

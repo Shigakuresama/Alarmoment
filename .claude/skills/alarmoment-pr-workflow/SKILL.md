@@ -46,7 +46,7 @@ The PR body covers what changes (user-visible), how it works, and test evidence 
 
 ## 0.5.10 review checklist
 
-At `cd75f87` the 0.5.10 (21) notes are ahead of Gradle's 0.5.9 (20). Verify the actual package version and distribution before reporting a release.
+Currently, the 0.5.10 (21) notes are ahead of Gradle's 0.5.9 (20). Verify the actual package version and distribution before reporting a release.
 
 - Check personal edit locks, the seven-day bypass notice and protocol 1 partner check-ins. Cover code delivery, confirmation, missed windows, partner cancellation and the 72-hour limit. Before deploying the updated service, apply outstanding migrations in order through `server/migrations/003-accountability.sql` for `cheated_until`.
 - Inspect the Play release manifest. Exclude the accessibility service and device-admin receiver. Keep only optional copyable ADB / Wireless Debugging reliability commands for Doze and app-ops. Demo and Debug can offer the disclosed Accessibility Guard and native Device-Owner Lock Task mode.

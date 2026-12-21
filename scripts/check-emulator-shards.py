@@ -45,31 +45,192 @@ OFFLINE_EXCEPTIONS = {
 }
 
 
+def strip_kotlin_trivia(source):
+    """Replace Kotlin comments (including nested block comments) and string/char literals with spaces."""
+    out = []
+    i, n = 0, len(source)
+
+    def blank(ch):
+        out.append("\n" if ch == "\n" else " ")
+
+    def skip_block_comment(pos):
+        depth = 1
+        out.extend("  ")
+        pos += 2
+        while pos < n and depth > 0:
+            if source.startswith("/*", pos):
+                depth += 1
+                out.extend("  ")
+                pos += 2
+            elif source.startswith("*/", pos):
+                depth -= 1
+                out.extend("  ")
+                pos += 2
+            else:
+                blank(source[pos])
+                pos += 1
+        return pos
+
+    def skip_string(pos):
+        out.append(" ")
+        pos += 1
+        while pos < n:
+            ch = source[pos]
+            if ch == "\\" and pos + 1 < n:
+                blank(ch)
+                blank(source[pos + 1])
+                pos += 2
+            elif source.startswith("${", pos):
+                # Keep template expressions blanked so inner quotes never break string sync.
+                out.extend("  ")
+                pos += 2
+                depth = 1
+                while pos < n and depth > 0:
+                    if source[pos] == '"':
+                        pos = skip_string(pos)
+                    elif source[pos] == "{":
+                        depth += 1
+                        out.append(" ")
+                        pos += 1
+                    elif source[pos] == "}":
+                        depth -= 1
+                        out.append(" ")
+                        pos += 1
+                    elif source.startswith("/*", pos):
+                        pos = skip_block_comment(pos)
+                    elif source.startswith("//", pos):
+                        while pos < n and source[pos] != "\n":
+                            out.append(" ")
+                            pos += 1
+                    else:
+                        blank(source[pos])
+                        pos += 1
+            elif ch == '"':
+                out.append(" ")
+                return pos + 1
+            else:
+                blank(ch)
+                pos += 1
+        return pos
+
+    while i < n:
+        if source.startswith("//", i):
+            while i < n and source[i] != "\n":
+                out.append(" ")
+                i += 1
+        elif source.startswith("/*", i):
+            i = skip_block_comment(i)
+        elif source.startswith('"""', i):
+            out.extend("   ")
+            i += 3
+            while i < n and not source.startswith('"""', i):
+                blank(source[i])
+                i += 1
+            if i < n:
+                out.extend("   ")
+                i += 3
+        elif source[i] == '"':
+            i = skip_string(i)
+        elif source[i] == "'":
+            out.append(" ")
+            i += 1
+            while i < n:
+                ch = source[i]
+                if ch == "\\" and i + 1 < n:
+                    blank(ch)
+                    blank(source[i + 1])
+                    i += 2
+                elif ch == "'":
+                    out.append(" ")
+                    i += 1
+                    break
+                else:
+                    blank(ch)
+                    i += 1
+        else:
+            out.append(source[i])
+            i += 1
+    return "".join(out)
+
+
+def skip_balanced(text, pos, open_ch, close_ch):
+    if pos >= len(text) or text[pos] != open_ch:
+        return pos
+    depth = 1
+    pos += 1
+    while pos < len(text) and depth > 0:
+        if text[pos] == open_ch:
+            depth += 1
+        elif text[pos] == close_ch:
+            depth -= 1
+        pos += 1
+    return pos
+
+
+def skip_annotations(text, pos):
+    """Advance past Kotlin annotations (including use-site targets, generics, and nested parens)."""
+    n = len(text)
+    while True:
+        while pos < n and text[pos].isspace():
+            pos += 1
+        if pos >= n or text[pos] != "@":
+            return pos
+        pos += 1
+        while pos < n and (text[pos].isalnum() or text[pos] in "._:"):
+            pos += 1
+        if pos < n and text[pos] == "<":
+            pos = skip_balanced(text, pos, "<", ">")
+        while pos < n and text[pos].isspace():
+            pos += 1
+        if pos < n and text[pos] == "(":
+            pos = skip_balanced(text, pos, "(", ")")
+
+
 def test_methods(directory):
     """Read the project's top-level test classes (some files contain more than one)."""
     methods = set()
-    # Ignore commented-out declarations and examples in Kotlin strings.
-    ignored = re.compile(r'//[^\n]*|/\*.*?\*/|""".*?"""|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])\'', re.S)
-    declaration = re.compile(
-        r"^(?:(?:public|internal|open|abstract) +)*class\s+(\w+)|@(?:org\.junit\.)?Test\b", re.M
+    token_re = re.compile(
+        r"\{|\}|@(?:org\.junit\.)?Test\b|\bclass\s+(\w+)"
     )
-    # Handle inline tests, annotation arguments and intervening annotations such as @SdkSuppress.
-    method = re.compile(
-        r"\s*(?:\([^)]*\)\s*)?(?:@[\w.]+(?:\([^)]*\))?\s*)*"
-        r"(?:public\s+)?fun\s+(\w+)\s*\("
-    )
-    for path in sorted(directory.glob("*.kt")):
-        source = ignored.sub(lambda m: "\n" * m[0].count("\n") or " ", path.read_text())
+    fun_re = re.compile(r"(?:(?:public|open|final|override)\s+)*fun\s+(\w+)\s*\(")
+    for path in sorted(directory.rglob("*.kt")):
+        if path.parent != directory:
+            raise SystemExit(
+                f"Subpackage test file not supported by flat runner: {path.relative_to(directory)}"
+            )
+        source = strip_kotlin_trivia(path.read_text())
         suite = None
-        for match in declaration.finditer(source):
-            if match[1]:
-                suite = match[1]
-                continue
-            name = method.match(source, match.end())
-            if not suite or not name:
-                line = source.count("\n", 0, match.start()) + 1
-                raise SystemExit(f"{path.name}:{line}: cannot identify @Test class and method")
-            methods.add(f"{suite}#{name[1]}")
+        depth = 0
+        pos = 0
+        n = len(source)
+        while pos < n:
+            match = token_re.search(source, pos)
+            if not match:
+                break
+            tok = match.group(0)
+            if tok == "{":
+                depth += 1
+                pos = match.end()
+            elif tok == "}":
+                depth = max(0, depth - 1)
+                if depth == 0:
+                    suite = None
+                pos = match.end()
+            elif match.group(1):
+                # Only top-level class declarations define test suites; ignore nested helpers.
+                if depth == 0:
+                    suite = match.group(1)
+                pos = match.end()
+            else:
+                after = skip_annotations(source, match.start())
+                while after < n and source[after].isspace():
+                    after += 1
+                fun_match = fun_re.match(source, after)
+                if not suite or not fun_match:
+                    line = source.count("\n", 0, match.start()) + 1
+                    raise SystemExit(f"{path.name}:{line}: cannot identify @Test class and method")
+                methods.add(f"{suite}#{fun_match.group(1)}")
+                pos = match.end()
     return methods
 
 
