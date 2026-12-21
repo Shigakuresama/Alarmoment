@@ -2,7 +2,7 @@
 
 ## Android changes for 0.5.10
 
-The [release notes](releases/0.5.10-alarmoment.md) describe 0.5.10 (21). Currently, the features are merged but [Gradle](../app/build.gradle.kts) still declares 0.5.9 (20). Verify the version of the signed artifact and its distribution separately.
+The [release notes](releases/0.5.10-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.10 (21) (demo preview 2101). Verify the version and signature of each built artifact separately before distribution.
 
 The [Android workflow](../.github/workflows/android.yml) shares one offline APK pair from `build-apks` across 11 fresh emulators. [The shard checker](../scripts/check-emulator-shards.py) compares Kotlin `@Test` methods against `run_cases`, rejects stale exceptions and checks segment order and matrix membership. This inventory includes conditional upgrade tests. See [verification](verification.md) for the separate fixtures and hardware checks.
 
