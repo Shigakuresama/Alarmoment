@@ -54,7 +54,9 @@ data class CalendarGrant(
         now.mode != mode ||
             now.leadSeconds != personalLeadSeconds ||
             (mode == Mode.PREFIX && now.prefix != prefix) ||
-            (mode == Mode.SELECT && pick(group, now, alarms, report) != selected)
+            (mode == Mode.SELECT &&
+                (report != null || now.allDayMinutes !in 0..1439) &&
+                pick(group, now, alarms, report) != selected)
 
     fun stillMatches(data: ViewData, reviewed: List<SharedEntry>, now: Long): Boolean {
         val current = data.sources.firstOrNull { it.id == source } ?: return false

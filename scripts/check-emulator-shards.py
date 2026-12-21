@@ -71,6 +71,68 @@ def strip_kotlin_trivia(source):
                 pos += 1
         return pos
 
+    def skip_char(pos):
+        out.append(" ")
+        pos += 1
+        while pos < n:
+            ch = source[pos]
+            if ch == "\\" and pos + 1 < n:
+                blank(ch)
+                blank(source[pos + 1])
+                pos += 2
+            elif ch == "'":
+                out.append(" ")
+                return pos + 1
+            else:
+                blank(ch)
+                pos += 1
+        return pos
+
+    def skip_template(pos):
+        # Consume "${...}" while tracking nested strings, raw strings, char literals, and comments.
+        out.extend("  ")
+        pos += 2
+        depth = 1
+        while pos < n and depth > 0:
+            if source.startswith('"""', pos):
+                pos = skip_raw_string(pos)
+            elif source[pos] == '"':
+                pos = skip_string(pos)
+            elif source[pos] == "'":
+                pos = skip_char(pos)
+            elif source[pos] == "{":
+                depth += 1
+                out.append(" ")
+                pos += 1
+            elif source[pos] == "}":
+                depth -= 1
+                out.append(" ")
+                pos += 1
+            elif source.startswith("/*", pos):
+                pos = skip_block_comment(pos)
+            elif source.startswith("//", pos):
+                while pos < n and source[pos] != "\n":
+                    out.append(" ")
+                    pos += 1
+            else:
+                blank(source[pos])
+                pos += 1
+        return pos
+
+    def skip_raw_string(pos):
+        out.extend("   ")
+        pos += 3
+        while pos < n:
+            if source.startswith('"""', pos):
+                out.extend("   ")
+                return pos + 3
+            elif source.startswith("${", pos):
+                pos = skip_template(pos)
+            else:
+                blank(source[pos])
+                pos += 1
+        return pos
+
     def skip_string(pos):
         out.append(" ")
         pos += 1
@@ -81,30 +143,7 @@ def strip_kotlin_trivia(source):
                 blank(source[pos + 1])
                 pos += 2
             elif source.startswith("${", pos):
-                # Keep template expressions blanked so inner quotes never break string sync.
-                out.extend("  ")
-                pos += 2
-                depth = 1
-                while pos < n and depth > 0:
-                    if source[pos] == '"':
-                        pos = skip_string(pos)
-                    elif source[pos] == "{":
-                        depth += 1
-                        out.append(" ")
-                        pos += 1
-                    elif source[pos] == "}":
-                        depth -= 1
-                        out.append(" ")
-                        pos += 1
-                    elif source.startswith("/*", pos):
-                        pos = skip_block_comment(pos)
-                    elif source.startswith("//", pos):
-                        while pos < n and source[pos] != "\n":
-                            out.append(" ")
-                            pos += 1
-                    else:
-                        blank(source[pos])
-                        pos += 1
+                pos = skip_template(pos)
             elif ch == '"':
                 out.append(" ")
                 return pos + 1
@@ -121,32 +160,11 @@ def strip_kotlin_trivia(source):
         elif source.startswith("/*", i):
             i = skip_block_comment(i)
         elif source.startswith('"""', i):
-            out.extend("   ")
-            i += 3
-            while i < n and not source.startswith('"""', i):
-                blank(source[i])
-                i += 1
-            if i < n:
-                out.extend("   ")
-                i += 3
+            i = skip_raw_string(i)
         elif source[i] == '"':
             i = skip_string(i)
         elif source[i] == "'":
-            out.append(" ")
-            i += 1
-            while i < n:
-                ch = source[i]
-                if ch == "\\" and i + 1 < n:
-                    blank(ch)
-                    blank(source[i + 1])
-                    i += 2
-                elif ch == "'":
-                    out.append(" ")
-                    i += 1
-                    break
-                else:
-                    blank(ch)
-                    i += 1
+            i = skip_char(i)
         else:
             out.append(source[i])
             i += 1

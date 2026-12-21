@@ -169,6 +169,17 @@ class AllDayCalendarTest {
         val grant = CalendarGrant.create("group", select, listOf(pickedAllDay), report = report)
         assertTrue(grant.selected.isEmpty())
         assertFalse(grant.differs(select, listOf(pickedAllDay), report))
+        // A missing report after a failed read must not falsely claim the selection changed.
+        assertFalse(grant.differs(select, listOf(pickedAllDay), null))
+        val viewWithoutReport =
+            ViewData(
+                alarms = listOf(pickedAllDay),
+                sources = listOf(select),
+                choices = listOf(choice),
+                reports = emptyMap(),
+                calendarReady = true,
+            )
+        assertFalse(grant.stillMatches(viewWithoutReport, emptyList(), now))
         // Even if the same event is later edited into a timed event, it must not leak unreviewed.
         val turnedTimed = day.copy(allDay = false, start = now + 3_600_000L)
         val timedReport = CalendarReport.from(CalendarScan(listOf(turnedTimed)), now, select.allDayMinutes)
