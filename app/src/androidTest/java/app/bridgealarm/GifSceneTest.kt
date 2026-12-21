@@ -68,7 +68,7 @@ class GifSceneTest : ToolFlow() {
                 }
                 assertTrue(runBlocking { PersonalScene.choose(context, uri, id) })
                 val original = checkNotNull(settings.gifId(id))
-                settings.replaceGif(id, null)
+
                 assertTrue(
                     importWhile {
                         assertNotNull(
@@ -77,14 +77,14 @@ class GifSceneTest : ToolFlow() {
                         assertEquals(original, settings.gifId(id))
                     },
                 )
-                assertNotEquals(original, settings.gifId(id))
+                assertEquals(original, settings.gifId(id))
                 assertEquals(false, settings.gifPlayback(id))
-                assertFalse(importWhile { PersonalScene.remove(context, id) })
+                assertFalse(importWhile { PersonalScene.delete(context, settings.mediaId(id)) })
                 assertFalse(PersonalScene.exists(context, id))
                 assertNull(settings.gifPlayback(id))
             }
         } finally {
-            PersonalScene.remove(context, id)
+            PersonalScene.delete(context, settings.mediaId(id))
         }
     }
 
@@ -98,6 +98,7 @@ class GifSceneTest : ToolFlow() {
         val context = ui.activity.applicationContext
         check(!PersonalScene.exists(context, id))
         check(engine.data.value.categories.none { it.id == id })
+        val before = SceneStore.items.value.map { it.mediaId }
         fun save(gif: ByteArray) =
             withSceneMedia(context, "gif", { it.write(gif) }) {
                 runBlocking { PersonalScene.choose(context, it, id) }
@@ -116,7 +117,8 @@ class GifSceneTest : ToolFlow() {
             skipGuide()
             choose("Apply to")
             tap(category.name)
-            choose("My GIF")
+            choose("GIF · Still 2")
+            waitFor { settings.faceOverride(id) == AlarmFace.PHOTO }
             val play = hasText("Play this GIF") and isToggleable()
             reveal(play)
             ui.onNode(play).assertIsOff()
@@ -126,7 +128,9 @@ class GifSceneTest : ToolFlow() {
             expectStill()
             choose("Exit practice")
             reveal(play)
-            ui.onNode(play).performClick().assertIsOn()
+            ui.onNode(play).performClick()
+            waitFor { settings.scene(id).playGif }
+            ui.onNode(play).assertIsOn()
             shot("gif-settings")
             assertFalse(settings.scene().playGif)
             assertTrue(settings.scene(id).playGif)
@@ -148,22 +152,16 @@ class GifSceneTest : ToolFlow() {
             expectMovement()
             choose("Exit practice")
             assertTrue(save(sky()))
-            waitFor { !settings.scene(id).playGif }
-            val nextId = checkNotNull(settings.gifId(id))
-            assertNotEquals(originalId, nextId)
-            // Simulate a process restart with the previous preferences and a new file.
-            settings.replaceGif(id, originalId)
-            settings.setGifPlayback(id, originalId, true)
+            assertEquals(originalId, settings.gifId(id))
+            assertTrue(settings.scene(id).playGif)
+            assertTrue(save(sky(35)))
+            assertNotEquals(originalId, settings.gifId(id))
             assertNull(runBlocking { PersonalScene.animation(context, id) })
-            assertEquals(nextId, settings.gifId(id))
-            assertEquals(false, settings.gifPlayback(id))
-            settings.setGifPlayback(id, originalId, true)
             assertFalse(settings.scene(id).playGif)
-            assertNotNull(runBlocking { PersonalScene.read(context, id) })
-            reveal(play)
-            ui.onNode(play).assertIsOff()
-            choose("Remove GIF")
-            ready("Photo or GIF")
+            choose("Remove 3")
+            tap("Remove")
+            waitFor { !PersonalScene.exists(context, id) }
+            ready("Add photo or GIF")
             assertNull(settings.gifPlayback(id))
             assertNull(settings.faceOverride(id))
             assertFalse(PersonalScene.exists(context, id))
@@ -176,7 +174,9 @@ class GifSceneTest : ToolFlow() {
             settings.save(previous)
             engine.removeCategory(id)
             waitFor { engine.data.value.categories.none { it.id == id } }
-            PersonalScene.remove(context, id)
+            SceneStore.items.value
+                .filterNot { it.mediaId in before }
+                .forEach { PersonalScene.delete(context, it.mediaId) }
         }
     }
 }

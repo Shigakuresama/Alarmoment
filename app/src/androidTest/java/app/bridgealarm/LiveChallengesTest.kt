@@ -68,11 +68,17 @@ class LiveChallengesTest : AlarmPhone() {
             waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
             dao.get(id)?.let(dao::remove)
             if (scene != null) {
+                val mediaId = engine.options.mediaId(scene.id)
                 engine.removeCategory(scene.id)
                 waitFor {
-                    !PersonalScene.exists(app, scene.id) &&
+                    engine.options.mediaId(scene.id).isEmpty() &&
                         engine.data.value.categories.none { it.id == scene.id }
                 }
+                if (
+                    mediaId.isNotEmpty() &&
+                        engine.options.ownersUsing(mediaId, dao.categories()).isEmpty()
+                )
+                    PersonalScene.delete(app, mediaId)
             }
             engine.load()
             db.close()

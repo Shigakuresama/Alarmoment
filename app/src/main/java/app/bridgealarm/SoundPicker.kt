@@ -169,7 +169,7 @@ private fun SoundPicker(
             if (it != null) e.importSound(it)
         }
     val list = rememberLazyListState()
-    LaunchedEffect(imported) {
+    LaunchedEffect(imported, sounds) {
         val result = imported ?: return@LaunchedEffect
         when (result) {
             is ImportResult.Failed -> status = result.reason
@@ -180,7 +180,10 @@ private fun SoundPicker(
                         "Saved on this phone. Tap Use sound to select it.",
                         "Guardado en el teléfono. Toca Usar sonido para elegirlo.",
                     )
-                list.scrollToItem(0)
+                val index = sounds.indexOfFirst { it.id == choice }
+                if (index < 0) return@LaunchedEffect
+                // Two section labels, import button and optional default row.
+                list.animateScrollToItem(index + 3 + if (allowDefault) 1 else 0)
             }
         }
         e.imported.compareAndSet(result, null)
@@ -191,11 +194,32 @@ private fun SoundPicker(
             onDismissRequest = { remove = null },
             title = { Text(tr("Remove this sound?", "¿Eliminar sonido?")) },
             text = {
+                val view by e.data.collectAsStateWithLifecycle()
+                val alarms = view.alarms.count { it.sound == target.id }
+                val calendars = view.sources.count { it.sound == target.id }
+                val uses = buildList {
+                    if (defaultId == target.id)
+                        add(tr("Default alarm sound", "Sonido de alarma predeterminado"))
+                    if (alarms > 0) add(tr("Alarms: $alarms", "Alarmas: $alarms"))
+                    if (calendars > 0) add(tr("Calendars: $calendars", "Calendarios: $calendars"))
+                }
                 Text(
-                    tr(
-                        "Alarms that use this copy will switch to Sunrise. Your original file will stay where it is.",
-                        "Las alarmas que usan esta copia cambiarán a Amanecer. Se conserva el archivo original.",
-                    ),
+                    buildString {
+                        if (uses.isNotEmpty())
+                            append(
+                                uses.joinToString(" · ") +
+                                    tr(
+                                        "\nThese will switch to Sunrise. ",
+                                        "\nCambiarán a Amanecer. ",
+                                    ),
+                            )
+                        append(
+                            tr(
+                                "Your original file will stay where it is.",
+                                "Se conserva el archivo original.",
+                            ),
+                        )
+                    },
                 )
             },
             confirmButton = {
@@ -243,6 +267,43 @@ private fun SoundPicker(
                         state = list,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (allowDefault)
+                            item("default") {
+                                val defaultSound =
+                                    sounds.find { it.id == defaultId } ?: sounds.first()
+                                SoundRow(
+                                    defaultSound.copy(
+                                        name =
+                                            tr("Default · ", "Por defecto · ") + defaultSound.name,
+                                    ),
+                                    choice == "",
+                                    playing == defaultSound.id,
+                                    {
+                                        choice = ""
+                                        player.stop()
+                                    },
+                                    { player.toggle(defaultSound) },
+                                    null,
+                                )
+                            }
+                        item("builtlabel") { Text("Alarmoment", style = type.titleMedium) }
+                        items(sounds.filterNot { it.imported }, key = { it.id }) { sound ->
+                            SoundRow(
+                                sound,
+                                choice == sound.id,
+                                playing == sound.id,
+                                {
+                                    choice = sound.id
+                                    player.stop()
+                                },
+                                { player.toggle(sound) },
+                                null,
+                            )
+                        }
+                        val own = sounds.filter { it.imported }
+                        item("mylabel") {
+                            Text(tr("My sounds", "Mis sonidos"), style = type.titleMedium)
+                        }
                         item("import") {
                             OutlinedButton(
                                 {
@@ -281,30 +342,6 @@ private fun SoundPicker(
                                     ),
                                 )
                         }
-                        if (allowDefault)
-                            item("default") {
-                                val defaultSound =
-                                    sounds.find { it.id == defaultId } ?: sounds.first()
-                                SoundRow(
-                                    defaultSound.copy(
-                                        name =
-                                            tr("Default · ", "Por defecto · ") + defaultSound.name,
-                                    ),
-                                    choice == "",
-                                    playing == defaultSound.id,
-                                    {
-                                        choice = ""
-                                        player.stop()
-                                    },
-                                    { player.toggle(defaultSound) },
-                                    null,
-                                )
-                            }
-                        val own = sounds.filter { it.imported }
-                        if (own.isNotEmpty())
-                            item("mylabel") {
-                                Text(tr("My sounds", "Mis sonidos"), style = type.titleMedium)
-                            }
                         items(own, key = { it.id }) { sound ->
                             SoundRow(
                                 sound,
@@ -319,20 +356,6 @@ private fun SoundPicker(
                                     player.stop()
                                     remove = sound
                                 },
-                            )
-                        }
-                        item("builtlabel") { Text("Alarmoment", style = type.titleMedium) }
-                        items(sounds.filterNot { it.imported }, key = { it.id }) { sound ->
-                            SoundRow(
-                                sound,
-                                choice == sound.id,
-                                playing == sound.id,
-                                {
-                                    choice = sound.id
-                                    player.stop()
-                                },
-                                { player.toggle(sound) },
-                                null,
                             )
                         }
                     }

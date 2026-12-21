@@ -5,41 +5,53 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
-import android.util.AtomicFile
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.nio.ByteBuffer
-import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** One private, metadata-free image per scope. Keep the original in the system picker. */
 internal object PersonalScene {
     private const val EDGE = 1800
-    private const val PREVIEW_EDGE = 480
-    private val changes = MutableStateFlow(0)
-    val revision = changes.asStateFlow()
+    private val io = Dispatchers.IO.limitedParallelism(2)
+    private val started = AtomicBoolean()
+    private val scope = CoroutineScope(SupervisorJob() + io)
 
-    // A thumbnail can repair playback settings and refresh the UI without changing any file.
-    // Only a replacement or removal can invalidate a picker result. Access under this lock.
-    private var fileRevision = 0L
-
-    private fun legacy(c: Context) = AtomicFile(File(c.noBackupFilesDir, "ring-scene.jpg"))
-
-    private fun target(c: Context, owner: String): AtomicFile {
-        val suffix = if (owner.isEmpty()) "" else "-" + digest(owner)
-        return AtomicFile(File(c.noBackupFilesDir, "ring-scene$suffix.media"))
+    fun start(c: Context) {
+        if (started.compareAndSet(false, true))
+            scope.launch {
+                try {
+                    SceneStore.open(c)
+                } catch (_: Exception) {
+                    started.set(false)
+                }
+            }
     }
 
-    // A category must never display a different category's image for even a single frame.
-    private fun existing(c: Context, owner: String): AtomicFile? {
-        val current = target(c, owner)
-        if (current.baseFile.exists()) return current
-        return if (owner.isEmpty()) legacy(c).takeIf { it.baseFile.exists() } else null
+    private val thumbs =
+        object : LruCache<String, ImageBitmap>(CACHE_BYTES) {
+            override fun sizeOf(key: String, value: ImageBitmap) =
+                value.asAndroidBitmap().allocationByteCount
+        }
+    private val changes = MutableStateFlow(0)
+    val revision = changes.asStateFlow()
+    private var generation = 0L
+
+    fun thumbnail(data: ByteArray): ByteArray {
+        val bitmap = still(ImageDecoder.createSource(ByteBuffer.wrap(data)), THUMB_EDGE)
+        return try {
+            val out = ByteArrayOutputStream()
+            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out))
+            out.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun still(
@@ -67,27 +79,7 @@ internal object PersonalScene {
         return drawable
     }
 
-    // New clips carry a private, per-import ID in the same atomic write as the bytes.
-    // A previous opt-in cannot play a replacement, even if Android kills the picker
-    // between the file commit and the preferences write. JPEGs keep their old format.
-    private val clipHeader = "AMG1".toByteArray(Charsets.US_ASCII)
-    private const val ID_LENGTH = 36
-
-    private data class Import(val bytes: ByteArray, val clipId: String? = null)
-
-    private data class Media(val data: ByteBuffer, val clipId: String?)
-
-    private fun media(raw: ByteArray): Media {
-        val data = ByteBuffer.wrap(raw)
-        if (
-            raw.size < clipHeader.size + ID_LENGTH ||
-                !clipHeader.indices.all { raw[it] == clipHeader[it] }
-        )
-            return Media(data, null)
-        val id = String(raw, clipHeader.size, ID_LENGTH, Charsets.US_ASCII)
-        data.position(clipHeader.size + ID_LENGTH)
-        return Media(data.slice(), id)
-    }
+    private data class Import(val bytes: ByteArray, val gif: Boolean = false)
 
     private fun encode(c: Context, uri: Uri): Import {
         val resolver = c.contentResolver
@@ -107,7 +99,7 @@ internal object PersonalScene {
         return try {
             if (clean != null && animated) {
                 clip(ByteBuffer.wrap(clean))
-                Import(clean, UUID.randomUUID().toString())
+                Import(clean, true)
             } else
                 ByteArrayOutputStream().use {
                     check(bitmap.compress(Bitmap.CompressFormat.JPEG, 91, it))
@@ -118,91 +110,106 @@ internal object PersonalScene {
         }
     }
 
-    suspend fun choose(c: Context, uri: Uri, owner: String = ""): Boolean {
-        if (!c.unlocked() || uri.scheme != "content") return false
-        val version = synchronized(this) { fileRevision }
-        return withContext(Dispatchers.IO) {
+    suspend fun importMedia(c: Context, uri: Uri, owner: String): String =
+        withContext(io) {
+            require(c.unlocked() && uri.scheme == "content")
+            val version = synchronized(SceneStore) { generation }
+            val encoded = encode(c, uri)
+            ensureActive()
+            synchronized(SceneStore) {
+                check(version == generation)
+                val db = SceneStore.open(c)
+                db.sweep()
+                val entry = db.add(encoded.bytes, encoded.gif)
+                c.engine().options.linkMedia(mapOf(owner to entry.mediaId))
+                generation++
+                SceneStore.items.value = db.items
+                changes.value++
+                entry.mediaId
+            }
+        }
+
+    suspend fun select(c: Context, owner: String, id: String) =
+        withContext(io) {
+            synchronized(SceneStore) {
+                check(SceneStore.open(c).items.any { it.mediaId == id })
+                c.engine().options.linkMedia(mapOf(owner to id))
+                generation++
+                changes.value++
+            }
+        }
+
+    suspend fun choose(c: Context, uri: Uri, owner: String = ""): Boolean =
+        try {
+            importMedia(c, uri, owner)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+
+    suspend fun read(
+        c: Context,
+        owner: String = "",
+        thumbnail: Boolean = false,
+        mediaId: String = "",
+    ): ImageBitmap? =
+        withContext(io) {
+            if (!c.unlocked()) return@withContext null
             try {
-                val (bytes, clipId) = encode(c, uri)
-                ensureActive()
-                synchronized(this@PersonalScene) {
-                    // Ignore a late picker result if its slot was removed or replaced.
-                    if (version != fileRevision) return@synchronized false
-                    val file = target(c, owner)
-                    val output = file.startWrite()
-                    try {
-                        if (clipId != null) {
-                            output.write(clipHeader)
-                            output.write(clipId.toByteArray(Charsets.US_ASCII))
-                        }
-                        output.write(bytes)
-                        file.finishWrite(output)
-                    } catch (failure: Throwable) {
-                        file.failWrite(output)
-                        throw failure
+                val db = SceneStore.open(c)
+                val id = mediaId.ifEmpty { c.engine().options.mediaId(owner) }
+                if (!SoundFiles.valid(id)) return@withContext null
+                if (thumbnail)
+                    thumbs.get(id)?.let {
+                        return@withContext it
                     }
-                    fileRevision++
-                    if (owner.isEmpty()) legacy(c).delete()
-                    c.engine().options.replaceGif(owner, clipId)
-                    changes.value++
-                    true
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                false
-            }
-        }
-    }
-
-    @Synchronized
-    private fun stored(c: Context, owner: String): Media? {
-        if (!c.unlocked()) return null
-        val image = existing(c, owner)?.readFully()?.let(::media) ?: return null
-        val settings = c.engine().options
-        // Recover an interrupted write as a new still import, never as an opt-in.
-        if (image.clipId != settings.gifId(owner)) {
-            settings.replaceGif(owner, image.clipId)
-            changes.value++
-        }
-        return image
-    }
-
-    suspend fun read(c: Context, owner: String = "", thumbnail: Boolean = false): ImageBitmap? =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val image = stored(c, owner) ?: return@withContext null
-                still(
-                        ImageDecoder.createSource(image.data),
-                        if (thumbnail) PREVIEW_EDGE else EDGE,
+                val source =
+                    ImageDecoder.createSource(
+                        if (thumbnail) db.folder.thumb(id) else db.folder.media(id),
                     )
-                    .asImageBitmap()
-            }
-                .getOrNull()
-        }
-
-    suspend fun animation(c: Context, owner: String): AnimatedImageDrawable? =
-        withContext(Dispatchers.IO) {
-            try {
-                val image = stored(c, owner) ?: return@withContext null
-                if (image.clipId != null && c.engine().options.approvedGif(owner) == image.clipId)
-                    clip(image.data)
-                else null
+                still(source, if (thumbnail) THUMB_EDGE else EDGE).asImageBitmap().also {
+                    if (thumbnail) thumbs.put(id, it)
+                }
             } catch (_: Exception) {
                 null
             }
         }
 
-    fun exists(c: Context, owner: String = "") = c.unlocked() && existing(c, owner) != null
-
-    @Synchronized
-    fun remove(c: Context, owner: String = "") {
-        fileRevision++
-        if (c.unlocked()) {
-            target(c, owner).delete()
-            c.engine().options.replaceGif(owner, null)
-            if (owner.isEmpty()) legacy(c).delete()
+    suspend fun animation(c: Context, owner: String, mediaId: String = ""): AnimatedImageDrawable? =
+        withContext(io) {
+            if (!c.unlocked()) return@withContext null
+            try {
+                val db = SceneStore.open(c)
+                val id = mediaId.ifEmpty { c.engine().options.mediaId(owner) }
+                if (SceneStore.items.value.none { it.mediaId == id && it.gifApproved && it.isGif })
+                    return@withContext null
+                clip(ByteBuffer.wrap(db.folder.media(id).readBytes()))
+            } catch (_: Exception) {
+                null
+            }
         }
-        changes.value++
-    }
+
+    fun exists(c: Context, owner: String = "") =
+        c.unlocked() && SoundFiles.valid(c.engine().options.mediaId(owner))
+
+    fun approve(c: Context, id: String, on: Boolean) =
+        synchronized(SceneStore) {
+            val db = SceneStore.open(c)
+            db.approve(id, on)
+            SceneStore.items.value = db.items
+            c.engine().options.syncApproval(db.items)
+            changes.value++
+        }
+
+    fun delete(c: Context, id: String) =
+        synchronized(SceneStore) {
+            val db = SceneStore.open(c)
+            db.delete(id) { c.engine().options.detach(id) }
+            thumbs.remove(id)
+            generation++
+            SceneStore.items.value = db.items
+            changes.value++
+        }
 }

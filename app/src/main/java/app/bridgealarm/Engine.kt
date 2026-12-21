@@ -211,6 +211,7 @@ class Engine internal constructor(private val app: Context) {
                 dao.links().associate { it.source to it.category },
                 skippedCalendars,
             )
+        if (app.unlocked()) PersonalScene.start(app)
         // The home-screen widget redraws only if what it shows changed.
         AlarmWidget.refresh(app)
     }
@@ -394,6 +395,8 @@ class Engine internal constructor(private val app: Context) {
         }
     }
 
+    internal fun mediaCategories() = dao.categories()
+
     fun removeCategory(id: String) = work {
         db.runInTransaction {
             dao.detachCategory(id)
@@ -401,8 +404,7 @@ class Engine internal constructor(private val app: Context) {
             dao.deleteCategory(id)
         }
         if (id.isNotEmpty()) {
-            options.setFaceOverride(id, null)
-            PersonalScene.remove(app, id)
+            options.clearCategory(id)
         }
     }
 

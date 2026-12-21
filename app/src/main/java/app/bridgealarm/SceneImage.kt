@@ -25,20 +25,24 @@ private sealed interface SceneArt {
 
 @Composable
 private fun loadArt(scene: RingScene, thumbnail: Boolean): SceneArt? {
-    if (scene.face != AlarmFace.PHOTO) return null
+    if (
+        scene.face != AlarmFace.PHOTO ||
+            scene.visibleFace(LocalContext.current.unlocked()) != AlarmFace.PHOTO
+    )
+        return null
     val context = LocalContext.current
-    val revision by PersonalScene.revision.collectAsStateWithLifecycle()
+    val revision = if (thumbnail) 0 else PersonalScene.revision.collectAsStateWithLifecycle().value
     return key(scene, revision, thumbnail) {
         val loaded by
             produceState<SceneArt?>(null) {
                 val gif =
                     if (!thumbnail && scene.motion && scene.playGif)
-                        PersonalScene.animation(context, scene.owner)
+                        PersonalScene.animation(context, scene.owner, scene.mediaId)
                     else null
                 value =
                     if (gif != null) SceneArt.Clip(gif)
                     else
-                        PersonalScene.read(context, scene.owner, thumbnail)?.let {
+                        PersonalScene.read(context, scene.owner, thumbnail, scene.mediaId)?.let {
                             SceneArt.Photo(it)
                         }
             }

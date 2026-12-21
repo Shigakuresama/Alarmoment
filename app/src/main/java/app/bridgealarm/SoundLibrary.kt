@@ -56,7 +56,12 @@ object SoundFiles {
             .ifBlank { tr("My sound", "Mi sonido") }
 
     // Bound the stream itself. Size and extension supplied by document providers are untrusted.
-    fun copy(input: InputStream, dest: OutputStream, limit: Long = LIMIT): String {
+    fun copy(
+        input: InputStream,
+        dest: OutputStream,
+        limit: Long = LIMIT,
+        beforeWrite: (Long) -> Unit = {},
+    ): String {
         val sha = MessageDigest.getInstance("SHA-256")
         val buf = ByteArray(64 * 1024)
         var bytes = 0L
@@ -66,6 +71,7 @@ object SoundFiles {
             if (n == 0) throw UnsupportedSound()
             bytes += n
             if (bytes > limit) throw ImportTooLarge()
+            beforeWrite(bytes)
             dest.write(buf, 0, n)
             sha.update(buf, 0, n)
         }
@@ -141,6 +147,7 @@ class SoundLibrary(private val device: Context) {
 
     // The caller must know whether the write reached disk before removing any audio files.
     @android.annotation.SuppressLint("UseKtx")
+    @Synchronized
     fun importAudio(uri: Uri): ImportResult =
         try {
             require(uri.scheme == "content")
@@ -157,17 +164,24 @@ class SoundLibrary(private val device: Context) {
                         .getOrNull(),
                 )
             check(folder.isDirectory || folder.mkdirs())
+            folder.listFiles()?.filter { it.extension == "part" }?.forEach { it.delete() }
+            val available = android.os.StatFs(folder.path).availableBytes
+            reserve(available)
             val temp = File.createTempFile("incoming-", ".part", folder)
             try {
                 val key =
                     (resolver.openInputStream(uri) ?: throw IOException()).use { source ->
                         FileOutputStream(temp).use { sink ->
-                            SoundFiles.copy(source, sink).also { sink.fd.sync() }
+                            SoundFiles.copy(source, sink) { reserve(available, it) }
+                                .also { sink.fd.sync() }
                         }
                     }
                 val seconds = validate(temp)
                 val dest = checkNotNull(file(key))
                 val pretty = index.getString(key, null) ?: name
+                val other = custom().filterNot { it.id == key }
+                LibraryQuota.AUDIO.check(other.map { file(it.id)!!.length() }, temp.length())
+                reserve(android.os.StatFs(folder.path).availableBytes, 65536)
                 check(temp.renameTo(dest))
                 check(index.edit().putString(key, pretty).putInt("length:$key", seconds).commit())
                 revision.value++
@@ -175,6 +189,15 @@ class SoundLibrary(private val device: Context) {
             } finally {
                 temp.delete()
             }
+        } catch (_: StorageLow) {
+            ImportResult.Failed(storageMessage())
+        } catch (_: LibraryFull) {
+            ImportResult.Failed(
+                tr(
+                    "My sounds is full (30 tracks or 150 MB). Remove a sound first.",
+                    "Mis sonidos está lleno (30 pistas o 150 MB). Elimina un sonido.",
+                ),
+            )
         } catch (_: ImportTooLarge) {
             ImportResult.Failed(
                 tr("Choose a file up to 25 MB.", "Elige un archivo de hasta 25 MB."),
@@ -190,6 +213,7 @@ class SoundLibrary(private val device: Context) {
 
     // The caller must know whether the write reached disk before removing any audio files.
     @android.annotation.SuppressLint("UseKtx")
+    @Synchronized
     fun remove(id: String) {
         val f = file(id) ?: return
         if (defaultId == id) defaultId = DEFAULT_SOUND

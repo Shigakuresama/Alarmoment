@@ -26,6 +26,9 @@ class StudioSceneTest : ToolFlow() {
             }
             val stored = checkNotNull(runBlocking { PersonalScene.read(a) })
             assertTrue(stored.width in 1..1800 && stored.height in 1..1800)
+            val thumb = checkNotNull(runBlocking { PersonalScene.read(a, thumbnail = true) })
+            assertTrue(maxOf(thumb.width, thumb.height) <= 320)
+            assertSame(thumb, runBlocking { PersonalScene.read(a, thumbnail = true) })
             openTool("Alarm screen")
             skipGuide()
             choose("Dawn")
@@ -35,7 +38,8 @@ class StudioSceneTest : ToolFlow() {
             ready("Exit practice")
             shot("dawn-scene")
             choose("Exit practice")
-            choose("My photo")
+            choose("Photo 1")
+            waitFor { settings.read().face == AlarmFace.PHOTO }
             assertEquals(AlarmFace.PHOTO, settings.read().face)
             ui.activityRule.scenario.recreate()
             ready("Preview full screen")
@@ -43,13 +47,15 @@ class StudioSceneTest : ToolFlow() {
             ready("Exit practice")
             shot("photo-scene")
             choose("Exit practice")
-            choose("Remove photo")
-            ready("Photo or GIF")
+            choose("Remove 1")
+            tap("Remove")
+            waitFor { !PersonalScene.exists(a) }
+            ready("Add photo or GIF")
             assertFalse(PersonalScene.exists(a))
             assertEquals(AlarmFace.DAWN, settings.read().face)
         } finally {
             settings.save(before)
-            if (PersonalScene.exists(a)) ui.runOnIdle { PersonalScene.remove(a) }
+            if (PersonalScene.exists(a)) PersonalScene.delete(a, settings.mediaId(""))
         }
     }
 }

@@ -218,8 +218,8 @@ private fun BackupControls(
             }
             Hint(
                 tr(
-                    "Includes personal alarm labels, times, repeat days, challenges and phrases, plus reminder text, schedules and styles, even when paused. Excludes calendars, groups, sign-in details, photos and audio files.",
-                    "Incluye nombres, horas, días, retos y frases de las alarmas personales y el texto, los horarios y estilos de los recordatorios, incluso los pausados. Excluye calendarios, grupos, datos de acceso, fotos y audios.",
+                    "Includes personal alarm labels, times, repeat days, challenges and phrases, plus reminder text, schedules and styles, even when paused. Excludes calendars, groups, sign-in details, photos, GIFs, and audio files.",
+                    "Incluye nombres, horas, días, retos y frases de las alarmas personales y el texto, los horarios y estilos de los recordatorios, incluso los pausados. Excluye calendarios, grupos, datos de acceso, fotos, GIF y archivos de audio.",
                 ),
             )
             Hint(
