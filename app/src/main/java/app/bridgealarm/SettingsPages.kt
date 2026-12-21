@@ -271,7 +271,7 @@ internal fun LazyListScope.settingsPage(
                 }
             }
         Destination.ABOUT -> aboutAlarmoment(a)
-        Destination.TIPS -> tipsPage(open, manual, calendar)
+        Destination.TIPS -> tipsPage(a.tipsTopic, open, manual, calendar)
         else -> error("Not a settings page")
     }
 }
