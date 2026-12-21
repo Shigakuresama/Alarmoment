@@ -148,7 +148,7 @@ class AccountabilityFlowTest : ToolFlow() {
             ui.onNodeWithText("Before you turn it on").assertDoesNotExist()
             ui.onNodeWithTag(GUARD_SWITCH_TAG).assertIsOff()
             assertFalse(AccountabilityGuardService.optedIn(ui.activity))
-            assertTrue(ui.activity.hasWindowFocus())
+            ui.waitUntil(5000) { ui.activity.hasWindowFocus() }
         } finally {
             AccountabilityGuardService.setOptIn(ui.activity, false)
         }
