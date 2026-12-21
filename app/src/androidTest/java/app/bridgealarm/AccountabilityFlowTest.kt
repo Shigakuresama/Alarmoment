@@ -135,11 +135,12 @@ class AccountabilityFlowTest : ToolFlow() {
             ui.waitUntil(5000) {
                 ui.onAllNodesWithText("Before you turn it on").fetchSemanticsNodes().isNotEmpty()
             }
-            ui.onNodeWithText("Emergency calls always work", substring = true).assertExists()
+            ui.onNodeWithText("leaves emergency and phone apps untouched", substring = true)
+                .assertExists()
             ui.onNodeWithText("No data is collected", substring = true).assertExists()
             ui.onNodeWithText("only while a strict accountability alarm is ringing", substring = true)
                 .assertExists()
-            ui.onNodeWithText("10–15 seconds", substring = true).assertExists()
+            ui.onNodeWithText("10–15 second", substring = true).assertExists()
             shot("guard-disclosure")
             // Declining keeps it off and never leaves Alarmoment.
             ui.onNodeWithText("Not now").performClick()
