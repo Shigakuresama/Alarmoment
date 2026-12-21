@@ -67,13 +67,13 @@ Write `$W/notes.md` with:
 - the English feature sections from `docs/releases/<version>-alarmoment.md`
 - `---`
 - the Spanish sections
-- optional screenshots via `https://raw.githubusercontent.com/Shigakuresama/BridgeAlarm-Public/<tag>/docs/screenshots/<file>.png`
+- optional screenshots via `https://raw.githubusercontent.com/Shigakuresama/Alarmoment/<tag>/docs/screenshots/<file>.png`
 
 ```sh
 gh release create v$V-preview.$CODE --target "$(git rev-parse HEAD)" --prerelease \
   --title "Alarmoment $V · Android preview $CODE" --notes-file $W/notes.md \
   $W/Alarmoment-$V-preview.apk $W/SHA256SUMS.txt
-curl -sIL "https://github.com/Shigakuresama/BridgeAlarm-Public/releases/download/v$V-preview.$CODE/Alarmoment-$V-preview.apk" | grep -iE "^HTTP|content-length" | tail -2
+curl -sIL "https://github.com/Shigakuresama/Alarmoment/releases/download/v$V-preview.$CODE/Alarmoment-$V-preview.apk" | grep -iE "^HTTP|content-length" | tail -2
 ```
 
 Expect `200` and the exact file size. Give the owner the release page link and say plainly what changed for them.

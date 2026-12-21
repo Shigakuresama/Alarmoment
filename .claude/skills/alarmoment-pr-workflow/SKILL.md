@@ -64,7 +64,7 @@ gh run rerun <run-id> --failed             # infrastructure failures only
 Read CodeRabbit and other review comments:
 
 ```sh
-gh api repos/Shigakuresama/BridgeAlarm-Public/pulls/<N>/comments --jq '.[] | "\(.user.login) \(.path):\(.line)\n\(.body[0:900])\n---"'
+gh api repos/Shigakuresama/Alarmoment/pulls/<N>/comments --jq '.[] | "\(.user.login) \(.path):\(.line)\n\(.body[0:900])\n---"'
 gh pr view <N> --json reviews --jq '.reviews[] | "\(.author.login) \(.state)\n\(.body[0:1500])"'
 ```
 
