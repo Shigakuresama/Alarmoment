@@ -83,4 +83,15 @@ class CheatDetectorTest {
         )
         assertEquals(7L * 86_400_000L, CHEAT_BANNER_MS)
     }
+
+    @Test
+    fun flatBatteryExemptionPreservesRebootGraceUntilAcknowledged() {
+        val diedLow = lock.copy(lastBatteryPct = 1, lastBatteryBoot = 7)
+        val afterLowReboot = after(5_000L).copy(bootCount = 8, elapsedMs = 2_000L)
+        assertNull(CheatDetector.evaluate(diedLow, afterLowReboot))
+        // Once the exempt reboot is acknowledged on boot 8 with normal battery, a later reboot counts.
+        val acknowledged = diedLow.copy(bootCountAtStart = 8, lastBatteryPct = 55, lastBatteryBoot = 8)
+        val laterReboot = after(10_000L).copy(bootCount = 9, elapsedMs = 1_000L)
+        assertEquals("reboot", CheatDetector.evaluate(acknowledged, laterReboot))
+    }
 }

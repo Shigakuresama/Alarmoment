@@ -25,6 +25,8 @@ internal data class LockSnapshot(
     // -1 = unknown. A phone that died at 0–2 % (or unknown battery) is not called a cheat.
     val lastBatteryPct: Int = -1,
     val ownerUid: String = "",
+    val lockGen: Long = 0L,
+    val lastBatteryBoot: Int = 0,
 )
 
 /** A cheat that a friend check-in still has to hear about from the service. */
@@ -104,6 +106,8 @@ internal object AccountabilityLock {
             hadExact = p.getBoolean("hadExact", false),
             lastBatteryPct = p.getInt("lastBatteryPct", -1),
             ownerUid = p.getString("ownerUid", "").orEmpty(),
+            lockGen = p.getLong("lockGen", 0L),
+            lastBatteryBoot = p.getInt("lastBatteryBoot", p.getInt("bootCountAtStart", 0)),
         )
     }
 
@@ -135,33 +139,62 @@ internal object AccountabilityLock {
             return
         }
         if (current.active && current.alarmId in activeRingingIds) return
-        prefs(context).edit(commit = true) {
+        val p = prefs(context)
+        val gen = p.getLong("nextGen", 0L) + 1L
+        val boot = bootCount(context)
+        p.edit(commit = true) {
             putBoolean("active", true)
+            putLong("nextGen", gen)
+            putLong("lockGen", gen)
             putString("alarmId", alarmId)
             putString("checkId", checkId)
             putString("groupId", groupId)
             putString("ownerUid", ownerUid)
             putLong("startedWallMs", System.currentTimeMillis())
             putLong("startedElapsedMs", SystemClock.elapsedRealtime())
-            putInt("bootCountAtStart", bootCount(context))
+            putInt("bootCountAtStart", boot)
             putBoolean("hadOverlay", overlayAllowed(context))
             putBoolean("hadNotifications", notificationsAllowed(context))
             putBoolean("hadExact", context.exact())
             putInt("lastBatteryPct", batteryPct(context))
+            putInt("lastBatteryBoot", boot)
         }
         changed.value++
     }
 
-    /** Keep the last known battery level, so a phone that ran flat is never called a cheat. */
+    /** Keep the last known battery level for the same boot, so charging after a flat-battery reboot never erases evidence. */
+    @Synchronized
     fun noteBattery(context: Context) {
-        if (!isStrictLockActive(context)) return
+        val p = prefs(context)
+        if (!p.getBoolean("active", false)) return
+        val boot = bootCount(context)
+        if (boot != p.getInt("bootCountAtStart", -1)) return
         val pct = batteryPct(context)
-        if (pct >= 0) prefs(context).edit { putInt("lastBatteryPct", pct) }
+        if (pct >= 0) p.edit {
+            putInt("lastBatteryPct", pct)
+            putInt("lastBatteryBoot", boot)
+        }
+    }
+
+    /** Advance lock baseline after an exempt (flat/unknown battery) reboot so subsequent reboots are judged fairly. */
+    @Synchronized
+    fun acknowledgeExemptReboot(context: Context, expectedGen: Long, currentBootCount: Int) {
+        val p = prefs(context)
+        if (!p.getBoolean("active", false)) return
+        if (p.getLong("lockGen", 0L) != expectedGen) return
+        if (currentBootCount <= p.getInt("bootCountAtStart", -1)) return
+        p.edit(commit = true) {
+            putInt("bootCountAtStart", currentBootCount)
+            putLong("startedWallMs", System.currentTimeMillis())
+            putLong("startedElapsedMs", SystemClock.elapsedRealtime())
+            putInt("lastBatteryPct", batteryPct(context))
+            putInt("lastBatteryBoot", currentBootCount)
+        }
     }
 
     /** End the lock fairly: solved, confirmed by the friend, or the friend timed out. */
     @Synchronized
-    fun clear(context: Context, alarmId: String? = null) {
+    fun clear(context: Context, alarmId: String? = null, releaseDevicePolicy: Boolean = true) {
         val p = prefs(context)
         if (alarmId != null && p.getString("alarmId", "") != alarmId) return
         p.edit(commit = true) {
@@ -172,6 +205,7 @@ internal object AccountabilityLock {
                     "checkId",
                     "groupId",
                     "ownerUid",
+                    "lockGen",
                     "startedWallMs",
                     "startedElapsedMs",
                     "bootCountAtStart",
@@ -179,10 +213,12 @@ internal object AccountabilityLock {
                     "hadNotifications",
                     "hadExact",
                     "lastBatteryPct",
+                    "lastBatteryBoot",
                 ))
                 remove(key)
         }
-        DeviceOwnerLock.release(context)
+        RingActivity.cancelLeaveRecheck()
+        if (releaseDevicePolicy) DeviceOwnerLock.release(context)
         changed.value++
     }
 
@@ -215,8 +251,10 @@ internal object AccountabilityLock {
         context: Context,
         reason: String,
         now: Long = System.currentTimeMillis(),
+        expectedGen: Long? = null,
     ): PendingCheat? {
         val lock = snapshot(context)
+        if (expectedGen != null && (!lock.active || lock.lockGen != expectedGen)) return null
         val p = prefs(context)
         val until = maxOf(p.getLong("localCheatedUntil", 0L), now + CHEAT_BANNER_MS)
         val report =
@@ -250,6 +288,7 @@ internal object AccountabilityLock {
             }
 
     /** The service has the report, or the check-in no longer exists. */
+    @Synchronized
     fun reported(context: Context, checkId: String) {
         val p = prefs(context)
         p.edit(commit = true) {

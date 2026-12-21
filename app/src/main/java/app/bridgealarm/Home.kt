@@ -389,6 +389,7 @@ internal fun AlarmRow(
     rehearse: ((String) -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val lockNow = rememberLockNow(a.wallTime, listOf(alarm))
     Panel(Modifier.clickable { open = !open }) {
         Info(
             when {
@@ -407,7 +408,7 @@ internal fun AlarmRow(
             alarm.manual,
             category = view.category(alarm),
         ) {
-            if (alarm.editsLocked(a.wallTime)) LockMark(a, alarm)
+            if (alarm.editsLocked(lockNow)) LockMark(a, alarm)
             else if (alarm.editableFor(null))
                 IconButton({ edit(alarm) }) {
                     Icon(
@@ -536,9 +537,10 @@ internal fun Options(
             )
             return@Column
         }
-        if (alarm.manual && alarm.editsLocked(a.wallTime)) {
+        val lockNow = rememberLockNow(a.wallTime, listOf(alarm))
+        if (alarm.manual && alarm.editsLocked(lockNow)) {
             Hint(alarm.repeatLabel())
-            Hint(alarm.lockNote(a.wallTime))
+            Hint(alarm.lockNote(lockNow))
             return@Column
         }
         if (alarm.manual) {

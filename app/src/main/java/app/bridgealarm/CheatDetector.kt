@@ -89,20 +89,26 @@ internal object CheatDetector {
         runCatching {
                 val lock = AccountabilityLock.snapshot(context)
                 if (!lock.active) return@runCatching null
-                val reason =
-                    evaluate(
-                        lock,
-                        device(context, if (includeExits) lock.startedWallMs else 0L),
-                    ) ?: return@runCatching null
-                caught(context, reason)
+                val current = device(context, if (includeExits) lock.startedWallMs else 0L)
+                val reason = evaluate(lock, current)
+                if (reason == null) {
+                    if (current.bootCount > lock.bootCountAtStart)
+                        AccountabilityLock.acknowledgeExemptReboot(
+                            context,
+                            lock.lockGen,
+                            current.bootCount,
+                        )
+                    return@runCatching null
+                }
+                caught(context, reason, expectedGen = lock.lockGen)
                 reason
             }
             .onFailure { Log.w("Alarmoment", "Accountability check failed") }
             .getOrNull()
 
     /** Record [reason] locally and pass a friend check-in's report on when the phone can. */
-    fun caught(context: Context, reason: String) {
-        val report = AccountabilityLock.recordCheat(context, reason)
+    fun caught(context: Context, reason: String, expectedGen: Long? = null) {
+        val report = AccountabilityLock.recordCheat(context, reason, expectedGen = expectedGen)
         if (report != null && context.unlocked())
             runCatching { context.groups().refresh() }
     }

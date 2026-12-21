@@ -37,7 +37,8 @@ internal fun NextActions(
     val view by a.engine().data.collectAsStateWithLifecycle()
     val category = view.category(alarm)
     val undo = alarm.manual && alarm.canUndoSkip(a.wallTime)
-    val locked = alarm.editsLocked(a.wallTime)
+    val lockNow = rememberLockNow(a.wallTime, listOf(alarm))
+    val locked = alarm.editsLocked(lockNow)
     val canSkip =
         alarm.manual &&
             alarm.daily &&

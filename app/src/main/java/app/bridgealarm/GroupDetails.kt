@@ -500,6 +500,10 @@ internal fun LazyListScope.groupDetails(
                     invite -> tr("Withdraw invitation", "Retirar invitación")
                     else -> tr("Leave group", "Salir del grupo")
                 }
+            val leaveLocked =
+                !g.organizerView &&
+                    !invite &&
+                    g.checks.any { it.by == view.me && it.cancelLocked(a.wallTime) }
             TextButton({
                 val reason =
                     if (g.organizerView)
@@ -530,12 +534,19 @@ internal fun LazyListScope.groupDetails(
                         else g.action("leave", "scope" to "membership"),
                     ),
                 )
-            }) {
+            }, enabled = !leaveLocked) {
                 Text(
                     exitTitle,
-                    color = colors.error,
+                    color = if (leaveLocked) colors.onSurfaceVariant else colors.error,
                 )
             }
+            if (leaveLocked)
+                Hint(
+                    tr(
+                        "Locked during your strict check-in window. You can leave once it ends.",
+                        "Bloqueado durante el periodo de responsabilidad estricta. Podrás salir cuando termine.",
+                    ),
+                )
             if (!g.organizerView)
                 TextButton({ review(reportChange(view, g)) }) {
                     Text(tr("Report and block", "Denunciar y bloquear"), color = colors.error)

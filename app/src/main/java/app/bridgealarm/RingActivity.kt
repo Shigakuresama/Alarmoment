@@ -49,8 +49,36 @@ class RingActivity : ComponentActivity() {
         /** Elapsed-realtime until which leaving the challenge is on purpose, such as the dialer. */
         @Volatile var leaveAllowedUntil = 0L
 
-        fun allowLeave(ms: Long = 60_000L) {
+        private val leaveHandler by lazy {
+            android.os.Handler(android.os.Looper.getMainLooper())
+        }
+        private var leaveRecheck: Runnable? = null
+
+        fun cancelLeaveRecheck() {
+            leaveRecheck?.let { leaveHandler.removeCallbacks(it) }
+            leaveRecheck = null
+        }
+
+        fun restoreLeave(previousUntil: Long) {
+            leaveAllowedUntil = previousUntil
+            if (previousUntil <= android.os.SystemClock.elapsedRealtime()) cancelLeaveRecheck()
+        }
+
+        fun allowLeave(context: Context? = null, ms: Long = 60_000L) {
             leaveAllowedUntil = android.os.SystemClock.elapsedRealtime() + ms
+            cancelLeaveRecheck()
+            val appCtx = context?.applicationContext ?: return
+            val task = Runnable {
+                leaveRecheck = null
+                if (
+                    AccountabilityLock.isStrictLockActive(appCtx) &&
+                        !appCtx.engine().delivery.showing &&
+                        android.os.SystemClock.elapsedRealtime() >= leaveAllowedUntil
+                )
+                    AlarmDisplay.reopenStrictLock(appCtx)
+            }
+            leaveRecheck = task
+            leaveHandler.postDelayed(task, ms + 100L)
         }
 
         /** Every alarm entry point resumes the same single-task challenge and its typed answer. */
@@ -79,10 +107,13 @@ class RingActivity : ComponentActivity() {
         }
         if (intent.getBooleanExtra("direct", false)) engine().delivery.showControls(true)
         // Back from Settings: access turned off during a strict lock counts as cheating.
+        cancelLeaveRecheck()
         if (AccountabilityLock.isStrictLockActive(this)) {
             AccountabilityLock.noteBattery(this)
             CheatDetector.check(this)
             DeviceOwnerLock.engage(this)
+        } else {
+            DeviceOwnerLock.restoreAlarmOnly(this)
         }
         // A swipe always restores the system controls. Leave them visible for touch exploration.
         if (!getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) {

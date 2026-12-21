@@ -169,4 +169,16 @@ class AccountProfileTest {
             ),
         )
     }
+
+    @Test
+    fun allEightExifOrientationsMapToExactTransforms() {
+        assertEquals(0 to false, AccountProfileStore.orientationTransform(android.media.ExifInterface.ORIENTATION_NORMAL))
+        assertEquals(0 to true, AccountProfileStore.orientationTransform(android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL))
+        assertEquals(180 to false, AccountProfileStore.orientationTransform(android.media.ExifInterface.ORIENTATION_ROTATE_180))
+        assertEquals(180 to true, AccountProfileStore.orientationTransform(android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL))
+        assertEquals(270 to true, AccountProfileStore.orientationTransform(android.media.ExifInterface.ORIENTATION_TRANSPOSE))
+        assertEquals(90 to false, AccountProfileStore.orientationTransform(android.media.ExifInterface.ORIENTATION_ROTATE_90))
+        assertEquals(90 to true, AccountProfileStore.orientationTransform(android.media.ExifInterface.ORIENTATION_TRANSVERSE))
+        assertEquals(270 to false, AccountProfileStore.orientationTransform(android.media.ExifInterface.ORIENTATION_ROTATE_270))
+    }
 }

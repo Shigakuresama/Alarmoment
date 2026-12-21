@@ -1,5 +1,8 @@
 package app.bridgealarm
 
+import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
+
 /** Lock immediately: from saving until the alarm rings. */
 internal const val LOCK_UNTIL_RINGS = -1
 
@@ -50,3 +53,32 @@ internal fun Alarm.lockNote(now: Long): String =
                 "Bloqueada · Podrás cambiarla después de que suene",
             )
     }
+
+/** Soonest future instant (> [now]) when this alarm enters its edit lock or exits edit grace. */
+internal fun Alarm.nextLockTransitionAt(now: Long): Long? {
+    if (!active || lockEditsMinutes == 0) return null
+    return if (lockEditsMinutes < 0) {
+        if (daily && completedAt > 0L) {
+            val graceEnd = completedAt + EDIT_WINDOW_AFTER_ANSWER_MS
+            graceEnd.takeIf { it > now }
+        } else null
+    } else {
+        (fire - lockEditsMinutes * 60_000L).takeIf { it > now }
+    }
+}
+
+/** Remember a clock that updates immediately on lock/grace transitions, not only once per minute. */
+@Composable
+internal fun rememberLockNow(baseNow: Long, alarms: List<Alarm>): Long {
+    var tickNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val current = maxOf(baseNow, tickNow)
+    val next = alarms.mapNotNull { it.nextLockTransitionAt(current) }.minOrNull()
+    LaunchedEffect(next, baseNow) {
+        if (next != null) {
+            val wait = (next - System.currentTimeMillis()).coerceAtLeast(0L)
+            delay(wait + 50L)
+            tickNow = System.currentTimeMillis()
+        }
+    }
+    return current
+}

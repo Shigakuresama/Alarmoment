@@ -209,13 +209,21 @@ private fun PartnerCheckin(a: MainActivity, g: AlarmGroup, c: SharedCheck) {
                     ),
                     color = colors.onSecondaryContainer,
                 )
+            val dueNow = now >= c.at
             Button(
                 { service.confirmPartner(g, c.id) },
                 Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                enabled = !state.saving,
+                enabled = !state.saving && dueNow,
             ) {
                 Text(tr("I'm still available (keep locked)", "Sigo disponible (mantener bloqueo)"))
             }
+            if (!dueNow)
+                Hint(
+                    tr(
+                        "Available once your friend’s alarm starts.",
+                        "Disponible cuando empiece la alarma de tu amigo.",
+                    ),
+                )
         }
     }
 }
@@ -272,7 +280,8 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
         finished = true
         service.finishCheck(row, outcome)
     }
-    LaunchedEffect(item?.state) {
+    val capReached = strict && item != null && item.at > 0L && now >= item.at + 3L * 86_400_000L
+    LaunchedEffect(item?.state, strict, capReached) {
         val stateNow = item?.state
         if (stateNow == "confirmed" && !finished) {
             finished = true
@@ -280,8 +289,12 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
             engine.audio.solved(row.id)
             engine.complete(row.id)
         }
-        // Partner timeout, 72h cap, or partner cancellation: unlock fairly with no cheat recorded.
-        if (stateNow in setOf("partner_timeout", "expired", "cancelled") && !finished) {
+        // Strict checks only: partner timeout, 72h cap (including offline), or cancellation unlocks fairly.
+        if (
+            strict &&
+                !finished &&
+                (capReached || stateNow in setOf("partner_timeout", "expired", "cancelled"))
+        ) {
             finished = true
             AccountabilityLock.clear(a, row.id)
             android.widget.Toast.makeText(
@@ -310,7 +323,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
             engine.complete(row.id)
         }
     }
-    if (exitReview && item != null)
+    if (exitReview)
         AlertDialog(
             onDismissRequest = { exitReview = false },
             title = { Text(tr("Use the emergency exit?", "¿Usar la salida de emergencia?")) },
@@ -327,7 +340,9 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                     exitReview = false
                     if (!finished) {
                         finished = true
-                        service.emergencyExit(row, g.id, item.id)
+                        val groupId = g?.id ?: row.source.removePrefix("check:")
+                        val checkId = item?.id ?: row.event
+                        service.emergencyExit(row, groupId, checkId)
                     }
                 }) {
                     Text(tr("Exit and record cheat", "Salir y registrar trampa"), color = colors.error)

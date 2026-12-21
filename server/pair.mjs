@@ -221,7 +221,7 @@ export function pairs(store) {
     for (const row of await memberRows(actor)) {
       if (row.owner === other || row.guest === other) {
         const pair = decode(row)
-        if (lockedStrictChecks(pair, actor, now).some(c => now >= c.at)) cheated = true
+        if (lockedStrictChecks(pair, actor, now).length > 0) cheated = true
         await remove(row, other, now)
       }
     }

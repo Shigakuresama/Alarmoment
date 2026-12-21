@@ -1,13 +1,18 @@
 package app.bridgealarm
 
 import android.annotation.SuppressLint
+import android.database.ContentObserver
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Speaker
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 enum class AlarmAudioOutput {
     SYSTEM,
@@ -104,20 +109,36 @@ internal fun AudioOutputPanel(
 ) {
     val manager = remember(a) { a.getSystemService(AudioManager::class.java) }
     var connected by remember(manager) { mutableStateOf(hasBluetoothOutput(manager)) }
-    val mediaAudible = remember(manager, a.tick) { isMediaAudible(manager) }
-    DisposableEffect(manager) {
+    var mediaAudible by remember(manager) { mutableStateOf(isMediaAudible(manager)) }
+    fun refreshAudio() {
+        connected = hasBluetoothOutput(manager)
+        mediaAudible = isMediaAudible(manager)
+    }
+    LifecycleResumeEffect(manager) {
+        refreshAudio()
+        onPauseOrDispose {}
+    }
+    DisposableEffect(manager, a) {
         val callback =
             object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
-                    connected = hasBluetoothOutput(manager)
-                }
+                override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) =
+                    refreshAudio()
 
-                override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
-                    connected = hasBluetoothOutput(manager)
-                }
+                override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) =
+                    refreshAudio()
+            }
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) = refreshAudio()
             }
         runCatching { manager.registerAudioDeviceCallback(callback, null) }
-        onDispose { runCatching { manager.unregisterAudioDeviceCallback(callback) } }
+        runCatching {
+            a.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
+        }
+        onDispose {
+            runCatching { manager.unregisterAudioDeviceCallback(callback) }
+            runCatching { a.contentResolver.unregisterContentObserver(observer) }
+        }
     }
     Panel {
         Info(

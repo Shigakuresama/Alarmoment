@@ -250,6 +250,12 @@ test('leaving is locked during a strict check, blocking records a cheat, and sta
   const blocked = await second.requester.act('block')
   assert.equal(blocked.cheatedUntil, at + minute + 7 * day)
   assert.deepEqual(blocked.groups, [])
+  // Blocking inside the pre-alarm lock window (before ringing starts) also records cheatedUntil.
+  const third = await friends(t, { ...strict, lockEditsBeforeMs: 5 * minute })
+  third.time(-4 * minute)
+  const blockedEarly = await third.requester.act('block')
+  assert.equal(blockedEarly.cheatedUntil, at - 4 * minute + 7 * day)
+  assert.deepEqual(blockedEarly.groups, [])
 })
 
 test('legacy checks omit strict fields, expire at 30 minutes and still allow backup', async t => {

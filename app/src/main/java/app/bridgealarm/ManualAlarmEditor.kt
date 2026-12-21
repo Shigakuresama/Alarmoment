@@ -76,7 +76,8 @@ fun ManualAlarmEditor(
     var lockMinutes by rememberSaveable { mutableIntStateOf(alarm?.lockEditsMinutes ?: 0) }
     var strict by rememberSaveable { mutableStateOf(alarm?.strictAccountability ?: false) }
     // An alarm already inside its lock can't be changed here, even by an editor opened earlier.
-    val locked = alarm?.editsLocked(a.wallTime) == true
+    val lockNow = rememberLockNow(a.wallTime, listOfNotNull(alarm))
+    val locked = alarm?.editsLocked(lockNow) == true
     var leadSeconds by rememberSaveable {
         mutableIntStateOf(alarm?.leadSeconds ?: idea?.leadSeconds ?: 0)
     }

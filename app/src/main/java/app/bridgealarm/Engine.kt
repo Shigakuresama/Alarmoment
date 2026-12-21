@@ -981,18 +981,21 @@ class Engine internal constructor(private val app: Context) {
         val a = dao.alarms().find { it.id == id && it.state == State.RINGING } ?: return@work
         val now = System.currentTimeMillis()
         // Solved fairly: the strict lock for this alarm ends without a penalty. If another strict
-        // alarm is still ringing, hand lock ownership over to it.
-        AccountabilityLock.clear(app, a.id)
-        dao.alarms().firstOrNull { it.id != id && it.state == State.RINGING && it.strictAccountability }
-            ?.let { next ->
-                AccountabilityLock.start(
-                    app,
-                    next.id,
-                    checkId = if (next.friend) next.event else "",
-                    groupId = if (next.friend) next.source.removePrefix("check:") else "",
-                    ownerUid = if (next.friend) next.series else "",
-                )
+        // alarm is still ringing, transfer ownership without dropping Device Owner policy.
+        val nextStrict =
+            dao.alarms().firstOrNull {
+                it.id != id && it.state == State.RINGING && it.strictAccountability
             }
+        AccountabilityLock.clear(app, a.id, releaseDevicePolicy = nextStrict == null)
+        nextStrict?.let { next ->
+            AccountabilityLock.start(
+                app,
+                next.id,
+                checkId = if (next.friend) next.event else "",
+                groupId = if (next.friend) next.source.removePrefix("check:") else "",
+                ownerUid = if (next.friend) next.series else "",
+            )
+        }
         if (a.awakeRecheck) {
             // Clearing the check's challenge ends it. It never schedules another check, and it
             // is not a first-week alarm of its own.

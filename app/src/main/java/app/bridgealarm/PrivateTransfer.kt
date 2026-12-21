@@ -257,6 +257,7 @@ internal fun PrivateTransferDialog(
     var busy by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
+    var inputRev by remember { mutableIntStateOf(0) }
     val hasProfile = myProfile.displayName.isNotBlank() || myProfile.avatarArt != null
     val includes = includeProfile && hasProfile
     val shareTitle = tr("Share privately", "Compartir en privado")
@@ -272,6 +273,7 @@ internal fun PrivateTransferDialog(
                     if (it) tr("Send", "Enviar") else tr("Receive", "Recibir")
                 }) {
                     sending = it
+                    inputRev++
                     failed = false
                     busy = false
                 }
@@ -287,6 +289,7 @@ internal fun PrivateTransferDialog(
                                 ),
                         ) {
                             includeProfile = it
+                            inputRev++
                             encoded = ""
                         }
                         if (includes) ProfileLine(myProfile.copy(photoPath = ""), myHandle)
@@ -301,6 +304,7 @@ internal fun PrivateTransferDialog(
                         note,
                         {
                             note = it.take(PrivateTransfer.MESSAGE_MAX)
+                            inputRev++
                             encoded = ""
                         },
                         Modifier.fillMaxWidth(),
@@ -316,6 +320,7 @@ internal fun PrivateTransferDialog(
                     )
                     SecretField(secret) {
                         secret = it
+                        inputRev++
                         encoded = ""
                     }
                     val ready =
@@ -336,6 +341,7 @@ internal fun PrivateTransferDialog(
                                     System.currentTimeMillis(),
                                 )
                             val passphrase = secret
+                            val rev = inputRev
                             scope.launch {
                                 val result =
                                     withContext(Dispatchers.Default) {
@@ -344,6 +350,7 @@ internal fun PrivateTransferDialog(
                                             }
                                             .getOrNull()
                                     }
+                                if (rev != inputRev) return@launch
                                 busy = false
                                 if (result == null) failed = true
                                 else {
@@ -397,6 +404,7 @@ internal fun PrivateTransferDialog(
                         pasted,
                         {
                             pasted = it.take(8192)
+                            inputRev++
                             opened = null
                             failed = false
                         },
@@ -407,6 +415,7 @@ internal fun PrivateTransferDialog(
                     )
                     SecretField(secret) {
                         secret = it
+                        inputRev++
                         opened = null
                         failed = false
                     }
@@ -417,11 +426,13 @@ internal fun PrivateTransferDialog(
                             saved = false
                             val text = pasted
                             val passphrase = secret
+                            val rev = inputRev
                             scope.launch {
                                 val result =
                                     withContext(Dispatchers.Default) {
                                         PrivateTransfer.decrypt(text, passphrase)
                                     }
+                                if (rev != inputRev) return@launch
                                 busy = false
                                 opened = result
                                 failed = result == null

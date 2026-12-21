@@ -51,10 +51,32 @@ internal object DeviceOwnerLock {
             val dpm = activity.getSystemService(DevicePolicyManager::class.java)
             val admin = component(activity)
             dpm.setLockTaskPackages(admin, arrayOf(activity.packageName))
-            dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+            // Keep keyguard enabled so Android preserves the lock screen and emergency-call path.
+            dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD)
             dpm.setUninstallBlocked(admin, activity.packageName, true)
             dpm.addUserRestriction(admin, UserManager.DISALLOW_SAFE_BOOT)
             activity.startLockTask()
+        }
+    }
+
+    /** Temporarily allow only the resolved dialer package while keeping strict alarm policies on. */
+    fun allowDialerTemporarily(activity: Activity, dialerPackage: String?) {
+        if (!isDeviceOwner(activity) || dialerPackage.isNullOrBlank()) return
+        runCatching {
+            val dpm = activity.getSystemService(DevicePolicyManager::class.java)
+            dpm.setLockTaskPackages(
+                component(activity),
+                arrayOf(activity.packageName, dialerPackage),
+            )
+        }
+    }
+
+    /** Tighten lock-task packages back to Alarmoment only after returning from the dialer. */
+    fun restoreAlarmOnly(activity: Activity) {
+        if (!isDeviceOwner(activity)) return
+        runCatching {
+            val dpm = activity.getSystemService(DevicePolicyManager::class.java)
+            dpm.setLockTaskPackages(component(activity), arrayOf(activity.packageName))
         }
     }
 

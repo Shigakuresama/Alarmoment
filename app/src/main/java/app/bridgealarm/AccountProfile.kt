@@ -191,14 +191,19 @@ internal class AccountProfileStore(private val app: Context) {
     fun save(key: String, profile: AccountProfile): AccountProfile {
         val final = photoFile(key)
         val draft = draftFile(key)
+        var replaceFailed = false
         val photo =
             when (profile.photoPath) {
                 final.absolutePath -> final.takeIf { it.isFile }?.absolutePath.orEmpty()
                 draft.absolutePath ->
-                    if (draft.isFile && move(draft, final)) final.absolutePath else ""
+                    if (draft.isFile && move(draft, final)) final.absolutePath
+                    else {
+                        replaceFailed = true
+                        final.takeIf { it.isFile }?.absolutePath.orEmpty()
+                    }
                 else -> ""
             }
-        if (photo.isEmpty()) final.delete()
+        if (profile.photoPath.isEmpty() && !replaceFailed) final.delete()
         draft.delete()
         val clean =
             AccountProfile(sanitizeDisplayName(profile.displayName), profile.avatarArt, photo)
@@ -241,11 +246,16 @@ internal class AccountProfileStore(private val app: Context) {
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
             else {
-                val turn =
+                val orientation =
                     try {
-                        resolver.openInputStream(uri)?.use { rotation(ExifInterface(it)) } ?: 0
+                        resolver.openInputStream(uri)?.use {
+                            ExifInterface(it).getAttributeInt(
+                                ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_NORMAL,
+                            )
+                        } ?: ExifInterface.ORIENTATION_NORMAL
                     } catch (_: Exception) {
-                        0
+                        ExifInterface.ORIENTATION_NORMAL
                     }
                 val options =
                     BitmapFactory.Options().apply {
@@ -257,7 +267,7 @@ internal class AccountProfileStore(private val app: Context) {
                     }
                 if (decoded == null) null
                 else {
-                    val square = square(decoded, turn)
+                    val square = square(decoded, orientation)
                     try {
                         write(square, photoFile(key))
                     } finally {
@@ -312,26 +322,31 @@ internal class AccountProfileStore(private val app: Context) {
                 false
             }
 
-        private fun rotation(exif: ExifInterface) =
-            when (
-                exif.getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL,
-                )
-            ) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> 90
-                ExifInterface.ORIENTATION_ROTATE_180 -> 180
-                ExifInterface.ORIENTATION_ROTATE_270 -> 270
-                else -> 0
+        /** Apply all 8 EXIF orientations (rotation, horizontal/vertical flip, transpose, transverse). */
+        internal fun orientationTransform(orientation: Int): Pair<Int, Boolean> =
+            when (orientation) {
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> 0 to true
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180 to false
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> 180 to true
+                // In Y-down coordinates, postScale(-1, 1) then postRotate(270) yields (x,y)->(y,x) (TRANSPOSE)
+                // and postScale(-1, 1) then postRotate(90) yields (x,y)->(-y,-x) (TRANSVERSE).
+                ExifInterface.ORIENTATION_TRANSPOSE -> 270 to true
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90 to false
+                ExifInterface.ORIENTATION_TRANSVERSE -> 90 to true
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270 to false
+                else -> 0 to false
             }
 
-        /** Center crop to a square, turn upright and scale down to at most 256 pixels. */
-        private fun square(source: Bitmap, turn: Int): Bitmap {
+        /** Center crop to a square, orient upright (all 8 EXIF values) and scale to at most 256 px. */
+        private fun square(source: Bitmap, orientation: Int): Bitmap {
             val side = min(source.width, source.height)
             val x = (source.width - side) / 2
             val y = (source.height - side) / 2
+            val (turn, flipX) = orientationTransform(orientation)
             val matrix = Matrix()
             if (side > PHOTO_SIZE) matrix.postScale(PHOTO_SIZE / side.toFloat(), PHOTO_SIZE / side.toFloat())
+            // Flip horizontally before rotating around the center matches EXIF spec for 2, 4, 5, 7.
+            if (flipX) matrix.postScale(-1f, 1f)
             if (turn != 0) matrix.postRotate(turn.toFloat())
             return Bitmap.createBitmap(source, x, y, side, side, matrix, true)
         }

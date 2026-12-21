@@ -98,6 +98,15 @@ class Chime(private val c: Context) : AlarmAudio {
         val watchdog = Runnable { failed() }
         try {
             media.setAudioAttributes(audioAttributesFor(plan.usage))
+            if (sound.imported) {
+                FileInputStream(checkNotNull(library.file(sound.id))).use {
+                    media.setDataSource(it.fd)
+                }
+            } else {
+                c.resources.openRawResourceFd(sound.raw).use {
+                    media.setDataSource(it.fileDescriptor, it.startOffset, it.length)
+                }
+            }
             val target = findOutputDevice(audioManager, plan.preferredDeviceType)
             val accepted =
                 target != null &&
@@ -124,15 +133,6 @@ class Chime(private val c: Context) : AlarmAudio {
                 // A disconnect between enumeration and registration won't send a removal event.
                 if (registered.isFailure || !hasBluetoothOutput(audioManager))
                     return switchToSpeaker()
-            }
-            if (sound.imported) {
-                FileInputStream(checkNotNull(library.file(sound.id))).use {
-                    media.setDataSource(it.fd)
-                }
-            } else {
-                c.resources.openRawResourceFd(sound.raw).use {
-                    media.setDataSource(it.fileDescriptor, it.startOffset, it.length)
-                }
             }
             media.isLooping = loop
             if (loop) media.setWakeMode(c, PowerManager.PARTIAL_WAKE_LOCK)

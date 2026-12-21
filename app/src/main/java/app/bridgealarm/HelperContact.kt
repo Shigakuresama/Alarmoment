@@ -122,16 +122,23 @@ internal fun FriendDialer(a: RingActivity, alarm: Alarm, number: String) {
                     if (
                         !a.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
                     ) {
+                        val prevLeave = RingActivity.leaveAllowedUntil
+                        val dial = Intent(Intent.ACTION_DIAL)
+                        if (number.isNotBlank() && dialNumber(number) == number)
+                            dial.data = Uri.fromParts("tel", number, null)
+                        val dialPkg = dial.resolveActivity(a.packageManager)?.packageName
                         try {
-                            val dial = Intent(Intent.ACTION_DIAL)
-                            if (number.isNotBlank() && dialNumber(number) == number)
-                                dial.data = Uri.fromParts("tel", number, null)
-                            RingActivity.allowLeave()
+                            RingActivity.allowLeave(a)
+                            DeviceOwnerLock.allowDialerTemporarily(a, dialPkg)
                             a.startActivity(dial)
                             if (a.engine().options.read().quiet) a.engine().audio.interact(alarm.id)
                         } catch (_: ActivityNotFoundException) {
+                            RingActivity.restoreLeave(prevLeave)
+                            DeviceOwnerLock.restoreAlarmOnly(a)
                             missing = true
                         } catch (_: SecurityException) {
+                            RingActivity.restoreLeave(prevLeave)
+                            DeviceOwnerLock.restoreAlarmOnly(a)
                             missing = true
                         }
                     }

@@ -496,6 +496,12 @@ class GroupService internal constructor(private val app: Context) {
         val id = body.getString("group")
         val before = checkNotNull(state.value.view)
         require(body.getBoolean("confirm") && before.group(id)?.joined == true)
+        val now = System.currentTimeMillis()
+        // Never remove a protected strict check-in locally; wait until the lock window ends.
+        if (before.group(id)?.checks?.any { it.by == before.me && it.cancelLocked(now) } == true) {
+            failure(RemoteError("locked"))
+            return
+        }
         s.exits = s.exits + (id to body.getString("op"))
         s.grants = s.grants.filterNot { it.group == id }
         s.contacts = s.contacts - id
@@ -515,6 +521,7 @@ class GroupService internal constructor(private val app: Context) {
 
     private fun finishExits(s: Login, initial: JSONObject): JSONObject {
         var reply = initial
+        var lockedRejected = false
         for ((id, op) in s.exits) {
             val group = SharedView.parse(reply).group(id)
             if (group != null) {
@@ -522,6 +529,17 @@ class GroupService internal constructor(private val app: Context) {
                 try {
                     reply = s.api.send(action, s.token)
                 } catch (e: RemoteError) {
+                    if (e.kind == "locked") {
+                        // Roll back the queued exit so the protected alarm returns and cheat sync proceeds.
+                        s.exits = s.exits - id
+                        s.snapshot = redact(reply)
+                        vault.store(s.encode())
+                        val restored = SharedView.parse(reply).excluding(s.exits.keys)
+                        app.engine().useGroups(restored).get(20, TimeUnit.SECONDS)
+                        GroupNotices.sync(app, restored)
+                        lockedRejected = true
+                        continue
+                    }
                     if (e.kind != "missing") throw e
                     reply = fetch(s)
                 }
@@ -532,6 +550,7 @@ class GroupService internal constructor(private val app: Context) {
                 vault.store(s.encode())
             }
         }
+        if (lockedRejected) state.update { it.copy(leaving = s.exits.size, issue = "locked") }
         return reply
     }
 

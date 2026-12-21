@@ -168,9 +168,11 @@ object GroupNotices {
             for (g in view.groups.filter { it.joined }) for (item in g.checks) {
                 if (item.by == view.me || !item.strict || item.state != "accepted") continue
                 if (item.nextCheckinAt <= 0L) continue
-                val window = (item.responseWindowMs / 60_000L).coerceAtLeast(1L)
-                val key = CHECKIN_PREFIX + digest(item.id) + "-" + window + "-" + item.nextCheckinAt
-                if (item.nextCheckinAt + item.responseWindowMs > now && !prefs.getBoolean("notice.$key", false))
+                val deadline =
+                    if (item.checkinDeadlineAt > 0L) item.checkinDeadlineAt
+                    else item.nextCheckinAt + item.responseWindowMs
+                val key = CHECKIN_PREFIX + digest(item.id) + "-" + deadline + "-" + item.nextCheckinAt
+                if (deadline > now && !prefs.getBoolean("notice.$key", false))
                     wanted.add(key)
             }
         val previous = prefs.getStringSet(WAITS, emptySet()).orEmpty()
@@ -232,8 +234,9 @@ object GroupNotices {
             putBoolean("notice.$key", true)
         }
         if (key.startsWith(CHECKIN_PREFIX)) {
-            val window = key.removePrefix(CHECKIN_PREFIX).split('-').getOrNull(1)?.toLongOrNull() ?: 1L
-            val left = minutesToDeadline(at + window * 60_000L, System.currentTimeMillis())
+            val deadline =
+                key.removePrefix(CHECKIN_PREFIX).split('-').getOrNull(1)?.toLongOrNull() ?: at
+            val left = minutesToDeadline(deadline, System.currentTimeMillis())
             if (left > 0)
                 notify(
                     c,
