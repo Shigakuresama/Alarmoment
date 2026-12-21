@@ -58,6 +58,8 @@ class AlarmDisplayTest : AlarmPhone() {
             engine.prefs.edit(commit = true) {
                 if (setting == null) remove(AlarmDisplay.PREFERENCE)
                 else putBoolean(AlarmDisplay.PREFERENCE, setting)
+                // Already settled, so an install updated in place can't turn undecided into on.
+                putBoolean(AlarmDisplay.SETTLED, true)
                 putBoolean(AlarmDisplay.DURING_CALLS, overCalls)
                 remove(AlarmDisplay.LAST)
             }
@@ -269,6 +271,65 @@ class AlarmDisplayTest : AlarmPhone() {
     }
 
     @Test fun visibleAppAlwaysOpensTheChallenge() = ringWhileUnlocked(false, inApp = true)
+
+    /**
+     * Applies the update rule as the first run after updating from 0.5.9 or earlier would, with
+     * setup finished and Android access allowed, then checks what the app now does.
+     */
+    private fun settleAfterUpdate(bubblesOutside: Boolean, verify: () -> Unit) {
+        val prefs = engine.prefs
+        val bubbles = app.getSharedPreferences("gentle_reminders", android.content.Context.MODE_PRIVATE)
+        val keys = listOf(AlarmDisplay.PREFERENCE, AlarmDisplay.SETTLED, SETUP_DONE)
+        val saved = keys.associateWith { if (prefs.contains(it)) prefs.getBoolean(it, false) else null }
+        val seen = if (prefs.contains(AlarmDisplay.SEEN_VERSION)) prefs.getInt(AlarmDisplay.SEEN_VERSION, 0) else null
+        val outside = if (bubbles.contains("outside")) bubbles.getBoolean("outside", false) else null
+        try {
+            check(AlarmDisplay.granted(app))
+            // Nothing stored yet, as on every install older than 0.5.10.
+            prefs.edit(commit = true) {
+                remove(AlarmDisplay.PREFERENCE)
+                remove(AlarmDisplay.SETTLED)
+                remove(AlarmDisplay.SEEN_VERSION)
+                putBoolean(SETUP_DONE, true)
+            }
+            bubbles.edit(commit = true) { putBoolean("outside", bubblesOutside) }
+            AlarmDisplay.settleOnce(app, updated = true)
+            assertTrue(prefs.getBoolean(AlarmDisplay.SETTLED, false))
+            assertEquals(BuildConfig.VERSION_CODE, prefs.getInt(AlarmDisplay.SEEN_VERSION, 0))
+            verify()
+            // Settling happens once: later runs of this version never apply the rule again.
+            prefs.edit(commit = true) { remove(AlarmDisplay.PREFERENCE) }
+            assertNull(AlarmDisplay.choice(app))
+        } finally {
+            prefs.edit(commit = true) {
+                saved.forEach { (key, value) -> if (value == null) remove(key) else putBoolean(key, value) }
+                if (seen == null) remove(AlarmDisplay.SEEN_VERSION) else putInt(AlarmDisplay.SEEN_VERSION, seen)
+            }
+            bubbles.edit(commit = true) {
+                if (outside == null) remove("outside") else putBoolean("outside", outside)
+            }
+        }
+    }
+
+    /** 0.5.6 and earlier: access allowed and no bubbles on screen, so it stays on. */
+    @Test
+    fun anUpdateWithAccessKeepsOpeningOverApps() =
+        settleAfterUpdate(bubblesOutside = false) {
+            assertEquals(true, AlarmDisplay.choice(app))
+            assertTrue(AlarmDisplay.enabled(app))
+            assertFalse(AlarmDisplay.undecided(app))
+            assertFalse(AlarmDisplay.wanted(app))
+        }
+
+    /** 0.5.8 and 0.5.9: access allowed only for bubbles never turns on alarms over apps. */
+    @Test
+    fun anUpdateWithBubblesOnScreenStaysUndecided() =
+        settleAfterUpdate(bubblesOutside = true) {
+            assertNull(AlarmDisplay.choice(app))
+            assertFalse(AlarmDisplay.enabled(app))
+            assertTrue(AlarmDisplay.undecided(app))
+            assertFalse(engine.prefs.contains(AlarmDisplay.PREFERENCE))
+        }
 
     private fun ringActivity(): RingActivity? {
         var ring: RingActivity? = null

@@ -44,6 +44,12 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
                         "Your challenge opens full screen on the lock screen and while you’re using another app. Calls stay in front.",
                         "El reto se abre a pantalla completa con el teléfono bloqueado y mientras usas otra app. Las llamadas siguen en primer plano.",
                     )
+                // Access is already allowed, for example for bubbles: only the switch is missing.
+                AlarmDisplay.granted(a) ->
+                    tr(
+                        "Your challenge opens when the screen is locked. Android already allows Display over other apps: turn on Open over other apps below so it also opens full screen while you use another app.",
+                        "El reto se abre con la pantalla bloqueada. Android ya permite Mostrar sobre otras apps: activa Abrir sobre otras apps abajo para que también se abra a pantalla completa mientras usas otra app.",
+                    )
                 else ->
                     tr(
                         "Your challenge opens when the screen is locked. While you use another app, Android shows only an alert until you allow Display over other apps.",
@@ -59,13 +65,14 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
                 checked = on && device.canAlert && AlarmDisplay.granted(a)
             }
         }
-        if (AlarmDisplay.available && prefs.getBoolean(AlarmDisplay.PREFERENCE, false)) {
+        val chosenOn = AlarmDisplay.choice(a) == true
+        if (AlarmDisplay.available && chosenOn) {
             OverCallsSwitch(overCalls) { on ->
                 prefs.edit { putBoolean(AlarmDisplay.DURING_CALLS, on) }
                 overCalls = on
             }
         }
-        if (prefs.getBoolean(AlarmDisplay.PREFERENCE, false))
+        if (chosenOn)
             recorded.let { AlarmDisplay.last(a) }?.let { (at, outcome) -> LastOverApps(at, outcome) }
         if (access != null) {
             OutlinedButton({ access.request(a) }) { Text(access.action) }

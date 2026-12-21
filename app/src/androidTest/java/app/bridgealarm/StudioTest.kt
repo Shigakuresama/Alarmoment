@@ -126,7 +126,8 @@ class AlarmDisplayConsentTest : ToolFlow() {
     fun grantedAccessStaysOffUntilTurnedOnAndCanBeTurnedOff() {
         val label = "Open over other apps"
         val prefs = engine.prefs
-        prefs.edit().remove(AlarmDisplay.PREFERENCE).commit()
+        // Already settled, so an install updated in place can't turn undecided into on.
+        prefs.edit().remove(AlarmDisplay.PREFERENCE).putBoolean(AlarmDisplay.SETTLED, true).commit()
         assertTrue(AlarmDisplay.granted(ui.activity))
         // Android access granted for another reason, such as bubbles, never turns it on.
         assertFalse(AlarmDisplay.enabled(ui.activity))
@@ -160,7 +161,11 @@ class AlarmDisplayConsentTest : ToolFlow() {
         val label = "Open over other apps"
         val calls = "Open even during calls"
         val prefs = engine.prefs
-        prefs.edit().remove(AlarmDisplay.PREFERENCE).remove(AlarmDisplay.DURING_CALLS).commit()
+        prefs.edit()
+            .remove(AlarmDisplay.PREFERENCE)
+            .remove(AlarmDisplay.DURING_CALLS)
+            .putBoolean(AlarmDisplay.SETTLED, true)
+            .commit()
         assertTrue(AlarmDisplay.granted(ui.activity))
         try {
             openTool("Alarm setup")
