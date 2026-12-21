@@ -148,6 +148,13 @@ private fun BackupControls(
                         "Couldn’t confirm the account backup. Check your connection and backup status before trying again.",
                         "No se pudo confirmar la copia de la cuenta. Revisa la conexión y el estado de la copia antes de reintentar.",
                     )
+            } catch (unsupported: UnsupportedBackupVersionException) {
+                status =
+                    unsupported.message
+                        ?: tr(
+                            "Update Alarmoment to restore this backup",
+                            "Actualiza Alarmoment para restaurar esta copia",
+                        )
             } catch (_: Exception) {
                 status =
                     tr(
