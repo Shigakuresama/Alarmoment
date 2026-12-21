@@ -128,7 +128,7 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
             get() = recurrence?.signature.orEmpty()
 
         val excluded
-            get() = allDay || cancelled || declined
+            get() = cancelled || declined
     }
 
     override fun read(calendar: CalendarChoice, now: Long, previous: List<Alarm>): CalendarScan {
@@ -230,21 +230,26 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                     slot,
                     e.title,
                     start,
-                    e.excluded || parent.excluded,
+                    // Keep timed overrides of an all-day series out of timed and shared feeds.
+                    e.excluded || parent.excluded || (parent.allDay && !e.allDay),
                     parent.series,
                     parent.local,
                     transfer = parent.transfer,
-                    allDay = e.allDay || parent.allDay,
+                    allDay = e.allDay,
                     declined = e.declined || parent.declined,
                     cancelled = e.cancelled || parent.cancelled,
                 )
             out[occurrence.eventKey()] = occurrence
         }
+        // Today's UTC midnight may be more than 24 hours ago in a western zone.
+        // Keep the first date only, even if an event spans several days.
+        val todayUtc = calendarDayStart(now)
+        fun inWindow(start: Long, allDay: Boolean) = start >= (if (allDay) todayUtc else now)
         val end = now + 45L * 86400000
         val uri =
             I.CONTENT_URI.buildUpon()
                 .apply {
-                    ContentUris.appendId(this, now - 86400000)
+                    ContentUris.appendId(this, minOf(todayUtc, now - 86400000))
                     ContentUris.appendId(this, end)
                 }
                 .build()
@@ -285,7 +290,12 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
             val parentUids = exceptions.mapTo(hashSetOf()) { it.parentUid }
             for (master in byUid.values) {
                 val recurrence = master.recurrence ?: continue
-                if (master.excluded || master.local in parentIds || master.uid in parentUids)
+                if (
+                    master.allDay ||
+                        master.excluded ||
+                        master.local in parentIds ||
+                        master.uid in parentUids
+                )
                     continue
                 val key = keys.getValue(master.local)
                 if (counts[key] != 1 || EventKey(key, master.start) !in out) continue
@@ -304,14 +314,14 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                             key,
                             a.slot,
                             e.title,
-                            a.start,
+                            if (e.allDay) a.slot else a.start,
                             true,
                             cancelled = e.cancelled,
                             declined = e.declined,
                             allDay = e.allDay,
                         )
                 }
-            if (!e.recurring && (e.original != 0L || key in known || e.start >= now))
+            if (!e.recurring && (e.original != 0L || key in known || inWindow(e.start, e.allDay)))
                 emit(e, e.start)
         }
         val parents = byUid.values.associateBy { keys.getValue(it.local) }
@@ -325,7 +335,7 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                         !reduced &&
                         master.series != a.series &&
                         a.series.isNotEmpty() &&
-                        a.slot in now..end
+                        (a.slot in now..end || master.allDay && a.start in now..end)
                 )
                     out[key] =
                         Occurrence(
@@ -346,7 +356,7 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
         if (out.values.any { it.missing })
             check(choices().any { it.id == calendar.id && it.sync && it.local == calendar.local })
         return CalendarScan(
-            out.values.filter { it.start >= now || it.event in known },
+            out.values.filter { it.event in known || inWindow(it.start, it.allDay) },
             incomplete || keptDates,
             reduced,
         )

@@ -366,6 +366,7 @@ internal fun ruleResult(source: Source, event: Occurrence, row: Alarm?): String 
             tr("Included for this event only", "Incluido solo para esta cita")
         source.mode == Mode.SELECT ->
             tr("Pick events · Choose this event", "Selección manual · Elige esta cita")
+        source.mode == Mode.TIMED && event.allDay -> tr("All-day event", "Evento de todo el día")
         source.mode == Mode.TIMED -> tr("All timed events", "Todos los eventos con hora")
         source.acceptsTitle(event.title) ->
             tr("Title starts with “$prefix”", "El título empieza por «$prefix»")

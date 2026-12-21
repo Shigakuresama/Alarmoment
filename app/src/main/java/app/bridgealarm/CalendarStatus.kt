@@ -49,16 +49,16 @@ data class CalendarStatus(
                 tr("Phone auto-sync $sync", "Sincronización automática $sync"),
                 "$readable · ${mode.label()}",
                 tr(
-                    "Timed ${number(events)} · scheduled $scheduled",
-                    "Con hora ${number(events)} · programadas $scheduled",
+                    "Events ${number(events)} · scheduled $scheduled",
+                    "Citas ${number(events)} · programadas $scheduled",
                 ),
                 tr(
                     "Rechecking $rechecking · errors $errors",
                     "En revisión $rechecking · errores $errors",
                 ),
                 tr(
-                    "All-day ${number(allDay)} · declined ${number(declined)}",
-                    "Día completo ${number(allDay)} · rechazadas ${number(declined)}",
+                    "Skipped all-day ${number(allDay)} · declined ${number(declined)}",
+                    "Omitidas de día completo ${number(allDay)} · rechazadas ${number(declined)}",
                 ),
             )
             .joinToString("\n")

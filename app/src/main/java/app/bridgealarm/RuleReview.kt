@@ -49,12 +49,18 @@ fun ruleImpact(
     val times = mutableListOf<PreviewTime>()
     val remove = mutableListOf<Occurrence>()
     var filtered = 0
-    for (event in report.upcoming) {
+    val preview = report.withAllDayTime(candidate.allDayMinutes, now)
+    val included = preview.upcoming.mapTo(hashSetOf()) { it.eventKey() }
+    for (date in preview.allDayDates) {
+        val old = current[date.eventKey()] ?: continue
+        if (old.active && date.eventKey() !in included) remove.add(date.copy(start = old.start))
+    }
+    for (event in preview.upcoming) {
         if (
             event.excluded ||
                 event.cancelled ||
                 event.missing ||
-                event.allDay ||
+                (event.allDay && candidate.allDayMinutes !in 0..1439) ||
                 event.declined ||
                 event.start <= now
         )
@@ -81,8 +87,8 @@ fun ruleImpact(
         ),
         remove,
         filtered,
-        report.allDay,
-        report.declined,
+        preview.allDay,
+        preview.declined,
     )
 }
 
@@ -157,6 +163,7 @@ fun ReviewCalendarRule(
                         updated.mode.label() +
                             if (updated.mode == Mode.PREFIX) " · " + updated.prefixLabel() else "",
                     )
+                    if (updated.allDayMinutes in 0..1439) Hint(updated.allDayLabel(a))
                     if (checking) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (changed)
                         Text(

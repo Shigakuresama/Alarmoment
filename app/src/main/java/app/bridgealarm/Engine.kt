@@ -370,7 +370,8 @@ class Engine internal constructor(private val app: Context) {
     }
 
     fun connect(s: Source, expected: Source? = null) = work {
-        if (s.leadSeconds !in 0..MAX_ADVANCE_SECONDS) return@work
+        if (s.leadSeconds !in 0..MAX_ADVANCE_SECONDS || s.allDayMinutes !in -1..1439)
+            return@work
         val existing = dao.sources().firstOrNull { it.id == s.id }
         if (expected != null && existing != expected) return@work
         if (!Policy.canConfigure(access.value, s, existing)) return@work

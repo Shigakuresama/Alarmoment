@@ -1,5 +1,11 @@
 package app.bridgealarm
 
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+
 enum class PhraseStyle {
     EVENT_TITLE,
     CALENDAR_NAME,
@@ -177,6 +183,37 @@ fun Mode.label() =
         Mode.SELECT -> tr("Pick events", "Elegir eventos")
     }
 
+internal fun Source.allDayLabel(context: android.content.Context): String {
+    // Format a wall clock without letting today's DST transition shift the displayed time.
+    val clock = android.text.format.DateFormat.getTimeFormat(context)
+    clock.timeZone = java.util.TimeZone.getTimeZone("UTC")
+    val time = clock.format(java.util.Date(allDayMinutes * 60_000L))
+    return tr("All-day at $time", "Todo el día a las $time")
+}
+
+// Use the provider's date encoding to include today's entries even after UTC midnight.
+internal fun calendarDayStart(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+    Instant.ofEpochMilli(now)
+        .atZone(zone)
+        .toLocalDate()
+        .atStartOfDay(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
+
+// CalendarContract represents a date as UTC midnight. Only the date moves to the
+// phone zone. Keep the original slot for matching, and apply leadSeconds as usual
+// to this local start. ZonedDateTime shifts gaps forward and uses the earlier overlap.
+internal fun Occurrence.forCalendarTime(minutes: Int, zone: ZoneId): Occurrence {
+    if (!allDay) return this
+    if (minutes !in 0..1439 || cancelled || declined || missing) return copy(excluded = true)
+    val date = Instant.ofEpochMilli(start).atZone(ZoneOffset.UTC).toLocalDate()
+    val time = LocalTime.of(minutes / 60, minutes % 60)
+    return copy(
+        start = ZonedDateTime.of(date, time, zone).toInstant().toEpochMilli(),
+        excluded = false,
+    )
+}
+
 data class CalendarScan(
     val events: List<Occurrence>,
     val seriesUnavailable: Boolean = false,
@@ -230,18 +267,43 @@ data class CalendarReport(
     val seriesUnavailable: Boolean = false,
     val reduced: Boolean = false,
     val checkedAt: Long = 0,
+    // Retain provider dates in memory so editing a rule can preview a different time.
+    internal val allDayDates: List<Occurrence> = emptyList(),
 ) {
+    internal fun withAllDayTime(minutes: Int, now: Long): CalendarReport {
+        if (allDayDates.isEmpty()) return this
+        val timed = upcoming.filterNot { it.allDay }
+        val zone = ZoneId.systemDefault()
+        if (minutes !in 0..1439) {
+            val today = calendarDayStart(now, zone)
+            return copy(upcoming = timed, allDay = allDayDates.count { it.start >= today })
+        }
+        val dates =
+            allDayDates
+                .map { it.forCalendarTime(minutes, zone) }
+                .filter { it.start > now && !it.excluded }
+        return copy(upcoming = (timed + dates).sortedBy { it.start }, allDay = 0)
+    }
+
     companion object {
-        fun from(scan: CalendarScan, now: Long): CalendarReport {
-            val future = scan.events.filter { !it.missing && !it.cancelled && it.start > now }
+        fun from(scan: CalendarScan, now: Long, allDayMinutes: Int = -1): CalendarReport {
+            val today = calendarDayStart(now)
+            val live = scan.events.filterNot { it.missing || it.cancelled }
             return CalendarReport(
-                future.filterNot { it.excluded }.sortedBy { it.start },
-                future.count { it.allDay },
-                future.count { it.declined && !it.allDay },
-                scan.seriesUnavailable,
-                scan.reduced,
-                now,
-            )
+                    upcoming =
+                        live
+                            .filter { !it.allDay && !it.excluded && !it.declined && it.start > now }
+                            .sortedBy { it.start },
+                    declined =
+                        live.count {
+                            it.declined && (if (it.allDay) it.start >= today else it.start > now)
+                        },
+                    seriesUnavailable = scan.seriesUnavailable,
+                    reduced = scan.reduced,
+                    checkedAt = now,
+                    allDayDates = live.filter { it.allDay && !it.declined },
+                )
+                .withAllDayTime(allDayMinutes, now)
         }
     }
 }

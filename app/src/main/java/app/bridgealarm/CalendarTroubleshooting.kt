@@ -49,8 +49,8 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
             status.errors > 0 -> tr("Review alarm permissions", "Revisa los permisos de alarma")
             status.read == CalendarRead.EMPTY ->
                 tr(
-                    "No upcoming timed events on this phone",
-                    "No hay próximas citas con hora en este teléfono",
+                    "No upcoming events for alarms on this phone",
+                    "No hay próximas citas para alarmas en este teléfono",
                 )
             else -> tr("Missing an event?", "¿Falta alguna cita?")
         }

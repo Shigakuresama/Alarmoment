@@ -244,7 +244,7 @@ segment_setup() {
   run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
   run_cases RingLoadTest aReadFailureOffersRetryAndCloseWithoutDismissingAnAlarm
   screens ring-retry
-  run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 schema10 schema11 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
+  run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 schema10 schema11 schema12 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
   run_cases SeriesReadTest aClockEditWithOneReportedDatePreservesTheRestUntilSync aFailedReadPreservesDatesAndAShorterRuleActuallyRemovesThem aCancelledOccurrenceWinsOverItsSeries providerNeverTurnsAnOverlongTitleIntoAPartialAnswer
   access deny
   run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
@@ -512,6 +512,12 @@ segment_studio_b2() {
   run_cases ChallengeLibraryTest practiceADraftWithoutReplacingTheSavedPhrase
   run_cases StudioBackupTest encryptedFileRequiresAdultChoiceAndRestoresPausedOnlyOnce
   screens backup-tools
+  start_studio
+  adb shell pm grant "$app" android.permission.READ_CALENDAR
+  adb shell settings put system font_scale 2.0
+  run_cases AllDayCalendarFlowTest configureAllDayAlarmsInEnglishAndSpanish
+  screens all-day-en all-day-es
+  adb shell settings put system font_scale 1.0
 }
 
 segment_group_reminder() {

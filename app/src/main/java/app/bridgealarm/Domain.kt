@@ -168,6 +168,8 @@ data class Source(
     @ColumnInfo(defaultValue = "''") val customPhrase: String = "",
     @ColumnInfo(defaultValue = "''") val sound: String = "",
     val prefix: String? = null,
+    // Local minutes from midnight. Existing calendars ignore all-day events.
+    @ColumnInfo(defaultValue = "-1") val allDayMinutes: Int = -1,
 )
 
 data class CalendarChoice(

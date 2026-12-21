@@ -62,7 +62,7 @@ interface Records {
 
 @Database(
     entities = [Alarm::class, Source::class, Category::class, CategoryLink::class],
-    version = 12,
+    version = 13,
 )
 abstract class Store : RoomDatabase() {
     abstract fun records(): Records
@@ -183,6 +183,15 @@ abstract class Store : RoomDatabase() {
                 }
             }
 
+        val MIGRATION_12_13 =
+            object : Migration(12, 13) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE Source ADD COLUMN allDayMinutes INTEGER NOT NULL DEFAULT -1",
+                    )
+                }
+            }
+
         // Alarm responses must survive a sudden restart. The default WAL mode may leave
         // acknowledged changes in memory until its next checkpoint. On older Android
         // use one connection so the same durability setting covers every write.
@@ -215,6 +224,7 @@ abstract class Store : RoomDatabase() {
                     preciseAlarms,
                     pauseAndCheck,
                     editLocks,
+                    MIGRATION_12_13,
                 )
                 .build()
     }
