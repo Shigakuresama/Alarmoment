@@ -32,6 +32,12 @@ private val stable = Regex("""copy-[a-f0-9]{64}""")
 internal fun archiveId(original: String) =
     if (stable.matches(original)) original else "copy-" + digest(original)
 
+/** A valid backup written by a newer Alarmoment, not a wrong passphrase or a damaged file. */
+internal class UnsupportedBackupVersionException :
+    Exception(
+        tr("Update Alarmoment to restore this backup", "Actualiza Alarmoment para restaurar esta copia"),
+    )
+
 /**
  * ALM1 = header, random salt, random GCM nonce and authenticated JSON. Never serialize credentials,
  * contact details, media, file paths or calendar/group objects.
@@ -140,7 +146,9 @@ internal object BackupArchive {
     internal fun decode(data: ByteArray, now: Long): RestoreSet {
         require(data.size <= LIMIT)
         val root = JSONObject(String(data, Charsets.UTF_8))
-        require(root.getInt("v") == 1)
+        val version = root.getInt("v")
+        if (version > 1) throw UnsupportedBackupVersionException()
+        require(version == 1)
         val alarms =
             root.items("alarms") { row ->
                 val id = row.getString("id")
@@ -158,7 +166,11 @@ internal object BackupArchive {
                             (days == 0 && date in 1..LocalDate.of(9999, 12, 31).toEpochDay())),
                 )
                 val phrase = row.getString("phrase").also { require(validText(it, 100)) }
-                val task = Task.valueOf(row.getString("task"))
+                val task =
+                    row.getString("task").let { name ->
+                        Task.entries.firstOrNull { it.name == name }
+                            ?: throw UnsupportedBackupVersionException()
+                    }
                 Alarm(
                     id,
                     title,

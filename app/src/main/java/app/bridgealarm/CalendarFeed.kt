@@ -26,6 +26,35 @@ internal fun calendarIdentity(
         else -> null
     }
 
+/** The calendars on this phone and how many rows had no usable identity. */
+data class CalendarInventory(
+    val choices: List<CalendarChoice>,
+    val skipped: Int = 0,
+)
+
+/** One row per calendar identity. An ambiguous set of copies is listed but never read. */
+internal fun resolveCopies(copies: List<CalendarChoice>): CalendarChoice {
+    val synced = copies.filter { it.sync }
+    val visible = synced.filter { it.visible }
+    val extra = copies.size - 1
+    val current = synced.singleOrNull() ?: visible.singleOrNull()
+    if (current != null)
+        return current.copy(syncState = CalendarSyncState.SYNCED, duplicateCopies = extra)
+    return copies
+        .first()
+        .copy(
+            sync = false,
+            syncState =
+                if (synced.isEmpty()) CalendarSyncState.SYNC_OFF
+                else CalendarSyncState.AMBIGUOUS_COPIES,
+            duplicateCopies = extra,
+        )
+}
+
+interface InventoryFeed : Feed {
+    fun inventory(): CalendarInventory
+}
+
 interface Feed {
     fun choices(): List<CalendarChoice>
 
@@ -33,14 +62,16 @@ interface Feed {
 }
 
 // The Android provider is the only event source. All projections are read-only.
-class CalendarFeed(private val resolver: ContentResolver) : Feed {
+class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
     private fun Cursor.str(key: String) =
         getColumnIndex(key).let { if (it < 0) "" else getString(it).orEmpty() }
 
     private fun Cursor.num(key: String) =
         getColumnIndex(key).let { if (it < 0 || isNull(it)) 0L else getLong(it) }
 
-    override fun choices(): List<CalendarChoice> {
+    override fun choices(): List<CalendarChoice> = inventory().choices
+
+    override fun inventory(): CalendarInventory {
         val columns =
             arrayOf(
                 Calendars._ID,
@@ -62,6 +93,7 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                     throw e
                 query(columns)
             }
+        var skipped = 0
         val raw = buildList {
             cursor.use { c ->
                 while (c.moveToNext()) with(c) {
@@ -69,20 +101,33 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
                     val account = str(Calendars.ACCOUNT_NAME)
                     val local = num(Calendars._ID)
                     val name = str(Calendars.NAME).ifBlank { str(Calendars.OWNER_ACCOUNT) }
-                    if (account.isBlank() || name.isBlank()) continue
                     val identity =
-                        calendarIdentity(type, account, name, BuildConfig.DEBUG) ?: continue
+                        if (account.isBlank() || name.isBlank()) null
+                        else calendarIdentity(type, account, name, BuildConfig.DEBUG)
+                    if (identity == null) {
+                        skipped++
+                        continue
+                    }
+                    val label = str(Calendars.CALENDAR_DISPLAY_NAME).ifBlank { name }
                     add(
                         CalendarChoice(
                             identity,
                             local,
-                            str(Calendars.CALENDAR_DISPLAY_NAME).ifBlank { name },
+                            label,
                             account,
                             num(Calendars.SYNC_EVENTS) == 1L || type == C.ACCOUNT_TYPE_LOCAL,
                             num(Calendars.IS_PRIMARY) == 1L || account.equals(name, true),
                             num(Calendars.VISIBLE) == 1L,
                             // Google is the only adapter that we request a sync from.
                             deviceOnly = type != "com.google",
+                            accountTypeBucket =
+                                when (type) {
+                                    "com.google" -> AccountTypeBucket.GOOGLE
+                                    C.ACCOUNT_TYPE_LOCAL -> AccountTypeBucket.LOCAL
+                                    else -> AccountTypeBucket.OTHER
+                                },
+                            birthdays =
+                                isBirthdayCalendar(label, name, str(Calendars.OWNER_ACCOUNT)),
                         ),
                     )
                 }
@@ -90,21 +135,15 @@ class CalendarFeed(private val resolver: ContentResolver) : Feed {
         }
         // During sync an obsolete local copy can coexist briefly with the active copy.
         // Do not rebind a connection to a different account or to a display name.
-        return raw.groupBy { it.id }
-            .values
-            .map { copies ->
-                val synced = copies.filter { it.sync }
-                val visible = synced.filter { it.visible }
-                when {
-                    synced.size == 1 -> synced.single()
-                    visible.size == 1 -> visible.single()
-                    else -> copies.first().copy(sync = false)
-                }
-            }
-            .sortedWith(
-                compareBy<CalendarChoice> { !it.name.equals("Alarmas Reto", true) }
-                    .thenBy { it.name.lowercase() },
-            )
+        val choices =
+            raw.groupBy { it.id }
+                .values
+                .map(::resolveCopies)
+                .sortedWith(
+                    compareBy<CalendarChoice> { !it.name.equals("Alarmas Reto", true) }
+                        .thenBy { it.name.lowercase() },
+                )
+        return CalendarInventory(choices, skipped)
     }
 
     private data class Event(

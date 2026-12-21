@@ -37,7 +37,7 @@ internal enum class Destination(val en: String, val es: String, val icon: ImageV
     GROUPS("Groups", "Grupos", Icons.Outlined.Group),
     SETTINGS("Settings", "Ajustes", Icons.Outlined.Settings),
     SETUP("Alarm setup", "Configurar alarmas", Icons.Outlined.VerifiedUser),
-    SOUNDS("Sound & snooze", "Sonido y repetición", Icons.Outlined.MusicNote),
+    SOUNDS("Sound & snooze", "Sonido y posponer", Icons.Outlined.MusicNote),
     FACE("Alarm screen", "Pantalla de alarma", Icons.Outlined.Wallpaper),
     CHALLENGES("Challenge library", "Biblioteca de retos", Icons.Outlined.Extension),
     ASSISTANT("Alarm assistant", "Asistente de alarmas", Icons.Outlined.AutoAwesome),

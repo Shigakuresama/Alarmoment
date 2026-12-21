@@ -160,7 +160,16 @@ internal object AlarmDisplay {
     /** Changes each time an outcome is stored, so an open Settings page shows the latest one. */
     val records: StateFlow<Int> = recorded
 
-    private fun record(context: Context, outcome: Outcome) {
+    /** The alarm this attempt is for, or null for a sound test or wake-up check. */
+    private fun target(context: Context): Pair<String, Long>? =
+        context.engine().data.value.ringing.firstOrNull()?.takeIf { it.tracked }?.let {
+            it.id to it.fire
+        }
+
+    private fun record(context: Context, outcome: Outcome, target: Pair<String, Long>?) {
+        context.engine().noteDelivery(listOfNotNull(target)) {
+            it.copy(displayOutcome = outcome.name)
+        }
         context.engine().prefs.edit { putString(LAST, "${System.currentTimeMillis()}|$outcome") }
         recorded.value++
     }
@@ -203,7 +212,9 @@ internal object AlarmDisplay {
             // in-use record stays as it was. Display over other apps is enough on an unlocked
             // phone; full-screen notification access is often off for Play installs.
             if (!inUse(context)) return
-            blocker(context)?.let { return record(context, it) }
+            // A later alarm can start ringing before this attempt ends. Keep the one it is for.
+            val target = target(context)
+            blocker(context)?.let { return record(context, it, target) }
             val asked = SystemClock.elapsedRealtime()
             // Debug builds can skip the direct start to exercise the assisted one.
             val skipDirect =
@@ -216,9 +227,11 @@ internal object AlarmDisplay {
             main.postDelayed(
                 {
                     runCatching {
-                        if (RingActivity.resumedAt >= asked) return@runCatching record(context, Outcome.OPENED)
-                        if (!stillWanted(context)) return@runCatching
-                        assist(context, asked)
+                        if (RingActivity.resumedAt >= asked) {
+                            return@runCatching record(context, Outcome.OPENED, target)
+                        }
+                        if (!stillWanted(context, target)) return@runCatching
+                        assist(context, asked, target)
                     }
                 },
                 CHECK_MS,
@@ -227,12 +240,12 @@ internal object AlarmDisplay {
     }
 
     /** Rechecked before each delayed step: a call, the lock screen or a stop can arrive meanwhile. */
-    private fun stillWanted(context: Context): Boolean {
+    private fun stillWanted(context: Context, target: Pair<String, Long>?): Boolean {
         if (context.engine().data.value.ringing.isEmpty() || !inUse(context)) return false
         // Turned off meanwhile: stop quietly, as openIfAllowed does, without a stale record.
         if (choice(context) != true) return false
         blocker(context)?.let {
-            record(context, it)
+            record(context, it, target)
             return false
         }
         return true
@@ -254,7 +267,7 @@ internal object AlarmDisplay {
         }
     }
 
-    private fun assist(context: Context, asked: Long) {
+    private fun assist(context: Context, asked: Long, target: Pair<String, Long>?) {
         val wm = context.getSystemService(WindowManager::class.java)
         val view = View(context.applicationContext)
         val params =
@@ -276,10 +289,10 @@ internal object AlarmDisplay {
                 // The direct start can still land while the helper window appears.
                 if (RingActivity.resumedAt >= asked) {
                     remove.run()
-                    runCatching { record(context, Outcome.OPENED) }
+                    runCatching { record(context, Outcome.OPENED, target) }
                     return@postDelayed
                 }
-                val retry = runCatching { stillWanted(context) }.getOrDefault(false)
+                val retry = runCatching { stillWanted(context, target) }.getOrDefault(false)
                 if (!retry) {
                     remove.run()
                     return@postDelayed
@@ -300,6 +313,7 @@ internal object AlarmDisplay {
                                 context,
                                 if (RingActivity.assistResumedAt >= retried) Outcome.ASSISTED
                                 else Outcome.BLOCKED,
+                                target,
                             )
                         }
                     },

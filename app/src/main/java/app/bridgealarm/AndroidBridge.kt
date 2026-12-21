@@ -88,7 +88,11 @@ class ResetReceiver : BroadcastReceiver() {
             Intent.ACTION_TIME_CHANGED -> CheatDetector.onTimeChanged(c)
         }
         GroupNotices.restore(c)
-        c.engine().refresh(reset = !zone, zone = zone) {
+        c.engine().refresh(
+            reset = !zone,
+            zone = zone,
+            clockMoved = i.action == Intent.ACTION_TIME_CHANGED,
+        ) {
             if (c.unlocked()) c.groups().refresh()
             pending.finish()
         }
@@ -127,12 +131,22 @@ object Notices {
     const val OPEN_RECEIPT = "app.bridgealarm.SCHEDULE_RECEIPT"
     const val RECEIPT_ROWS = "rows"
 
-    fun confirm(c: Context, batch: List<Alarm>) {
-        val a = batch.first()
-        val count = batch.size
+    private const val RECEIPT_ID = 12
+    private const val RECEIPT_MS = 300_000L
+    private const val LAST_RECEIPT = "receiptRows"
+    private const val RECEIPT_AT = "receiptAt"
+
+    /** Only alarms Android accepted. Returns whether this replaced any earlier receipt. */
+    fun confirm(c: Context, batch: List<Alarm>): Boolean {
+        val armed = batch.filter { it.state == State.ARMED }
+        if (armed.isEmpty()) return false
+        return post(c, armed, RECEIPT_MS, quiet = false)
+    }
+
+    private fun post(c: Context, batch: List<Alarm>, timeout: Long, quiet: Boolean): Boolean {
         channels(c)
         val manager = c.getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return
+        if (!manager.areNotificationsEnabled()) return false
         val open =
             PendingIntent.getActivity(
                 c,
@@ -143,34 +157,56 @@ object Notices {
                     .putStringArrayListExtra(RECEIPT_ROWS, ArrayList(batch.map { it.id })),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-        val extra = if (count > 1) "  ·  +" + (count - 1) else ""
-        val msg = c.time(a.fire) + "  ·  " + a.challenge().label() + a.startSuffix() + extra
+        val text = receiptText(batch, c::time)
         val n =
             NotificationCompat.Builder(c, "schedule")
                 .setGroup("bridge.schedule")
                 .setSmallIcon(R.drawable.notice)
-                .setContentTitle(
-                    if (a.snoozes > 0) tr("Alarm snoozed", "Alarma pospuesta")
-                    else tr("Alarm scheduled", "Alarma programada"),
-                )
-                .setContentText(msg)
-                .setTimeoutAfter(300000)
+                .setContentTitle(text.title)
+                .setContentText(text.line)
+                .apply {
+                    if (text.event != null)
+                        setStyle(
+                            NotificationCompat.BigTextStyle().bigText(text.line + "\n" + text.event),
+                        )
+                }
+                .setTimeoutAfter(timeout)
+                .setOnlyAlertOnce(quiet)
                 .setAutoCancel(true)
                 .setContentIntent(open)
                 .build()
         // Android can automatically group four independent notifications and
         // silence the full-screen alarm. Keep a single replaceable receipt.
-        c.engine().prefs.edit { putString("lastReceipt", a.id) }
+        c.engine().prefs.edit {
+            remove("lastReceipt")
+            putString(LAST_RECEIPT, batch.joinToString("\n") { it.id })
+            if (!quiet) putLong(RECEIPT_AT, System.currentTimeMillis())
+        }
         manager.notify(RECEIPT_ID, n)
+        return true
     }
 
-    private const val RECEIPT_ID = 12
+    /**
+     * Some of the alarms a visible receipt names were removed or changed. Show the ones that are
+     * still scheduled, or nothing. A receipt that was dismissed or timed out never comes back.
+     */
+    fun withdraw(c: Context, ids: Set<String>, alarms: () -> List<Alarm>) {
+        val prefs = c.engine().prefs
+        val shown = prefs.getString(LAST_RECEIPT, null)?.split('\n') ?: return
+        if (shown.none { it in ids }) return
+        val manager = c.getSystemService(NotificationManager::class.java)
+        val rows = alarms().associateBy { it.id }
+        val left = (shown - ids).mapNotNull(rows::get).filter { it.state == State.ARMED }
+        val age = System.currentTimeMillis() - prefs.getLong(RECEIPT_AT, 0L)
+        val visible =
+            age in 0 until RECEIPT_MS && manager.activeNotifications.any { it.id == RECEIPT_ID }
+        if (left.isEmpty() || !visible || !post(c, left, RECEIPT_MS - age, quiet = true))
+            cancelReceipt(c)
+    }
 
-    fun clearConfirmation(c: Context, id: String) {
-        if (c.engine().prefs.getString("lastReceipt", null) == id) {
-            c.getSystemService(NotificationManager::class.java).cancel(RECEIPT_ID)
-            c.engine().prefs.edit { remove("lastReceipt") }
-        }
+    fun cancelReceipt(c: Context) {
+        c.getSystemService(NotificationManager::class.java).cancel(RECEIPT_ID)
+        c.engine().prefs.edit { remove(LAST_RECEIPT) }
     }
 
     const val RINGING_ID = 78

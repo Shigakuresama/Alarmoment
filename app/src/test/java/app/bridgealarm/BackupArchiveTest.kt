@@ -122,4 +122,39 @@ class BackupArchiveTest {
         val wrong = String(BackupArchive.encode(input)).replace("07:15", "28:59")
         assertTrue(runCatching { BackupArchive.decode(wrong.toByteArray(), 123000L) }.isFailure)
     }
+
+    @Test
+    fun aNewerBackupAsksForAnUpdateInsteadOfBlamingThePassphrase() {
+        val current = org.json.JSONObject(String(BackupArchive.encode(input)))
+        assertEquals(1, current.getInt("v"))
+        val newer = org.json.JSONObject(current.toString()).put("v", 2)
+        val error =
+            assertThrows(UnsupportedBackupVersionException::class.java) {
+                BackupArchive.decode(newer.toString().toByteArray(), 123000L)
+            }
+        assertTrue(
+            error.message ==
+                tr(
+                    "Update Alarmoment to restore this backup",
+                    "Actualiza Alarmoment para restaurar esta copia",
+                ),
+        )
+        val task = org.json.JSONObject(current.toString())
+        task.getJSONArray("alarms").getJSONObject(0).put("task", "FUTURE_CHALLENGE")
+        assertThrows(UnsupportedBackupVersionException::class.java) {
+            BackupArchive.decode(task.toString().toByteArray(), 123000L)
+        }
+        val older = org.json.JSONObject(current.toString()).put("v", 0)
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupArchive.decode(older.toString().toByteArray(), 123000L)
+        }
+    }
+
+    @Test
+    fun aWrongPassphraseIsStillADecryptionError() {
+        val data = BackupArchive.lock(input, "fictitious passphrase".toCharArray())
+        assertThrows(javax.crypto.AEADBadTagException::class.java) {
+            BackupArchive.unlock(data, "another passphrase".toCharArray(), 123000L)
+        }
+    }
 }

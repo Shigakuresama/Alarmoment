@@ -172,6 +172,20 @@ data class Source(
     @ColumnInfo(defaultValue = "-1") val allDayMinutes: Int = -1,
 )
 
+/** Why a calendar on this phone can or can't be read, without naming it. */
+enum class CalendarSyncState {
+    SYNCED,
+    SYNC_OFF,
+    /** Several synced copies share one identity and none is clearly the current one. */
+    AMBIGUOUS_COPIES,
+}
+
+enum class AccountTypeBucket {
+    GOOGLE,
+    LOCAL,
+    OTHER,
+}
+
 data class CalendarChoice(
     val id: String,
     val local: Long,
@@ -181,6 +195,14 @@ data class CalendarChoice(
     val primary: Boolean,
     val visible: Boolean = true,
     val deviceOnly: Boolean = false,
+    val syncState: CalendarSyncState =
+        if (sync) CalendarSyncState.SYNCED else CalendarSyncState.SYNC_OFF,
+    /** Other rows on this phone with the same identity. */
+    val duplicateCopies: Int = 0,
+    val accountTypeBucket: AccountTypeBucket =
+        if (deviceOnly) AccountTypeBucket.OTHER else AccountTypeBucket.GOOGLE,
+    /** Judged from the calendar's own name, never from the titles of its events. */
+    val birthdays: Boolean = false,
 )
 
 @Entity(indices = [Index("fire")])

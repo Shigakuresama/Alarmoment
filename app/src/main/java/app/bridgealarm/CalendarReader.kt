@@ -44,7 +44,9 @@ internal class CalendarReader(
             }
         try {
             val linked = sources.mapTo(hashSetOf()) { it.id }
-            val choices = feed.choices().sortedBy { it.id !in linked }
+            val inventory =
+                (feed as? InventoryFeed)?.inventory() ?: CalendarInventory(feed.choices())
+            val choices = inventory.choices.sortedBy { it.id !in linked }
             val calendars = choices.associateBy { it.id }
             val bySource = saved.groupBy { it.source }
             val reads = mutableListOf<ReadCalendar>()
@@ -99,7 +101,15 @@ internal class CalendarReader(
                         "Couldn’t verify every repeat. Check calendar sync.",
                         "No se pudo verificar cada repetición. Revisa la sincronización del calendario.",
                     )
-            return CalendarBatch(checked, choices, reports, automaticSync, changes, error)
+            return CalendarBatch(
+                checked,
+                choices,
+                reports,
+                automaticSync,
+                changes,
+                error,
+                inventory.skipped,
+            )
         } catch (e: Exception) {
             Log.w("Alarmoment", "Calendar unavailable: " + e.javaClass.simpleName)
             readError()

@@ -124,9 +124,15 @@ class AlarmVolumeTest : ToolFlow() {
             ui.onNodeWithText("Total silence can mute alarms").assertDoesNotExist()
             engine.startSoundTest()
             waitFor { engine.data.value.alarms.any { it.soundTest && it.state == State.ARMED } }
-            reveal(hasText("Total silence can mute alarms"))
-            ui.onNodeWithText("Open Do Not Disturb").assertExists()
+            // Android also reports a volume of zero, so one banner covers both.
+            reveal(hasText("2 sound settings need attention"))
+            ui.onNodeWithText("Total silence can mute alarms").assertDoesNotExist()
             shot("alarm-muted")
+            tap("Check sound")
+            ready("Total silence can mute alarms")
+            ui.onNodeWithText("Open Do Not Disturb").assertExists()
+            ui.onNodeWithText("Alarm volume is off").assertExists()
+            shot("sound-checklist")
             assertEquals(0, stream)
             shell("cmd notification set_dnd off")
             waitFor { !activity.alarmLevel.level.muted }
@@ -135,6 +141,8 @@ class AlarmVolumeTest : ToolFlow() {
                     .fetchSemanticsNodes()
                     .isEmpty()
             }
+            ready("No sound problems found")
+            ui.onNodeWithText("sound settings need attention", substring = true).assertDoesNotExist()
             assertSame(activity, ui.activity)
             assertTrue(engine.data.value.alarms.any { it.soundTest && it.state == State.ARMED })
         } finally {

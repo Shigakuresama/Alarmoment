@@ -68,6 +68,8 @@ internal fun LazyListScope.home(
     eventsMoved: Boolean,
     dismissEventsMoved: () -> Unit,
     firstWeek: FirstWeek,
+    incidents: List<DeliveryRecord>,
+    checkSound: () -> Unit,
 ) {
     val options = model.options
     val showRepeats = model.showRepeats
@@ -212,9 +214,12 @@ internal fun LazyListScope.home(
         item(key = "ring-risk") { RingRiskBanner(a, risk, device) }
         firstWeekItem()
     }
-    if (next != null && (device.totalSilence || device.muted))
-        item(key = "sound-warning") {
-            if (device.totalSilence) QuietHours(a) else VolumeWarning(a, device)
+    val soundRisks = SoundReadiness.evaluate(a.alarmLevel.state)
+    if (next != null && soundRisks.isNotEmpty())
+        item(key = "sound-warning") { SoundRiskBanner(soundRisks.size, checkSound) }
+    if (incidents.isNotEmpty())
+        item(key = "delivery-summary") {
+            DeliverySummary(a, incidents, view.alarms, checkSound) { open(Destination.SETUP) }
         }
     // Without Display over other apps, Android shows only an alert while the phone is in use.
     if (next != null && device.canAlert && device.overAppsWanted)
@@ -387,9 +392,10 @@ internal fun AlarmRow(
     view: ViewData,
     edit: (Alarm?) -> Unit,
     rehearse: ((String) -> Unit)? = null,
+    duplicate: (Alarm) -> Unit = { a.startDuplicate(it) },
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val lockNow = rememberLockNow(a.wallTime, listOf(alarm))
+    val lockNow = LocalLockNow.current
     Panel(Modifier.clickable { open = !open }) {
         Info(
             when {
@@ -423,13 +429,14 @@ internal fun AlarmRow(
             )
         }
         CompletionNote(a, alarm)
+        EditGraceNote(a, alarm)
         PausedNote(a, alarm)
         if (alarm.manual && alarm.canUndoSkip(a.wallTime))
             Hint(tr("Next occurrence skipped", "Omitida la próxima repetición"))
         if (alarm.active && alarm.leadSeconds > 0 && alarm.snoozes == 0) {
             Text(alarm.leadSummary(a), color = colors.primary, style = type.labelLarge)
         }
-        AnimatedVisibility(open) { Options(a, alarm, edit, rehearse) }
+        AnimatedVisibility(open) { Options(a, alarm, edit, rehearse, duplicate) }
     }
 }
 
@@ -439,8 +446,11 @@ internal fun Options(
     alarm: Alarm,
     edit: (Alarm?) -> Unit,
     rehearse: ((String) -> Unit)?,
+    duplicate: (Alarm) -> Unit = { a.startDuplicate(it) },
 ) {
     val e = a.engine()
+    var deleting by rememberSaveable(alarm.id) { mutableStateOf(false) }
+    if (deleting) DeleteAlarmDialog(a, alarm.id) { deleting = false }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalDivider()
         if (!alarm.manual && alarm.armed >= alarm.detected && alarm.state == State.ARMED) {
@@ -537,7 +547,7 @@ internal fun Options(
             )
             return@Column
         }
-        val lockNow = rememberLockNow(a.wallTime, listOf(alarm))
+        val lockNow = LocalLockNow.current
         if (alarm.manual && alarm.editsLocked(lockNow)) {
             Hint(alarm.repeatLabel())
             Hint(alarm.lockNote(lockNow))
@@ -591,42 +601,25 @@ internal fun Options(
                 Text(tr("Edit alarm", "Editar alarma"))
             }
             if (alarm.duplicable) {
-                // One copy per tap, even if the person taps again before the first is saved.
-                var copying by remember(alarm.id) { mutableStateOf(false) }
-                var copyFailed by remember(alarm.id) { mutableStateOf(false) }
-                OutlinedButton(
-                    {
-                        copying = true
-                        copyFailed = false
-                        e.duplicate(alarm.id) { copy ->
-                            copying = false
-                            copyFailed = copy == null
-                            e.data.value.alarms.find { it.id == copy }?.let(edit)
-                        }
-                    },
-                    Modifier.fillMaxWidth(),
-                    enabled = !copying,
-                ) {
+                // Opens an unsaved draft. Nothing is stored until Save copy.
+                OutlinedButton({ duplicate(alarm) }, Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Duplicate", "Duplicar"))
                 }
-                if (copyFailed)
-                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                        Hint(
-                            tr(
-                                "Couldn’t make a copy. Your alarms didn’t change. Try again.",
-                                "No se pudo duplicar. Tus alarmas no cambiaron. Inténtalo de nuevo.",
-                            ),
-                        )
-                    }
             }
         } else {
             if (!alarm.active || alarm.leadSeconds == 0 || alarm.snoozes > 0)
                 Hint(alarm.leadSummary(a))
             EventAlarmEditor(a, alarm)
         }
-        TextButton({ e.modify(alarm.id, alarm.state != State.SKIP) }, Modifier.fillMaxWidth()) {
+        TextButton(
+            {
+                if (alarm.manual) deleting = true
+                else e.modify(alarm.id, alarm.state != State.SKIP)
+            },
+            Modifier.fillMaxWidth(),
+        ) {
             Text(
                 if (alarm.manual) tr("Delete alarm", "Eliminar alarma")
                 else if (alarm.state == State.SKIP) tr("Enable alarm", "Activar alarma")
@@ -734,6 +727,10 @@ private fun PendingAlarms(
                     edit = { alarm ->
                         close()
                         edit(alarm)
+                    },
+                    duplicate = { alarm ->
+                        close()
+                        a.startDuplicate(alarm)
                     },
                 )
             }

@@ -73,7 +73,7 @@ class GroupReminderFlowTest : ToolFlow() {
             assertEquals(target, alarmManager.nextAlarmClock?.triggerTime)
             ready("Scheduled on this phone")
             openEditor()
-            choose("Ring early")
+            customAdvance()
             ready("Apply")
             fun set(unit: String, amount: String) =
                 ui.onNodeWithContentDescription(unit)
@@ -116,7 +116,7 @@ class GroupReminderFlowTest : ToolFlow() {
             assertEquals(second.at, row(second)?.fire)
             // Let just the draft expire. The committed reminder must remain untouched.
             openEditor()
-            choose("Ring early")
+            customAdvance()
             ready("Apply")
             // On a cold CI emulator the three picker edits alone can take over 12 seconds.
             // Leave time to reach the button, and keep the deadline clear of the minute tick.

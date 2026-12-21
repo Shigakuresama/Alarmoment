@@ -128,6 +128,73 @@ internal fun Alarm.duplicate(
             phraseMode = phraseMode,
             scheduledDay = dated,
             categoryId = categoryId,
+            awakeCheck = awakeCheck,
         )
     return next.applyTo(draft, paused = false)
+}
+
+/**
+ * An unsaved copy. Nothing is stored or scheduled until Save copy, and [request] becomes the new
+ * alarm's ID, so two quick taps still make one alarm.
+ */
+internal data class DuplicateDraft(
+    val request: String,
+    val title: String,
+    val clock: String,
+    val days: Int,
+    val scheduledDay: Long,
+    val leadSeconds: Int,
+    val task: Task,
+    val sound: String,
+    val phrase: String,
+    val phraseMode: ManualPhrase,
+    val categoryId: String,
+    val awakeCheck: Boolean,
+    /** The original is paused and stays paused. */
+    val originalPaused: Boolean,
+    /** The original had an edit lock or strict accountability. A copy starts without either. */
+    val accountabilityOff: Boolean,
+) : java.io.Serializable {
+    /** Starting values for the editor. This row is never saved. */
+    fun template(): Alarm =
+        Alarm(
+            request,
+            title,
+            0L,
+            task,
+            leadSeconds = leadSeconds,
+            daily = days > 0,
+            days = days,
+            clock = clock,
+            sound = sound,
+            phrase = phrase,
+            phraseMode = phraseMode,
+            scheduledDay = scheduledDay,
+            categoryId = categoryId,
+            awakeCheck = awakeCheck,
+        )
+}
+
+internal fun Alarm.duplicateDraft(
+    request: String,
+    now: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+): DuplicateDraft? {
+    val copy = duplicate(request, now, zone) ?: return null
+    return DuplicateDraft(
+        request,
+        copy.title,
+        copy.clock,
+        copy.days,
+        copy.scheduledDay,
+        copy.leadSeconds,
+        copy.task,
+        copy.sound,
+        copy.phrase,
+        copy.phraseMode,
+        copy.categoryId,
+        copy.awakeCheck,
+        originalPaused = state == State.PAUSED || pausedOn(now, zone),
+        accountabilityOff = lockEditsMinutes != 0 || strictAccountability,
+    )
 }

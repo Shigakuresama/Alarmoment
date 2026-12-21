@@ -40,6 +40,9 @@ open class PhoneFlow {
 
     fun choose(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
 
+    /** The advance picker's own Custom choice. The repeat pattern has one with the same name. */
+    fun customAdvance() = ui.onNodeWithTag(ADVANCE_CUSTOM).performScrollTo().performClick()
+
     fun fill(label: String, value: String) {
         val field = hasSetTextAction() and hasText(label)
         ui.waitUntil("Editable field $label", 5000) {

@@ -40,7 +40,13 @@ class AlarmJourneyTest : PhoneFlow() {
         // Leaving the takeover off in setup is recorded, so Home does not ask again.
         assertFalse(engine.prefs.getBoolean(AlarmDisplay.PREFERENCE, true))
         ui.onNodeWithText("Allow calendar access").assertDoesNotExist()
+        // Optional settings wait behind one button, after the test and the first alarm.
+        ui.onNodeWithText("Full-screen alarms").assertDoesNotExist()
+        ui.onNodeWithText("Test in 2 minutes").assertExists()
         shot("setup-summary")
+        choose("Review settings")
+        ready("Full-screen alarms")
+        choose("Review settings")
         choose("Use my calendar")
         ready("Allow calendar access")
         shot("calendar-consent")
@@ -253,7 +259,7 @@ class AlarmJourneyTest : PhoneFlow() {
         tab("Calendars")
         ready("Edit rules")
         choose("Edit rules")
-        choose("Ring early")
+        customAdvance()
         ready("Apply")
         ui.onNodeWithContentDescription("Seconds").performTextReplacement("45")
         tap("Apply")
@@ -265,7 +271,7 @@ class AlarmJourneyTest : PhoneFlow() {
         shot("advance-calendar")
         tap("Cancel")
         assertEquals(0, engine.data.value.sources.single { it.id == source.id }.leadSeconds)
-        choose("15")
+        choose("15 min")
         choose("Save rules")
         ready("Change · 2")
         val event = before.minBy { it.start }

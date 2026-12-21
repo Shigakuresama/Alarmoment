@@ -1,0 +1,383 @@
+package app.bridgealarm
+
+import android.provider.Settings
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+
+private sealed interface PreviewResult {
+    data object Loading : PreviewResult
+
+    data object Failed : PreviewResult
+
+    data class Ready(val preview: AllDayPreview) : PreviewResult
+}
+
+private fun LocalDate.previewLabel(): String =
+    format(
+        DateTimeFormatter.ofPattern(
+            if (BridgeLanguage.spanish) "EEE d MMM yyyy" else "EEE, MMM d, yyyy",
+            BridgeLanguage.locale,
+        ),
+    )
+
+/** [view] has every calendar, including the ones hidden from the list. */
+@Composable
+internal fun BirthdayHelp(
+    a: MainActivity,
+    view: ViewData,
+    hidden: Set<String>,
+    show: (String) -> Unit,
+    browse: (String) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Icon(Icons.Outlined.Cake, null, Modifier.size(19.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(tr("Can’t find Birthdays?", "¿No encuentras Cumpleaños?"))
+    }
+    if (open)
+        BirthdaySheet(
+            a,
+            view,
+            hidden,
+            show,
+            browse = {
+                open = false
+                browse(it)
+            },
+        ) {
+            open = false
+        }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BirthdaySheet(
+    a: MainActivity,
+    view: ViewData,
+    hidden: Set<String>,
+    show: (String) -> Unit,
+    browse: (String) -> Unit,
+    close: () -> Unit,
+) {
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val calendar = view.choices.find { it.id == chosen && it.sync }
+    val result by
+        produceState<PreviewResult>(PreviewResult.Loading, calendar?.id, calendar?.local, a.tick) {
+            value = PreviewResult.Loading
+            val target = calendar ?: return@produceState
+            value =
+                try {
+                    PreviewResult.Ready(
+                        BirthdayDiscovery(a.contentResolver)
+                            .preview(target, System.currentTimeMillis()),
+                    )
+                } catch (stopped: CancellationException) {
+                    throw stopped
+                } catch (_: RuntimeException) {
+                    PreviewResult.Failed
+                }
+        }
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.background,
+        dragHandle = null,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                tr("Find Birthdays", "Buscar Cumpleaños"),
+                Modifier.weight(1f).semantics { heading() },
+                style = type.titleLarge,
+            )
+            IconButton(close) { Icon(Icons.Outlined.Close, tr("Close", "Cerrar")) }
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(birthdayFindings(view.choices, hidden), key = { it.state.name }) { finding ->
+                BirthdayFindingCard(a, view, finding, show)
+            }
+            val readable = view.choices.filter { it.sync }
+            if (readable.isNotEmpty()) {
+                item(key = "preview-heading") {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Section(tr("Look inside a calendar", "Mira dentro de un calendario"))
+                        Hint(
+                            tr(
+                                "Birthdays may be all-day events in another calendar. Choose one to see its all-day events. This changes nothing.",
+                                "Los cumpleaños pueden ser eventos de todo el día en otro calendario. Elige uno para ver los suyos. Esto no cambia nada.",
+                            ),
+                        )
+                    }
+                }
+                items(readable, key = { "choice:" + it.id }) { choice ->
+                    FilterChip(
+                        choice.id == chosen,
+                        { chosen = choice.id },
+                        { Text(view.labelFor(choice).title) },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    )
+                }
+            }
+            if (calendar != null) previewItems(a, view, calendar, result, browse)
+        }
+    }
+}
+
+@Composable
+private fun BirthdayFindingCard(
+    a: MainActivity,
+    view: ViewData,
+    finding: BirthdayFinding,
+    show: (String) -> Unit,
+) {
+    val names = finding.calendars.joinToString(" · ") { view.labelFor(it).title }
+    Panel {
+        when (finding.state) {
+            BirthdayState.HIDDEN -> {
+                Info(
+                    Icons.Outlined.VisibilityOff,
+                    tr("Hidden in Alarmoment", "Oculto en Alarmoment"),
+                    tr(
+                        "You hid this from the list. Show it again here.",
+                        "Lo ocultaste de la lista. Puedes mostrarlo aquí.",
+                    ),
+                )
+                for (calendar in finding.calendars) {
+                    Text(view.labelFor(calendar).title, style = type.titleSmall)
+                    OutlinedButton(
+                        { show(calendar.id) },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Text(tr("Show calendar", "Mostrar calendario"))
+                    }
+                }
+            }
+            BirthdayState.SYNC_OFF -> {
+                Info(
+                    Icons.Outlined.SyncDisabled,
+                    tr("Sync is off in Android", "Sincronización desactivada en Android"),
+                    names,
+                )
+                Hint(
+                    tr(
+                        "In Google Calendar, open Settings, choose the calendar and turn on Sync.",
+                        "En Google Calendar, abre Ajustes, elige el calendario y activa Sincronizar.",
+                    ),
+                )
+                CalendarLink(a)
+                TextButton(
+                    { a.settings(Settings.ACTION_SYNC_SETTINGS) },
+                    Modifier.fillMaxWidth(),
+                ) {
+                    Text(tr("Account sync settings", "Sincronización de la cuenta"))
+                }
+            }
+            BirthdayState.AMBIGUOUS_COPIES -> {
+                Info(
+                    Icons.Outlined.ContentCopy,
+                    tr("Duplicate copies found", "Hay copias duplicadas"),
+                    names,
+                )
+                Hint(
+                    tr(
+                        "Android lists this calendar more than once, so Alarmoment can’t tell which copy is current. Sync the account, or keep only one copy visible in your calendar app.",
+                        "Android muestra este calendario más de una vez y Alarmoment no sabe cuál es el actual. Sincroniza la cuenta o deja visible una sola copia en tu app de calendario.",
+                    ),
+                )
+                TextButton(
+                    { a.settings(Settings.ACTION_SYNC_SETTINGS) },
+                    Modifier.fillMaxWidth(),
+                ) {
+                    Text(tr("Account sync settings", "Sincronización de la cuenta"))
+                }
+            }
+            BirthdayState.NOT_LISTED -> {
+                Info(
+                    Icons.Outlined.Cake,
+                    tr("No separate Birthdays calendar", "No hay un calendario de Cumpleaños"),
+                    tr(
+                        "Android hasn’t listed a separate Birthdays calendar for this account.",
+                        "Android no muestra un calendario de Cumpleaños independiente para esta cuenta.",
+                    ),
+                )
+                CalendarLink(a)
+            }
+            BirthdayState.READY ->
+                Info(
+                    Icons.Outlined.CheckCircle,
+                    tr("Birthdays is on this phone", "Cumpleaños está en este teléfono"),
+                    tr("Look for it in Calendars: ", "Búscalo en Calendarios: ") + names,
+                )
+        }
+    }
+}
+
+private fun LazyListScope.previewItems(
+    a: MainActivity,
+    view: ViewData,
+    calendar: CalendarChoice,
+    result: PreviewResult,
+    browse: (String) -> Unit,
+) {
+    when (result) {
+        PreviewResult.Loading ->
+            item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        PreviewResult.Failed ->
+            item(key = "failed") {
+                Text(
+                    tr(
+                        "Couldn’t read this calendar. Nothing changed.",
+                        "No se pudo leer este calendario. No cambió nada.",
+                    ),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = colors.error,
+                )
+            }
+        is PreviewResult.Ready -> {
+            val preview = result.preview
+            val source = view.sources.find { it.id == calendar.id }
+            item(key = "range") { PreviewRange(view, calendar, source, preview, browse) }
+            items(preview.entries, key = { "${it.event}:${it.begin}" }) { entry ->
+                PreviewEntry(a, view, source, entry)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewRange(
+    view: ViewData,
+    calendar: CalendarChoice,
+    source: Source?,
+    preview: AllDayPreview,
+    browse: (String) -> Unit,
+) {
+    val from = preview.fromDate.previewLabel()
+    val to = preview.toDate.previewLabel()
+    val count = preview.entries.size
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                when (count) {
+                    0 -> tr("No all-day events found", "Sin eventos de todo el día")
+                    1 -> tr("1 all-day event", "1 evento de todo el día")
+                    else -> tr("$count all-day events", "$count eventos de todo el día")
+                } + " · " + view.labelFor(calendar).title,
+                style = type.titleMedium,
+            )
+            Hint(tr("Checked $from to $to", "Revisado del $from al $to"))
+            if (preview.truncated)
+                Hint(
+                    tr(
+                        "Only the first $PREVIEW_LIMIT are shown. Later dates weren’t checked.",
+                        "Solo se muestran los primeros $PREVIEW_LIMIT. No se revisaron fechas posteriores.",
+                    ),
+                )
+        }
+        if (count > 0)
+            when {
+                source == null ->
+                    Hint(
+                        tr(
+                            "This calendar isn’t connected, so these dates won’t ring. Connect it in Calendars and turn on all-day events.",
+                            "Este calendario no está conectado y estas fechas no sonarán. Conéctalo en Calendarios y activa los eventos de todo el día.",
+                        ),
+                    )
+                source.allDayMinutes < 0 -> {
+                    Hint(
+                        tr(
+                            "All-day events are off for this calendar, so these dates won’t ring. Its rules haven’t changed.",
+                            "Los eventos de todo el día están desactivados en este calendario y estas fechas no sonarán. Sus reglas no han cambiado.",
+                        ),
+                    )
+                    OutlinedButton({ browse(source.id) }, Modifier.fillMaxWidth()) {
+                        Text(tr("Open this calendar", "Abrir este calendario"))
+                    }
+                }
+            }
+    }
+}
+
+@Composable
+private fun PreviewEntry(a: MainActivity, view: ViewData, source: Source?, entry: AllDayEntry) {
+    val zone = ZoneId.systemDefault()
+    val now = a.wallTime
+    val ring = source?.let { entry.ringAt(it, now, zone) }
+    val loaded = source?.let { entry.loadedIn(view.reports[it.id], zone) }
+    val alarm =
+        loaded?.let { item ->
+            view.alarms.find { it.source == source.id && it.eventKey() == item.eventKey() }
+        }
+    val scheduled = alarm?.active == true
+    Panel {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(entry.title, style = type.titleSmall)
+            Hint(
+                listOfNotNull(
+                        entry.date.previewLabel(),
+                        tr("Repeats", "Se repite").takeIf { entry.repeats },
+                        tr("Declined", "Rechazado").takeIf { entry.declined },
+                    )
+                    .joinToString(" · "),
+            )
+            if (ring != null && ring > now) {
+                val at = a.stamp(alarm?.takeIf { scheduled }?.fire ?: ring)
+                Text(
+                    when {
+                        scheduled -> tr("Alarm set · $at", "Alarma programada · $at")
+                        source.mode == Mode.SELECT ->
+                            tr("Would ring · $at", "Sonaría · $at")
+                        alarm?.state == State.SKIP -> tr("Excluded by you", "Excluido por ti")
+                        !source.acceptsTitle(entry.title) ->
+                            tr(
+                                "Won’t ring · Title needs ${source.prefixLabel()} at the start",
+                                "No sonará · El título debe empezar por ${source.prefixLabel()}",
+                            )
+                        else -> tr("Ring time · $at", "Hora de alarma · $at")
+                    },
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = type.bodyMedium,
+                )
+            }
+        }
+        // Only a calendar where the person picks each event, with all-day events already on.
+        if (source?.mode == Mode.SELECT && ring != null && ring > now && !scheduled) {
+            if (loaded != null)
+                OutlinedButton(
+                    { a.engine().include(source.id, loaded) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(tr("Set this alarm", "Activar esta alarma"))
+                }
+            else
+                Hint(
+                    tr(
+                        "You can set this alarm once the date is within 45 days.",
+                        "Podrás activar esta alarma cuando falten 45 días o menos.",
+                    ),
+                )
+        }
+    }
+}

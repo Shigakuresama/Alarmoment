@@ -33,16 +33,24 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
             tr("Ring again after", "Volver a sonar en"),
             true,
         )
-        Choices(
+        ChoiceRows(
             listOf(0, 1, 5, 10, 15, 30),
             o.minutes,
-            { if (it == 0) tr("Off", "No") else "$it min" },
-        ) {
-            update(o.copy(minutes = it))
+            { update(o.copy(minutes = it)) },
+            preferredColumns = 3,
+        ) { minutes, _ ->
+            ChoiceText(if (minutes == 0) tr("Off", "No") else "$minutes min")
         }
-        if (o.minutes > 0) {
-            Hint(tr("Maximum snoozes per alarm", "Máximo por alarma"))
-            Choices(listOf(1, 2, 3, 5), o.limit, { it.toString() }) { update(o.copy(limit = it)) }
+        // Stays in place, but disabled, while snooze is off so the switches below never move.
+        Hint(tr("Maximum snoozes per alarm", "Máximo de veces por alarma"))
+        ChoiceRows(
+            listOf(1, 2, 3, 5),
+            o.limit,
+            { update(o.copy(limit = it)) },
+            preferredColumns = 4,
+            enabled = o.minutes > 0,
+        ) { limit, _ ->
+            ChoiceText(limit.toString())
         }
         HorizontalDivider()
         Toggle(tr("Pause sound during challenges", "Pausar el sonido durante el reto"), o.quiet) {

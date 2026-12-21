@@ -231,8 +231,8 @@ internal fun tipTopics(): List<TipTopic> =
                     "duplicate",
                     tr("Duplicate an alarm", "Duplica una alarma"),
                     tr(
-                        "Open a personal alarm’s options and tap Duplicate. The copy keeps its days, challenge and sound, so you only change the time.",
-                        "Abre las opciones de una alarma personal y pulsa Duplicar. La copia conserva los días, el reto y el sonido; solo cambias la hora.",
+                        "Open a personal alarm’s options and tap Duplicate. The copy keeps its days, challenge and sound, so you only change the time. Nothing changes until you tap Save copy.",
+                        "Abre las opciones de una alarma personal y pulsa Duplicar. La copia conserva los días, el reto y el sonido; solo cambias la hora. Nada cambia hasta que pulses Guardar copia.",
                     ),
                     icon = Icons.Outlined.ContentCopy,
                 ),
@@ -251,7 +251,7 @@ internal fun tipTopics(): List<TipTopic> =
                     tr("Choose speaker or Bluetooth", "Elige altavoz o Bluetooth"),
                     tr(
                         "In Sound & snooze, choose whether alarms play on the phone speaker, on connected Bluetooth audio, or follow Android’s default. If Bluetooth disconnects, the alarm switches back to the phone speaker so it never rings silently.",
-                        "En Sonido y repetición, elige si las alarmas suenan por el altavoz del teléfono, por audio Bluetooth conectado o según Android. Si Bluetooth se desconecta, la alarma vuelve al altavoz para que nunca quede en silencio.",
+                        "En Sonido y posponer, elige si las alarmas suenan por el altavoz del teléfono, por audio Bluetooth conectado o según Android. Si Bluetooth se desconecta, la alarma vuelve al altavoz para que nunca quede en silencio.",
                     ),
                     jump = TipJump.SOUNDS,
                     icon = Icons.Outlined.BluetoothAudio,

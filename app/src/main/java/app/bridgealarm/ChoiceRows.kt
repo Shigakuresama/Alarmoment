@@ -18,8 +18,34 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+
+private const val CHOICE_GAP = 8f
+
+/**
+ * Short labels can ask for [preferred] equal columns. The row collapses to the next even split
+ * before large text or a narrow window would clip a word, and never leaves an orphan cell.
+ */
+internal fun choiceColumns(count: Int, width: Float, fontScale: Float, preferred: Int?): Int {
+    val scale = fontScale.coerceAtLeast(1f)
+    if (preferred != null)
+        return (preferred downTo 2).firstOrNull { n ->
+            count % n == 0 && width >= (n - 1) * CHOICE_GAP + n * (22f + 64f * scale)
+        } ?: 1
+    return when {
+        count % 4 == 0 && width >= 610f * scale -> 4
+        width >= 206f + 82f * scale -> 2
+        else -> 1
+    }
+}
+
+/** Centered text for a cell that needs no icon. */
+@Composable
+internal fun RowScope.ChoiceText(label: String) =
+    Text(label, Modifier.weight(1f), style = type.labelLarge, textAlign = TextAlign.Center)
 
 /** Equal cells keep the next tap in place when a user changes the selection. */
 @Composable
@@ -28,16 +54,19 @@ internal fun <T> ChoiceRows(
     current: T,
     choose: (T) -> Unit,
     modifier: Modifier = Modifier,
+    preferredColumns: Int? = null,
+    enabled: Boolean = true,
     content: @Composable RowScope.(T, Boolean) -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth().selectableGroup()) {
-        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         val columns =
-            when {
-                choices.size % 4 == 0 && maxWidth >= 610.dp * scale -> 4
-                maxWidth >= 206.dp + 82.dp * scale -> 2
-                else -> 1
-            }
+            choiceColumns(
+                choices.size,
+                maxWidth.value,
+                LocalDensity.current.fontScale,
+                preferredColumns,
+            )
+        val unavailable = tr("Unavailable", "No disponible")
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             for (line in choices.chunked(columns)) {
                 Row(
@@ -48,7 +77,8 @@ internal fun <T> ChoiceRows(
                         val active = current == option
                         val fill by
                             animateColorAsState(
-                                if (active) colors.secondaryContainer else colors.surfaceContainer,
+                                if (active && enabled) colors.secondaryContainer
+                                else colors.surfaceContainer,
                                 label = "Choice background",
                             )
                         val shape = RoundedCornerShape(16.dp)
@@ -58,10 +88,19 @@ internal fun <T> ChoiceRows(
                                 .clip(shape)
                                 .background(fill)
                                 .then(
-                                    if (active) Modifier.border(1.5.dp, colors.primary, shape)
+                                    if (active)
+                                        Modifier.border(
+                                            1.5.dp,
+                                            if (enabled) colors.primary else colors.outlineVariant,
+                                            shape,
+                                        )
                                     else Modifier,
                                 )
-                                .selectable(active, role = Role.RadioButton) { choose(option) }
+                                .selectable(active, enabled, Role.RadioButton) { choose(option) }
+                                .then(
+                                    if (enabled) Modifier
+                                    else Modifier.semantics { stateDescription = unavailable },
+                                )
                                 .heightIn(min = 50.dp)
                                 .padding(horizontal = 11.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -69,7 +108,11 @@ internal fun <T> ChoiceRows(
                         ) {
                             CompositionLocalProvider(
                                 LocalContentColor provides
-                                    if (active) colors.onSecondaryContainer else colors.onSurface,
+                                    when {
+                                        !enabled -> colors.onSurface.copy(alpha = .5f)
+                                        active -> colors.onSecondaryContainer
+                                        else -> colors.onSurface
+                                    },
                             ) {
                                 content(option, active)
                             }

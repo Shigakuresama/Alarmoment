@@ -6,6 +6,46 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+internal data class ReceiptText(val title: String, val line: String, val event: String?)
+
+/** Never "Today" or "Tomorrow": the notification can still be on screen after midnight. */
+internal fun receiptDate(at: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    DateTimeFormatter.ofPattern(
+            if (BridgeLanguage.spanish) "EEE d MMM" else "EEE, MMM d",
+            BridgeLanguage.locale,
+        )
+        .format(Instant.ofEpochMilli(at).atZone(zone))
+
+/**
+ * The first alarm's ring time comes first and the batch count right after it, so a one-line
+ * notification keeps both. Alarm and event names never appear: it can show on a locked phone.
+ */
+internal fun receiptText(
+    batch: List<Alarm>,
+    time: (Long) -> String,
+    zone: ZoneId = ZoneId.systemDefault(),
+): ReceiptText {
+    val a = batch.first()
+    fun moment(at: Long) = receiptDate(at, zone) + " · " + time(at)
+    val more = if (batch.size > 1) "  ·  +" + (batch.size - 1) else ""
+    val early = a.leadSeconds > 0 && a.snoozes == 0 && a.fire != a.start
+    return ReceiptText(
+        title =
+            if (a.snoozes > 0) tr("Alarm snoozed", "Alarma pospuesta")
+            else tr("Alarm scheduled", "Alarma programada"),
+        line = moment(a.fire) + more + "  ·  " + a.challenge().label() + a.startSuffix(),
+        event =
+            when {
+                !early -> null
+                a.manual -> tr("Set for ", "Hora elegida: ") + moment(a.start)
+                else -> tr("Event starts ", "El evento empieza: ") + moment(a.start)
+            },
+    )
+}
 
 // The notification carries IDs only. Never restore a title, timestamp or state from an Intent.
 internal fun currentReceipt(ids: List<String>, alarms: List<Alarm>): List<Alarm> {

@@ -171,4 +171,35 @@ class CalendarStatusTest {
         assertEquals("es", BridgeLanguage.choose(true, "es", "en"))
         assertEquals("en", BridgeLanguage.choose(false, "fr", "fr"))
     }
+
+    @Test
+    fun discoveryReportsOnlyCounts() {
+        val view =
+            ViewData(
+                choices =
+                    listOf(
+                        choice.copy(duplicateCopies = 1),
+                        choice.copy(
+                            id = "off",
+                            sync = false,
+                            syncState = CalendarSyncState.SYNC_OFF,
+                            accountTypeBucket = AccountTypeBucket.LOCAL,
+                        ),
+                        choice.copy(
+                            id = "copies",
+                            sync = false,
+                            syncState = CalendarSyncState.AMBIGUOUS_COPIES,
+                            duplicateCopies = 2,
+                            accountTypeBucket = AccountTypeBucket.OTHER,
+                        ),
+                    ),
+                skippedCalendars = 4,
+            )
+        val found = CalendarDiscovery.from(view)
+        assertEquals(CalendarDiscovery(3, 1, 1, 3, 4, 1, 1, 1), found)
+        val text = CalendarStatus.from(view, choice, source).compact("test-version", "16")
+        for (line in found.lines()) assertTrue(text.contains(line))
+        assertFalse(text.contains(choice.name))
+        assertFalse(text.contains(choice.account))
+    }
 }

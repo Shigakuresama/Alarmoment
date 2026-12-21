@@ -369,6 +369,11 @@ private fun SetupCheck(
     exit: (Destination?) -> Unit,
 ) {
     val missing = SetupStep.outstanding(status)
+    // Opened from Settings, every control is already visible. During the first setup, only what
+    // still needs attention comes before the sound test and the first alarm.
+    val everything = origin == Destination.SETTINGS
+    var reviewing by rememberSaveable { mutableStateOf(false) }
+    val testRow = data.alarms.any { it.soundTest }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -380,43 +385,78 @@ private fun SetupCheck(
                 "Puedes repetir estas pruebas en Ajustes → Configurar alarmas.",
             ),
         )
-        Panel {
-            CheckLine(tr("Exact alarms", "Alarmas exactas"), status.exact)
-            CheckLine(
-                tr("Notifications and backup sound", "Avisos y sonido de respaldo"),
-                SetupStep.ALERTS.ready(status),
-            )
-            CheckLine(tr("Lock screen", "Pantalla bloqueada"), status.canShowAlarmScreen)
-            if (missing.isNotEmpty()) {
-                Hint(
-                    if (!status.exact)
-                        tr(
-                            "Alarms can’t be scheduled until you allow exact alarms.",
-                            "Las alarmas no se programarán hasta que permitas las alarmas exactas.",
-                        )
-                    else
-                        tr(
-                            "Some alerts may be unavailable.",
-                            "Algunos avisos podrían no estar disponibles.",
-                        ),
-                )
-                OutlinedButton(review, Modifier.fillMaxWidth()) {
-                    Text(tr("Review skipped steps", "Revisar pasos omitidos"))
+        if (everything || missing.isNotEmpty()) AccessChecks(status, missing, review)
+        if (everything) {
+            AlarmDisplaySettings(a, status)
+            QuietHours(a)
+            if (!soundTestWarnsVolume(data, status)) VolumeWarning(a, status)
+        } else {
+            val sound = a.alarmLevel.state
+            SoundReadiness.evaluate(sound)
+                // The sound test already shows this one with its own button.
+                .filterNot { it == SoundRisk.ALARM_VOLUME && soundTestWarnsVolume(data, status) }
+                .forEach { risk -> key(risk) { SoundRiskItem(a, risk, sound) } }
+        }
+        if (status.exact || testRow) SoundTest(a, data, status)
+        when {
+            origin == Destination.GROUPS ->
+                Action(tr("Back to groups", "Volver a grupos")) { exit(null) }
+            everything -> Action(tr("Back to settings", "Volver a ajustes")) { exit(null) }
+            else -> {
+                if (!testRow) FirstAlarm(add, calendar)
+                TextButton({ exit(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
+                    Text(tr("Go to alarms", "Ver alarmas"))
                 }
             }
         }
-        AlarmDisplaySettings(a, status)
-        QuietHours(a)
-        if (!soundTestWarnsVolume(data, status)) VolumeWarning(a, status)
-        if (status.exact || data.alarms.any { it.soundTest }) SoundTest(a, data, status)
-        if (origin == Destination.GROUPS)
-            Action(tr("Back to groups", "Volver a grupos")) { exit(null) }
-        else if (origin == Destination.SETTINGS)
-            Action(tr("Back to settings", "Volver a ajustes")) { exit(null) }
-        else {
-            if (data.alarms.none { it.soundTest }) FirstAlarm(add, calendar)
-            TextButton({ exit(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
-                Text(tr("Go to alarms", "Ver alarmas"))
+        if (!everything) {
+            val state = if (reviewing) tr("Expanded", "Abierta") else tr("Collapsed", "Cerrada")
+            OutlinedButton(
+                { reviewing = !reviewing },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+                    stateDescription = state
+                },
+            ) {
+                Text(tr("Review settings", "Revisar ajustes"), Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(8.dp))
+                Icon(if (reviewing) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+            }
+            AnimatedVisibility(reviewing) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (missing.isEmpty()) AccessChecks(status, missing, review)
+                    AlarmDisplaySettings(a, status)
+                    QuietHours(a)
+                }
+            }
+        }
+    }
+}
+
+/** What Android allows today, and the way back to anything that was skipped. */
+@Composable
+private fun AccessChecks(status: DeviceStatus, missing: List<SetupStep>, review: () -> Unit) {
+    Panel {
+        CheckLine(tr("Exact alarms", "Alarmas exactas"), status.exact)
+        CheckLine(
+            tr("Notifications and backup sound", "Avisos y sonido de respaldo"),
+            SetupStep.ALERTS.ready(status),
+        )
+        CheckLine(tr("Lock screen", "Pantalla bloqueada"), status.canShowAlarmScreen)
+        if (missing.isNotEmpty()) {
+            Hint(
+                if (!status.exact)
+                    tr(
+                        "Alarms can’t be scheduled until you allow exact alarms.",
+                        "Las alarmas no se programarán hasta que permitas las alarmas exactas.",
+                    )
+                else
+                    tr(
+                        "Some alerts may be unavailable.",
+                        "Algunos avisos podrían no estar disponibles.",
+                    ),
+            )
+            OutlinedButton(review, Modifier.fillMaxWidth()) {
+                Text(tr("Review skipped steps", "Revisar pasos omitidos"))
             }
         }
     }

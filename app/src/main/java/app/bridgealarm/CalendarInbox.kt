@@ -53,6 +53,7 @@ internal data class CalendarBatch(
     val automatic: Boolean? = null,
     val changes: List<CalendarChange> = emptyList(),
     val error: String = "",
+    val skipped: Int = 0,
 ) {
     // A snooze, answer or manual edit may have committed while the provider was busy.
     // Never allow a revision made from an older snapshot to replace the newer one.

@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import java.util.UUID
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -33,7 +34,27 @@ class MainActivity : ComponentActivity() {
     internal var destination by mutableStateOf<Destination?>(null)
     /** Set by the widget's + button: open a blank personal alarm editor. */
     internal var newAlarm by mutableStateOf(false)
+    /** An unsaved copy waiting for the editor. */
+    internal var copyRequest by mutableStateOf<DuplicateDraft?>(null)
+        private set
+
     var receipt by mutableStateOf<List<String>>(emptyList())
+
+    /** A short message for the snackbar, when an action could not be done. */
+    internal var message by mutableStateOf<String?>(null)
+
+    internal fun say(text: String) {
+        message = text
+    }
+
+    /** Opens the copy in the editor. The original is only read. */
+    internal fun startDuplicate(alarm: Alarm) {
+        copyRequest = alarm.duplicateDraft(UUID.randomUUID().toString(), System.currentTimeMillis())
+    }
+
+    internal fun copyTaken() {
+        copyRequest = null
+    }
 
     internal val tips by lazy { TipStore(engine().prefs) }
     internal var tipLaunch by mutableStateOf(false)
@@ -90,7 +111,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    internal val alarmLevel by lazy { VisibleAlarmLevel(applicationContext) }
+    internal val alarmLevel by lazy { SoundMonitor(applicationContext, engine().prefs) }
     private val changes by lazy { VisibleCalendarChanges(applicationContext) }
     private val permission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -302,6 +323,7 @@ fun App(a: MainActivity) {
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     var reuseFire by rememberSaveable { mutableStateOf<Long?>(null) }
+    var copyDraft by rememberSaveable { mutableStateOf<DuplicateDraft?>(null) }
     // A fold moves the calendar card to another column or off screen. The event
     // browser belongs to the destination, not to a transient lazy-list item.
     var eventSource by rememberSaveable { mutableStateOf<String?>(null) }
@@ -318,11 +340,31 @@ fun App(a: MainActivity) {
             suggestion = null
             editId = null
             reuseFire = null
+            copyDraft = null
             showAdd = true
         }
         a.newAlarm = false
     }
+    LaunchedEffect(a.copyRequest) {
+        val draft = a.copyRequest ?: return@LaunchedEffect
+        if (!showAdd) {
+            suggestion = null
+            editId = null
+            reuseFire = null
+            copyDraft = draft
+            showAdd = true
+        }
+        a.copyTaken()
+    }
+    var checkingSound by rememberSaveable { mutableStateOf(false) }
+    val incidents by e.ledger.incidents.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(a.message, view.ringing.isEmpty()) {
+        val text = a.message ?: return@LaunchedEffect
+        if (view.ringing.isNotEmpty()) return@LaunchedEffect
+        snackbar.showSnackbar(text)
+        a.message = null
+    }
     var success by remember { mutableIntStateOf(0) }
     LaunchedEffect(success) {
         if (success > 0) snackbar.showSnackbar(tr("Challenge solved", "Reto superado"))
@@ -350,7 +392,7 @@ fun App(a: MainActivity) {
         createdBatch = ArrayList()
     }
     val device =
-        remember(a, a.tick, a.powerRevision, a.alarmLevel.level.muted) { a.readDeviceStatus() }
+        remember(a, a.tick, a.powerRevision, a.alarmLevel.state) { a.readDeviceStatus() }
     OpeningTips(
         a,
         view,
@@ -478,6 +520,7 @@ fun App(a: MainActivity) {
                     a,
                     edit,
                     suggestion,
+                    copyDraft,
                     onSaved = { savedId ->
                         val saved = e.data.value.alarms.find { it.id == savedId }
                         if (options.grouped && saved != null)
@@ -491,14 +534,14 @@ fun App(a: MainActivity) {
                     },
                 ) {
                     suggestion = null
+                    copyDraft = null
                     retained.removeState("manual")
                     showAdd = false
                     editId = null
                 }
             }
         } else
-            // Re-check when the collected view changes: a new copy can reach the engine a frame
-            // before this view, and it may stop being editable before the view catches up.
+            // Re-check when the collected view changes: the engine can be a frame ahead of it.
             LaunchedEffect(editId, reuseFire, view) {
                 if (e.data.value.alarms.any { it.id == editId && it.editableFor(reuseFire) })
                     return@LaunchedEffect
@@ -507,7 +550,9 @@ fun App(a: MainActivity) {
                 editId = null
             }
     }
+    val lockNow = rememberLockNow(a.wallTime, view.alarms)
     retained.SaveableStateProvider("main") {
+        CompositionLocalProvider(LocalLockNow provides lockNow) {
         AlarmScaffold(
             page,
             backwards,
@@ -553,6 +598,8 @@ fun App(a: MainActivity) {
                             e.prefs.edit { putBoolean(EVENTS_MOVED, false) }
                         },
                         firstWeek,
+                        incidents,
+                        { checkingSound = true },
                     )
                 Destination.CALENDARS ->
                     calendars(
@@ -602,6 +649,8 @@ fun App(a: MainActivity) {
                     }
             }
         }
+        }
     }
+    if (checkingSound) SoundChecklist(a, view, device) { checkingSound = false }
     if (!showAdd && rehearsal == null && eventSource == null) BubbleHost(a)
 }

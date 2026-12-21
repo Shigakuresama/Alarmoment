@@ -105,4 +105,42 @@ class DuplicateAlarmTest {
         assertTrue(copy.title.endsWith(" (copy)"))
         assertEquals("Alarmoment (copy)", weekdays.copy(title = " ").duplicate("c", now, zone)?.title)
     }
+
+    @Test
+    fun aDraftKeepsTheWakeUpCheckAndDropsAccountability() {
+        val strict =
+            weekdays.copy(awakeCheck = true, lockEditsMinutes = 30, strictAccountability = true)
+        val draft = checkNotNull(strict.duplicateDraft("copy-6", now, zone))
+        assertTrue(draft.awakeCheck)
+        assertTrue(draft.accountabilityOff)
+        assertFalse(draft.originalPaused)
+        val row = draft.template()
+        assertEquals("copy-6", row.id)
+        assertEquals("Morning walk (copy)", row.title)
+        assertTrue(row.awakeCheck)
+        assertEquals(0, row.lockEditsMinutes)
+        assertFalse(row.strictAccountability)
+        assertEquals(weekdays.sound, row.sound)
+        assertEquals(weekdays.phrase, row.phrase)
+        assertEquals(Pattern.WEEKDAYS, row.pattern())
+        assertFalse(checkNotNull(weekdays.duplicateDraft("c", now, zone)).accountabilityOff)
+        assertNull(weekdays.copy(source = "studio-calendar").duplicateDraft("c", now, zone))
+    }
+
+    @Test
+    fun aDraftSaysWhenTheOriginalIsPaused() {
+        val paused = weekdays.copy(state = State.PAUSED).duplicateDraft("c", now, zone)
+        assertEquals(true, paused?.originalPaused)
+        val until = weekdays.copy(snoozes = 0, pausedUntil = now.localDay(zone) + 5)
+        assertEquals(true, until.duplicateDraft("c", now, zone)?.originalPaused)
+    }
+
+    @Test
+    fun aDraftSurvivesASavedInstance() {
+        val draft = weekdays.duplicateDraft("copy-7", now, zone)
+        val bytes = java.io.ByteArrayOutputStream()
+        java.io.ObjectOutputStream(bytes).use { it.writeObject(draft) }
+        val read = java.io.ObjectInputStream(bytes.toByteArray().inputStream()).use { it.readObject() }
+        assertEquals(draft, read)
+    }
 }

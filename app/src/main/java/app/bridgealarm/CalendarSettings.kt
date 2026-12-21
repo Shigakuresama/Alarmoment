@@ -291,7 +291,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                             ),
                         )
                     }
-                    CalendarAdvance(leadSeconds) { leadSeconds = it }
+                    AdvancePicker(leadSeconds) { leadSeconds = it }
                     if (leadSeconds > 0)
                         Hint(
                             tr(

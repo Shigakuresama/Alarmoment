@@ -32,24 +32,30 @@ internal fun AlarmVolume(a: MainActivity, options: WakeOptions, update: (WakeOpt
             warm = current == 0,
         )
         Hint(tr("Time to reach full volume", "Tiempo hasta el volumen máximo"))
-        Choices(
+        ChoiceRows(
             AlarmRamp.durations,
             options.fadeSeconds,
-            {
+            { update(options.copy(fadeSeconds = it)) },
+            preferredColumns = 4,
+        ) { seconds, _ ->
+            ChoiceText(
                 when {
-                    it == 0 -> tr("Off", "No")
-                    it >= 60 && it % 60 == 0 -> "${it / 60} min"
-                    else -> "$it s"
-                }
-            },
-        ) {
-            update(options.copy(fadeSeconds = it))
+                    seconds == 0 -> tr("Off", "No")
+                    seconds >= 60 && seconds % 60 == 0 -> "${seconds / 60} min"
+                    else -> "$seconds s"
+                },
+            )
         }
         AnimatedVisibility(options.fadeSeconds > 0) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Start at", "Empezar al"), style = type.titleSmall)
-                Choices(AlarmRamp.starts, options.fadeStartPercent, { "$it%" }) {
-                    update(options.copy(fadeStartPercent = it))
+                ChoiceRows(
+                    AlarmRamp.starts,
+                    options.fadeStartPercent,
+                    { update(options.copy(fadeStartPercent = it)) },
+                    preferredColumns = 4,
+                ) { percent, _ ->
+                    ChoiceText("$percent%")
                 }
                 val ramp = AlarmRamp.from(options.fadeSeconds, options.fadeStartPercent)
                 if (ramp != null) VolumeCurve(ramp, options.fadeSeconds, options.fadeStartPercent)

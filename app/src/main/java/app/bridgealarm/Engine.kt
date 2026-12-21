@@ -63,6 +63,8 @@ data class ViewData(
     val calendarReady: Boolean = false,
     val categories: List<Category> = emptyList(),
     val links: Map<String, String> = emptyMap(),
+    /** Calendars Android listed without a usable identity. */
+    val skippedCalendars: Int = 0,
 ) {
     internal val calendarLabels by lazy { calendarLabelsFor(choices) }
 
@@ -136,8 +138,13 @@ class Engine internal constructor(private val app: Context) {
             return Task.entries.firstOrNull { it.name == saved } ?: Task.PHRASE
         }
 
+    internal val ledger = DeliveryLedger(device)
+    /** Alarms taken off the schedule by the current change. A receipt may still name them. */
+    private val withdrawn = mutableSetOf<String>()
+
     private var error = ""
     private var choices = emptyList<CalendarChoice>()
+    private var skippedCalendars = 0
     private var automaticSync: Boolean? = null
     private var calendarReady = false
     private var reports = emptyMap<String, CalendarReport>()
@@ -147,6 +154,7 @@ class Engine internal constructor(private val app: Context) {
     private fun work(done: () -> Unit = {}, action: () -> Unit) {
         executor.execute {
             try {
+                ledger.open(dao::alarms)
                 action()
                 publish()
             } catch (e: Exception) {
@@ -158,10 +166,34 @@ class Engine internal constructor(private val app: Context) {
                             tr("Could not save changes. Retry.", "No se pudo guardar. Reintenta."),
                     )
             } finally {
+                // Receipts and the delivery history are secondary. They never fail a change.
+                runCatching {
+                    if (withdrawn.isNotEmpty())
+                        Notices.withdraw(app, withdrawn.toSet(), dao::alarms)
+                }
+                withdrawn.clear()
+                runCatching { ledger.flush() }
                 done()
             }
         }
     }
+
+    /** Add a fact about a ringing alarm from the main thread. */
+    internal fun noteDelivery(
+        rows: List<Pair<String, Long>>,
+        change: (DeliveryRecord) -> DeliveryRecord,
+    ) {
+        if (rows.isEmpty()) return
+        executor.execute {
+            runCatching {
+                ledger.open(dao::alarms)
+                rows.forEach { (id, fire) -> ledger.note(id, fire, change) }
+                ledger.flush()
+            }
+        }
+    }
+
+    internal fun dismissIncidents() = work { ledger.dismissAll() }
 
     private fun publish() {
         data.value =
@@ -177,6 +209,7 @@ class Engine internal constructor(private val app: Context) {
                 calendarReady,
                 dao.categories(),
                 dao.links().associate { it.source to it.category },
+                skippedCalendars,
             )
         // The home-screen widget redraws only if what it shows changed.
         AlarmWidget.refresh(app)
@@ -186,10 +219,13 @@ class Engine internal constructor(private val app: Context) {
         reset: Boolean = false,
         zone: Boolean = false,
         askAdapter: Boolean = false,
+        clockMoved: Boolean = false,
         done: () -> Unit = {},
     ) =
         beforeScan(ScanRequest(askAdapter = askAdapter || reset, completions = listOf(done))) {
             val now = System.currentTimeMillis()
+            // Before anything below re-arms, moves or expires an alarm that should have rung.
+            ledger.captureOverdue(dao.alarms(), clockMoved)
             if (reset || zone || !reconciled) {
                 reconciled = true
                 for (a in dao.alarms()) {
@@ -298,6 +334,7 @@ class Engine internal constructor(private val app: Context) {
     private fun applyBatch(batch: CalendarBatch) {
         calendarReady = true
         choices = batch.choices
+        skippedCalendars = batch.skipped
         error = batch.error
         reports = batch.reports
         automaticSync = batch.automatic
@@ -436,6 +473,7 @@ class Engine internal constructor(private val app: Context) {
         notBefore: Long = 0L,
         lockEditsMinutes: Int = 0,
         strictAccountability: Boolean = false,
+        copiedPhrase: String = "",
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -450,6 +488,11 @@ class Engine internal constructor(private val app: Context) {
             // A stale editor must never re-arm an alarm that just rang or was removed.
             if (id != null && existing?.editableFor(reuseFire) != true) return@work
             if (id == null && reuseFire != null) return@work
+            // One new alarm per editor. A second tap finds the first one already saved.
+            if (id == null && dao.get(request) != null) {
+                stored = true
+                return@work
+            }
             // An edit lock cannot be dodged by an editor opened before the lock began.
             if (existing?.editsLocked(System.currentTimeMillis()) == true) return@work
             if (lockEditsMinutes !in editLockPresets) return@work
@@ -470,6 +513,7 @@ class Engine internal constructor(private val app: Context) {
                     System.currentTimeMillis(),
                     awakeCheck,
                     notBefore,
+                    copiedPhrase,
                 ) ?: return@work
             save(
                 updated.copy(
@@ -480,7 +524,7 @@ class Engine internal constructor(private val app: Context) {
             // Editing the alarm shows the person is up: a waiting check is withdrawn.
             dropAwakeCheck(updated.id)
             stored = true
-            schedule()
+            schedule(focus = updated.id)
         }
     }
 
@@ -501,9 +545,11 @@ class Engine internal constructor(private val app: Context) {
         now: Long,
         awakeCheck: Boolean = false,
         notBefore: Long = 0L,
+        copiedPhrase: String = "",
     ): Alarm? {
         val text = answer.trim()
-        if (!validText(text, 60) && !(text == existing?.phrase && text.isNotBlank())) return null
+        val kept = text.isNotBlank() && (text == existing?.phrase || text == copiedPhrase)
+        if (!validText(text, 60) && !kept) return null
         if (scheduledDay != 0L && days != 0) return null
         if (leadSeconds !in 0..MAX_ADVANCE_SECONDS) return null
         val timing =
@@ -661,23 +707,6 @@ class Engine internal constructor(private val app: Context) {
         schedule()
     }
 
-    /**
-     * Save a copy of a personal alarm, then report its ID (or null if nothing was saved) on the main
-     * thread.
-     */
-    internal fun duplicate(id: String, opened: (String?) -> Unit) {
-        var copy: String? = null
-        work(done = { Handler(Looper.getMainLooper()).post { opened(copy) } }) {
-            val original = dao.get(id) ?: return@work
-            val row =
-                original.duplicate(UUID.randomUUID().toString(), System.currentTimeMillis())
-                    ?: return@work
-            save(row)
-            schedule()
-            copy = row.id
-        }
-    }
-
     internal fun cancelSoundTest() = work {
         val row = dao.get(TEST_ALARM_ID)?.takeIf { it.active } ?: return@work
         cancel(row)
@@ -781,13 +810,18 @@ class Engine internal constructor(private val app: Context) {
         }
     }
 
-    fun modify(id: String, skip: Boolean) = work {
-        val a =
-            dao.alarms().find {
-                it.id == id && (it.active || it.state == State.SKIP || it.state == State.PAUSED)
-            } ?: return@work
+    /**
+     * Delete a personal alarm, or exclude and restore a calendar one. An alarm that began ringing
+     * or entered its lock while the person was deciding stays untouched, and [refused] says so.
+     */
+    fun modify(id: String, skip: Boolean, refused: () -> Unit = {}) = work {
+        val a = dao.get(id) ?: return@work
         if (a.shared) return@work
-        if (a.editsLocked(System.currentTimeMillis())) return@work
+        if (a.state == State.RINGING || a.editsLocked(System.currentTimeMillis())) {
+            Handler(Looper.getMainLooper()).post(refused)
+            return@work
+        }
+        if (!a.active && a.state != State.SKIP && a.state != State.PAUSED) return@work
         if (a.manual) {
             dao.remove(a)
             cancel(a)
@@ -823,7 +857,8 @@ class Engine internal constructor(private val app: Context) {
 
     private fun cancel(a: Alarm) {
         clock.cancel(operation(a))
-        Notices.clearConfirmation(app, a.id)
+        ledger.withdraw(a)
+        withdrawn += a.id
     }
 
     private fun save(a: Alarm) {
@@ -847,6 +882,7 @@ class Engine internal constructor(private val app: Context) {
         )
         val result = a.copy(state = State.ARMED, armed = System.currentTimeMillis())
         dao.put(result)
+        ledger.confirm(result)
         return result
     }
 
@@ -872,12 +908,18 @@ class Engine internal constructor(private val app: Context) {
         }
         advancePlayback()
         schedule()
-        Notices.confirm(app, listOf(next.copy(state = State.ARMED)))
+        confirm(listOfNotNull(dao.get(id)))
         if (app.unlocked()) app.groups().refresh()
     }
 
-    private fun schedule(returningReceipts: Boolean = false) {
+    private fun confirm(rows: List<Alarm>) {
+        if (Notices.confirm(app, rows)) withdrawn.clear()
+    }
+
+    /** [focus] is the alarm the person just saved. The confirmation describes it first. */
+    private fun schedule(returningReceipts: Boolean = false, focus: String? = null) {
         val now = System.currentTimeMillis()
+        ledger.captureOverdue(dao.alarms(), clockMoved = false)
         dao.expireHistory(now)
         val active =
             dao.alarms()
@@ -927,7 +969,7 @@ class Engine internal constructor(private val app: Context) {
                 }
             }
         }
-        if (confirmed.isNotEmpty()) Notices.confirm(app, confirmed)
+        if (confirmed.isNotEmpty()) confirm(confirmed.sortedByDescending { it.id == focus })
         // A personal alarm can displace a shared alarm or free its slot. Never block on sync.
         if (receiptsChanged && app.unlocked() && app.groups().state.value.view != null)
             app.groups().refresh(scheduleChanged = !returningReceipts)
@@ -957,6 +999,7 @@ class Engine internal constructor(private val app: Context) {
             }
             ringers.forEach {
                 dao.put(it.ringing())
+                ledger.fired(it)
                 cancel(it)
                 // A strict personal or friend alarm watches for restarts, force stops and clock changes.
                 if (it.strictAccountability) {
@@ -972,6 +1015,11 @@ class Engine internal constructor(private val app: Context) {
                     )
                 }
                 if (it.awakeRecheck) AwakeNotice.clear(app, it.id)
+            }
+            if (ringers.isNotEmpty()) {
+                // The ring replaces any receipt. Never post one again behind it.
+                Notices.cancelReceipt(app)
+                withdrawn.clear()
             }
             publish()
             if (data.value.ringing.isNotEmpty()) delivery.start()
@@ -1009,6 +1057,7 @@ class Engine internal constructor(private val app: Context) {
             // A real alarm (never the sound test) can earn one first-week check-in on Home.
             if (!a.soundTest) FirstWeek.recordStop(prefs, AlarmStop(a.id, a.fire, now))
             dao.put(finished.copy(completedAt = if (a.soundTest) 0L else now))
+            ledger.resolve(a.id)
         }
         // The stop is committed. The optional check must never keep the stopped alarm sounding.
         afterStop(

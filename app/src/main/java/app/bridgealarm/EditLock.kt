@@ -15,6 +15,19 @@ internal val editLockPresets = listOf(0, 15, 30, 60, 120, LOCK_UNTIL_RINGS)
  */
 internal const val EDIT_WINDOW_AFTER_ANSWER_MS = 15 * 60_000L
 
+/** A network time correction can place the answer a moment in the future. */
+private const val CLOCK_SKEW_MS = 60_000L
+
+/**
+ * When a repeating alarm that locks "until it rings" closes its edit window after an answer, or
+ * null outside that window. The end never moves, so a clock set back can't extend it.
+ */
+internal fun Alarm.editGraceUntil(now: Long): Long? {
+    if (!active || !daily || lockEditsMinutes >= 0 || completedAt <= 0L || fire <= now) return null
+    if (now - completedAt !in -CLOCK_SKEW_MS until EDIT_WINDOW_AFTER_ANSWER_MS) return null
+    return completedAt + EDIT_WINDOW_AFTER_ANSWER_MS
+}
+
 internal fun editLockLabel(minutes: Int) =
     when {
         minutes == 0 -> tr("Off", "Desactivado")
@@ -30,8 +43,7 @@ internal fun editLockLabel(minutes: Int) =
 internal fun Alarm.editsLocked(now: Long): Boolean {
     if (state == State.RINGING && strictAccountability) return true
     if (!active || lockEditsMinutes == 0) return false
-    if (lockEditsMinutes < 0)
-        return !(daily && completedAt > 0 && now - completedAt in 0 until EDIT_WINDOW_AFTER_ANSWER_MS)
+    if (lockEditsMinutes < 0) return editGraceUntil(now) == null
     return fire - now <= lockEditsMinutes * 60_000L
 }
 
@@ -57,15 +69,12 @@ internal fun Alarm.lockNote(now: Long): String =
 /** Soonest future instant (> [now]) when this alarm enters its edit lock or exits edit grace. */
 internal fun Alarm.nextLockTransitionAt(now: Long): Long? {
     if (!active || lockEditsMinutes == 0) return null
-    return if (lockEditsMinutes < 0) {
-        if (daily && completedAt > 0L) {
-            val graceEnd = completedAt + EDIT_WINDOW_AFTER_ANSWER_MS
-            graceEnd.takeIf { it > now }
-        } else null
-    } else {
-        (fire - lockEditsMinutes * 60_000L).takeIf { it > now }
-    }
+    if (lockEditsMinutes < 0) return editGraceUntil(now)?.let { minOf(it, fire) }
+    return (fire - lockEditsMinutes * 60_000L).takeIf { it > now }
 }
+
+/** One lock clock per screen, so a long list doesn't run a timer for every row. */
+internal val LocalLockNow = compositionLocalOf { System.currentTimeMillis() }
 
 /** Remember a clock that updates immediately on lock/grace transitions, not only once per minute. */
 @Composable

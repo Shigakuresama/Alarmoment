@@ -9,6 +9,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.UUID
@@ -45,41 +48,45 @@ private fun ManualPhrase.editorAnswer(
 }
 
 @Composable
-fun ManualAlarmEditor(
+internal fun ManualAlarmEditor(
     a: MainActivity,
     alarm: Alarm?,
     idea: AlarmIdea? = null,
+    copy: DuplicateDraft? = null,
     onSaved: (String) -> Unit = {},
     close: () -> Unit,
 ) {
     val catalog by a.engine().data.collectAsStateWithLifecycle()
-    var categoryId by rememberSaveable { mutableStateOf(alarm?.categoryId.orEmpty()) }
-    var title by rememberSaveable { mutableStateOf(alarm?.title ?: idea?.title.orEmpty()) }
+    // A copy fills in the editor like a saved alarm, but stays a new alarm with no ID to edit.
+    val seed = alarm ?: remember(copy) { copy?.template() }
+    val blank = alarm == null && idea == null && copy == null
+    var categoryId by rememberSaveable { mutableStateOf(seed?.categoryId.orEmpty()) }
+    var title by rememberSaveable { mutableStateOf(seed?.title ?: idea?.title.orEmpty()) }
     // True only while the title came from "Describe it" and the person hasn't typed over it.
     var titleFromDescription by rememberSaveable { mutableStateOf(false) }
-    var clock by rememberSaveable { mutableStateOf(alarm?.clock ?: idea?.clock ?: "07:00") }
+    var clock by rememberSaveable { mutableStateOf(seed?.clock ?: idea?.clock ?: "07:00") }
     val plan = idea?.let { p -> Pattern.entries.find { it.days == p.days } ?: Pattern.CUSTOM }
-    var repeat by rememberSaveable { mutableStateOf(alarm?.pattern() ?: plan ?: Pattern.ONCE) }
+    var repeat by rememberSaveable { mutableStateOf(seed?.pattern() ?: plan ?: Pattern.ONCE) }
     val reuseFire = alarm?.takeIf { it.reusable }?.fire
     var selectedDay by rememberSaveable {
         mutableLongStateOf(
-            if (reuseFire != null) 0L else alarm?.scheduledDay ?: idea?.scheduledDay ?: 0L,
+            if (reuseFire != null) 0L else seed?.scheduledDay ?: idea?.scheduledDay ?: 0L,
         )
     }
     val scheduledDay = if (repeat == Pattern.ONCE) selectedDay else 0L
-    var custom by rememberSaveable { mutableIntStateOf(alarm?.days ?: idea?.days ?: 0) }
+    var custom by rememberSaveable { mutableIntStateOf(seed?.days ?: idea?.days ?: 0) }
     val days = if (repeat == Pattern.CUSTOM) custom else repeat.days
     var task by rememberSaveable {
-        mutableStateOf(alarm?.task ?: idea?.task ?: a.engine().defaultTask)
+        mutableStateOf(seed?.task ?: idea?.task ?: a.engine().defaultTask)
     }
-    var awakeCheck by rememberSaveable { mutableStateOf(alarm?.awakeCheck ?: false) }
+    var awakeCheck by rememberSaveable { mutableStateOf(seed?.awakeCheck ?: false) }
     var lockMinutes by rememberSaveable { mutableIntStateOf(alarm?.lockEditsMinutes ?: 0) }
     var strict by rememberSaveable { mutableStateOf(alarm?.strictAccountability ?: false) }
     // An alarm already inside its lock can't be changed here, even by an editor opened earlier.
     val lockNow = rememberLockNow(a.wallTime, listOfNotNull(alarm))
     val locked = alarm?.editsLocked(lockNow) == true
     var leadSeconds by rememberSaveable {
-        mutableIntStateOf(alarm?.leadSeconds ?: idea?.leadSeconds ?: 0)
+        mutableIntStateOf(seed?.leadSeconds ?: idea?.leadSeconds ?: 0)
     }
     // The last quick reminder's exact instant, while its clock and date are still shown.
     var quickClock by rememberSaveable { mutableStateOf("") }
@@ -100,12 +107,12 @@ fun ManualAlarmEditor(
     a.RefreshDraftAt(timing.at)
     fun isPast(at: Long) = scheduledDay != 0L && at <= a.wallTime
     val passed = isPast(timing.at)
-    var sound by rememberSaveable { mutableStateOf(alarm?.sound.orEmpty()) }
-    var mode by rememberSaveable { mutableStateOf(alarm?.phraseMode ?: ManualPhrase.SMART) }
-    var fixed by rememberSaveable { mutableStateOf(alarm?.phrase ?: a.engine().phrase) }
+    var sound by rememberSaveable { mutableStateOf(seed?.sound.orEmpty()) }
+    var mode by rememberSaveable { mutableStateOf(seed?.phraseMode ?: ManualPhrase.SMART) }
+    var fixed by rememberSaveable { mutableStateOf(seed?.phrase ?: a.engine().phrase) }
     var trying by rememberSaveable { mutableStateOf<String?>(null) }
     val usesPhrase = task == Task.PHRASE || task == Task.RANDOM
-    val request = rememberSaveable { UUID.randomUUID().toString() }
+    val request = rememberSaveable { copy?.request ?: UUID.randomUUID().toString() }
     val result by a.engine().manualSave.collectAsStateWithLifecycle()
     val current = result?.takeIf { it.request == request }
     val saving = current?.pending == true
@@ -115,8 +122,8 @@ fun ManualAlarmEditor(
             close()
         }
     val answer =
-        if (usesPhrase) mode.editorAnswer(title, fixed, alarm, a.engine().smart)
-        else alarm?.phrase ?: a.engine().phrase
+        if (usesPhrase) mode.editorAnswer(title, fixed, seed, a.engine().smart)
+        else seed?.phrase ?: a.engine().phrase
     trying?.let { text -> ChallengePreview(a, text, categoryId = categoryId) { trying = null } }
     val needsDays = repeat == Pattern.CUSTOM && days == 0
     val prefix =
@@ -140,6 +147,7 @@ fun ManualAlarmEditor(
         error = current != null && !saving && !current.stored,
         saveLabel =
             if (reuseFire != null) tr("Schedule again", "Volver a programar")
+            else if (copy != null) tr("Save copy", "Guardar copia")
             else tr("Save", "Guardar"),
         confirm = save@{
                 val resolved = answer ?: return@save
@@ -152,7 +160,7 @@ fun ManualAlarmEditor(
                         task,
                         alarm?.id,
                         sound,
-                        if (usesPhrase) mode else alarm?.phraseMode ?: ManualPhrase.FIXED,
+                        if (usesPhrase) mode else seed?.phraseMode ?: ManualPhrase.FIXED,
                         resolved,
                         scheduledDay,
                         reuseFire = reuseFire,
@@ -162,6 +170,7 @@ fun ManualAlarmEditor(
                         notBefore = notBefore,
                         lockEditsMinutes = lockMinutes,
                         strictAccountability = strict,
+                        copiedPhrase = copy?.phrase.orEmpty(),
                     )
             },
         close = close,
@@ -172,9 +181,22 @@ fun ManualAlarmEditor(
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
             if (locked) Hint(checkNotNull(alarm).lockNote(a.wallTime))
-            if (alarm == null) GuideCard(a, manualLesson())
+            if (copy != null)
+                Hint(
+                    if (copy.originalPaused)
+                        tr(
+                            "The original stays paused. Saving turns this copy on.",
+                            "La original sigue en pausa. Al guardar, esta copia se activa.",
+                        )
+                    else
+                        tr(
+                            "This copy isn’t saved yet. The original won’t change.",
+                            "Esta copia aún no está guardada. La original no cambiará.",
+                        ),
+                )
+            else if (alarm == null) GuideCard(a, manualLesson())
             // Only a blank new alarm: a one-time reminder counted from now, saved like any other.
-            if (alarm == null && idea == null)
+            if (blank)
                 QuickReminders { minutes ->
                     val quick = quickTime(minutes, System.currentTimeMillis())
                     clock = quick.clock
@@ -190,7 +212,7 @@ fun ManualAlarmEditor(
                     }
                 }
             // Only a blank new personal alarm. Assistant drafts and edits keep their own values.
-            if (alarm == null && idea == null)
+            if (blank)
                 DescribeAlarm(a, catalog) { draft ->
                     // A second description replaces the first one's title, never a typed one.
                     if (title.isBlank() || titleFromDescription) {
@@ -290,6 +312,13 @@ fun ManualAlarmEditor(
             }
             Panel {
                 EditorSection(tr("Accountability", "Responsabilidad"))
+                if (copy?.accountabilityOff == true)
+                    Hint(
+                        tr(
+                            "Edit lock and strict accountability start off on copies. Turn them back on here if you want them.",
+                            "El bloqueo de cambios y la responsabilidad estricta empiezan desactivados en las copias. Actívalos aquí si los quieres.",
+                        ),
+                    )
                 Text(
                     tr("Prevent last-minute edits", "Impedir cambios de último minuto"),
                     style = type.titleSmall,
@@ -307,6 +336,16 @@ fun ManualAlarmEditor(
                             "Una vez bloqueada, no podrás editarla, pausarla, omitirla ni eliminarla hasta que suene.",
                         ),
                 )
+                // Only a repeating alarm reopens: a one-time alarm is finished once it rings.
+                if (lockMinutes == LOCK_UNTIL_RINGS && repeat != Pattern.ONCE)
+                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Hint(
+                            tr(
+                                "Each time you stop it, you have 15 minutes to edit it. Then it locks again until the next ring.",
+                                "Cada vez que la detengas, tendrás 15 minutos para cambiarla. Luego se bloquea otra vez hasta que vuelva a sonar.",
+                            ),
+                        )
+                    }
                 ToggleLine(
                     tr("Strict accountability lock", "Bloqueo estricto de responsabilidad"),
                     strict,

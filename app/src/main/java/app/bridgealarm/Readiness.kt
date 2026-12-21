@@ -87,9 +87,7 @@ fun MainActivity.readDeviceStatus() =
                     .isIgnoringBatteryOptimizations(packageName),
         ),
         backup = BackupAlert.enabled(this),
-        totalSilence =
-            getSystemService(NotificationManager::class.java).currentInterruptionFilter ==
-                NotificationManager.INTERRUPTION_FILTER_NONE,
+        totalSilence = alarmLevel.state.totalSilence,
         overAppsWanted = AlarmDisplay.wanted(this),
         overAppsGranted = AlarmDisplay.granted(this),
     )

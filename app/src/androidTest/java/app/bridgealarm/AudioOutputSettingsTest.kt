@@ -19,8 +19,8 @@ class AudioOutputSettingsTest : ToolFlow() {
             openTool("Sound & snooze")
             ready("Alarm output")
             skipGuide()
-            reveal(hasText("Default"))
-            ui.onNodeWithText("Default").assertIsSelected()
+            reveal(hasText("System"))
+            ui.onNodeWithText("System").assertIsSelected()
             reveal(hasText("Speaker"))
             reveal(hasText("Bluetooth"))
 
@@ -57,7 +57,7 @@ class AudioOutputSettingsTest : ToolFlow() {
 
             switchLocale("es")
             ready("Salida de audio de la alarma")
-            reveal(hasText("Predeterminado"))
+            reveal(hasText("Sistema"))
             reveal(hasText("Altavoz"))
             reveal(hasText("Bluetooth"))
             ui.onNodeWithText("Bluetooth").assertIsSelected()

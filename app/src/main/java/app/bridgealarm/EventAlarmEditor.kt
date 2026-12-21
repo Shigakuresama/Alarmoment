@@ -44,9 +44,8 @@ internal fun EventAlarmEditor(a: MainActivity, alarm: Alarm) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Challenge for this event", "Reto de esta cita"), style = type.labelLarge)
                 TaskPicker(task) { task = it }
-                CalendarAdvance(
+                AdvancePicker(
                     early,
-                    compact = true,
                     preview = { a.eventPreview(alarm.start, it) },
                 ) {
                     early = it
