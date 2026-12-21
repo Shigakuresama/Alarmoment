@@ -66,7 +66,12 @@ class Chime(private val c: Context) : AlarmAudio {
         fun currentRamp() = ramp?.after(SystemClock.elapsedRealtime() - started)
 
         val choice = if (forceSpeaker) AlarmAudioOutput.SPEAKER else output
-        val plan = AudioOutputPolicy.resolve(choice, audioManager.outputTypes())
+        val plan =
+            AudioOutputPolicy.resolve(
+                choice,
+                audioManager.outputTypes(),
+                mediaAudible = isMediaAudible(audioManager),
+            )
         val bluetooth = choice == AlarmAudioOutput.BLUETOOTH && !plan.fellBackToSpeaker
 
         fun switchToSpeaker() {
@@ -99,11 +104,16 @@ class Chime(private val c: Context) : AlarmAudio {
                     runCatching { media.setPreferredDevice(target) }.getOrDefault(false)
             if (bluetooth && !accepted) return switchToSpeaker()
             // A later connection must never interrupt an alarm already playing on the speaker.
-            if (loop && bluetooth) {
+            if (loop && bluetooth && target != null) {
+                val routedId = target.id
                 val callback =
                     object : AudioDeviceCallback() {
                         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
-                            if (player === media && !hasBluetoothOutput(audioManager))
+                            if (
+                                player === media &&
+                                    (removed.any { it.id == routedId } ||
+                                        !hasBluetoothOutput(audioManager))
+                            )
                                 switchToSpeaker()
                         }
                     }

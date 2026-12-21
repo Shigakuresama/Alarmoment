@@ -142,6 +142,15 @@ class RingActivity : ComponentActivity() {
                 val a = view.ringing.firstOrNull()
                 if (a != null)
                     key(a.id) {
+                        // Keep battery readings fresh for both personal and friend strict alarms so
+                        // a flat battery is never mistaken for a deliberate restart.
+                        if (a.strictAccountability)
+                            LaunchedEffect(a.id) {
+                                while (true) {
+                                    AccountabilityLock.noteBattery(this@RingActivity)
+                                    kotlinx.coroutines.delay(30_000L)
+                                }
+                            }
                         // Android may close this hidden window; keep the challenge for its next one.
                         RingDraft(
                             "${a.id}@${a.fire}",

@@ -125,19 +125,44 @@ internal class AccountProfileStore(private val app: Context) {
 
     fun ownKey(uid: String) = "own." + digest(uid)
 
-    fun peerKey(handle: String) = "peer." + digest(handle.trim().removePrefix("@").lowercase())
+    private fun peerIndexKey(ownerUid: String) = "peers." + digest(ownerUid)
+
+    // Scoped by local account UID so a second account on the same phone never inherits peers.
+    fun peerKey(ownerUid: String, handle: String) =
+        "peer." + digest("$ownerUid:${handle.trim().removePrefix("@").lowercase()}")
 
     fun readOwn(uid: String) = read(ownKey(uid))
 
     fun saveOwn(uid: String, profile: AccountProfile) = save(ownKey(uid), profile)
 
-    fun clearOwn(uid: String) = clear(ownKey(uid))
+    fun clearOwn(uid: String) {
+        val index = peerIndexKey(uid)
+        for (peer in prefs.getStringSet(index, emptySet()).orEmpty()) clear(peer)
+        prefs.edit { remove(index) }
+        clear(ownKey(uid))
+    }
 
-    fun readPeer(handle: String) = read(peerKey(handle))
+    fun readPeer(ownerUid: String, handle: String) = read(peerKey(ownerUid, handle))
 
-    fun savePeer(handle: String, profile: AccountProfile) = save(peerKey(handle), profile)
+    fun savePeer(ownerUid: String, handle: String, profile: AccountProfile): AccountProfile {
+        val key = peerKey(ownerUid, handle)
+        val index = peerIndexKey(ownerUid)
+        val saved = save(key, profile)
+        val existing = prefs.getStringSet(index, emptySet()).orEmpty()
+        prefs.edit {
+            if (saved.isEmpty) putStringSet(index, existing - key)
+            else putStringSet(index, existing + key)
+        }
+        return saved
+    }
 
-    fun clearPeer(handle: String) = clear(peerKey(handle))
+    fun clearPeer(ownerUid: String, handle: String) {
+        val key = peerKey(ownerUid, handle)
+        val index = peerIndexKey(ownerUid)
+        val existing = prefs.getStringSet(index, emptySet()).orEmpty()
+        prefs.edit { putStringSet(index, existing - key) }
+        clear(key)
+    }
 
     private fun photoFile(key: String) = File(folder, digest(key) + ".jpg")
 

@@ -11,7 +11,7 @@ class TipsTest : ToolFlow() {
     @Test
     fun geminiCalendarTipOpensFromSettingsInEnglishAndSpanish() {
         openTool("Tips")
-        ready("Unmissable alarms with Gemini")
+        reveal(hasText("Unmissable alarms with Gemini") and isHeading())
         ui.onNode(hasText("Unmissable alarms with Gemini") and isHeading()).assertIsDisplayed()
         ui.onNodeWithText("Add ‘Alarmoment Pick up the cake’ tomorrow at 5 PM", substring = true)
             .assertIsDisplayed()

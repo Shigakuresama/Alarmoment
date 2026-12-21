@@ -53,8 +53,8 @@ async function apply(tx, groups, user, input, token, now) {
       const { applied, fingerprint } = await operation(tx, name, input)
       if (!applied) {
         requireThat(!user.restricted, 'restricted', 403)
-        await groups.change(name, input, now)
-        if (input.action === 'reportCheat') {
+        const result = await groups.change(name, input, now)
+        if (input.action === 'reportCheat' || (input.action === 'block' && result === true)) {
           user.cheatedUntil = Math.max(user.cheatedUntil || 0, now + 7 * day)
           await tx.run('UPDATE accounts SET cheated_until=$1 WHERE name=$2', user.cheatedUntil, name)
         }

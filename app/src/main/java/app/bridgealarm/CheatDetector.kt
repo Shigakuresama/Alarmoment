@@ -30,9 +30,10 @@ internal object CheatDetector {
     /** One of [cheatReasons] (never emergency_exit or uninstall_reinstall here), or null. */
     fun evaluate(snapshot: LockSnapshot, current: DeviceSnapshot): String? {
         if (!snapshot.active) return null
-        // 1. Switched off or restarted while locked. A phone that ran flat is not a cheat.
+        // 1. Switched off or restarted while locked. A flat or unknown battery is not a cheat.
         if (current.bootCount > snapshot.bootCountAtStart)
-            return if (snapshot.lastBatteryPct in 0..2) null else "reboot"
+            return if (snapshot.lastBatteryPct in 0..2 || snapshot.lastBatteryPct < 0) null
+            else "reboot"
         // 2. Force stop.
         if (current.userStopped) return "force_stop"
         // 3. The wall clock moved against the time since the lock began (same boot only).
@@ -59,16 +60,14 @@ internal object CheatDetector {
                     .getSystemService(ActivityManager::class.java)
                     .getHistoricalProcessExitReasons(context.packageName, 0, 5)
                     .any { info ->
-                        val stopped =
-                            info.reason == ApplicationExitInfo.REASON_USER_REQUESTED ||
-                                (Build.VERSION.SDK_INT >= 35 &&
-                                    info.reason == ApplicationExitInfo.REASON_USER_STOPPED)
-                        // An app update also ends the process. It is never a cheat.
-                        val update =
-                            info.description.orEmpty().lowercase().let {
-                                "update" in it || "install" in it || "replace" in it
-                            }
-                        stopped && !update && info.timestamp > since
+                        // Only treat an explicit AMS force-stop record as cheating. Recents removal
+                        // and user-profile stops are ambiguous and must not cause a false penalty.
+                        val desc = info.description.orEmpty().lowercase()
+                        val update = "update" in desc || "install" in desc || "replace" in desc
+                        val forceStop =
+                            info.reason == ApplicationExitInfo.REASON_USER_REQUESTED &&
+                                ("force" in desc || "stop" in desc)
+                        forceStop && !update && info.timestamp > since
                     }
             }
             .getOrDefault(false)

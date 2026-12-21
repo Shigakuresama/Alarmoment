@@ -42,12 +42,8 @@ internal fun guardDisclosure() =
             "Qué lee: etiquetas breves de la ventana visible, solo para reconocer esas pantallas. No se guarda, registra ni envía nada. No se recopilan datos.",
         ),
         tr(
-            "Emergency calls always work: the dialer and emergency screens are never blocked.",
-            "Las llamadas de emergencia siempre funcionan: nunca se bloquean el marcador ni las pantallas de emergencia.",
-        ),
-        tr(
-            "Limits: works best on Samsung, Xiaomi and Motorola; limited on Pixel. Holding the power button for 10–15 seconds restarts any phone, and no app can block that.",
-            "Límites: funciona mejor en Samsung, Xiaomi y Motorola; es limitada en Pixel. Mantener pulsado el botón de encendido 10–15 segundos reinicia cualquier teléfono y ninguna app puede impedirlo.",
+            "Emergency calls: Alarmoment leaves emergency and phone apps untouched. Hardware 10–15 second force restarts and some device power menus cannot be blocked.",
+            "Llamadas de emergencia: Alarmoment no interfiere con el marcador ni las pantallas de emergencia. Reinicios forzados por botón (10–15 s) y algunos menús de apagado no pueden bloquearse.",
         ),
     )
 

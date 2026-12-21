@@ -64,7 +64,11 @@ internal fun GroupPage(
     }
     val group = view?.group(selected)
     val peer = group?.takeIf { !it.organizerView }?.other(view?.me.orEmpty()).orEmpty()
-    val peerProfile = remember(revision, peer) { peer.takeIf { it.isNotBlank() }?.let(profiles::readPeer) }
+    val peerProfile =
+        remember(revision, view?.uid, peer) {
+            val uid = view?.uid.orEmpty()
+            peer.takeIf { it.isNotBlank() && uid.isNotBlank() }?.let { profiles.readPeer(uid, it) }
+        }
     val current = draft.form.takeIf { draft.owner == view?.uid }
     val change: (ReviewChange) -> Unit = { r ->
         service.dismiss()
@@ -264,9 +268,9 @@ private fun GroupSummary(
     val mine = view.me == g.owner
     val other = g.other(view.me)
     val friend =
-        remember(revision, other, g.organizerView) {
+        remember(revision, view.uid, other, g.organizerView) {
             if (g.organizerView || other.isBlank()) null
-            else profiles.readPeer(other).takeUnless { it.isEmpty }
+            else profiles.readPeer(view.uid, other).takeUnless { it.isEmpty }
         }
     val upcoming = g.upcoming(view.me, a.wallTime)
     val next = upcoming.firstOrNull()
@@ -419,8 +423,9 @@ private fun PrivateTools(
             own,
             other,
             { handle, card ->
-                val known = profiles.readPeer(handle)
+                val known = profiles.readPeer(view.uid, handle)
                 profiles.savePeer(
+                    view.uid,
                     handle,
                     known.copy(
                         displayName = card.displayName.ifBlank { known.displayName },
@@ -435,10 +440,10 @@ private fun PrivateTools(
         ProfileEditorDialog(
             a,
             tr("Friend nickname & picture", "Apodo e imagen del amigo"),
-            profiles.readPeer(other),
+            profiles.readPeer(view.uid, other),
             other,
-            profiles.peerKey(other),
-            { profiles.savePeer(other, it) },
+            profiles.peerKey(view.uid, other),
+            { profiles.savePeer(view.uid, other, it) },
         ) {
             nickname = false
         }

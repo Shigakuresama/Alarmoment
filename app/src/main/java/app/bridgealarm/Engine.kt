@@ -957,8 +957,19 @@ class Engine internal constructor(private val app: Context) {
             ringers.forEach {
                 dao.put(it.ringing())
                 cancel(it)
-                // A strict personal alarm watches for restarts, force stops and clock changes.
-                if (it.strictAccountability) AccountabilityLock.start(app, it.id)
+                // A strict personal or friend alarm watches for restarts, force stops and clock changes.
+                if (it.strictAccountability) {
+                    val activeIds =
+                        dao.alarms().filter { row -> row.state == State.RINGING }.map { row -> row.id }.toSet()
+                    AccountabilityLock.start(
+                        app,
+                        it.id,
+                        checkId = if (it.friend) it.event else "",
+                        groupId = if (it.friend) it.source.removePrefix("check:") else "",
+                        ownerUid = if (it.friend) it.series else "",
+                        activeRingingIds = activeIds,
+                    )
+                }
                 if (it.awakeRecheck) AwakeNotice.clear(app, it.id)
             }
             publish()
@@ -969,8 +980,19 @@ class Engine internal constructor(private val app: Context) {
     fun complete(id: String) = work {
         val a = dao.alarms().find { it.id == id && it.state == State.RINGING } ?: return@work
         val now = System.currentTimeMillis()
-        // Solved fairly: the strict lock for this alarm ends without a penalty.
+        // Solved fairly: the strict lock for this alarm ends without a penalty. If another strict
+        // alarm is still ringing, hand lock ownership over to it.
         AccountabilityLock.clear(app, a.id)
+        dao.alarms().firstOrNull { it.id != id && it.state == State.RINGING && it.strictAccountability }
+            ?.let { next ->
+                AccountabilityLock.start(
+                    app,
+                    next.id,
+                    checkId = if (next.friend) next.event else "",
+                    groupId = if (next.friend) next.source.removePrefix("check:") else "",
+                    ownerUid = if (next.friend) next.series else "",
+                )
+            }
         if (a.awakeRecheck) {
             // Clearing the check's challenge ends it. It never schedules another check, and it
             // is not a first-week alarm of its own.

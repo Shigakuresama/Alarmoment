@@ -69,7 +69,7 @@ esac
 # Start the separate camera fixture on its own port and retain the busy-port guard.
 default_port=5580
 if [[ "$camera" == imagefile:* ]]; then default_port=5584; fi
-port=${ALARMOMENT_TEST_PORT_ANDROID-$default_port}
+port=${ALARMOMENT_TEST_PORT_ANDROID:-$default_port}
 [[ "$port" =~ ^55[5-9][02468]$ ]] || exit 2
 export ANDROID_SERIAL=emulator-$port
 abi=arm64-v8a

@@ -73,10 +73,16 @@ internal fun FriendCard(
                 act(
                     "acceptCheck",
                     tr("Agree to help", "Aceptar ayudar"),
-                    tr(
-                        "Your friend will need your one-use code. A backup and safety stop stay available.",
-                        "Tu amigo necesitará tu código de un solo uso. Mantiene una alternativa y salida de emergencia.",
-                    ),
+                    if (c.strict)
+                        tr(
+                            "Strict accountability: your friend needs your one-use code to stop this alarm. There is no backup phrase or safety stop. If you don’t answer a check-in in time, it unlocks fairly.",
+                            "Responsabilidad estricta: tu amigo necesita tu código de un solo uso para detener esta alarma. No hay frase alternativa ni parada segura. Si no respondes a un aviso a tiempo, se desbloquea sin penalización.",
+                        )
+                    else
+                        tr(
+                            "Your friend will need your one-use code. A backup and safety stop stay available.",
+                            "Tu amigo necesitará tu código de un solo uso. Mantiene una alternativa y salida de emergencia.",
+                        ),
                 )
             }
             TextButton({
@@ -235,9 +241,9 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
     var ask by remember { mutableStateOf<ReviewChange?>(null) }
     var finished by remember { mutableStateOf(false) }
     var exitReview by rememberSaveable { mutableStateOf(false) }
-    // Strict: no snooze, no backup phrase and no safety stop. Only the friend's code, the
-    // friend timing out, or an emergency exit that counts as cheating end it.
-    val strict = item?.strict == true
+    // Strict: no snooze, no backup phrase and no safety stop. Stored on the local alarm row so
+    // it stays enforced even before the first unlock after a reboot.
+    val strict = row.strictAccountability || item?.strict == true
     val seconds = ((row.start + 120000L - now + 999L) / 1000L).coerceAtLeast(0)
     val guard = a.getSystemService(android.app.KeyguardManager::class.java)
     val unlocked = remember(now) { a.unlocked() && !guard.isDeviceLocked }
@@ -259,7 +265,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
     }
     LaunchedEffect(strict, item?.id) {
         if (strict && item != null && g != null && !finished)
-            AccountabilityLock.start(a, row.id, item.id, g.id)
+            AccountabilityLock.start(a, row.id, item.id, g.id, row.series)
     }
     fun exit(outcome: String) {
         if (finished) return
@@ -267,22 +273,36 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
         service.finishCheck(row, outcome)
     }
     LaunchedEffect(item?.state) {
-        if (item?.state == "confirmed" && !finished) {
+        val stateNow = item?.state
+        if (stateNow == "confirmed" && !finished) {
             finished = true
             AccountabilityLock.clear(a, row.id)
             engine.audio.solved(row.id)
             engine.complete(row.id)
         }
-        // The friend didn't answer a check-in in time. Fair: no cheat is recorded.
-        if (item?.state == "partner_timeout" && !finished) {
+        // Partner timeout, 72h cap, or partner cancellation: unlock fairly with no cheat recorded.
+        if (stateNow in setOf("partner_timeout", "expired", "cancelled") && !finished) {
             finished = true
             AccountabilityLock.clear(a, row.id)
             android.widget.Toast.makeText(
                     a,
-                    tr(
-                        "Your friend didn't respond in time. Unlocked fairly.",
-                        "Tu amigo no respondió a tiempo. Desbloqueado sin penalización.",
-                    ),
+                    when (stateNow) {
+                        "cancelled" ->
+                            tr(
+                                "Your friend cancelled this check-in. Unlocked fairly.",
+                                "Tu amigo canceló este reto. Desbloqueado sin penalización.",
+                            )
+                        "expired" ->
+                            tr(
+                                "This check-in expired. Unlocked fairly.",
+                                "Este reto caducó. Desbloqueado sin penalización.",
+                            )
+                        else ->
+                            tr(
+                                "Your friend didn't respond in time. Unlocked fairly.",
+                                "Tu amigo no respondió a tiempo. Desbloqueado sin penalización.",
+                            )
+                    },
                     android.widget.Toast.LENGTH_LONG,
                 )
                 .show()
@@ -438,12 +458,18 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                             Text(tr("Message my friend", "Escribir a mi amigo"))
                         }
                     }
-                    if (item.remaining == 0 && !strict)
+                    if (item.remaining == 0)
                         Text(
-                            tr(
-                                "No attempts left. Use backup or safety stop.",
-                                "Sin intentos. Usa la alternativa o la parada segura.",
-                            ),
+                            if (strict)
+                                tr(
+                                    "No attempts left. Ask your friend to cancel this check-in, or wait for the next check-in window to unlock fairly.",
+                                    "Sin intentos. Pide a tu amigo que cancele este reto o espera la próxima ventana de aviso para desbloquear sin penalización.",
+                                )
+                            else
+                                tr(
+                                    "No attempts left. Use backup or safety stop.",
+                                    "Sin intentos. Usa la alternativa o la parada segura.",
+                                ),
                         )
                 }
                 OutlinedTextField(

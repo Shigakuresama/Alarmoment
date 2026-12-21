@@ -24,10 +24,10 @@ export function publicCheck(secret, item, actor, now) {
   if (item.state === 'accepted' && now >= item.at) {
     if (item.strict) {
       copy.nextCheckinAt = (item.lastPartnerConfirmAt ?? item.at) + item.checkinIntervalMs
-      copy.checkinDeadlineAt = copy.nextCheckinAt + item.responseWindowMs
-      copy.checkinDue = now >= copy.nextCheckinAt && now < copy.checkinDeadlineAt
+      // One fair unlock boundary: the partner deadline or the 72-hour cap, whichever comes first.
+      copy.checkinDeadlineAt = Math.min(copy.nextCheckinAt + item.responseWindowMs, item.at + 3 * day)
       if (now >= copy.checkinDeadlineAt) copy.state = 'partner_timeout'
-      else if (now >= item.at + 3 * day) copy.state = 'expired'
+      copy.checkinDue = copy.state === 'accepted' && now >= copy.nextCheckinAt && now < copy.checkinDeadlineAt
     } else if (now >= item.at + codeWindow) copy.state = 'expired'
   }
   if (copy.state === 'accepted' && item.at <= now) {
@@ -73,7 +73,8 @@ export function changeCheck(secret, pair, input, actor, now) {
       item.lastPartnerConfirmAt = now
       return 'partner_confirmed'
     case 'reportCheat':
-      requireThat(mine && item.strict && due, 'unavailable', 409)
+      // Accept offline cheat reports even after a partner timeout, up to the 7-day retention bound.
+      requireThat(mine && item.strict && item.state === 'accepted' && item.at <= now && now <= item.at + 7 * day, 'unavailable', 409)
       requireThat(cheatReasons.includes(input.reason))
       item.state = 'cheated'
       item.cheatReason = input.reason

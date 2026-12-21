@@ -70,9 +70,10 @@ class AccountabilityModelTest {
         assertTrue(c.checkinDue)
         assertEquals("reboot", c.cheatReason)
         assertEquals(1_797_955_200_000L, view.cheatedUntil)
-        // Inside the lock window the requester can no longer cancel.
+        // Inside the lock window the requester can no longer cancel once accepted.
         assertFalse(c.cancelLocked(c.at - 1_800_001L))
         assertTrue(c.cancelLocked(c.at - 1_800_000L))
+        assertFalse(c.copy(state = "pending").cancelLocked(c.at - 1_800_000L))
     }
 
     @Test
@@ -89,6 +90,7 @@ class AccountabilityModelTest {
         // The window must be strictly shorter than the interval.
         assertNotNull(ok.copy(intervalMinutes = 10, windowMinutes = 10).problem())
         assertNotNull(ok.copy(lockMinutes = 7 * 24 * 60 + 1).problem())
+        assertNotNull(ok.copy(lockInvalid = true).problem())
         assertNull(ok.copy(lockMinutes = 7 * 24 * 60).problem())
     }
 

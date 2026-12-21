@@ -505,10 +505,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                         link -> a.google(state.server, view.me, true)
                         invites ->
                             a.groups().mutate(groupAction("invitations", "muted" to !view.muted))
-                        else -> {
-                            if (delete) store.clearOwn(view.uid)
-                            a.groups().signOut(delete)
-                        }
+                        else -> a.groups().signOut(delete)
                     }
                     close()
                 }) {

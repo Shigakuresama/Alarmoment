@@ -22,12 +22,18 @@ internal data class LockSnapshot(
     val hadOverlay: Boolean = false,
     val hadNotifications: Boolean = false,
     val hadExact: Boolean = false,
-    // -1 = unknown. A phone that died at 0–2 % is not counted as switched off on purpose.
+    // -1 = unknown. A phone that died at 0–2 % (or unknown battery) is not called a cheat.
     val lastBatteryPct: Int = -1,
+    val ownerUid: String = "",
 )
 
 /** A cheat that a friend check-in still has to hear about from the service. */
-internal data class PendingCheat(val groupId: String, val checkId: String, val reason: String)
+internal data class PendingCheat(
+    val groupId: String,
+    val checkId: String,
+    val reason: String,
+    val ownerUid: String = "",
+)
 
 internal const val CHEAT_BANNER_MS = 7L * 86_400_000L
 
@@ -97,15 +103,26 @@ internal object AccountabilityLock {
             hadNotifications = p.getBoolean("hadNotifications", false),
             hadExact = p.getBoolean("hadExact", false),
             lastBatteryPct = p.getInt("lastBatteryPct", -1),
+            ownerUid = p.getString("ownerUid", "").orEmpty(),
         )
     }
 
     fun isStrictLockActive(context: Context) =
         runCatching { prefs(context).getBoolean("active", false) }.getOrDefault(false)
 
-    /** Begin (or keep) the lock for [alarmId]. Starting it again for the same alarm keeps its start. */
+    /**
+     * Begin (or keep) the lock for [alarmId]. Starting it again for the same alarm keeps its
+     * start. An overlapping alarm does not overwrite an earlier strict alarm that is still ringing.
+     */
     @Synchronized
-    fun start(context: Context, alarmId: String, checkId: String = "", groupId: String = "") {
+    fun start(
+        context: Context,
+        alarmId: String,
+        checkId: String = "",
+        groupId: String = "",
+        ownerUid: String = "",
+        activeRingingIds: Set<String> = emptySet(),
+    ) {
         val current = snapshot(context)
         if (current.active && current.alarmId == alarmId) {
             // A friend check's ids may arrive after the ring started.
@@ -113,14 +130,17 @@ internal object AccountabilityLock {
                 prefs(context).edit(commit = true) {
                     putString("checkId", checkId)
                     putString("groupId", groupId)
+                    if (ownerUid.isNotEmpty()) putString("ownerUid", ownerUid)
                 }
             return
         }
+        if (current.active && current.alarmId in activeRingingIds) return
         prefs(context).edit(commit = true) {
             putBoolean("active", true)
             putString("alarmId", alarmId)
             putString("checkId", checkId)
             putString("groupId", groupId)
+            putString("ownerUid", ownerUid)
             putLong("startedWallMs", System.currentTimeMillis())
             putLong("startedElapsedMs", SystemClock.elapsedRealtime())
             putInt("bootCountAtStart", bootCount(context))
@@ -151,6 +171,7 @@ internal object AccountabilityLock {
                     "alarmId",
                     "checkId",
                     "groupId",
+                    "ownerUid",
                     "startedWallMs",
                     "startedElapsedMs",
                     "bootCountAtStart",
@@ -199,7 +220,7 @@ internal object AccountabilityLock {
         val until = maxOf(p.getLong("localCheatedUntil", 0L), now + CHEAT_BANNER_MS)
         val report =
             if (lock.checkId.isNotEmpty() && lock.groupId.isNotEmpty() && reason in cheatReasons)
-                PendingCheat(lock.groupId, lock.checkId, reason)
+                PendingCheat(lock.groupId, lock.checkId, reason, lock.ownerUid)
             else null
         p.edit(commit = true) {
             putLong("localCheatedUntil", until)
@@ -216,15 +237,15 @@ internal object AccountabilityLock {
         return report
     }
 
-    private fun encode(r: PendingCheat) = "${r.groupId}|${r.checkId}|${r.reason}"
+    private fun encode(r: PendingCheat) = "${r.groupId}|${r.checkId}|${r.reason}|${r.ownerUid}"
 
     fun pendingReports(context: Context): List<PendingCheat> =
         runCatching { prefs(context).getStringSet(PENDING, emptySet()).orEmpty() }
             .getOrDefault(emptySet())
             .mapNotNull { raw ->
                 val parts = raw.split('|')
-                if (parts.size != 3 || parts[2] !in cheatReasons) null
-                else PendingCheat(parts[0], parts[1], parts[2])
+                if (parts.size !in 3..4 || parts[2] !in cheatReasons) null
+                else PendingCheat(parts[0], parts[1], parts[2], parts.getOrNull(3).orEmpty())
             }
 
     /** The service has the report, or the check-in no longer exists. */

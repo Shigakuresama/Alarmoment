@@ -32,7 +32,6 @@ class AudioOutputPolicyTest {
                 TYPE_BLE_HEADSET,
                 TYPE_BLE_SPEAKER,
                 TYPE_HEARING_AID,
-                TYPE_BLUETOOTH_SCO,
             )
         for ((index, type) in priority.withIndex()) {
             val outputs = listOf(speaker, TYPE_WIRED_HEADSET) + priority.drop(index).reversed()
@@ -46,12 +45,24 @@ class AudioOutputPolicyTest {
     @Test
     fun noBluetoothFallsBackToSpeakerEvenWhenEnumerationFails() {
         for (outputs in
-            listOf(emptyList(), listOf(speaker), listOf(TYPE_WIRED_HEADSET, TYPE_USB_DEVICE))) {
+            listOf(
+                emptyList(),
+                listOf(speaker),
+                listOf(TYPE_WIRED_HEADSET, TYPE_USB_DEVICE, TYPE_BLUETOOTH_SCO),
+            )) {
             assertEquals(
                 AudioRoutePlan(USAGE_ALARM, speaker, true),
                 AudioOutputPolicy.resolve(AlarmAudioOutput.BLUETOOTH, outputs),
             )
         }
+        assertEquals(
+            AudioRoutePlan(USAGE_ALARM, speaker, true),
+            AudioOutputPolicy.resolve(
+                AlarmAudioOutput.BLUETOOTH,
+                listOf(TYPE_BLUETOOTH_A2DP),
+                mediaAudible = false,
+            ),
+        )
     }
 
     @Test

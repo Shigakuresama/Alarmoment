@@ -79,7 +79,12 @@ data class SharedPlan(
             val changes = mutableListOf<Alarm>()
             val slots = mutableListOf<PhoneSlot>()
 
-            fun project(g: AlarmGroup, e: SharedTime, check: Boolean = false) {
+            fun project(
+                g: AlarmGroup,
+                e: SharedTime,
+                check: Boolean = false,
+                strictCheck: Boolean = false,
+            ) {
                 val me = checkNotNull(view)
                 val id = digest("shared\u0000${me.uid}\u0000${g.id}\u0000${e.id}")
                 val row = old[id]
@@ -135,7 +140,8 @@ data class SharedPlan(
                 val advance = personal?.leadSeconds ?: (e.lead * 60)
                 val next =
                     when {
-                        row != null && row.state == State.RINGING -> row
+                        row != null && row.state == State.RINGING ->
+                            row.copy(strictAccountability = if (check) strictCheck else row.strictAccountability)
                         // A time edit is still the same occurrence. Neither a stop nor a snooze is
                         // an invitation to ring again.
                         row != null &&
@@ -168,6 +174,7 @@ data class SharedPlan(
                                     else personal?.phrase ?: phrase,
                                 detected = now,
                                 series = me.uid,
+                                strictAccountability = check && strictCheck,
                             )
                         }
                     }
@@ -178,7 +185,7 @@ data class SharedPlan(
                 for (g in view.groups.filter { it.joined }) {
                     for (e in g.events) project(g, e)
                     for (c in g.checks) if (c.by == view.me && c.state == "accepted")
-                        project(g, SharedTime(c.id, c.revision, c.at), true)
+                        project(g, SharedTime(c.id, c.revision, c.at), true, c.strict)
                 }
             // Remote changes cannot dismiss an alarm already sounding on this phone.
             return SharedPlan(

@@ -20,6 +20,7 @@ internal data class StrictCheckDraft(
     val intervalMinutes: Long = 60,
     val windowMinutes: Long = 10,
     val lockMinutes: Long = 0,
+    val lockInvalid: Boolean = false,
 ) {
     val checkinIntervalMs
         get() = intervalMinutes * MINUTE_MS
@@ -48,6 +49,11 @@ internal data class StrictCheckDraft(
                 tr(
                     "The response window must be shorter than the check-in interval.",
                     "El margen de respuesta debe ser menor que el intervalo.",
+                )
+            lockInvalid ->
+                tr(
+                    "Enter a whole number of minutes or hours for the edit lock.",
+                    "Escribe un número entero de minutos u horas para bloquear cambios.",
                 )
             lockEditsBeforeMs !in 0..MAX_LOCK_EDITS_BEFORE_MS ->
                 tr(

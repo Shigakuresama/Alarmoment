@@ -388,12 +388,14 @@ class GroupService internal constructor(private val app: Context) {
     fun signOut(delete: Boolean = false, disable: Boolean = false, done: (Boolean) -> Unit = {}) =
         submit(done) {
             val s = login
+            val deletedUid = s?.uid.orEmpty()
             if (delete) {
                 requireNotNull(s).api.send(groupAction("closeAccount"), s.token)
             } else if (s != null && pinned(s.server)) {
                 runCatching { s.api.send(groupAction("logout"), s.token) }
             }
             clear()
+            if (delete && deletedUid.isNotEmpty()) AccountProfileStore(app).clearOwn(deletedUid)
             if (disable) check(access.disable())
         }
 
@@ -543,7 +545,7 @@ class GroupService internal constructor(private val app: Context) {
     // Emergency exit and the backup answer must work on a train or before first unlock.
     // Queue only opaque ids and the outcome. Never persist or log an entered code.
     fun finishCheck(row: Alarm, outcome: String) {
-        if (!row.friend || outcome !in listOf("skipped", "backup")) return
+        if (!row.friend || row.strictAccountability || outcome !in listOf("skipped", "backup")) return
         app.engine().prefs.edit(commit = true) {
             putString("friend.${row.series}.${row.event}", outcome)
         }
@@ -568,7 +570,8 @@ class GroupService internal constructor(private val app: Context) {
      */
     fun emergencyExit(row: Alarm, groupId: String, checkId: String) {
         if (!row.friend) return
-        AccountabilityLock.start(app, row.id, checkId, groupId)
+        val ownerUid = row.series
+        AccountabilityLock.start(app, row.id, checkId, groupId, ownerUid)
         AccountabilityLock.recordCheat(app, "emergency_exit")
         app.engine().audio.solved(row.id)
         app.engine().complete(row.id)
@@ -579,6 +582,7 @@ class GroupService internal constructor(private val app: Context) {
     private fun finishCheats(s: Login, initial: JSONObject): JSONObject {
         var reply = initial
         for (report in AccountabilityLock.pendingReports(app)) {
+            if (report.ownerUid.isNotEmpty() && report.ownerUid != s.uid) continue
             val view = SharedView.parse(reply)
             val group = view.group(report.groupId)
             val check = group?.checks?.find { it.id == report.checkId && it.by == view.me }
@@ -596,10 +600,12 @@ class GroupService internal constructor(private val app: Context) {
                         ),
                         s.token,
                     )
-            } catch (_: RemoteError) {
-                // A definitive answer. Never retry a report the service refused.
+                AccountabilityLock.reported(app, report.checkId)
+            } catch (error: RemoteError) {
+                // Keep queued on transient errors (rate limits, server errors, stale rev).
+                if (error.kind in setOf("missing", "unavailable", "action", "personal"))
+                    AccountabilityLock.reported(app, report.checkId)
             }
-            AccountabilityLock.reported(app, report.checkId)
         }
         return reply
     }

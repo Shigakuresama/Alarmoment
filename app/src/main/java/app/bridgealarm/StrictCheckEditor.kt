@@ -16,9 +16,23 @@ import androidx.compose.ui.unit.dp
 internal val strictDraftSaver =
     androidx.compose.runtime.saveable.listSaver<StrictCheckDraft, Long>(
         save = {
-            listOf(if (it.strict) 1L else 0L, it.intervalMinutes, it.windowMinutes, it.lockMinutes)
+            listOf(
+                if (it.strict) 1L else 0L,
+                it.intervalMinutes,
+                it.windowMinutes,
+                it.lockMinutes,
+                if (it.lockInvalid) 1L else 0L,
+            )
         },
-        restore = { StrictCheckDraft(it[0] == 1L, it[1], it[2], it[3]) },
+        restore = {
+            StrictCheckDraft(
+                it[0] == 1L,
+                it[1],
+                it[2],
+                it[3],
+                it.getOrNull(4) == 1L,
+            )
+        },
     )
 
 /** Strict accountability for a friend check-in, with presets and any custom duration. */
@@ -43,8 +57,8 @@ internal fun StrictCheckOptions(draft: StrictCheckDraft, change: (StrictCheckDra
                 draft.intervalMinutes,
                 allowHours = true,
                 tag = "strict-interval",
-            ) {
-                change(draft.copy(intervalMinutes = it))
+            ) { minutes, _ ->
+                change(draft.copy(intervalMinutes = minutes))
             }
             DurationChoice(
                 tr("Response window", "Margen de respuesta"),
@@ -52,8 +66,8 @@ internal fun StrictCheckOptions(draft: StrictCheckDraft, change: (StrictCheckDra
                 draft.windowMinutes,
                 allowHours = false,
                 tag = "strict-window",
-            ) {
-                change(draft.copy(windowMinutes = it))
+            ) { minutes, _ ->
+                change(draft.copy(windowMinutes = minutes))
             }
             DurationChoice(
                 tr("Lock changes before the alarm", "Bloquear cambios antes de la alarma"),
@@ -62,8 +76,8 @@ internal fun StrictCheckOptions(draft: StrictCheckDraft, change: (StrictCheckDra
                 allowHours = true,
                 tag = "strict-lock",
                 allowOff = true,
-            ) {
-                change(draft.copy(lockMinutes = it))
+            ) { minutes, invalid ->
+                change(draft.copy(lockMinutes = minutes, lockInvalid = invalid))
             }
             val problem = draft.problem()
             if (problem != null)
@@ -91,7 +105,7 @@ private fun DurationChoice(
     allowHours: Boolean,
     tag: String,
     allowOff: Boolean = false,
-    pick: (Long) -> Unit,
+    pick: (Long, Boolean) -> Unit,
 ) {
     val preset = presets.firstOrNull { it.toLong() == minutes }
     var custom by rememberSaveable(tag) { mutableStateOf(preset == null) }
@@ -114,10 +128,11 @@ private fun DurationChoice(
         ) {
             if (it < 0) {
                 custom = true
-                typedMinutes(text, hours)?.let(pick)
+                val parsed = typedMinutes(text, hours)
+                pick(parsed ?: 0L, parsed == null)
             } else {
                 custom = false
-                pick(it)
+                pick(it, false)
             }
         }
     }
@@ -130,8 +145,8 @@ private fun DurationChoice(
                 text,
                 { next ->
                     text = next.filter { it.isDigit() }.take(5)
-                    // An empty or zero entry can't be saved: problem() explains why.
-                    pick(typedMinutes(text, hours) ?: 0L)
+                    val parsed = typedMinutes(text, hours)
+                    pick(parsed ?: 0L, parsed == null)
                 },
                 Modifier.weight(1f).testTag("$tag-custom"),
                 singleLine = true,
@@ -144,7 +159,8 @@ private fun DurationChoice(
                 Box(Modifier.testTag("$tag-unit")) {
                     Choices(listOf(false, true), hours, { if (it) "h" else "min" }) {
                         hours = it
-                        pick(typedMinutes(text, hours) ?: 0L)
+                        val parsed = typedMinutes(text, hours)
+                        pick(parsed ?: 0L, parsed == null)
                     }
                 }
         }

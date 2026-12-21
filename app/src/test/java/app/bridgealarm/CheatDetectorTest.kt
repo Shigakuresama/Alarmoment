@@ -39,7 +39,7 @@ class CheatDetectorTest {
     fun aRestartDuringTheLockIsACheatUnlessTheBatteryDied() {
         val restarted = after(5_000L).copy(bootCount = 8, elapsedMs = 2_000L)
         assertEquals("reboot", CheatDetector.evaluate(lock, restarted))
-        assertEquals("reboot", CheatDetector.evaluate(lock.copy(lastBatteryPct = -1), restarted))
+        assertNull(CheatDetector.evaluate(lock.copy(lastBatteryPct = -1), restarted))
         assertEquals("reboot", CheatDetector.evaluate(lock.copy(lastBatteryPct = 3), restarted))
         for (pct in 0..2) assertNull(CheatDetector.evaluate(lock.copy(lastBatteryPct = pct), restarted))
     }

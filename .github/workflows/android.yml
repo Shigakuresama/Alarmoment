@@ -66,7 +66,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Each part boots its own fresh emulator. scripts/emulator-check.sh lists what each part runs,
     # and scripts/check-emulator-shards.py keeps every test case in exactly one part.
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:

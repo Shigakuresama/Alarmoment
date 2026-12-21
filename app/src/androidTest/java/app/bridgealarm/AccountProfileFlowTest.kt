@@ -28,8 +28,8 @@ class AccountProfileFlowTest : PhoneFlow() {
 
     @After
     fun forgetTestProfiles() {
+        store.clearPeer(uid, friend)
         store.clearOwn(uid)
-        store.clearPeer(friend)
     }
 
     private fun screen(body: @Composable () -> Unit) {
@@ -50,13 +50,16 @@ class AccountProfileFlowTest : PhoneFlow() {
         assertTrue(store.revision.value > before)
         // A new store reads the same saved choice, as after a restart.
         assertEquals(AccountProfile("Studio Demo", Artwork.PAW), store.readOwn(uid))
-        store.savePeer("@Sam_Example", AccountProfile("Señora Ñandú", Artwork.MOON))
-        assertEquals(AccountProfile("Señora Ñandú", Artwork.MOON), store.readPeer(friend))
+        store.savePeer(uid, "@Sam_Example", AccountProfile("Señora Ñandú", Artwork.MOON))
+        assertEquals(AccountProfile("Señora Ñandú", Artwork.MOON), store.readPeer(uid, friend))
+        // A second account on the same phone never sees the first account's friend profile.
+        assertTrue(store.readPeer("other-account", friend).isEmpty)
         store.clearOwn(uid)
         assertEquals(AccountProfile(), store.readOwn(uid))
-        assertEquals("Señora Ñandú", store.readPeer(friend).displayName)
-        store.clearPeer(friend)
-        assertTrue(store.readPeer(friend).isEmpty)
+        assertTrue(store.readPeer(uid, friend).isEmpty)
+        store.savePeer(uid, friend, AccountProfile("Señora Ñandú", Artwork.MOON))
+        store.clearPeer(uid, friend)
+        assertTrue(store.readPeer(uid, friend).isEmpty)
     }
 
     @Test

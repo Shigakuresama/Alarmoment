@@ -393,26 +393,28 @@ internal fun ArtTile(art: Artwork, size: Dp, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TipsIntro(topics: List<TipTopic>, chosen: String?, choose: (String?) -> Unit) {
+    val compact = LocalDensity.current.fontScale > 1.35f
     Panel {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            ArtTile(Artwork.SUN, 64.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    tr("Get more from Alarmoment", "Saca más partido a Alarmoment"),
-                    style = type.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Hint(
-                    tr(
-                        "Short ideas, each with a button that takes you straight there.",
-                        "Ideas breves, cada una con un botón que te lleva directo.",
-                    ),
-                )
+        if (!compact)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                ArtTile(Artwork.SUN, 64.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        tr("Get more from Alarmoment", "Saca más partido a Alarmoment"),
+                        style = type.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Hint(
+                        tr(
+                            "Short ideas, each with a button that takes you straight there.",
+                            "Ideas breves, cada una con un botón que te lleva directo.",
+                        ),
+                    )
+                }
             }
-        }
         // Not a lazy row: the page keeps a single scrollable list, and every chip wraps into view.
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

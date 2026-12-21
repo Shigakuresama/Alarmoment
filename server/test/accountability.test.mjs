@@ -115,9 +115,11 @@ test('partner confirmations reset the schedule and a missed deadline unlocks wit
   assert.equal(item(await partner.sync()).code, undefined)
   await partner.act('confirmPartner', {}, 409)
   await partner.act('sendCode', {}, 409)
-  await requester.act('reportCheat', { reason: 'reboot' }, 409)
   assert.equal(missed.cheatedUntil, 0)
   assert.equal((await partner.sync()).cheatedUntil, 0)
+  // An offline requester that rebooted mid-ring can still report the cheat after partner_timeout.
+  assert.equal((await requester.act('reportCheat', { reason: 'reboot' })).cheatedUntil, at + 25 * minute + 7 * day)
+  assert.equal(item(await partner.sync()).state, 'cheated')
 })
 
 test('partner may share the code immediately, independently of check-in prompts', async t => {
@@ -202,18 +204,52 @@ test('a report never shortens a later account deadline', async t => {
   assert.equal((await requester.sync()).cheatedUntil, later)
 })
 
-test('strict checks survive the normal code window but expire after 72 hours even with confirmations', async t => {
+test('strict checks survive the normal code window but unlock fairly at 72 hours even with confirmations', async t => {
   const { requester, partner, time } = await friends(t, { ...strict, checkinIntervalMs: day })
   for (const offset of [day, 2 * day, 3 * day - 1]) {
     time(offset)
     assert.match(item(await partner.act('confirmPartner')).code, /^\d{6}$/)
   }
   time(3 * day)
-  const expired = item(await partner.sync())
-  assert.equal(expired.state, 'expired')
-  assert.equal(expired.code, undefined)
+  const capped = item(await requester.sync())
+  assert.equal(capped.state, 'partner_timeout')
+  assert.equal(capped.checkinDue, false)
+  assert.equal(capped.checkinDeadlineAt, at + 3 * day)
+  assert.equal(capped.code, undefined)
+  // Even far past the last confirm window, the terminal state stays partner_timeout.
+  time(5 * day)
+  assert.equal(item(await partner.sync()).state, 'partner_timeout')
+  assert.equal(item(await partner.sync()).checkinDue, false)
   await requester.act('finishCheck', { outcome: 'skipped' }, 409)
   assert.equal((await requester.sync()).cheatedUntil, 0)
+})
+
+test('leaving is locked during a strict check, blocking records a cheat, and stale rev does not drop reports', async t => {
+  const { requester, partner, time } = await friends(t, { ...strict, lockEditsBeforeMs: 5 * minute })
+  const staleView = await requester.sync()
+  const staleRev = staleView.groups[0].rev
+  time(-5 * minute)
+  assert.equal((await requester.act('leave', {}, 409)).error, 'locked')
+  time(minute)
+  assert.equal((await requester.act('leave', {}, 409)).error, 'locked')
+  // Partner confirms repeatedly; history collapses consecutive partner_confirmed entries.
+  for (let i = 0; i < 15; i++) {
+    time(minute + i * 1000)
+    await partner.act('confirmPartner')
+  }
+  const hist = (await partner.sync()).groups[0].history
+  assert.ok(hist.some(h => h.kind !== 'partner_confirmed'), 'earlier history retained')
+  // Requester reports cheat with stale rev from before partner confirms — must succeed.
+  assert.equal(
+    (await requester.act('reportCheat', { reason: 'reboot', rev: staleRev })).cheatedUntil,
+    at + minute + 14 * 1000 + 7 * day,
+  )
+  // Blocking during a separate active strict check still works for safety but records cheatedUntil.
+  const second = await friends(t, { ...strict, lockEditsBeforeMs: 5 * minute })
+  second.time(minute)
+  const blocked = await second.requester.act('block')
+  assert.equal(blocked.cheatedUntil, at + minute + 7 * day)
+  assert.deepEqual(blocked.groups, [])
 })
 
 test('legacy checks omit strict fields, expire at 30 minutes and still allow backup', async t => {

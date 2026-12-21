@@ -64,7 +64,8 @@ data class SharedCheck(
     val cheatReason: String = "",
 ) {
     /** The requester may no longer cancel: the service would answer "locked". */
-    fun cancelLocked(now: Long) = strict && lockEditsBeforeMs > 0 && now >= at - lockEditsBeforeMs
+    fun cancelLocked(now: Long) =
+        state == "accepted" && strict && lockEditsBeforeMs > 0 && now >= at - lockEditsBeforeMs
 }
 
 data class SharedTime(
