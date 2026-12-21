@@ -222,13 +222,13 @@ class OptionStore(private val prefs: SharedPreferences) {
     }
 
     @android.annotation.SuppressLint("UseKtx")
-    internal fun syncApproval(items: List<MediaItem>) {
+    internal fun syncApproval(items: List<MediaItem>, clearLegacyKeys: Boolean = true) {
         val editor = prefs.edit()
         prefs.all.keys
             .filter {
                 it.startsWith("screen.approved.") ||
-                    it.startsWith("screen.clip.") ||
-                    it.startsWith("screen.play.")
+                    (clearLegacyKeys &&
+                        (it.startsWith("screen.clip.") || it.startsWith("screen.play.")))
             }
             .forEach { editor.remove(it) }
         items

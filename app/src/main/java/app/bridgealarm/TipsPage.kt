@@ -163,7 +163,7 @@ internal fun tipTopics(): List<TipTopic> =
                 ),
                 Tip(
                     "calendar-rules",
-                    tr("Ring early, with its own challenge", "Aviso anticipado y reto propio"),
+                    tr("Ring early, with its own challenge", "Aviso previo y reto propio"),
                     tr(
                         "Open a connected calendar and tap Edit rules. Choose how many minutes before each event it rings and which challenge stops it.",
                         "Abre un calendario conectado y pulsa Editar reglas. Elige cuántos minutos antes de cada cita suena y qué reto la detiene.",
@@ -250,8 +250,8 @@ internal fun tipTopics(): List<TipTopic> =
                     "audio-output",
                     tr("Choose speaker or Bluetooth", "Elige altavoz o Bluetooth"),
                     tr(
-                        "In Sound & snooze, choose whether alarms play on the phone speaker, on connected Bluetooth audio, or follow Android’s default. If Bluetooth disconnects, the alarm switches back to the phone speaker so it never rings silently.",
-                        "En Sonido y posponer, elige si las alarmas suenan por el altavoz del teléfono, por audio Bluetooth conectado o según Android. Si Bluetooth se desconecta, la alarma vuelve al altavoz para que nunca quede en silencio.",
+                        "In Sound & snooze, choose whether alarms play on the phone speaker, on connected Bluetooth audio, or use System. If Bluetooth disconnects, the alarm switches back to the phone speaker so it never rings silently.",
+                        "En Sonido y posponer, elige si las alarmas suenan por el altavoz del teléfono, por audio Bluetooth conectado o con Sistema. Si Bluetooth se desconecta, la alarma vuelve al altavoz para que nunca quede en silencio.",
                     ),
                     jump = TipJump.SOUNDS,
                     icon = Icons.Outlined.BluetoothAudio,

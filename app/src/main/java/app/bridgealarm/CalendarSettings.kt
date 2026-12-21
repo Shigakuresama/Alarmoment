@@ -287,7 +287,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         Hint(
                             tr(
                                 "Once on the first day, in local time. Early reminders count back from this time.",
-                                "Una vez el primer día, en hora local. El aviso anticipado se calcula a partir de esta hora.",
+                                "Una vez el primer día, en hora local. El aviso previo se calcula a partir de esta hora.",
                             ),
                         )
                     }
@@ -296,7 +296,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         Hint(
                             tr(
                                 "If an event arrives too late for advance notice, the alarm will ring at its start.",
-                                "Si ya pasó el aviso anticipado, la alarma sonará al empezar el evento.",
+                                "Si ya pasó el aviso previo, la alarma sonará al empezar el evento.",
                             ),
                         )
                     Text(

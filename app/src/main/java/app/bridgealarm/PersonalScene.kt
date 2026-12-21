@@ -43,6 +43,10 @@ internal object PersonalScene {
     val revision = changes.asStateFlow()
     private var generation = 0L
 
+    internal fun notifyChanged() {
+        changes.value++
+    }
+
     fun thumbnail(data: ByteArray): ByteArray {
         val bitmap = still(ImageDecoder.createSource(ByteBuffer.wrap(data)), THUMB_EDGE)
         return try {
@@ -199,7 +203,7 @@ internal object PersonalScene {
             val db = SceneStore.open(c)
             db.approve(id, on)
             SceneStore.items.value = db.items
-            c.engine().options.syncApproval(db.items)
+            c.engine().options.syncApproval(db.items, clearLegacyKeys = db.migrationComplete)
             changes.value++
         }
 

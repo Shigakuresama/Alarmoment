@@ -302,7 +302,7 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
                     alarm.challenge().label()
             alarm?.state == State.SKIP && alarm.custom -> tr("Excluded by you", "Excluido por ti")
             alarm?.state == State.MISSED && item.start > System.currentTimeMillis() ->
-                tr("The advance alert time has passed.", "Ya pasó el aviso anticipado.")
+                tr("The advance alert time has passed.", "Ya pasó el aviso previo.")
             source.mode == Mode.PREFIX && !source.acceptsTitle(item.title) && unscheduled ->
                 tr(
                     "Title needs ${source.prefixLabel()} at the start.",

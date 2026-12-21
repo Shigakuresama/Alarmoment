@@ -72,7 +72,12 @@ class DeliveryLedgerTest {
         // Two hours ahead on the wall, one minute in real time.
         val jumped = DeliveryClock(late, armed.elapsed + 60_000L, 7)
         assertTrue(waiting.captureOverdue(listOf(row), jumped).incidents.isEmpty())
-        assertTrue(waiting.captureOverdue(listOf(row), at(late), clockMoved = true).incidents.isEmpty())
+        // A small NTP correction also broadcasts TIME_SET and must not hide a genuinely missed alarm.
+        val tinyCorrection = DeliveryClock(late, armed.elapsed + (late - now) - 1_000L, 7)
+        assertEquals(
+            1,
+            waiting.captureOverdue(listOf(row), tinyCorrection, clockMoved = true).incidents.size,
+        )
         assertEquals(1, waiting.captureOverdue(listOf(row), at(late)).incidents.size)
     }
 

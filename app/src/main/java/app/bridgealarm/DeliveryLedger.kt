@@ -141,10 +141,11 @@ internal data class LedgerState(
 
 private fun DeliveryRecord.clockJumped(clock: DeliveryClock, moved: Boolean): Boolean {
     // Time since boot restarts with the phone, so it can only be compared within one boot.
+    // A small NTP correction also broadcasts TIME_SET; compare wall vs elapsed delta instead.
     if (bootCount != clock.boot || clock.elapsed < armedElapsed) return false
     val wall = clock.now - armedAt
     val real = clock.elapsed - armedElapsed
-    return moved || abs(wall - real) > LedgerState.CLOCK_TOLERANCE_MS
+    return abs(wall - real) > LedgerState.CLOCK_TOLERANCE_MS
 }
 
 /** Only occurrences a person is waiting for. Tests and wake-up checks have their own messages. */

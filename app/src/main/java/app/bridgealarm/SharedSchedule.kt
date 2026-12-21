@@ -37,7 +37,7 @@ internal fun SharedTimeLabel(a: MainActivity, alert: UpcomingAlert) {
             if (e.lead > 0 && alert.fire == e.at)
                 tr(
                     "At event start · Early reminder missed",
-                    "Al empezar · Ya pasó el aviso anticipado",
+                    "Al empezar · Ya pasó el aviso previo",
                 )
             else tr("Event starts", "La cita comienza") + " · " + a.stamp(e.at),
         )

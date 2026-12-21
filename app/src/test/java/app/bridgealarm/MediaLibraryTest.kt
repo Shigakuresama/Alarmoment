@@ -172,4 +172,67 @@ class MediaLibraryTest {
         assertTrue(open().add(byteArrayOf(1), true).gifApproved)
         assertFalse(open().add(byteArrayOf(2), true).gifApproved)
     }
+
+    @Test
+    fun oneCorruptLegacyFileDoesNotBlockGoodFilesOrClearLegacyConsent() {
+        val good = File(root.root, "ring-scene.jpg").apply { writeText("good") }
+        val corrupt =
+            File(root.root, "ring-scene-${digest("bad")}.media").apply {
+                writeBytes(("AMG1" + "c".repeat(36) + "BROKEN").toByteArray())
+            }
+        val links = mutableMapOf<String, String>()
+        val done = open().migrate(true, listOf("", "bad"), { null }) { links.putAll(it) }
+        assertFalse(done)
+        assertFalse(complete)
+        assertEquals(mapOf("" to digest("good")), links)
+        assertEquals(listOf(digest("good")), durable.map { it.mediaId })
+        assertFalse(good.exists())
+        assertTrue(corrupt.exists())
+
+        val prefs = MemoryPrefs()
+        val options = OptionStore(prefs)
+        prefs.edit().putString("screen.play." + digest("bad"), "c".repeat(36)).commit()
+        options.syncApproval(durable, clearLegacyKeys = false)
+        assertEquals("c".repeat(36), options.approvedGif("bad"))
+        options.syncApproval(durable, clearLegacyKeys = true)
+        assertNull(options.approvedGif("bad"))
+    }
+
+    @Test
+    fun legacyMigrationExemptsOverQuotaSetsWhileNewImportsStillEnforceLimits() {
+        repeat(LibraryQuota.MEDIA.count + 2) { i ->
+            val name =
+                if (i == 0) "ring-scene.jpg" else "ring-scene-${digest("cat-$i")}.media"
+            File(root.root, name).writeText("legacy-$i")
+        }
+        val owners = listOf("") + (1..LibraryQuota.MEDIA.count + 1).map { "cat-$it" }
+        val links = mutableMapOf<String, String>()
+        val done = open().migrate(true, owners, { null }) { links.putAll(it) }
+        assertTrue(done)
+        assertTrue(complete)
+        assertEquals(LibraryQuota.MEDIA.count + 2, durable.size)
+        assertEquals(LibraryQuota.MEDIA.count + 2, links.size)
+        assertThrows(LibraryFull::class.java) { open().add("brand-new".toByteArray(), false) }
+    }
+
+    @Test
+    fun legacyMigrationSucceedsWithLowFreeSpaceWhileNewImportsAreBlocked() {
+        File(root.root, "ring-scene.jpg").writeText("legacy-low-space")
+        val db =
+            MediaLibrary(
+                dir,
+                { 20 * MB },
+                { it.take(2).toByteArray() },
+                { rows, marker ->
+                    durable = rows
+                    complete = marker
+                },
+                durable,
+                complete,
+            )
+        val links = mutableMapOf<String, String>()
+        assertTrue(db.migrate(true, listOf(""), { null }) { links.putAll(it) })
+        assertEquals(mapOf("" to digest("legacy-low-space")), links)
+        assertThrows(StorageLow::class.java) { db.add("brand-new".toByteArray(), false) }
+    }
 }

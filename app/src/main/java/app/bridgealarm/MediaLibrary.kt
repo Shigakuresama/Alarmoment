@@ -62,6 +62,9 @@ internal class MediaLibrary(
     var items = initial
         private set
 
+    val migrationComplete
+        get() = migrated
+
     private fun commit(next: List<MediaItem>, complete: Boolean = migrated) {
         save(next, complete)
         items = next
@@ -93,21 +96,26 @@ internal class MediaLibrary(
         }
     }
 
-    fun add(data: ByteArray, gif: Boolean, approved: Boolean = false): MediaItem {
+    fun add(
+        data: ByteArray,
+        gif: Boolean,
+        approved: Boolean = false,
+        enforceLimits: Boolean = true,
+    ): MediaItem {
         val id = mediaHash(data)
         val old = items.find { it.mediaId == id }
         if (old != null && folder.media(id).exists() && folder.thumb(id).exists()) return old
-        reserve(free(), data.size.toLong())
+        if (enforceLimits) reserve(free(), data.size.toLong())
         val preview = thumbnail(data)
         val total = data.size.toLong() + preview.size
-        if (old == null) LibraryQuota.MEDIA.check(items.map { it.bytes }, total)
-        reserve(free(), total + 65536)
+        if (old == null && enforceLimits) LibraryQuota.MEDIA.check(items.map { it.bytes }, total)
+        if (enforceLimits) reserve(free(), total + 65536)
         val entry = old ?: MediaItem(id, gif, total, System.currentTimeMillis(), gif && approved)
         write(folder.media(id), data)
         write(folder.thumb(id), preview)
         if (old == null) {
             try {
-                reserve(free(), 65536)
+                if (enforceLimits) reserve(free(), 65536)
                 commit(items + entry)
             } catch (e: StorageLow) {
                 sweep()
@@ -129,13 +137,15 @@ internal class MediaLibrary(
     }
 
     // Leave all inputs intact until both stores are durable. Replay can only reduce consent.
+    // Migrate per file without applying new-import quotas so one damaged or over-quota file
+    // never blocks the rest of the library.
     fun migrate(
         unlocked: Boolean,
         owners: List<String>,
         approval: (String) -> String?,
         link: (Map<String, String>) -> Unit,
-    ) {
-        if (!unlocked) return
+    ): Boolean {
+        if (!unlocked) return false
         val root = folder.parentFile!!
         val paths = owners.associateBy {
             if (it.isEmpty()) "ring-scene.media" else "ring-scene-${digest(it)}.media"
@@ -153,28 +163,39 @@ internal class MediaLibrary(
             }
         if (!migrated) {
             val links = mutableMapOf<String, String>()
+            val succeeded = mutableListOf<File>()
+            val failed = mutableListOf<File>()
             for (file in files) {
-                val owner =
-                    if (file.name == "ring-scene.jpg")
-                        "".takeUnless { File(root, "ring-scene.media").exists() }
-                    else paths[file.name]
-                val raw = file.readBytes()
-                val wrapped = raw.size > 40 && String(raw, 0, 4, Charsets.US_ASCII) == "AMG1"
-                val approved =
-                    wrapped &&
-                        owner != null &&
-                        approval(owner) == String(raw, 4, 36, Charsets.US_ASCII)
-                val data =
-                    if (wrapped) SceneGif(ByteArrayInputStream(raw, 40, raw.size - 40)).clean()
-                    else raw
-                val entry = add(data, wrapped, approved)
-                if (entry.gifApproved && !approved) approve(entry.mediaId, false)
-                if (owner != null) links[owner] = entry.mediaId
+                try {
+                    val owner =
+                        if (file.name == "ring-scene.jpg")
+                            "".takeUnless { File(root, "ring-scene.media").exists() }
+                        else paths[file.name]
+                    val raw = file.readBytes()
+                    val wrapped = raw.size > 40 && String(raw, 0, 4, Charsets.US_ASCII) == "AMG1"
+                    val approved =
+                        wrapped &&
+                            owner != null &&
+                            approval(owner) == String(raw, 4, 36, Charsets.US_ASCII)
+                    val data =
+                        if (wrapped) SceneGif(ByteArrayInputStream(raw, 40, raw.size - 40)).clean()
+                        else raw
+                    val entry = add(data, wrapped, approved, enforceLimits = false)
+                    if (entry.gifApproved && !approved) approve(entry.mediaId, false)
+                    if (owner != null) links[owner] = entry.mediaId
+                    succeeded.add(file)
+                } catch (_: Exception) {
+                    failed.add(file)
+                }
             }
-            link(links)
-            commit(items, true)
+            if (links.isNotEmpty()) link(links)
+            val allDone = failed.isEmpty()
+            commit(items, allDone)
+            succeeded.forEach { it.delete() }
+            return allDone
         }
         files.forEach { it.delete() }
+        return true
     }
 }
 
@@ -250,16 +271,20 @@ internal object SceneStore {
                 json.optBoolean("migrated"),
             )
         db.sweep()
+        val beforeItems = db.items
+        val beforeMigrated = json.optBoolean("migrated")
         val e = c.engine()
-        db.migrate(
-            c.unlocked(),
-            listOf("") + e.mediaCategories().map { it.id },
-            e.options::approvedGif,
-            e.options::linkMedia,
-        )
-        e.options.syncApproval(db.items)
+        val complete =
+            db.migrate(
+                c.unlocked(),
+                listOf("") + e.mediaCategories().map { it.id },
+                e.options::approvedGif,
+                e.options::linkMedia,
+            )
+        e.options.syncApproval(db.items, clearLegacyKeys = complete)
         items.value = db.items
-        library = db
+        if (db.items != beforeItems || (!beforeMigrated && complete)) PersonalScene.notifyChanged()
+        if (complete) library = db
         return db
     }
 }
