@@ -22,6 +22,12 @@ function occurrences(pair, now) {
   return result.sort(alertOrder(now))
 }
 
+// Keep a report visible for the seven days following the report, even for a multi-day check.
+function checkExpiry(item) {
+  const start = item.state === 'cheated' ? item.finished : Math.min(item.at, item.finished ?? Infinity)
+  return start + 7 * day
+}
+
 function compact(pair, now) {
   pair.history = (pair.history ?? []).filter(item => item.at > now - 7 * day).slice(-12)
   pair.alarms = pair.alarms.filter(a => a.days || a.at >= now - 120 * minute)
@@ -29,7 +35,7 @@ function compact(pair, now) {
     const lower = Temporal.Instant.fromEpochMilliseconds(now - 2 * day).toZonedDateTimeISO(alarm.zone).toPlainDate().toString()
     alarm.skipped = alarm.skipped.filter(date => date >= lower)
   }
-  pair.checks = pair.checks.filter(c => c.at > now - 7 * day && (!c.finished || c.finished > now - 7 * day))
+  pair.checks = pair.checks.filter(c => checkExpiry(c) > now)
   for (const f of pair.feeds) f.entries = f.entries.filter(e => e.at >= now - 120 * minute)
   return pair
 }
@@ -39,9 +45,7 @@ function compact(pair, now) {
 function nextCleanup(pair) {
   let due = pair.joined ? Infinity : pair.invited + 7 * day
   for (const entry of pair.history ?? []) due = Math.min(due, entry.at + 7 * day)
-  for (const item of pair.checks) {
-    due = Math.min(due, Math.min(item.at, item.finished ?? Infinity) + 7 * day)
-  }
+  for (const item of pair.checks) due = Math.min(due, checkExpiry(item))
   for (const alarm of pair.alarms) {
     if (!alarm.days) due = Math.min(due, alarm.at + 120 * minute + 1)
     for (const skipped of alarm.skipped ?? []) {

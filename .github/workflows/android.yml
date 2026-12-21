@@ -66,11 +66,11 @@ jobs:
     runs-on: ubuntu-24.04
     # Each part boots its own fresh emulator. scripts/emulator-check.sh lists what each part runs,
     # and scripts/check-emulator-shards.py keeps every test case in exactly one part.
-    timeout-minutes: 40
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,7 +106,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The required check. It passes only when every part passed.
+  # The required check. It passes only when all nine parts passed.
   journeys:
     name: Android 16 journeys and offline alarm delivery
     needs: journeys-shard

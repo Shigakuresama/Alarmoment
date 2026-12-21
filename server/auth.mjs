@@ -86,7 +86,8 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
   async function user(tx, token, now) {
     requireThat(typeof token === 'string' && token.length === 43, 'session', 401)
     const row = await tx.one(`SELECT a.name, a.uid, a.google IS NOT NULL AS linked, a.restricted_since IS NOT NULL AS restricted,
-      s.created AS "signedIn", s.expires, s.restored FROM sessions s JOIN accounts a ON a.name = s.name
+      a.cheated_until AS "cheatedUntil", s.created AS "signedIn", s.expires, s.restored
+      FROM sessions s JOIN accounts a ON a.name = s.name
       WHERE s.hash = $1 AND s.expires > $2`, digest(token), now)
     requireThat(row, 'session', 401)
     return row

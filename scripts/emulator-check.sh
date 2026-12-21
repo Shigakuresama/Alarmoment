@@ -4,7 +4,7 @@
 #   emulator-check.sh                  every segment below on one emulated-camera device
 #   emulator-check.sh --challenges     the QR fixture and live challenges on a QR-camera device
 #   emulator-check.sh --qr-only        only the QR fixture
-#   emulator-check.sh --shard N        one CI shard, on fresh devices (the QR camera needs its own)
+#   emulator-check.sh --shard N        one CI shard, on one fresh device
 #   emulator-check.sh --segments "a b" chosen segments, in the order of the list below
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,18 +13,22 @@ source scripts/env.sh
 app=app.bridgealarm.dev
 
 # Segments of the emulated-camera run, in their original order. Each one sets up the app and device
-# state its tests rely on, so a shard can start with any of them on a fresh emulator. Run in this
-# order on one device, the setup steps change nothing and the run is the same as one long pass.
-order=(setup journeys display studio_a studio_b group_reminder category_fold spanish_welcome bubble_overlay)
+# state its tests rely on, so a shard can start with any of them on a fresh emulator.
+order=(setup journeys display studio_a1 studio_a2 studio_b1 studio_b2 group_reminder category_fold spanish_welcome bubble_overlay)
 # The CI matrix runs one shard per job. "challenges" needs the QR camera, so it gets its own device.
 # scripts/check-emulator-shards.py fails unless every segment is in exactly one shard, in order, and
 # every run_cases line belongs to a segment. Keep each shard near 15 minutes of test time.
 shards=(
   ""
-  "setup journeys"
-  "studio_a"
-  "studio_b"
-  "display group_reminder category_fold spanish_welcome bubble_overlay challenges"
+  "setup"
+  "journeys"
+  "display"
+  "studio_a1"
+  "studio_a2"
+  "studio_b1"
+  "studio_b2"
+  "group_reminder category_fold spanish_welcome bubble_overlay"
+  "challenges"
 )
 
 usage() {
@@ -56,12 +60,8 @@ case "${1:-}" in
   --shard)
     if ! (( $# == 2 )) || ! [[ "$2" =~ ^[1-9][0-9]*$ ]] || (( $2 >= ${#shards[@]} )); then usage; fi
     python3 scripts/check-emulator-shards.py
-    list=" ${shards[$2]} "
-    device=${list/ challenges / }
-    read -r -a device <<<"$device"
-    if (( ${#device[@]} > 0 )); then scripts/emulator-check.sh --segments "${device[*]}"; fi
-    if [[ "$list" == *" challenges "* ]]; then scripts/emulator-check.sh --challenges; fi
-    exit 0
+    if [[ "${shards[$2]}" == challenges ]]; then exec scripts/emulator-check.sh --challenges; fi
+    exec scripts/emulator-check.sh --segments "${shards[$2]}"
     ;;
   *) usage ;;
 esac
@@ -69,8 +69,8 @@ esac
 # Start the separate camera fixture on its own port and retain the busy-port guard.
 default_port=5580
 if [[ "$camera" == imagefile:* ]]; then default_port=5584; fi
-port=${ALARMOMENT_TEST_PORT_ANDROID:-$default_port}
-[[ "$port" =~ ^55[5-8][02468]$ ]] || exit 2
+port=${ALARMOMENT_TEST_PORT_ANDROID-$default_port}
+[[ "$port" =~ ^55[5-9][02468]$ ]] || exit 2
 export ANDROID_SERIAL=emulator-$port
 abi=arm64-v8a
 if [[ $(uname -m) == x86_64 ]]; then abi=x86_64; fi
@@ -341,15 +341,18 @@ segment_display() {
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
 }
 
-segment_studio_a() {
+start_studio() {
   after_journeys
-  # The earlier journeys use one six-event calendar and a restricted profile.
-  # Start a fresh app profile on this same owned, offline emulator for the multi-account checks.
+  # Start each Studio segment with a fresh profile and the seeded offline calendar.
   is_ours || exit 1
   adb shell pm clear "$app"
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   adb shell cmd locale set-app-locales "$app" --user 0 --locales ""
+}
+
+segment_studio_a1() {
+  start_studio
   run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed eachCalendarsTutorialOpensTheViewItTeaches searchForAChallengeAndStartSilentPractice deviceDefaultSpanishOverrideAndReturn setupOpensSystemSoundControlsAndPreservesMode
   screens toolbox tool-tip tool-replay tutorial-calendars tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
   run_cases PolishFlowsTest quickSoundTestRingsInFifteenSecondsAndCanBeCancelled ringWarningStaysHiddenOnAHealthyPhoneAndNamesMissingLockScreenAccess describeItFillsANewAlarmWithoutSavingIt duplicateCreatesASecondEditableRow
@@ -374,6 +377,10 @@ segment_studio_a() {
   screens category-choices category-photo category-alarm
   run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel
   screens daily-again recent-reuse
+}
+
+segment_studio_a2() {
+  start_studio
   # Sets and restores Android's animator scale itself for the memory sparkle case.
   run_cases FirstWeekTest yesHidesTheCheckInForGoodAndSuggestsBubblesOnce somethingWentWrongOpensAlarmSetupAndOffersAnEmailOnReturn mascotFollowsTheClockAndAlarmState memoryPracticeFinishesWithAndWithoutAnimations
   screens check-in-en check-in-tip check-in-report mascot-evening-en mascot-morning-en
@@ -404,16 +411,8 @@ segment_studio_a() {
   screens category-icons personal-category home-compact home-categories home-filter home-filtered home-cards-categories events-moved-notice calendars-by-event
 }
 
-segment_studio_b() {
-  after_journeys
-  # Alone, start from the same fresh profile as studio_a. After it, keep its app data as before.
-  if [[ "$ran" != *" studio_a "* ]]; then
-    is_ours || exit 1
-    adb shell pm clear "$app"
-    adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
-    access allow
-    adb shell cmd locale set-app-locales "$app" --user 0 --locales ""
-  fi
+segment_studio_b1() {
+  start_studio
   run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls scheduledGroupExplainsLocalScreenAccessWithoutChangingReceipts
   screens group-screen-access
   screens group-create group-invite-review group-delivery group-members
@@ -456,6 +455,10 @@ segment_studio_b() {
   run_cases CameraPracticeTest shutterEndsPractice
   run_cases CameraPracticeTest qrHelpAndFallbackAreAvailable
   screens photo-shutter qr-scanning
+}
+
+segment_studio_b2() {
+  start_studio
   # Add two synthetic calendars from independent on-device accounts. The emulator is discarded.
   tables='content://com.android.calendar'
   start=$(date +%s)
@@ -534,11 +537,9 @@ segment_bubble_overlay() {
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW default
 }
 
-ran=' '
 for name in "${run[@]}"; do
   echo "Segment $name"
   "segment_$name"
-  ran="$ran$name "
 done
 if [[ "$camera" == emulated ]]; then
   echo "Android journeys passed on the disposable API 36 emulator: ${run[*]}."

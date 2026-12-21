@@ -1,0 +1,1 @@
+ALTER TABLE accounts ADD COLUMN cheated_until BIGINT NOT NULL DEFAULT 0;
