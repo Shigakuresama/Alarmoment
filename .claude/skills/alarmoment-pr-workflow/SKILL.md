@@ -40,22 +40,32 @@ The PR body covers what changes (user-visible), how it works, and test evidence 
 - `docs/releases/<version>-alarmoment.md`: English **and** Spanish sections.
 - `docs/play-release.md`: declaration impacts, such as new permissions or foreground-service behavior.
 - `docs/verification.md`: manual checks.
-- `scripts/emulator-check.sh`: new `run_cases` lines in the right `segment_` function, plus screenshot names. `scripts/check-emulator-shards.py` checks that every segment runs in exactly one CI part.
+- `scripts/emulator-check.sh`: register each instrumented Kotlin `@Test` in the appropriate segment with its screenshots and independent setup. Run `python3 scripts/check-emulator-shards.py --list`. It checks named methods, segment order, assignment and the matrix. Reserve `OFFLINE_EXCEPTIONS` for specific methods that require hosted accounts, a connected build or separate upgrade fixtures. Remove stale entries.
 - `scripts/verify-play.py`: the REQUIRED permission and service lists, when the manifest changes.
 - `app/build.gradle.kts`: `versionCode` + `versionName` once per release, not per PR.
+
+## 0.5.10 review checklist
+
+At `cd75f87` the 0.5.10 (21) notes are ahead of Gradle's 0.5.9 (20). Verify the actual package version and distribution before reporting a release.
+
+- Check personal edit locks, the seven-day bypass notice and protocol 1 partner check-ins. Cover code delivery, confirmation, missed windows, partner cancellation and the 72-hour limit. Before deploying the updated service, apply outstanding migrations in order through `server/migrations/003-accountability.sql` for `cheated_until`.
+- Inspect the Play release manifest. Exclude the accessibility service and device-admin receiver. Keep only optional copyable ADB / Wireless Debugging reliability commands for Doze and app-ops. Demo and Debug can offer the disclosed Accessibility Guard and native Device-Owner Lock Task mode.
+- Test alarm and preview output (Default, Speaker, Bluetooth and speaker fallback), on-device profiles and direct `AMPRIV1:` card exchange without server database storage. Keep real profile data and private cards out of PRs.
+- Verify illustrated Tips filters, examples and Back navigation in both languages. For the PR #24 redo, test the eligible in-place upgrade, explicit choices, new installs and bubbles-only access. See `docs/verification.md`.
 
 ## Checks
 
 ```sh
 gh pr checks <N>
-gh pr checks <N> --watch --interval 60     # run in background; the long one takes about 45-60 min
+gh pr checks <N> --watch --interval 60
 gh run rerun <run-id> --failed             # infrastructure failures only
 ```
 
 | Check | Notes |
 |---|---|
 | Tests, lint and build | unit tests, lint, schema, signatures |
-| Android 16 journeys and offline alarm delivery | passes when all four `Android 16 journeys, part N` jobs pass; together they run all of `scripts/emulator-check.sh`; the long pole |
+| Build test APKs | `build-apks` assembles the offline Debug and instrumentation APKs once and uploads the pair for all 11 shards |
+| Android 16 journeys and offline alarm delivery | requires all eleven `Android 16 journeys, part N` jobs to pass. Parts 7 and 8 run `studio_b1a` and `studio_b1b` on fresh devices. Part 11 uses the QR camera |
 | Isolated accounts and schedule checks | server/accounts |
 | Check Swift rules, simulator and unsigned iPhone builds | `ios/` |
 | qlty check | style; can say "issues" and still pass |

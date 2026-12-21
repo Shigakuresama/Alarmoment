@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,7 +135,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The required check. It passes only when all ten parts passed.
+  # The required check. It passes only when all eleven parts passed.
   journeys:
     name: Android 16 journeys and offline alarm delivery
     needs: journeys-shard

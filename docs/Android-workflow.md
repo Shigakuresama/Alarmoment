@@ -102,6 +102,10 @@ Below the time, set an optional name and category. Choose one of the [eight chal
 
 On a narrow screen at [200% text](screenshots/editor-es-large.png), the dial gives way to the digital time and choices stack vertically. [The keyboard](screenshots/editor-keyboard-large.png) leaves the active input and both actions in view. **Done** closes the keyboard and returns to the draft.
 
+### Settings → Tips
+
+In 0.5.10, select a topic or **All** to browse illustrated cards, examples and direct actions. Back from a Settings detail returns to Tips. A tab action changes destination. Keep this page available even if the person turns off occasional tips.
+
 ### Occasional tips
 
 After setup and the Alarms guide, the fourth eligible launcher opening may show a [quick tip](screenshots/opening-tip.png). Visits must be at least three hours apart. Wait at least seven days between tips. Keep the counter, two timestamps and next topic on this device. Skip notification links, history restores, blocked alerts, muted alarms, sound tests, snoozes and alarms due within 20 minutes. The tip yields to a live alarm immediately.
@@ -116,7 +120,17 @@ The home header switches to two rows when text or available width would crowd th
 
 ## State and boundaries
 
-The Android alarm notification is the shared entry point for a locked or sleeping device. With an unlocked screen, the foreground app observes ringing alarms on resume and opens a single challenge. While another app is open, Android normally displays a generic **Open challenge** alert without the calendar title. Only Demo and development builds can opt in to a one-time launch over another app. It needs both the in-app switch and Android access. The app checks access, screen state, notifications and audio mode again when the alarm arrives. Leaving the challenge keeps the alert available and ends a typing pause. A periodic refresh cannot repeatedly reopen the screen.
+The Android alarm notification is the shared entry point for a locked or sleeping device. With an unlocked screen, the foreground app observes ringing alarms on resume and opens a single challenge. While another app is open, Android normally displays a generic **Open challenge** alert without the calendar title. Play, Demo and Debug can all opt in to **Open over other apps**. Calls stay in front unless the separate option to cover calls is enabled. It needs both the in-app switch and Android access. The app checks access, screen state, notifications and audio mode again when the alarm arrives. Leaving the challenge keeps the alert available and ends a typing pause. For ordinary alarms a periodic refresh cannot repeatedly reopen the screen.
+
+**Upgrade from 0.5.9 or earlier (PR #24 redo).** On the first eligible read after updating to 0.5.10, preserve any saved choice. If none exists, restore on only with completed setup, existing Android access and no bubbles showing on the phone screen. Fresh installs stay off until chosen. Continue preserves an existing choice. When Android access is granted but the switch is off, point to the switch.
+
+**Strict accountability.** A personal edit lock prevents last-minute changes, pausing, skipping and deletion. A strict ring hides snooze and can reopen when minimized. A detected bypass places a seven-day notice on Home. In a two-adult check-in (protocol 1), agree on an interval up to 24 hours and a response window of 1–60 minutes strictly shorter than the interval. Once due, the partner can send the one-time code, confirm availability to restart the interval or cancel. Cancellation by the partner, a missed window or the 72-hour cap releases the requester without penalty.
+
+**Device options.** Play offers copyable ADB / Wireless Debugging commands for Doze and app-ops. Only Demo and Debug offer the disclosed, opt-in Accessibility Guard and native Device-Owner Lock Task mode. Device ownership requires separate provisioning and survives reboot. Keep lock-screen and emergency access available.
+
+**Sound & snooze.** For alarms and previews, Default follows Android and Speaker requests the phone speaker. Both use alarm volume. Bluetooth uses media volume and falls back to the phone speaker at alarm volume if unavailable, muted at startup or disconnected.
+
+**Local profiles.** Account and friend display names, avatars and cropped pictures stay on the device. A person can encrypt a note or profile card with a shared secret and send the `AMPRIV1:` text through another app. No profile or message content goes into Alarmoment’s server database.
 
 MainActivity routes external actions and takes a fresh DeviceStatus snapshot on return. SetupPolicy selects the missing alarm steps. SetupAccess holds the explanation paired with its Android action. Setup renders the current step with saved navigation history. The only durable first-run decision is dismissal. Permission flags belong to Android. Closing the program during a first run may restart the guide, and granted steps are rechecked. Settings uses the same access checks. The bottom bar and rail share the Destination list.
 
@@ -135,6 +149,8 @@ Local alarms and practice require no internet. Personal calendar names and event
 | Add a permanent fifth challenge destination | One tap to practice | Small screens lose space for translated labels. Offer practice on empty Alarms, saved alarms and in Settings. |
 
 ## Failure cases and acceptance
+
+Android CI shares the offline APKs from `build-apks` across 11 shards. [check-emulator-shards.py](../scripts/check-emulator-shards.py) checks instrumented `@Test` coverage and rejects stale exceptions. Follow [verification](verification.md) for device and hosted checks. Before deploying the matching service, apply outstanding migrations in order through [003-accountability.sql](../server/migrations/003-accountability.sql).
 
 - On a blank profile decline or skip all access, recreate the activity, leave setup and reopen it from Settings. Check that no permission was silently requested, no alarm was saved and no routine permission card appears on Home.
 - Delay the first read on a phone with an existing alarm. Verify that neither Welcome nor an empty schedule appears. Fail the read, choose Try again, and verify that the original alarm returns with its time and state intact. Repeat with an empty profile and check the next clean launch.

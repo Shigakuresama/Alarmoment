@@ -3,7 +3,8 @@
 scripts/emulator-check.sh groups its run_cases lines into segment_<name> functions. The CI matrix
 in .github/workflows/android.yml runs one shard per job. This check fails when a run_cases line sits
 outside a segment, a segment is in no shard or in two, a shard lists segments out of their original
-order, or the workflow matrix and the shard list disagree. With --list it prints each shard's tests.
+order, or the workflow matrix and the shard list disagree. It also checks the named methods against
+the Kotlin @Test inventory, including opt-in upgrade cases. With --list it prints each shard's tests.
 """
 
 from pathlib import Path
@@ -16,6 +17,60 @@ SCRIPT = ROOT / "scripts/emulator-check.sh"
 WORKFLOW = ROOT / ".github/workflows/android.yml"
 # The QR camera segments. "--challenges" runs them, and a shard names them "challenges".
 CHALLENGES = ("qr", "live")
+TEST_DIR = ROOT / "app/src/androidTest/java/app/bridgealarm"
+
+# Only methods that cannot run with the offline APK and fixtures. Never exempt a whole class:
+# a new method needs a run_cases entry or a specific reason here. Obsolete exceptions fail CI.
+OFFLINE_EXCEPTIONS = {
+    # Hosted service and synthetic accounts on multiple devices.
+    "GroupFlowsTest": """
+        account bothScheduled checkReadOnly friendAccept friendReply friendRequest
+        friendRingAndVerify fromIPhone groupEnded helperNumber invite join leaveWhileOffline
+        memberAdds moveDaily muteAndRestore observeMinute receivedCalendar removalSynced
+        removedFromIPhone repeatOverview rights share skipDate stayGoneAfterRestart testMinute
+        twoTimeZones
+    """.split(),
+    "HostedTeamTest": """
+        acceptAndArm closeDisposableOrganizer expandExistingSchedule inviteAndSchedule
+        leaveOnlyThisPhone organizerEndedGroup restoreOnCleanInstallation ringIndependently
+        storePersonalExample verifyEveryPhone
+    """.split(),
+    # These assert that a sharing origin is pinned. build-apks explicitly clears it.
+    "FamilyModeTest": [
+        "familySwitchRequiresThePhoneOwnerToReopenTheGate",
+        "skippedAndUnderageUsersGetPersonalAlarmsOnAConnectedBuild",
+    ],
+    # Older 0.4.4 fixture. The optional Beta 10 pair is already named in segment_setup.
+    "BetaUpgradeTest": ["seedPrevious", "verifyMigrated"],
+}
+
+
+def test_methods(directory):
+    """Read the project's top-level test classes (some files contain more than one)."""
+    methods = set()
+    # Ignore commented-out declarations and examples in Kotlin strings.
+    ignored = re.compile(r'//[^\n]*|/\*.*?\*/|""".*?"""|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])\'', re.S)
+    declaration = re.compile(
+        r"^(?:(?:public|internal|open|abstract) +)*class\s+(\w+)|@(?:org\.junit\.)?Test\b", re.M
+    )
+    # Handle inline tests, annotation arguments and intervening annotations such as @SdkSuppress.
+    method = re.compile(
+        r"\s*(?:\([^)]*\)\s*)?(?:@[\w.]+(?:\([^)]*\))?\s*)*"
+        r"(?:public\s+)?fun\s+(\w+)\s*\("
+    )
+    for path in sorted(directory.glob("*.kt")):
+        source = ignored.sub(lambda m: "\n" * m[0].count("\n") or " ", path.read_text())
+        suite = None
+        for match in declaration.finditer(source):
+            if match[1]:
+                suite = match[1]
+                continue
+            name = method.match(source, match.end())
+            if not suite or not name:
+                line = source.count("\n", 0, match.start()) + 1
+                raise SystemExit(f"{path.name}:{line}: cannot identify @Test class and method")
+            methods.add(f"{suite}#{name[1]}")
+    return methods
 
 
 def logical_lines(text):
@@ -127,8 +182,20 @@ def check(text, workflow):
     if not matrix or [int(n) for n in matrix.group(1).split(",")] != expected:
         problems.append(f"The workflow matrix must be exactly shard: {expected}")
     total = sum(len(names) for *_, names in cases)
+    declared = test_methods(TEST_DIR)
+    named = {f"{suite}#{name}" for _, _, suite, names in cases for name in names}
+    exceptions = {f"{suite}#{name}" for suite, names in OFFLINE_EXCEPTIONS.items() for name in names}
+    for test in sorted(declared - named - exceptions):
+        problems.append(f"Missing run_cases in emulator-check.sh for @Test {test}")
+    for test in sorted(exceptions - declared):
+        problems.append(f"Stale OFFLINE_EXCEPTIONS entry: {test}")
+    for test in sorted(exceptions & named):
+        problems.append(f"Remove scheduled @Test from OFFLINE_EXCEPTIONS: {test}")
+    for test in sorted(named - declared):
+        problems.append(f"Unknown @Test in emulator-check.sh: {test}")
     if problems:
         raise SystemExit("\n".join(problems))
+    print(f"{len(declared)} @Test methods: {len(named)} named, {len(exceptions)} offline exceptions, 0 uncovered.")
     return shards, segments, total
 
 

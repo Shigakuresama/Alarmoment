@@ -14,7 +14,7 @@ app=app.bridgealarm.dev
 
 # Segments of the emulated-camera run, in their original order. Each one sets up the app and device
 # state its tests rely on, so a shard can start with any of them on a fresh emulator.
-order=(setup journeys_a journeys_b display studio_a1 studio_a2 studio_b1 studio_b2 group_reminder category_fold spanish_welcome bubble_overlay)
+order=(setup journeys_a journeys_b display studio_a1 studio_a2 studio_b1a studio_b1b studio_b2 group_reminder category_fold spanish_welcome bubble_overlay)
 # The CI matrix runs one shard per job. "challenges" needs the QR camera, so it gets its own device.
 # scripts/check-emulator-shards.py fails unless every segment is in exactly one shard, in order, and
 # every run_cases line belongs to a segment. Keep each shard near 10-15 minutes of test time.
@@ -26,7 +26,8 @@ shards=(
   "display"
   "studio_a1"
   "studio_a2"
-  "studio_b1"
+  "studio_b1a"
+  "studio_b1b"
   "studio_b2"
   "group_reminder category_fold spanish_welcome bubble_overlay"
   "challenges"
@@ -425,7 +426,7 @@ segment_studio_a2() {
   screens category-icons personal-category home-compact home-categories home-filter home-filtered home-cards-categories events-moved-notice calendars-by-event
 }
 
-segment_studio_b1() {
+segment_studio_b1a() {
   start_studio
   run_cases TeamGroupTest addTwoNamesCheckDuplicatesAndReviewInvitations oneGroupHasOneAlarmAndSeparateParticipantControls scheduledGroupExplainsLocalScreenAccessWithoutChangingReceipts
   screens group-screen-access
@@ -450,6 +451,10 @@ segment_studio_b1() {
   run_cases LandscapePacingTest slowLandscapeLeavesRoomForInput
   run_cases AnimatedSceneTest bothLandscapesMovePauseAndRespectAStoredOptOut androidRemoveAnimationsPausesAnOpenScene
   screens aurora coast motion
+}
+
+segment_studio_b1b() {
+  start_studio
   run_cases ScenePauseTest shortWindowsAlwaysOfferPause switchingToMathKeepsAnExplicitPause completingTheCodeKeepsAnExplicitPause \
     resumingSoundKeepsTheAnswerFieldInPlace resumingSoundKeepsTheMemoryCardsInPlace \
     aWrappedSoundStatusPreservesTheAnswerFieldAtDoubleTextSize shortLandscapeKeepsThePromptAndSoundBesideTheAnswer

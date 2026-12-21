@@ -22,7 +22,20 @@ Share the first link with invited testers. If a chat browser shows a network err
 
 [Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
 
-### What's new in Android build 15
+### Android changes for 0.5.10
+
+These features are in the Android source. The public preview above predates them. Check **Settings → About & privacy** for your installed version. See the [0.5.10 guide in English and Spanish](docs/releases/0.5.10-alarmoment.md).
+
+- **Prevent last-minute edits** locks a personal alarm against changes, pauses, skips and deletion. Strict accountability also hides snooze. A detected bypass shows a seven-day notice on Home.
+- **Strict friend check-ins** let two adults agree on a response schedule. Your partner can send a one-time code or confirm they’re still available. A missed response, partner cancellation or the 72-hour limit releases you without penalty.
+- **Settings → Sound & snooze** lets alarms and previews follow Android, use the phone speaker or use Bluetooth. Bluetooth uses media volume. If the connection drops, the app falls back to the speaker at alarm volume. Test both volumes before relying on it.
+- **Profiles and private cards** keep names and pictures on your phone. Share an encrypted note or profile card (`AMPRIV1:`) through a messaging app you choose. Alarmoment stores none of that content in its server database.
+- **Settings → Tips** now groups illustrated examples by topic and links straight to each tool.
+- **Open over other apps** stays on for eligible upgrades with setup complete, Android access already granted, no saved choice and no on-screen bubbles. Saved choices always win. New installs start off.
+
+Play offers optional ADB or Wireless Debugging commands for alarm reliability. Only the standalone Demo and Debug builds offer the optional Accessibility Guard and native Device-Owner Lock Task mode. See the [Android workflow](docs/Android-workflow.md#state-and-boundaries) for the upgrade and device rules.
+
+### Earlier changes in Android build 15
 
 Calendar alarms can ask you to type the event title or calendar name. Expand an existing alarm and choose **Use event titles** to preview the change. **Settings → Alarm setup** checks lock screen access. When Android displays an alert, tap **Open challenge**.
 
@@ -57,6 +70,8 @@ Alarmoment is designed for ages 13+. People under 18 and anyone who skips the on
 - **Manual backups.** Under **Settings → Cloud backup**, save an encrypted copy of personal alarms and reminders to your account or to a file. Keep the passphrase. It cannot be recovered. Review the restored items and turn them on when ready. Your calendars, groups, imported sounds and photos stay out of the copy.
 
 This Android revision builds on [Beta 10](docs/releases/0.5.0-beta10.md). The iPhone source pilot remains separate. Builds without an HTTPS service still support the personal tools.
+
+For contributors, Android CI builds the offline APKs once in `build-apks` and shares them across 11 emulator shards. Run `python3 scripts/check-emulator-shards.py --list` to check instrumented `@Test` coverage and see each part.
 
 [Contribute](CONTRIBUTING.md) · [Test](docs/verification.md) · [Android workflow](docs/Android-workflow.md) · [Hosting and Google](server/README.md) · [Play checklist](docs/play-release.md) · [Review coverage](docs/review-status.md)
 
