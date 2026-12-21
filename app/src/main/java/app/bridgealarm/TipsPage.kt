@@ -33,6 +33,7 @@ internal enum class TipJump {
     NEW_ALARM,
     ASSISTANT,
     ALARMS,
+    SOUNDS,
     BUBBLES,
     GROUPS,
     SETUP;
@@ -46,6 +47,7 @@ internal enum class TipJump {
                 NEW_ALARM -> tr("New alarm", "Nueva alarma")
                 ASSISTANT -> Destination.ASSISTANT.label
                 ALARMS -> tr("Open Alarms", "Abrir Alarmas")
+                SOUNDS -> Destination.SOUNDS.label
                 BUBBLES -> tr("Open Bubbles", "Abrir Burbujas")
                 GROUPS -> tr("Open Groups", "Abrir Grupos")
                 SETUP -> Destination.SETUP.label
@@ -244,6 +246,17 @@ internal fun tipTopics(): List<TipTopic> =
                     jump = TipJump.ALARMS,
                     icon = Icons.Outlined.ViewAgenda,
                 ),
+                Tip(
+                    "audio-output",
+                    tr("Choose speaker or Bluetooth", "Elige altavoz o Bluetooth"),
+                    tr(
+                        "In Sound & snooze, choose whether alarms play on the phone speaker, on connected Bluetooth audio, or follow Android’s default. If Bluetooth disconnects, the alarm switches back to the phone speaker so it never rings silently.",
+                        "En Sonido y repetición, elige si las alarmas suenan por el altavoz del teléfono, por audio Bluetooth conectado o según Android. Si Bluetooth se desconecta, la alarma vuelve al altavoz para que nunca quede en silencio.",
+                    ),
+                    jump = TipJump.SOUNDS,
+                    icon = Icons.Outlined.BluetoothAudio,
+                    badge = tr("Fallback", "Respaldo"),
+                ),
             ),
         ),
         TipTopic(
@@ -309,6 +322,28 @@ internal fun tipTopics(): List<TipTopic> =
                     jump = TipJump.SETUP,
                     icon = Icons.Outlined.Fullscreen,
                 ),
+                Tip(
+                    "accountability",
+                    tr("Strict accountability with a friend", "Compromiso estricto con un amigo"),
+                    tr(
+                        "Lock edits before an alarm rings, or start a strict friend check-in with configurable check-in intervals and response windows. Your friend can unlock you with their code at any time, and if they don’t reply during a check-in window the lock ends fairly. Bypassing a lock shows a 7-day accountability banner on Home.",
+                        "Bloquea cambios antes de que suene una alarma o inicia un reto estricto con un amigo con intervalos y márgenes de respuesta configurables. Tu amigo puede desbloquearte con su código en cualquier momento y, si no responde en su ventana, el bloqueo se libera de forma justa. Evadir un bloqueo muestra un aviso de 7 días en Inicio.",
+                    ),
+                    jump = TipJump.GROUPS,
+                    icon = Icons.Outlined.VerifiedUser,
+                    badge = tr("Strict", "Estricto"),
+                ),
+                Tip(
+                    "private-profile",
+                    tr("Private names, pictures and notes", "Nombres, fotos y notas privadas"),
+                    tr(
+                        "Give your connected account or a friend a local display name and picture without uploading photos to a server. You can also encrypt a private note or profile card on this phone and share it directly through your own messaging apps.",
+                        "Pon un nombre e imagen local a tu cuenta conectada o a un amigo sin subir fotos al servidor. También puedes cifrar una nota o tarjeta de perfil en este teléfono y compartirla directamente por tus propias apps de mensajería.",
+                    ),
+                    jump = TipJump.GROUPS,
+                    icon = Icons.Outlined.Lock,
+                    badge = tr("On device", "En este teléfono"),
+                ),
             ),
         ),
     )
@@ -332,6 +367,7 @@ internal fun LazyListScope.tipsPage(
             TipJump.NEW_ALARM -> newAlarm()
             TipJump.ASSISTANT -> open(Destination.ASSISTANT)
             TipJump.ALARMS -> open(Destination.ALARMS)
+            TipJump.SOUNDS -> open(Destination.SOUNDS)
             TipJump.BUBBLES -> open(Destination.BUBBLES)
             TipJump.GROUPS -> open(Destination.GROUPS)
             TipJump.SETUP -> open(Destination.SETUP)

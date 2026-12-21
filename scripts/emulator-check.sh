@@ -242,7 +242,7 @@ segment_setup() {
   run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
   run_cases RingLoadTest aReadFailureOffersRetryAndCloseWithoutDismissingAnAlarm
   screens ring-retry
-  run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 schema10 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
+  run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 schema10 schema11 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
   run_cases SeriesReadTest aClockEditWithOneReportedDatePreservesTheRestUntilSync aFailedReadPreservesDatesAndAShorterRuleActuallyRemovesThem aCancelledOccurrenceWinsOverItsSeries providerNeverTurnsAnOverlongTitleIntoAPartialAnswer
   access deny
   run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
@@ -328,7 +328,8 @@ segment_display() {
   # restores it: Play installs on Android 14+ often lack it, and Display over other apps must suffice.
   run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge \
     reopeningAfterAndroidClosedTheChallengeKeepsTheAnswer refusedDirectStartOpensWithTheAssist callKeepsTheAlertInFront \
-    openEvenDuringCallsOpensTheChallenge manualOpenDuringTheRetryIsNotAssisted
+    openEvenDuringCallsOpensTheChallenge manualOpenDuringTheRetryIsNotAssisted \
+    anUpdateWithAccessKeepsOpeningOverApps anUpdateWithBubblesOnScreenStaysUndecided
   screens alarm-banner alarm-from-alert alarm-over-apps alarm-in-app
   run_cases AlarmDisplayConsentTest grantedAccessStaysOffUntilTurnedOnAndCanBeTurnedOff
   run_cases AlarmDisplayConsentTest openingDuringCallsIsOfferedOnlyWhileOpeningOverApps
@@ -407,6 +408,8 @@ segment_studio_a2() {
   screens advance-picker advance-editor advance-home
   run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
   screens gradual-volume alarm-muted challenge-pause
+  run_cases AudioOutputSettingsTest outputSurvivesRecreationInEnglishAndSpanish
+  screens audio-output-en audio-output-es
   run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation anOldByEventViewMovesToCalendarsWithANoticeShownOnce
   screens category-icons personal-category home-compact home-categories home-filter home-filtered home-cards-categories events-moved-notice calendars-by-event
 }
@@ -459,6 +462,11 @@ segment_studio_b1() {
 
 segment_studio_b2() {
   start_studio
+  run_cases AccountabilityFlowTest aLockedAlarmCannotBeEditedPausedOrDeleted theCheatBannerShowsTheExactMessageAndHasNoClose theGuardExplainsItselfBeforeAndroidSettingsOpen
+  screens edit-lock cheat-banner guard-disclosure
+  run_cases StrictCheckEditorTest intervalAndWindowAreValidatedInEnglish intervalAndWindowAreValidatedInSpanish
+  run_cases AccountProfileFlowTest ownAndFriendProfilesStayOnThisPhoneAndClearOnDelete importedPhotoIsSquareSmallAndWithoutLocation privateCardRoundTripsOnThisPhone editorSavesDisplayNameAndIllustration accountShowsLocalNameAndEditButton transferDialogSendsAndOpensAFriendCard spanishLabelsForProfileAndPrivateTools
+  screens profile-editor private-card profile-editor-es private-transfer-es
   # Add two synthetic calendars from independent on-device accounts. The emulator is discarded.
   tables='content://com.android.calendar'
   start=$(date +%s)
