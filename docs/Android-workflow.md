@@ -80,7 +80,7 @@ The [local alert](screenshots/group-local-saved.png) works with the current serv
 
 ### Alarm assistant
 
-The assistant runs on the phone. Try “Mañana a las siete y media con 45 segundos de anticipación para trabajar” or “Tomorrow at half past seven with 45 seconds early for work”. It asks for AM or PM on an ambiguous spoken hour. A [draft](screenshots/smart-early.png) shows the ring time above the target. A follow-up such as “15 minutes earlier” moves the target and retains the advance. “On time” or “Sin anticipación” removes the advance. A change of purpose can change a suggested challenge. Choosing a challenge explicitly keeps that choice.
+The assistant runs on the phone. Try “Mañana a las siete y media con 45 segundos de anticipación para trabajar” or “Tomorrow at half past seven with 45 seconds early for work”. It asks for AM or PM on an ambiguous spoken hour. A [draft](screenshots/smart-early.png) shows the ring time above the target. A follow-up such as “15 minutes earlier” moves the target and retains the advance. “On time” or “Sin anticipación” removes the advance. A draft uses your default challenge unless you ask for another one.
 
 A [coincidence warning](screenshots/smart-overlap.png) compares the next alert with armed personal alarms down to the second. It includes later occurrences of a recurring alarm and respects a skipped date. It ignores the row under edit, test tones, calendars, groups and paused alarms. Change the time or keep both. Cancel leaves the existing alarm intact. Only Save in the editor can create the [new alarm](screenshots/smart-saved.png).
 
@@ -98,7 +98,7 @@ Open [Ring early](screenshots/advance-picker.png) to see the date and exact ring
 
 An individual calendar event and a group occurrence also preview the proposed time. A calendar event falls back to the event start if its early time has passed. A group member choosing a custom time sees a warning if it is already past.
 
-Below the time, set an optional name and category. Choose one of the [eight challenges](screenshots/editor-challenges.png) and a sound. A change only takes effect after **Save** succeeds. The draft survives rotation. A failed save keeps the edits on screen for a retry.
+Below the time, set an optional name and category. Choose a [challenge](screenshots/editor-challenges.png), a sound and what happens **After the alarm**. A change only takes effect after **Save** succeeds. The draft survives rotation. A failed save keeps the edits on screen for a retry.
 
 On a narrow screen at [200% text](screenshots/editor-es-large.png), the dial gives way to the digital time and choices stack vertically. [The keyboard](screenshots/editor-keyboard-large.png) leaves the active input and both actions in view. **Done** closes the keyboard and returns to the draft.
 

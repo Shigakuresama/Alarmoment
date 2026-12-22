@@ -7,7 +7,7 @@ Set an alarm, follow several calendars or wake up together. Try the challenge in
 <tr><td>Check the next alarm</td><td>Choose a tool</td><td>Practice a challenge</td></tr>
 </table>
 
-[Android preview 0.5.13](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.13-preview.2401) · [Changes in 0.5.13](docs/releases/0.5.13-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
+[Android preview 0.5.14](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.14-preview.2501) · [Changes in 0.5.14](docs/releases/0.5.14-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
 
 These screens use fictional data. The preview can update the previous signed Alarmoment preview. It installs alongside Bridge Alarm and the Play app. Each app keeps separate alarms. Check the other installation before setting the same wake-up twice. To participate in closed testing, join and install through Google Play.
 
@@ -21,6 +21,17 @@ This test is for invited adults with a Google Play account in **Argentina, Colom
 Share the first link with invited testers. If a chat browser shows a network error, open it in Chrome and check the account in both Chrome and Play Store.
 
 [Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
+
+### Android changes for 0.5.14
+
+See the [0.5.14 guide in English and Spanish](docs/releases/0.5.14-alarmoment.md) for full details.
+
+- **A new look for Home**: the next alarm shows its own background, cards show the challenge and what an alarm follows, categories can be dragged into order and **Recent** folds away.
+- **Do something after an alarm**: open Spotify, an app or a website, say the time, use the flashlight, set the media volume or start a phone routine.
+- **Bubble reminders** have eight shapes, diagonal paths and a light that brightens them every few seconds, plus a **Bubbles today** widget.
+- **Settings → Appearance** for light or dark, **emoji** as category pictures and calendars in their Google Calendar color.
+- **?** on every page, with examples and tips. **Simple dismiss** is the default challenge.
+- **AI phrasing** is one option with real examples, on premium accounts that turn it on.
 
 ### Android changes for 0.5.13
 

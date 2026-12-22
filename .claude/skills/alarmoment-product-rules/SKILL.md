@@ -20,6 +20,14 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 - **Settings survive updates:** never reset a saved choice on upgrade or when Android access changes. Keep Room migrations and schemas, and test upgrade paths (`BetaUpgradeTest`).
 - Testing is silent (see `alarmoment-emulator-qa`).
 
+## Look and help (0.5.14)
+
+- **No pill or chip buttons and no stock icons.** The owner has asked for this more than once. Use `MainButton`, `SoftButton`, `PlainButton`, `Choices` and `ChoiceTile`, and pictures from `Artwork`. Material icons stay only for small standard controls, such as back, close, expand, play, send and show password.
+- **A "?" explains every page**, both editors and an open group, with examples and tips. A new page needs its own help in `PageHelpContent.kt`, and a new editor in `EditorHelp.kt`.
+- The next alarm on Home uses the background it will ring with, so its text must stay readable on any picture.
+- **Settings → Appearance** has phone setting, light and dark. Check new screens in both. Widgets follow the phone.
+- Premium stands out in gold, but what makes an alarm work is never behind it.
+
 ## Alarms opening full screen
 
 - The owner wants the alarm to take over the screen like Alarmy or Samsung's clock, not just post a notification.
@@ -40,7 +48,10 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 - With **Pause sound during challenges**, the alarm goes quiet the moment the answer box is tapped or focused, before any letter is typed. Leaving the challenge brings the sound back.
 - The challenge types are code, phrase, math, combo, random, photo, QR and memory. Calendar-based phrases relate to the event or calendar name.
 - **GIFs always move (0.5.13).** A GIF or animated WebP someone added plays on the alarm, in the preview and in the selected tile, also in Battery Saver and with Android's animations off. Only **Play this GIF**, **Animate backgrounds**, the pause button and an open keyboard hold it still. Aurora and Coast follow Battery Saver and Android's setting.
-- **A new AI phrase every ring (0.5.13, premium).** Personal and calendar alarms with smart phrases take a different phrase each time, written from the title. It has its own switch and consent because titles are sent without a tap. An alarm never waits for the network: phrases wait on the phone, and its own suggestions are the fallback. Groups, friends and contact birthdays are never sent.
+- **Simple dismiss is the default challenge (0.5.14)**, also for the assistant and new calendars. Someone who starred another one keeps it.
+- **AI phrasing (0.5.14, premium).** One option, with a different phrase each ring that names what the alarm is for. Never call it smart or show a phrase that would fit any alarm. Its examples come from the person's own next events or the alarm's name. It has its own switch and consent because titles are sent without a tap. An alarm never waits for the network: phrases wait on the phone, and its own suggestions are the fallback. The phrase on screen is the one that will ring.
+- **What the AI may read.** Every title goes through `PhraseNeeds.topic` or `TitleWords.mayHoldCode` first: one that may hold a code or password stays on the phone. Groups, friends and contact birthdays are never sent.
+- **After an alarm (0.5.14).** Spotify, an app, a website and phone actions start only after a confirmed stop, from a visible screen. Never on snooze, while another alarm rings, or for group and friend alarms. Turning or unlocking the phone must not cut them off, and a missing app is explained, not offered again. Spotify has no official way to turn on its shuffle, so several links are opened in turn.
 - **Sound & snooze** routes alarms and previews. Default and Speaker use alarm volume. Bluetooth uses audible media output and falls back to speaker at alarm volume when unavailable or disconnected. Test audibility on hardware.
 
 ## Strict accountability and sharing (0.5.10)
