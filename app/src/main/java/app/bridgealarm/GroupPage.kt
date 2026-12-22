@@ -138,7 +138,7 @@ internal fun GroupPage(
                         if (peerProfile != null && !peerProfile.isEmpty)
                             Box(Modifier.padding(top = 8.dp)) { ProfileLine(peerProfile, peer) }
                         if (group == null && view?.premium == true)
-                            Box(Modifier.padding(top = 8.dp)) { PremiumBadge() }
+                            PremiumBadge(Modifier.padding(top = 8.dp))
                     }
                     if (view != null && pinned(state.server)) {
                         IconButton({ service.refresh() }) {
@@ -149,8 +149,24 @@ internal fun GroupPage(
                             { account = true },
                             Modifier.semantics { contentDescription = label },
                         ) {
-                            if (own != null && !own.isEmpty) ProfileAvatar(own, view.me, 32.dp)
-                            else Icon(Icons.Outlined.PersonOutline, null)
+                            when {
+                                own != null && !own.isEmpty ->
+                                    ProfileAvatar(own, view.me, 36.dp, premium = view.premium)
+                                view.premium ->
+                                    PremiumAvatarRing(
+                                        Modifier.size(36.dp),
+                                        ringWidth = 2.dp,
+                                        gap = 1.dp,
+                                    ) {
+                                        Box(
+                                            Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(Icons.Outlined.PersonOutline, null)
+                                        }
+                                    }
+                                else -> Icon(Icons.Outlined.PersonOutline, null)
+                            }
                         }
                     }
                 }

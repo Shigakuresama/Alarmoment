@@ -390,50 +390,72 @@ internal fun ProfileAvatar(
     fallbackHandle: String,
     size: Dp = 44.dp,
     modifier: Modifier = Modifier,
+    premium: Boolean = false,
 ) {
     val context = LocalContext.current
     val revision by AccountProfileStore.changesFlow.collectAsState()
     val photo = remember(profile.photoPath, revision) { decodePhoto(context, profile.photoPath) }
     val art = profile.avatarArt
-    when {
-        photo != null ->
-            Image(
-                photo,
-                null,
-                modifier.size(size).clip(CircleShape),
-                contentScale = ContentScale.Crop,
-            )
-        art != null ->
-            Box(
-                modifier.size(size).background(colors.secondaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Illustration(art, Modifier.size(size * 0.78f))
-            }
-        else ->
-            Box(
-                modifier.size(size).background(colors.primary.copy(alpha = .16f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    monogram(profile, fallbackHandle),
-                    color = colors.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = (size.value * 0.42f).sp,
-                    maxLines = 1,
+    val innerSize =
+        if (premium) (size - (size * 0.075f).coerceIn(2.dp, 3.5.dp) * 2 - 3.dp).coerceAtLeast(16.dp)
+        else size
+    val content: @Composable (Modifier) -> Unit = { target ->
+        when {
+            photo != null ->
+                Image(
+                    photo,
+                    null,
+                    target.clip(CircleShape),
+                    contentScale = ContentScale.Crop,
                 )
-            }
+            art != null ->
+                Box(
+                    target.background(colors.secondaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Illustration(art, Modifier.size(innerSize * 0.78f))
+                }
+            else ->
+                Box(
+                    target.background(colors.primary.copy(alpha = .16f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        monogram(profile, fallbackHandle),
+                        color = colors.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = (innerSize.value * 0.42f).sp,
+                        maxLines = 1,
+                    )
+                }
+        }
+    }
+    if (premium) {
+        PremiumAvatarRing(
+            modifier.size(size),
+            ringWidth = (size * 0.075f).coerceIn(2.dp, 3.5.dp),
+            gap = 1.5.dp,
+        ) {
+            content(Modifier.fillMaxSize())
+        }
+    } else {
+        content(modifier.size(size))
     }
 }
 
 /** Avatar with "Name · @handle", or just "@handle" without a saved name. */
 @Composable
-internal fun ProfileLine(profile: AccountProfile, handle: String, size: Dp = 32.dp) {
+internal fun ProfileLine(
+    profile: AccountProfile,
+    handle: String,
+    size: Dp = 32.dp,
+    premium: Boolean = false,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ProfileAvatar(profile, handle, size)
+        ProfileAvatar(profile, handle, size, premium = premium)
         Hint(
             if (profile.displayName.isBlank()) "@$handle"
             else profile.displayName + " · @" + handle,
