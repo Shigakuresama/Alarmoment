@@ -46,48 +46,49 @@ internal fun MatchSystemBars() {
     }
 }
 
+internal fun bridgePalette(dark: Boolean): ColorScheme =
+    if (dark)
+        darkColorScheme(
+            primary = Lavender,
+            onPrimary = Ink,
+            background = Color(0xff111123),
+            onBackground = Color(0xffF7F5FF),
+            surface = Color(0xff1E1D34),
+            surfaceContainer = Color(0xff212038),
+            surfaceContainerHigh = Color(0xff2A2944),
+            outlineVariant = Color(0xff565470),
+            onSurface = Color(0xffF7F5FF),
+            surfaceVariant = Color(0xff34334F),
+            onSurfaceVariant = Color(0xffC3C1D8),
+            secondaryContainer = Color(0xff403B72),
+            onSecondaryContainer = Lavender,
+            tertiaryContainer = Color(0xff55353A),
+            onTertiaryContainer = Peach,
+            outline = Color(0xffAAA7C2),
+        )
+    else
+        lightColorScheme(
+            primary = Color(0xff5446B7),
+            onPrimary = Color.White,
+            background = Color(0xffF6F5FB),
+            onBackground = Color(0xff1F1E39),
+            surface = Color.White,
+            surfaceContainer = Color(0xffF2F0FA),
+            surfaceContainerHigh = Color(0xffFDFCFF),
+            outlineVariant = Color(0xffD7D4E5),
+            onSurface = Color(0xff1F1E39),
+            surfaceVariant = Color(0xffECEAF6),
+            onSurfaceVariant = Color(0xff5C5975),
+            secondaryContainer = Color(0xffE4DFFF),
+            onSecondaryContainer = Ink,
+            tertiaryContainer = Color(0xffFFE4D0),
+            onTertiaryContainer = Color(0xff763613),
+            outline = Color(0xff77738E),
+        )
+
 @Composable
 fun BridgeTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val palette =
-        if (dark)
-            darkColorScheme(
-                primary = Lavender,
-                onPrimary = Ink,
-                background = Color(0xff111123),
-                onBackground = Color(0xffF7F5FF),
-                surface = Color(0xff1E1D34),
-                surfaceContainer = Color(0xff212038),
-                surfaceContainerHigh = Color(0xff2A2944),
-                outlineVariant = Color(0xff565470),
-                onSurface = Color(0xffF7F5FF),
-                surfaceVariant = Color(0xff34334F),
-                onSurfaceVariant = Color(0xffC3C1D8),
-                secondaryContainer = Color(0xff403B72),
-                onSecondaryContainer = Lavender,
-                tertiaryContainer = Color(0xff55353A),
-                onTertiaryContainer = Peach,
-                outline = Color(0xffAAA7C2),
-            )
-        else
-            lightColorScheme(
-                primary = Color(0xff5446B7),
-                onPrimary = Color.White,
-                background = Color(0xffF6F5FB),
-                onBackground = Color(0xff1F1E39),
-                surface = Color.White,
-                surfaceContainer = Color(0xffF2F0FA),
-                surfaceContainerHigh = Color(0xffFDFCFF),
-                outlineVariant = Color(0xffD7D4E5),
-                onSurface = Color(0xff1F1E39),
-                surfaceVariant = Color(0xffECEAF6),
-                onSurfaceVariant = Color(0xff5C5975),
-                secondaryContainer = Color(0xffE4DFFF),
-                onSecondaryContainer = Ink,
-                tertiaryContainer = Color(0xffFFE4D0),
-                onTertiaryContainer = Color(0xff763613),
-                outline = Color(0xff77738E),
-            )
+    val palette = bridgePalette(isSystemInDarkTheme())
     MaterialTheme(colorScheme = palette, typography = AlarmomentTypography) {
         // RingStartup has a dark backdrop. AlarmScene sets the bars for each chosen face.
         if (LocalView.current.context !is RingActivity) MatchSystemBars()
@@ -198,10 +199,19 @@ internal fun Info(
 }
 
 @Composable
-fun Action(title: String, icon: ImageVector? = null, action: () -> Unit) {
+fun Action(title: String, icon: ImageVector? = null, action: () -> Unit) =
+    WideAction(title, action, icon?.let { { Icon(it, null) } })
+
+/** The main action of a page, with its own drawing. */
+@Composable
+internal fun Action(title: String, art: Artwork, action: () -> Unit) =
+    WideAction(title, action) { Illustration(art, Modifier.size(28.dp)) }
+
+@Composable
+private fun WideAction(title: String, action: () -> Unit, picture: (@Composable () -> Unit)?) {
     MainButton(action, Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-        if (icon != null) {
-            Icon(icon, null)
+        if (picture != null) {
+            picture()
             Spacer(Modifier.width(8.dp))
         }
         WholeWords(title, Modifier.weight(1f, fill = false), style = type.titleMedium)

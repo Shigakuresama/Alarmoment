@@ -31,18 +31,21 @@ internal fun SceneLandscape(
     modifier: Modifier,
     moving: Boolean,
     thumbnail: Boolean,
+    // No shade of its own, for a card that adds one where its words are.
+    clear: Boolean = false,
 ) {
     val scale =
         if (moving && !thumbnail)
             rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         else 0f
-    Spacer(modifier.graphicsLayer().then(LandscapeLayer(face, scale, thumbnail)))
+    Spacer(modifier.graphicsLayer().then(LandscapeLayer(face, scale, thumbnail, clear)))
 }
 
 private data class LandscapeLayer(
     val face: AlarmFace,
     val durationScale: Float,
     val thumbnail: Boolean,
+    val clear: Boolean,
 ) : ModifierNodeElement<LandscapeNode>() {
     override fun create() = LandscapeNode(this)
 
@@ -72,7 +75,7 @@ private class LandscapeNode(private var config: LandscapeLayer) :
     fun configure(next: LandscapeLayer) {
         if (next == config) return
         stop()
-        if (next.face != config.face || next.thumbnail != config.thumbnail) {
+        if (next.copy(durationScale = config.durationScale) != config) {
             frame = null
             phase = 0f
         }
@@ -108,7 +111,7 @@ private class LandscapeNode(private var config: LandscapeLayer) :
         advance()
         val layer =
             frame?.takeIf { it.viewport == size }
-                ?: LandscapeFrame(size, config.face, config.thumbnail).also { frame = it }
+                ?: LandscapeFrame(size, config).also { frame = it }
         layer.draw(this, phase)
     }
 }
@@ -116,13 +119,13 @@ private class LandscapeNode(private var config: LandscapeLayer) :
 /**
  * Cache the landscape at illustration resolution. Text and controls remain at display resolution.
  */
-private class LandscapeFrame(val viewport: Size, face: AlarmFace, thumbnail: Boolean) {
+private class LandscapeFrame(val viewport: Size, config: LandscapeLayer) {
     private val scale = minOf(1f, 1280f / viewport.maxDimension, 640f / viewport.minDimension)
     private val w = (viewport.width * scale).roundToInt().coerceAtLeast(1)
     private val h = (viewport.height * scale).roundToInt().coerceAtLeast(1)
     private val bounds = Size(w.toFloat(), h.toFloat())
     private val destination = IntSize(viewport.width.roundToInt(), viewport.height.roundToInt())
-    private val art = if (face == AlarmFace.AURORA) Aurora(bounds) else Coast(bounds)
+    private val art = if (config.face == AlarmFace.AURORA) Aurora(bounds) else Coast(bounds)
     private val painter = CanvasDrawScope()
     private val base = ImageBitmap(w, h)
     private val surface = ImageBitmap(w, h)
@@ -131,7 +134,7 @@ private class LandscapeFrame(val viewport: Size, face: AlarmFace, thumbnail: Boo
 
     init {
         val shade =
-            if (thumbnail)
+            if (config.thumbnail)
                 Brush.verticalGradient(
                     0f to Ink.copy(.08f),
                     .5f to Ink.copy(.55f),
@@ -148,7 +151,7 @@ private class LandscapeFrame(val viewport: Size, face: AlarmFace, thumbnail: Boo
                 )
         painter.draw(Density(1f), LayoutDirection.Ltr, Canvas(base), bounds) {
             art.still(this)
-            drawRect(shade)
+            if (!config.clear) drawRect(shade)
         }
     }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +22,9 @@ private sealed interface SceneArt {
     class Photo(val pixels: ImageBitmap) : SceneArt
 
     class Clip(val animation: AnimatedImageDrawable) : SceneArt
+
+    /** The file is gone or can't be read. The alarm then rings with Dawn. */
+    data object Missing : SceneArt
 }
 
 @Composable
@@ -44,9 +48,43 @@ private fun loadArt(scene: RingScene, thumbnail: Boolean): SceneArt? {
                     else
                         PersonalScene.read(context, scene.owner, thumbnail, scene.mediaId)?.let {
                             SceneArt.Photo(it)
-                        }
+                        } ?: SceneArt.Missing
             }
         loaded
+    }
+}
+
+/**
+ * The picture alone, without the ring screen's shade. The small copy shows until the full one has
+ * loaded, and a saved GIF plays. [window] says which part of a drawn landscape shows.
+ */
+@Composable
+internal fun SceneArtwork(scene: RingScene, window: SceneWindow, modifier: Modifier) {
+    if (scene.face.landscape) {
+        Box(modifier.clipToBounds()) {
+            SceneLandscape(
+                scene.face,
+                Modifier.matchParentSize().show(window),
+                moving = false,
+                thumbnail = true,
+                clear = true,
+            )
+        }
+        return
+    }
+    val small = loadArt(scene, thumbnail = true)
+    val art = loadArt(scene, thumbnail = false) ?: small
+    when {
+        art is SceneArt.Clip ->
+            SceneClip(art.animation, sceneCanMove(chosen = true), modifier.clipToBounds())
+        art is SceneArt.Photo -> Image(art.pixels, null, modifier, contentScale = ContentScale.Crop)
+        art == SceneArt.Missing || scene.face == AlarmFace.DAWN ->
+            Image(
+                painterResource(R.drawable.dawn),
+                null,
+                modifier,
+                contentScale = ContentScale.Crop,
+            )
     }
 }
 
@@ -63,13 +101,14 @@ internal fun SceneImage(
         SceneLandscape(scene.face, modifier, moving && !thumbnail, thumbnail)
         return
     }
-    val art = loadArt(scene, thumbnail)
+    val art = loadArt(scene, thumbnail).takeUnless { it == SceneArt.Missing }
     val live = if (clip) loadArt(scene, thumbnail = false) as? SceneArt.Clip else null
     Box(modifier) {
         val fill = Modifier.matchParentSize()
         when (art) {
             is SceneArt.Clip -> SceneClip(art.animation, moving, fill)
             is SceneArt.Photo -> Image(art.pixels, null, fill, contentScale = ContentScale.Crop)
+            SceneArt.Missing,
             null ->
                 Image(
                     painterResource(R.drawable.dawn),

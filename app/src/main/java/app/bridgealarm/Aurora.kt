@@ -6,11 +6,13 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlin.math.sin
 
+internal val AuroraSky = Color(0xFF080E38)
+
 /** Curtains of light, a snow line and their reflection. The sky loops every 24 seconds. */
 internal class Aurora(size: Size) : LandscapeArt(size) {
     private val sky =
         Brush.verticalGradient(
-            0f to Color(0xFF080E38),
+            0f to AuroraSky,
             .19f to Color(0xFF171D5C),
             .35f to Color(0xFF144F75),
             .46f to Color(0xFF7A81AE),

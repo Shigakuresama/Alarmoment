@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -217,13 +218,23 @@ private fun CardTop(
         }
 }
 
+/** A button still takes touches [by] above and below the height it adds to its row. */
+private fun Modifier.reach(by: Dp) = layout { measurable, constraints ->
+    val button = measurable.measure(constraints)
+    val extra = by.roundToPx()
+    layout(button.width, (button.height - 2 * extra).coerceAtLeast(0)) { button.place(0, -extra) }
+}
+
 /** The pencil, or the lock while edits wait. Calendar and group alarms are edited in their options. */
 @Composable
 internal fun EditMark(a: MainActivity, alarm: Alarm, edit: (Alarm?) -> Unit) {
-    if (alarm.editsLocked(LocalLockNow.current)) LockMark(a, alarm)
+    if (alarm.editsLocked(LocalLockNow.current)) LockMark(a, alarm, Modifier.reach(9.dp))
     else if (alarm.editableFor(null)) {
         val label = tr("Edit ${alarm.title}", "Editar ${alarm.title}")
-        IconButton({ edit(alarm) }, Modifier.semantics { contentDescription = label }) {
+        IconButton(
+            { edit(alarm) },
+            Modifier.reach(9.dp).semantics { contentDescription = label },
+        ) {
             Illustration(Artwork.PENCIL, Modifier.size(30.dp))
         }
     }
@@ -240,9 +251,14 @@ internal fun OptionsChevron(open: Boolean) {
 
 /** Shown in place of the edit button while an alarm's edits are locked. */
 @Composable
-internal fun LockMark(a: MainActivity, alarm: Alarm, size: Dp = 28.dp) {
+internal fun LockMark(
+    a: MainActivity,
+    alarm: Alarm,
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp,
+) {
     val note = alarm.lockNote(a.wallTime)
-    Box(Modifier.padding(10.dp).semantics { contentDescription = note }) {
+    Box(modifier.padding(10.dp).semantics { contentDescription = note }) {
         Illustration(Artwork.PADLOCK, Modifier.size(size))
     }
 }

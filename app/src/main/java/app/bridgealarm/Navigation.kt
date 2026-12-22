@@ -204,6 +204,8 @@ internal fun AlarmScaffold(
     count: Int,
     navigate: (Destination) -> Unit,
     groups: @Composable () -> Unit,
+    // Extra empty space above and below the alarms, while a category is held.
+    alarmRoom: Dp = 0.dp,
     body: LazyListScope.(Destination, Boolean, LazyListState) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -303,7 +305,11 @@ internal fun AlarmScaffold(
                                     .fillMaxSize(),
                                 state = list,
                                 contentPadding =
-                                    PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                                    PaddingValues(
+                                        horizontal = 20.dp,
+                                        vertical =
+                                            18.dp + if (p == Destination.ALARMS) alarmRoom else 0.dp,
+                                    ),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 body(p, large, list)

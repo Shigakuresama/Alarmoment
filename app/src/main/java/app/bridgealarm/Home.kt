@@ -58,6 +58,7 @@ internal fun LazyListScope.home(
     rehearse: (String) -> Unit,
     model: HomePresentation,
     folds: CategoryFolds,
+    drag: CategoryDrag,
     list: LazyListState,
     update: (HomeOptions) -> Unit,
     toggleRepeats: () -> Unit,
@@ -164,7 +165,7 @@ internal fun LazyListScope.home(
             if (fresh && test == null) {
                 FirstAlarm({ edit(null) }, calendar)
                 TextButton(practice, Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.Extension, null)
+                    Illustration(Artwork.PRACTICE, Modifier.size(26.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Practice silently", "Practicar en silencio"))
                 }
@@ -181,6 +182,7 @@ internal fun LazyListScope.home(
                                 "Quizá falten cambios. Abre Calendarios para revisarlo.",
                             )
                         },
+                        art = Artwork.CALENDAR,
                     ) {
                         Icon(Icons.Outlined.ChevronRight, null)
                     }
@@ -196,18 +198,18 @@ internal fun LazyListScope.home(
         item(key = "home-views") { HomeControls(a, view, options, update, events) }
     item(key = "hero") {
         if (!model.featured && next != null)
-            NextStrip(a, next, model.nextOutside) { update(options.clearFilter()) }
+            NextStrip(a, view, next, model.nextOutside) { update(options.clearFilter()) }
         else {
             // The hero passes its own clock, the same one behind its "In X" line.
             val mascot = { now: Long -> mascotFor(view.alarms, next, now) }
             if (wide && hasTools)
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Box(Modifier.weight(1f)) {
-                        Hero(a, next, nextSource, openSource, edit, rehearse, mascot = mascot)
+                        Hero(a, view, next, nextSource, openSource, edit, rehearse, mascot = mascot)
                     }
                     Box(Modifier.weight(1f)) { tools() }
                 }
-            else Hero(a, next, nextSource, openSource, edit, rehearse, wide, mascot)
+            else Hero(a, view, next, nextSource, openSource, edit, rehearse, wide, mascot)
         }
     }
     if (risk != null) {
@@ -282,18 +284,20 @@ internal fun LazyListScope.home(
                 }
             }
         val grouped = options.grouped
-        if (grouped && model.upcoming.size > 1) {
-            val ids = model.upcoming.mapTo(mutableSetOf()) { it.category?.id.orEmpty() }
+        // How many rows are open under each heading, in the order shown.
+        val open = model.upcoming.associate { it.id to if (it.id in folds.ids) 0 else it.rows.size }
+        if (grouped && open.size > 1)
             item(key = "category-controls") {
-                CategoryControls(ids.size, folds.ids.containsAll(ids)) { folds.toggleAll(ids) }
+                CategoryControls(open.size, folds.ids.containsAll(open.keys), !drag.used) {
+                    folds.toggleAll(open.keys)
+                }
             }
-        }
         for (section in model.upcoming) {
             if (grouped) {
-                val id = section.category?.id.orEmpty()
-                val collapsed = id in folds.ids
-                stickyHeader(key = "category:$id") { index ->
-                    CategoryHeading(a, section, collapsed) {
+                val id = section.id
+                val collapsed = drag.id != null || id in folds.ids
+                stickyHeader(key = categoryKey(id)) { index ->
+                    CategoryHeading(a, section, collapsed, drag, list, model.places, open) {
                         // Keep a pinned heading in place when its visible rows disappear.
                         if (index < list.firstVisibleItemIndex) list.requestScrollToItem(index)
                         folds.toggle(id)
@@ -321,43 +325,7 @@ internal fun LazyListScope.home(
         item(key = "paused-heading") { Section(tr("Paused", "En pausa")) }
         homeRows(a, model.paused, options, view, edit)
     }
-    recentAlarms(a, model.recent, edit)
-}
-
-/** A busy calendar must not push a personal alarm out of the editable list. */
-internal fun List<Alarm>.recentAlarms(): List<Alarm> {
-    val finished = filter {
-        it.state == State.DONE || it.state == State.MISSED
-    }
-        .filterNot { it.soundTest || it.awakeRecheck }
-        .sortedByDescending { it.fire }
-    val others = finished.filterNot { it.manual }.take(5).mapTo(mutableSetOf()) { it.id }
-    return finished.filter { it.manual || it.id in others }
-}
-
-private fun LazyListScope.recentAlarms(
-    a: MainActivity,
-    recent: List<Alarm>,
-    edit: (Alarm?) -> Unit,
-) {
-    if (recent.isEmpty()) return
-    item(key = "recent-heading") { Section(tr("Recent", "Recientes")) }
-    items(recent, key = { "recent:" + it.id }) { alarm ->
-        Panel {
-            Info(
-                if (alarm.state == State.DONE) Icons.Outlined.CheckCircle
-                else Icons.Outlined.History,
-                alarm.title,
-                day(alarm.fire) + " · " + a.time(alarm.fire) + " · " + alarm.statusText(a.engine().options.hourlyWindow()),
-            )
-            if (alarm.reusable)
-                SoftButton({ edit(alarm) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(tr("Edit & reuse", "Editar y reutilizar"))
-                }
-        }
-    }
+    recentAlarms(a, model.recent, folds, edit)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

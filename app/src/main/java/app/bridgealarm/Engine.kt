@@ -288,7 +288,7 @@ class Engine internal constructor(private val app: Context) {
                 reports,
                 automaticSync,
                 calendarReady,
-                dao.categories(),
+                dao.categories().inChosenOrder(prefs),
                 dao.links().associate { it.source to it.category },
                 skippedCalendars,
             )
@@ -505,6 +505,9 @@ class Engine internal constructor(private val app: Context) {
     }
 
     internal fun mediaCategories() = dao.categories()
+
+    /** Shows every list of categories in the order just saved on Home. */
+    internal fun categoriesMoved() = work {}
 
     fun removeCategory(id: String) = work {
         db.runInTransaction {

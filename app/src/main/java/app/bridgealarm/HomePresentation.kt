@@ -92,7 +92,11 @@ internal fun Alarm.completedOn(day: Long, zone: ZoneId = ZoneId.systemDefault())
 internal fun Alarm.stoppedToday(now: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean =
     manual && repeats && active && completedOn(now.localDay(zone), zone)
 
-internal data class AlarmSection(val rows: List<Alarm>, val category: Category? = null)
+internal data class AlarmSection(val rows: List<Alarm>, val category: Category? = null) {
+    /** The empty ID is "No category". */
+    val id
+        get() = category?.id.orEmpty()
+}
 
 internal data class HomePresentation(
     // A lazy list can be measured again before its parent recomposes. Keep the grouping
@@ -107,6 +111,8 @@ internal data class HomePresentation(
     val hiddenDates: Int,
     val featured: Boolean,
     val nextOutside: Boolean,
+    /** Every category's place, including the ones without alarms. */
+    val places: List<String> = emptyList(),
 ) {
     val upcomingCount = upcoming.sumOf { it.rows.size }
     val noMatches
@@ -126,6 +132,7 @@ internal fun presentHome(
     now: Long,
     locale: Locale = Locale.getDefault(),
     zone: ZoneId = ZoneId.systemDefault(),
+    places: List<String> = emptyList(),
 ): HomePresentation {
     val prefs = options.forCatalog(view.categories)
     val categories = view.categories.associateBy { it.id }
@@ -158,23 +165,14 @@ internal fun presentHome(
         else chronological
 
     val sorted = visible.sortedWith(order)
+    val placed = categoryPlaces(view.categories.sortedWith(compareBy(alpha) { it.name }), places)
     val sections =
         when {
             prefs.grouped ->
                 sorted
                     .groupBy(::categoryOf)
-                    .entries
-                    .sortedWith { left, right ->
-                        val a = left.key
-                        val b = right.key
-                        when {
-                            a == b -> 0
-                            a == null -> 1
-                            b == null -> -1
-                            else -> alpha.compare(a.name, b.name)
-                        }
-                    }
                     .map { AlarmSection(it.value, category = it.key) }
+                    .sortedBy { placed.indexOf(it.id) }
             else -> if (sorted.isEmpty()) emptyList() else listOf(AlarmSection(sorted))
         }
     return HomePresentation(
@@ -193,6 +191,7 @@ internal fun presentHome(
         hiddenDates = matching.size - collapsed.size,
         featured = featured,
         nextOutside = outside,
+        places = placed,
     )
 }
 

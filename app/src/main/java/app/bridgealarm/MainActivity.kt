@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -266,9 +267,12 @@ fun App(a: MainActivity) {
     var options by rememberHomeOptions(e.prefs, view)
     var eventsMoved by rememberEventsMovedNotice(e.prefs)
     val firstWeek = remember { FirstWeek(e.prefs) }
+    val drag = remember(e) { CategoryDrag(e.prefs) }
+    val places = drag.places
     val home =
-        remember(view, options, showRepeats, a.wallTime / 60_000L, BridgeLanguage.locale) {
-            presentHome(view, options, showRepeats, a.wallTime, BridgeLanguage.locale)
+        remember(view, options, showRepeats, a.wallTime / 60_000L, BridgeLanguage.locale, places) {
+            val now = a.wallTime
+            presentHome(view, options, showRepeats, now, BridgeLanguage.locale, places = places)
         }
     val folds = rememberCategoryFolds(e.prefs, view, home.options)
     var birthdays by rememberSaveable { mutableStateOf(false) }
@@ -581,6 +585,7 @@ fun App(a: MainActivity) {
             groups = {
                 GroupPage(a, view, device) { navigate(Destination.ALARMS) }
             },
+            alarmRoom = with(LocalDensity.current) { drag.room.toDp() },
         ) { p, large, list ->
             when (p) {
                 Destination.ALARMS ->
@@ -603,6 +608,7 @@ fun App(a: MainActivity) {
                         { rehearsal = it },
                         home,
                         folds,
+                        drag,
                         list,
                         { options = it },
                         { showRepeats = !showRepeats },
