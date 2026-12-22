@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,7 +18,7 @@ internal const val HIDDEN_CALENDARS = "display.hiddenCalendars"
 @Composable
 internal fun AddCalendarAccount(a: MainActivity) {
     SoftButton({ a.settings(Settings.ACTION_ADD_ACCOUNT) }, Modifier.fillMaxWidth()) {
-        Icon(Icons.Outlined.PersonAdd, null)
+        Illustration(Artwork.PEOPLE, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text(tr("Add an account in Android", "Añadir una cuenta en Android"))
     }
@@ -54,7 +52,7 @@ internal fun CalendarVisibility(
             color = colors.onSurfaceVariant,
         )
         SoftButton({ show = true }) {
-            Icon(Icons.Outlined.Visibility, null, Modifier.size(19.dp))
+            Illustration(Artwork.CALENDAR, Modifier.size(26.dp))
             Spacer(Modifier.width(7.dp))
             Text(
                 if (count == 0) tr("Manage calendars", "Ver calendarios")

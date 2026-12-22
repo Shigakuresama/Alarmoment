@@ -6,7 +6,6 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -70,7 +69,7 @@ internal fun LanguageSetting(a: MainActivity) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(Icons.Outlined.Language, null, tint = colors.primary)
+            Illustration(Artwork.GLOBE, Modifier.size(43.dp))
             Text(
                 tr("Language", "Idioma"),
                 style = type.titleMedium,

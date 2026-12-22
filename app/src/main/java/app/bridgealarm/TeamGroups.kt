@@ -233,7 +233,7 @@ internal fun InviteEditor(
                 { handles = handles + "" },
                 Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Outlined.PersonAdd, null)
+                Illustration(Artwork.PEOPLE, Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(tr("Add another person", "Añadir otra persona"))
             }
@@ -334,7 +334,7 @@ internal fun InviteMore(g: AlarmGroup, open: (GroupForm) -> Unit) {
             { open(GroupForm("members", g)) },
             Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
-            Icon(Icons.Outlined.PersonAdd, null)
+            Illustration(Artwork.PEOPLE, Modifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Text(tr("Invite more people", "Invitar a más personas"))
         }

@@ -162,25 +162,30 @@ private fun BubbleSlider(
 @Composable
 internal fun ShapePicker(rule: BubbleRule, pick: (BubbleShape) -> Unit) {
     Text(tr("Shape", "Forma") + " · " + rule.shape.label(), style = type.titleMedium)
-    FlowRow(Modifier.fillMaxWidth().selectableGroup(), maxItemsInEachRow = 4) {
+    FlowRow(
+        Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 4,
+    ) {
         BubbleShape.entries.forEach { shape ->
             val selected = shape == rule.shape
             val name = shape.label()
-            val tile = RoundedCornerShape(14.dp)
+            val tile = RoundedCornerShape(16.dp)
             Box(
                 Modifier.weight(1f)
-                    .sizeIn(minWidth = 48.dp, minHeight = 54.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 58.dp)
                     .clip(tile)
                     .background(
                         if (selected) colors.secondaryContainer else colors.surfaceContainer,
                     )
-                    .then(if (selected) Modifier.border(2.dp, colors.primary, tile) else Modifier)
+                    .then(if (selected) Modifier.border(1.5.dp, colors.primary, tile) else Modifier)
                     .selectable(selected, role = Role.RadioButton) { pick(shape) }
                     .semantics { contentDescription = name },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    Modifier.size(40.dp, 28.dp)
+                    Modifier.size(44.dp, 31.dp)
                         .background(rule.color.tint(), BubbleOutline(shape, 7f)),
                 )
             }
@@ -208,8 +213,8 @@ internal fun DirectionPad(current: BubbleDirection, pick: (BubbleDirection) -> U
         verticalArrangement = Arrangement.Center,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column {
-            for (y in -1..1) Row {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (y in -1..1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (x in -1..1) {
                     val item =
                         BubbleDirection.entries.single { it != mix && it.x == x && it.y == y }

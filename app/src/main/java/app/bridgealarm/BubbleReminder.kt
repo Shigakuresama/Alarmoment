@@ -468,7 +468,7 @@ internal fun BubblePreview(rule: BubbleRule, close: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoftButton({ run++ }, Modifier.weight(1f).heightIn(min = 50.dp)) {
-                    Icon(Icons.Outlined.Replay, null, Modifier.size(19.dp))
+                    Illustration(Artwork.PLAY, Modifier.size(24.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(tr("Replay", "Repetir"))
                 }

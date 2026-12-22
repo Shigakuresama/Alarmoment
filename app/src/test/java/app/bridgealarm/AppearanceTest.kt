@@ -1,5 +1,7 @@
 package app.bridgealarm
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -13,17 +15,25 @@ class AppearanceTest {
         }
     }
 
+    /** An option that isn't chosen has no outline, so only its fill says it can be tapped. */
+    @Test fun optionsStandOutFromCardsAndDialogs() {
+        fun contrast(a: Color, b: Color): Float {
+            val (low, high) = listOf(a.luminance(), b.luminance()).sorted()
+            return (high + .05f) / (low + .05f)
+        }
+        for (dark in listOf(true, false)) with(bridgePalette(dark)) {
+            for ((place, behind) in mapOf("card" to surface, "dialog" to surfaceContainerHigh)) {
+                val ratio = contrast(surfaceContainer, behind)
+                assertTrue("dark=$dark $place: $ratio", ratio >= 1.09f)
+                assertTrue(contrast(onSurface, surfaceContainer) >= 4.5f)
+            }
+        }
+    }
+
     @Test fun singleEmojiOnly() {
         for (value in listOf("💼", "👍🏽", "🇲🇽", "👨‍👩‍👧‍👦", "1️⃣", "❤️", "👩🏾‍⚕️"))
             assertTrue(value, singleEmoji(value))
         for (value in listOf("", "A", "1", "🇲", "🏽", "🦊🦊", " 🦊", "🦊x", "🦊‍", "🍕‍🍕", "😀🏽", "A️⃣"))
             assertFalse(value, singleEmoji(value))
-    }
-
-    @Test fun readableCalendarInk() {
-        assertTrue(useBlackInk(0xffffffff.toInt()))
-        assertTrue(useBlackInk(0xffffff00.toInt()))
-        assertFalse(useBlackInk(0xff000000.toInt()))
-        assertFalse(useBlackInk(0xff0000ff.toInt()))
     }
 }

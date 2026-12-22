@@ -27,8 +27,8 @@ internal fun LazyListScope.preferences(
         Panel(Modifier.clickable(role = Role.Button) { open(Destination.SETUP) }) {
             Info(
                 if (missing.isEmpty() && !status.muted && !status.totalSilence)
-                    Icons.Outlined.CheckCircle
-                else Icons.Outlined.Tune,
+                    Artwork.DONE
+                else Artwork.GEAR,
                 Destination.SETUP.label,
                 when {
                     !status.exact -> tr("Exact alarms are off", "Alarmas exactas desactivadas")
@@ -139,17 +139,11 @@ internal fun LazyListScope.bubbleReminders(a: MainActivity) {
 
 @Composable
 internal fun Setting(page: Destination, summary: String, open: (Destination) -> Unit) {
-    SettingsLink(page.icon, page.label, summary, page.art) { open(page) }
+    SettingsLink(page.art, page.label, summary) { open(page) }
 }
 
 @Composable
-internal fun SettingsLink(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    summary: String,
-    art: Artwork? = null,
-    onClick: () -> Unit,
-) {
+internal fun SettingsLink(art: Artwork, label: String, summary: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
@@ -157,8 +151,7 @@ internal fun SettingsLink(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (art == null) Icon(icon, null, tint = colors.primary)
-        else Illustration(art, Modifier.size(43.dp))
+        Illustration(art, Modifier.size(43.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(summary, style = type.bodySmall, color = colors.onSurfaceVariant)
@@ -238,7 +231,7 @@ internal fun LazyListScope.settingsPage(
         Destination.SETUP -> {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Action(tr("Run setup guide", "Abrir la guía"), Icons.Outlined.AutoAwesome) {
+                    Action(tr("Run setup guide", "Abrir la guía"), Artwork.NAP) {
                         guide(SetupStep.WELCOME)
                     }
                     Hint(

@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,7 +57,7 @@ internal fun AdvancePicker(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Outlined.Timer, null, Modifier.size(20.dp), tint = colors.primary)
+            Illustration(Artwork.HOURGLASS, Modifier.size(28.dp))
             Text(tr("Ring early", "Aviso previo"), style = type.titleSmall)
         }
         ChoiceRows(

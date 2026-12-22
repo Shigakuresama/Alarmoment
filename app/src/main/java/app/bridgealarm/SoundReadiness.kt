@@ -13,7 +13,6 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -170,7 +169,7 @@ internal fun SoundRiskBanner(count: Int, check: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.VolumeOff, null)
+                    Illustration(Artwork.SPEAKER, Modifier.size(34.dp))
                     Text(
                         SoundReadiness.summary(count),
                         Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
@@ -192,7 +191,7 @@ internal fun SoundRiskItem(a: MainActivity, risk: SoundRisk, state: SoundState) 
         when (risk) {
             SoundRisk.TOTAL_SILENCE -> {
                 Info(
-                    Icons.Outlined.Bedtime,
+                    Artwork.MOON,
                     tr("Total silence can mute alarms", "El silencio total puede silenciar alarmas"),
                     tr(
                         "Turn it off, or use a Do Not Disturb mode that allows alarms.",
@@ -206,7 +205,7 @@ internal fun SoundRiskItem(a: MainActivity, risk: SoundRisk, state: SoundState) 
             }
             SoundRisk.ALARM_VOLUME -> {
                 Info(
-                    Icons.AutoMirrored.Outlined.VolumeOff,
+                    Artwork.SPEAKER,
                     tr("Alarm volume is off", "Volumen de alarma apagado"),
                     // Android reports a volume of zero during Total silence.
                     if (state.totalSilence)
@@ -227,7 +226,7 @@ internal fun SoundRiskItem(a: MainActivity, risk: SoundRisk, state: SoundState) 
             }
             SoundRisk.BLUETOOTH_MUTED -> {
                 Info(
-                    Icons.Outlined.BluetoothAudio,
+                    Artwork.HEADPHONES,
                     tr("Bluetooth media volume is off", "Volumen multimedia de Bluetooth apagado"),
                     AlarmAudioOutput.BLUETOOTH.statusText(true, false),
                     true,
@@ -241,7 +240,7 @@ internal fun SoundRiskItem(a: MainActivity, risk: SoundRisk, state: SoundState) 
             }
             SoundRisk.BLUETOOTH_AWAY -> {
                 Info(
-                    Icons.Outlined.BluetoothDisabled,
+                    Artwork.HEADPHONES,
                     tr("Bluetooth isn’t connected", "Bluetooth no está conectado"),
                     AlarmAudioOutput.BLUETOOTH.statusText(false, true),
                     true,
@@ -295,7 +294,7 @@ internal fun SoundChecklist(
                 item(key = "clear") {
                     Panel {
                         Info(
-                            Icons.Outlined.CheckCircle,
+                            Artwork.DONE,
                             tr("No sound problems found", "Sin problemas de sonido"),
                             tr(
                                 "Run a sound test to hear it for yourself.",

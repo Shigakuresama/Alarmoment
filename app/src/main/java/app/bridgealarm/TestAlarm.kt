@@ -1,9 +1,6 @@
 package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -32,7 +29,7 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
     val silent = soundTestWarnsVolume(view, device)
     Panel {
         Info(
-            Icons.AutoMirrored.Outlined.VolumeUp,
+            Artwork.SPEAKER,
             when {
                 finished -> tr("Did you hear it?", "¿La escuchaste?")
                 access != null -> tr("Test scheduled", "Prueba programada")

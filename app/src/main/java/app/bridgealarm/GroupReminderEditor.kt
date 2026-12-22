@@ -2,7 +2,6 @@ package app.bridgealarm
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -48,7 +47,7 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
             Modifier.fillMaxWidth(),
             enabled = !busy,
         ) {
-            Icon(Icons.Outlined.Alarm, null, Modifier.size(19.dp))
+            Illustration(Artwork.CLOCK, Modifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Text(
                 if (expanded) tr("Cancel changes", "Cancelar cambios")

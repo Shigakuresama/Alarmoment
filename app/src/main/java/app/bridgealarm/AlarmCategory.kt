@@ -2,8 +2,6 @@ package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.automirrored.outlined.LabelOff
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,7 +38,7 @@ internal fun AlarmCategoryPicker(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
         ) {
             if (current != null) CategoryBadge(current)
-            else Icon(Icons.AutoMirrored.Outlined.Label, null)
+            else Illustration(Artwork.TAG, Modifier.size(34.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Text(label, style = type.labelMedium)
@@ -51,7 +49,7 @@ internal fun AlarmCategoryPicker(
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(tr("New category", "Nueva categoría")) },
-                leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                leadingIcon = { Illustration(Artwork.PAINT, Modifier.size(32.dp)) },
                 onClick = {
                     expanded = false
                     creating = true
@@ -59,7 +57,7 @@ internal fun AlarmCategoryPicker(
             )
             DropdownMenuItem(
                 text = { Text(none) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.LabelOff, null) },
+                leadingIcon = { Illustration(Artwork.TAG, Modifier.size(32.dp)) },
                 onClick = {
                     expanded = false
                     change("")

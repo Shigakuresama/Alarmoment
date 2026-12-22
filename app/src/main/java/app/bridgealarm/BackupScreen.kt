@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,7 +56,7 @@ internal fun BackupScreen(a: MainActivity, view: ViewData, open: (Destination) -
         SharingMode.OFF ->
             Panel {
                 Info(
-                    Icons.Outlined.Lock,
+                    Artwork.PADLOCK,
                     tr("Personal alarms only", "Solo alarmas personales"),
                     tr(
                         "Online tools are off on this phone. Your alarms and reminders still work.",
@@ -73,7 +71,7 @@ internal fun BackupScreen(a: MainActivity, view: ViewData, open: (Destination) -
                 var failed by remember { mutableStateOf(false) }
                 if (reviewed) {
                     Info(
-                        Icons.Outlined.Cloud,
+                        Artwork.CLOUD,
                         tr("Optional online tools", "Herramientas en línea opcionales"),
                         tr(
                             "Continuing enables Groups and backups and may restore a previous sign-in. Nothing is backed up until you choose a destination and confirm. Only share with adults you know. Turn off Groups in Settings before lending the phone to a child.",

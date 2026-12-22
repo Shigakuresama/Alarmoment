@@ -3,9 +3,6 @@ package app.bridgealarm
 import androidx.camera.core.Camera
 import androidx.camera.core.TorchState
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FlashlightOff
-import androidx.compose.material.icons.outlined.FlashlightOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -50,7 +47,7 @@ internal fun CameraTorch(camera: Camera) {
         Modifier.fillMaxWidth(),
         enabled = pending == null,
     ) {
-        Icon(if (on) Icons.Outlined.FlashlightOff else Icons.Outlined.FlashlightOn, null)
+        Illustration(Artwork.FLASHLIGHT, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text(
             when (pending) {

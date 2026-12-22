@@ -1,8 +1,6 @@
 package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -66,7 +64,7 @@ internal fun DeliverySummary(
     val recent = incidents.sortedByDescending { it.fire }
     Panel {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Outlined.History, null, tint = colors.primary)
+            Illustration(Artwork.RECENT, Modifier.size(36.dp))
             Text(
                 if (recent.size == 1) tr("Check a recent alarm", "Revisa una alarma reciente")
                 else tr("Check recent alarms", "Revisa tus alarmas recientes"),

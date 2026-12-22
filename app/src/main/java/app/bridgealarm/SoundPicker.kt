@@ -98,7 +98,7 @@ fun SoundPanel(a: MainActivity) {
         }
     Panel {
         Info(
-            Icons.Outlined.GraphicEq,
+            Artwork.NOTES,
             tr("Alarm sound", "Sonido de alarma"),
             chosen.name + "  ·  " + chosen.length,
             true,
@@ -135,7 +135,7 @@ fun SoundChoice(a: MainActivity, selection: String, onSelect: (String) -> Unit) 
             open = false
         }
     SoftButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Icon(Icons.Outlined.MusicNote, null, Modifier.size(19.dp))
+        Illustration(Artwork.NOTES, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text(
             (if (selection.isBlank()) tr("Default · ", "Por defecto · ")
@@ -421,9 +421,10 @@ private fun SoundRow(
             }
             if (remove != null)
                 IconButton(remove) {
-                    Icon(
-                        Icons.Outlined.DeleteOutline,
-                        tr("Remove", "Eliminar") + " · " + sound.name,
+                    val label = tr("Remove", "Eliminar") + " · " + sound.name
+                    Illustration(
+                        Artwork.TRASH,
+                        Modifier.size(26.dp).semantics { contentDescription = label },
                     )
                 }
         }

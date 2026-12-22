@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PhonelinkLock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,7 +28,7 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
     val recorded by AlarmDisplay.records.collectAsState()
     Panel {
         Info(
-            Icons.Outlined.PhonelinkLock,
+            Artwork.APP,
             tr("Full-screen alarms", "Alarmas a pantalla completa"),
             when {
                 access != null -> access.explanation
@@ -219,7 +217,7 @@ internal fun OverAppsPrompt(a: MainActivity) {
     }
     Panel {
         Info(
-            Icons.Outlined.PhonelinkLock,
+            Artwork.APP,
             tr("Let alarms open full screen", "Abre las alarmas a pantalla completa"),
             tr(
                 "While you use another app, an alarm shows only a notification. Allow it to open full screen over the app instead.",

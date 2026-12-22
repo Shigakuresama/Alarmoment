@@ -54,7 +54,7 @@ internal fun LazyListScope.aboutAlarmoment(a: MainActivity) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Badge(Icons.Outlined.Person)
+                Illustration(Artwork.PEOPLE, Modifier.size(48.dp))
                 Column {
                     Hint(tr("Developer", "Desarrollador"))
                     Text("Sergio Correa Martinengo", style = type.titleMedium)
@@ -66,9 +66,9 @@ internal fun LazyListScope.aboutAlarmoment(a: MainActivity) {
     }
     item(key = "policies") {
         Panel {
-            Privacy(a) { name, show -> DocumentLink(name, Icons.Outlined.PrivacyTip, show) }
+            Privacy(a) { name, show -> DocumentLink(name, Artwork.PADLOCK, show) }
             Privacy(a, terms = true) { name, show ->
-                DocumentLink(name, Icons.Outlined.Handshake, show)
+                DocumentLink(name, Artwork.HIGH_FIVE, show)
             }
             FontNotices(a)
             Hint(
@@ -128,28 +128,20 @@ private fun ContactAddress(a: MainActivity) {
             },
         ) {
             AnimatedContent(copied, label = "Contact copied") { done ->
-                Icon(
-                    if (done) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
-                    null,
-                    Modifier.size(21.dp),
-                )
+                Illustration(if (done) Artwork.DONE else Artwork.COPY, Modifier.size(28.dp))
             }
         }
     }
 }
 
 @Composable
-private fun DocumentLink(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    show: () -> Unit,
-) {
+private fun DocumentLink(label: String, art: Artwork, show: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = show).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, null, tint = colors.primary)
+        Illustration(art, Modifier.size(34.dp))
         Text(label, Modifier.weight(1f), style = type.titleSmall)
         Icon(Icons.Outlined.ChevronRight, null, tint = colors.onSurfaceVariant)
     }
@@ -159,7 +151,7 @@ private fun DocumentLink(
 private fun FontNotices(a: MainActivity) {
     var open by rememberSaveable { mutableStateOf(false) }
     val title = tr("Font licenses", "Licencias tipográficas")
-    DocumentLink(title, Icons.Outlined.TextFields) { open = true }
+    DocumentLink(title, Artwork.NOTEBOOK) { open = true }
     if (open) {
         var font by rememberSaveable { mutableStateOf("Manrope") }
         val fonts =

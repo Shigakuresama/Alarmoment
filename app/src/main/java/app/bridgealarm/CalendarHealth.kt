@@ -50,7 +50,7 @@ fun CheckCalendars(a: MainActivity) {
             enabled = !running,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Icon(Icons.Outlined.Refresh, null)
+            Illustration(Artwork.SEARCH, Modifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Text(
                 if (running) tr("Checking this phone…", "Revisando el teléfono…")
@@ -235,7 +235,7 @@ fun EventsSheet(
                             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                             singleLine = true,
                             label = { Text(tr("Find an event", "Buscar un evento")) },
-                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                            leadingIcon = { Illustration(Artwork.SEARCH, Modifier.size(28.dp)) },
                             trailingIcon =
                                 if (query.isEmpty()) null
                                 else {
@@ -322,11 +322,9 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                if (scheduled) Icons.Outlined.CheckCircle else Icons.Outlined.AlarmOff,
-                null,
-                tint = colors.primary,
-                modifier = Modifier.size(20.dp),
+            Illustration(
+                if (scheduled) Artwork.DONE else Artwork.EXCLUDE,
+                Modifier.size(28.dp),
             )
             Text(
                 reason,

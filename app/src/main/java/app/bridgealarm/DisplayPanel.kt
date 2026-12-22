@@ -46,7 +46,7 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
     val chosenName = remember(scope, revision, library) { scope.label(engine.options) }
     Panel {
         Info(
-            Icons.Outlined.Fullscreen,
+            Artwork.SCENE,
             tr("Full-screen alarm", "Alarma a pantalla completa"),
             tr(
                 "Choose a default or a different background for each category.",
@@ -86,7 +86,7 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
             )
             Action(
                 tr("Preview full screen", "Ver a pantalla completa"),
-                Icons.Outlined.Visibility,
+                Artwork.SCENE,
             ) {
                 show = true
             }
@@ -213,12 +213,13 @@ internal fun FaceOption(
                             ),
                     )
                 }
+                // The same moon and stars as on the alarm itself.
                 if (face == AlarmFace.MIDNIGHT)
-                    Icon(
-                        Icons.Outlined.DarkMode,
-                        null,
-                        Modifier.align(Alignment.TopCenter).padding(top = 10.dp).size(17.dp),
-                        tint = Peach,
+                    Constellation(
+                        Modifier.align(Alignment.TopCenter)
+                            .padding(top = 3.dp)
+                            .fillMaxWidth()
+                            .height(36.dp),
                     )
                 if (face == AlarmFace.FOCUS)
                     Box(

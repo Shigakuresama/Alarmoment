@@ -66,7 +66,7 @@ internal fun CalendarCheck(a: MainActivity, view: ViewData, exact: Boolean) {
                     if (open) tr("Expanded", "Abierto") else tr("Collapsed", "Cerrado")
             },
         ) {
-            Icon(Icons.Outlined.MicNone, null)
+            Illustration(Artwork.MEGAPHONE, Modifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Text(tr("Test a Gemini request", "Probar con Gemini"), Modifier.weight(1f))
             Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)

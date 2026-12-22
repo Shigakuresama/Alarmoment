@@ -9,9 +9,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -19,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +55,7 @@ internal data class Tip(
     val key: String,
     val title: String,
     val body: String,
-    val icon: ImageVector = Icons.Outlined.Lightbulb,
+    val art: Artwork = Artwork.SUN,
     val jump: TipJump? = null,
     val bullets: List<String> = emptyList(),
     /** A short phrase to try, shown as a callout. It adds to [body] and never repeats it. */
@@ -97,7 +93,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Primero conecta el calendario en Alarmoment: abre la pestaña Calendarios, toca tu calendario de Google y pulsa Conectar calendario. Luego dile a Gemini: «Añade “Alarmoment Recoger el pastel” mañana a las 5 de la tarde a mi calendario». Cuando la cita llegue a este teléfono, sonará como alarma con el reto de ese calendario, así que no podrás descartarla sin más.",
                     ),
                     jump = TipJump.CALENDARS,
-                    icon = Icons.Outlined.AutoAwesome,
+                    art = Artwork.STARS,
                     badge = voiceBadge,
                 ),
                 Tip(
@@ -126,7 +122,7 @@ internal fun tipTopics(): List<TipTopic> =
                                 "Da igual si usas mayúsculas. Pon un espacio o dos puntos después del prefijo. El prefijo solo marca la alarma: el reto y la antelación salen de las reglas del calendario.",
                             ),
                         ),
-                    icon = Icons.AutoMirrored.Outlined.Label,
+                    art = Artwork.TAG,
                 ),
                 Tip(
                     "assistants",
@@ -135,7 +131,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "“Hey Google” or any other assistant or app that adds events to a calendar synced on this phone works the same way. Alarmoment only reads the calendar; it doesn’t connect to the assistant.",
                         "«Hey Google» o cualquier otro asistente o app que añada citas a un calendario sincronizado en este teléfono funciona igual. Alarmoment solo lee el calendario; no se conecta con el asistente.",
                     ),
-                    icon = Icons.Outlined.RecordVoiceOver,
+                    art = Artwork.ROBOT,
                     badge = voiceBadge,
                     example =
                         tr(
@@ -150,7 +146,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "With All timed, every event with a start time rings, no prefix needed. With Pick events, you turn on each one in View events. To include all-day events, turn on Ring all-day events and choose a time for that calendar.",
                         "Con «Con hora», suena cada cita que tenga hora, sin prefijo. Con «Elegir eventos», activas tú cada una en Ver eventos. Para incluir eventos de todo el día, activa «Sonar en eventos de todo el día» y elige una hora en ese calendario.",
                     ),
-                    icon = Icons.Outlined.EventAvailable,
+                    art = Artwork.EVENT,
                 ),
                 Tip(
                     "arrived",
@@ -160,7 +156,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Google Calendar puede tardar un poco en sincronizar una cita nueva con este teléfono. Búscala en Calendarios → Agenda o usa Probar con Gemini en Ajustes → Tutoriales.",
                     ),
                     jump = TipJump.AGENDA,
-                    icon = Icons.Outlined.Sync,
+                    art = Artwork.SEARCH,
                 ),
                 Tip(
                     "calendar-rules",
@@ -169,7 +165,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Open a connected calendar and tap Edit rules. Choose how many minutes before each event it rings and which challenge stops it.",
                         "Abre un calendario conectado y pulsa Editar reglas. Elige cuántos minutos antes de cada cita suena y qué reto la detiene.",
                     ),
-                    icon = Icons.Outlined.Tune,
+                    art = Artwork.HOURGLASS,
                 ),
             ),
         ),
@@ -186,7 +182,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Elige código, frase, cálculo, código + cálculo, aleatorio, foto, QR o memoria. Practica cualquiera antes en silencio.",
                     ),
                     jump = TipJump.CHALLENGES,
-                    icon = Icons.Outlined.Extension,
+                    art = Artwork.PUZZLE,
                 ),
                 Tip(
                     "awake",
@@ -195,7 +191,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "In an alarm, turn on Check I’m awake under the challenge. Five minutes after you stop it, a quiet notification asks Still awake? With no answer within a minute, the alarm rings again.",
                         "En una alarma, activa Comprobar que sigo despierto bajo el reto. Cinco minutos después de detenerla, una notificación silenciosa pregunta ¿Sigues despierto? Si no respondes en un minuto, la alarma vuelve a sonar.",
                     ),
-                    icon = Icons.Outlined.Bedtime,
+                    art = Artwork.NAP,
                 ),
                 Tip(
                     "quick",
@@ -205,7 +201,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Pulsa + y elige +15 min, +30 min o +1 h para una alarma de una vez, contando desde ahora. Ponle un nombre si quieres y pulsa Guardar.",
                     ),
                     jump = TipJump.NEW_ALARM,
-                    icon = Icons.Outlined.Timer,
+                    art = Artwork.CLOCK,
                     example = "+15 min  ·  +30 min  ·  +1 h",
                 ),
                 Tip(
@@ -216,7 +212,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "En el Asistente de alarmas, escribe «De lunes a viernes 6:00 con matemáticas, 6:15 con QR y 6:30 con memoria». Revisa la lista y créalas; Deshacer quita todo el grupo.",
                     ),
                     jump = TipJump.ASSISTANT,
-                    icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                    art = Artwork.AI_PEN,
                 ),
                 Tip(
                     "pause",
@@ -225,7 +221,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Going away? Open a repeating alarm’s options, choose Pause until… and pick a date up to 60 days ahead. It comes back on its own.",
                         "¿Te vas unos días? Abre las opciones de una alarma que se repite, elige Pausar hasta… y una fecha de hasta 60 días. Vuelve a sonar sola.",
                     ),
-                    icon = Icons.Outlined.PauseCircle,
+                    art = Artwork.PAUSE_UNTIL,
                     badge = tr("Up to 60 days", "Hasta 60 días"),
                 ),
                 Tip(
@@ -235,7 +231,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Open a personal alarm’s options and tap Duplicate. The copy keeps its days, challenge and sound, so you only change the time. Nothing changes until you tap Save copy.",
                         "Abre las opciones de una alarma personal y pulsa Duplicar. La copia conserva los días, el reto y el sonido; solo cambias la hora. Nada cambia hasta que pulses Guardar copia.",
                     ),
-                    icon = Icons.Outlined.ContentCopy,
+                    art = Artwork.COPY,
                 ),
                 Tip(
                     "views",
@@ -245,7 +241,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "En Alarmas, cambia entre Tarjetas y Compacta, activa Agrupar por categoría y ordena por próximo aviso o por nombre.",
                     ),
                     jump = TipJump.ALARMS,
-                    icon = Icons.Outlined.ViewAgenda,
+                    art = Artwork.EVERYTHING,
                 ),
                 Tip(
                     "audio-output",
@@ -255,7 +251,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "En Sonido y posponer, elige si las alarmas suenan por el altavoz del teléfono, por audio Bluetooth conectado o con Sistema. Si Bluetooth se desconecta, la alarma vuelve al altavoz para que nunca quede en silencio.",
                     ),
                     jump = TipJump.SOUNDS,
-                    icon = Icons.Outlined.BluetoothAudio,
+                    art = Artwork.HEADPHONES,
                     badge = tr("Fallback", "Respaldo"),
                 ),
             ),
@@ -273,7 +269,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Una burbuja muestra un mensaje breve sobre la pantalla, como «Toma agua», sin sonar. Elige un estilo: Alto contraste, Píldora suave, Esquina mínima o Divertido.",
                     ),
                     jump = TipJump.BUBBLES,
-                    icon = Icons.Outlined.BubbleChart,
+                    art = Artwork.BUBBLES,
                     badge = tr("Silent", "Sin sonido"),
                     example = tr("“Stretch your back”", "«Estira la espalda»"),
                 ),
@@ -284,7 +280,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Turn on Persistent bubble and a small circle stays after the bubble floats by. Tap it to read the message, drag it anywhere, or close it.",
                         "Activa Burbuja persistente y queda un pequeño círculo después de que pase la burbuja. Tócalo para leer el mensaje, arrástralo a donde quieras o ciérralo.",
                     ),
-                    icon = Icons.Outlined.PushPin,
+                    art = Artwork.SHAPES,
                 ),
                 Tip(
                     "widget",
@@ -293,7 +289,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Add the Next alarm widget to your home screen to see your next alarm at a glance. Add the Bubble reminders tile to Quick Settings to pause or resume bubbles.",
                         "Añade el widget Próxima alarma a tu pantalla de inicio para ver tu próxima alarma de un vistazo. Añade el botón Burbujas a Ajustes rápidos para pausar o reanudar las burbujas.",
                     ),
-                    icon = Icons.Outlined.Widgets,
+                    art = Artwork.PHONE_THEME,
                 ),
             ),
         ),
@@ -310,7 +306,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "En Grupos, invita hasta a nueve personas a una alarma compartida. Cada una la detiene o pospone en su teléfono. Los grupos necesitan una cuenta; las alarmas personales, no.",
                     ),
                     jump = TipJump.GROUPS,
-                    icon = Icons.Outlined.Groups,
+                    art = Artwork.PEOPLE,
                     badge = tr("Account", "Cuenta"),
                 ),
                 Tip(
@@ -321,7 +317,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "En Configurar alarmas, activa Abrir sobre otras apps para que el reto cubra la app que estés usando; Android te pide permitir Mostrar sobre otras apps. En un Samsung Galaxy, comprueba que ese permiso esté concedido y añade Alarmoment a Aplicaciones sin suspensión.",
                     ),
                     jump = TipJump.SETUP,
-                    icon = Icons.Outlined.Fullscreen,
+                    art = Artwork.SCENE,
                 ),
                 Tip(
                     "accountability",
@@ -331,7 +327,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Bloquea cambios antes de que suene una alarma o inicia un reto estricto con un amigo con intervalos y márgenes de respuesta configurables. Tu amigo puede desbloquearte con su código en cualquier momento y, si no responde en su ventana, el bloqueo se libera de forma justa. Evadir un bloqueo muestra un aviso de 7 días en Inicio.",
                     ),
                     jump = TipJump.GROUPS,
-                    icon = Icons.Outlined.VerifiedUser,
+                    art = Artwork.HIGH_FIVE,
                     badge = tr("Strict", "Estricto"),
                 ),
                 Tip(
@@ -342,7 +338,7 @@ internal fun tipTopics(): List<TipTopic> =
                         "Pon un nombre e imagen local a tu cuenta conectada o a un amigo sin subir fotos al servidor. También puedes cifrar una nota o tarjeta de perfil en este teléfono y compartirla directamente por tus propias apps de mensajería.",
                     ),
                     jump = TipJump.GROUPS,
-                    icon = Icons.Outlined.Lock,
+                    art = Artwork.PADLOCK,
                     badge = tr("On device", "En este teléfono"),
                 ),
             ),
@@ -472,12 +468,7 @@ private fun TipCard(tip: Tip, go: (TipJump) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                Modifier.size(40.dp).background(colors.secondaryContainer, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(tip.icon, null, Modifier.size(22.dp), tint = colors.onSecondaryContainer)
-            }
+            Illustration(tip.art, Modifier.size(46.dp))
             // The badge sits above the title so a long title keeps its whole width at large text.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 tip.badge?.let { Pill(it, colors.tertiaryContainer, colors.onTertiaryContainer) }
@@ -558,17 +549,7 @@ internal fun CalendarTipLink(openTips: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                Modifier.size(36.dp).background(colors.secondaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Outlined.Lightbulb,
-                    null,
-                    Modifier.size(20.dp),
-                    tint = colors.onSecondaryContainer,
-                )
-            }
+            Illustration(Artwork.SUN, Modifier.size(38.dp))
             Text(
                 tr(
                     "Tip: create alarms by voice with Gemini",

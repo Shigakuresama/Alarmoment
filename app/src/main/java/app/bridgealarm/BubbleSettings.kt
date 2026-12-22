@@ -93,7 +93,7 @@ fun BubbleSettings(a: MainActivity) {
                             "Crea un mensaje que flote en la pantalla mientras usas Alarmoment.",
                         ),
                 )
-                Action(tr("Create reminder", "Crear recordatorio"), Icons.Outlined.Add) {
+                Action(tr("Create reminder", "Crear recordatorio"), Artwork.BUBBLES) {
                     editing = java.util.UUID.randomUUID().toString()
                 }
                 SoftButton(
@@ -220,7 +220,11 @@ private fun ReminderCard(
             SoftButton(edit) { WholeWords(tr("Edit reminder", "Editar recordatorio")) }
             TextButton(test) { WholeWords(tr("Test bubble", "Probar burbuja")) }
             IconButton(remove) {
-                Icon(Icons.Outlined.DeleteOutline, tr("Remove ", "Eliminar ") + rule.text)
+                val label = tr("Remove ", "Eliminar ") + rule.text
+                Illustration(
+                    Artwork.TRASH,
+                    Modifier.size(26.dp).semantics { contentDescription = label },
+                )
             }
         }
     }
@@ -350,13 +354,19 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                     // With large text the title needs the row, so Test becomes an icon.
                     if (LocalDensity.current.fontScale > 1.3f)
                         IconButton(startTest) {
-                            Icon(Icons.Outlined.PlayArrow, tr("Test", "Probar"))
+                            val label = tr("Test", "Probar")
+                            Illustration(
+                                Artwork.PLAY,
+                                Modifier.size(28.dp).semantics { contentDescription = label },
+                            )
                         }
                     else
                         TextButton(startTest) {
-                            Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
+                            Illustration(Artwork.PLAY, Modifier.size(24.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text(tr("Test", "Probar"))
                         }
+                    HelpButton(bubbleEditorHelp)
                 }
                 BubbleEditorFields(draft.withSample(), Modifier.weight(1f)) { pinned ->
                     Panel {
@@ -538,7 +548,10 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                             Switch(allDay, null)
                         }
                         if (!allDay) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 SoftButton({ clock(from) { from = it } }) {
                                     Text(tr("From ", "Desde ") + a.readableMinute(from))
                                 }

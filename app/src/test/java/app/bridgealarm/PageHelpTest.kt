@@ -6,20 +6,20 @@ import org.junit.Test
 
 class PageHelpTest {
     @Test
-    fun everyDestinationHasCompleteHelpInBothLanguages() {
+    fun everyPageAndEditorHasCompleteHelpInBothLanguages() {
         val original = Locale.getDefault()
         try {
             assertEquals(Destination.entries.toSet(), pageHelpCatalog.keys)
+            for (page in Destination.entries) assertEquals(page, pageHelp(page).page)
 
             Locale.setDefault(Locale.ENGLISH)
             val enTopics = tipTopics()
             val enKeys = enTopics.flatMap { it.tips }.map { it.key }.toSet()
 
-            for (page in Destination.entries) {
+            val editors = mapOf("alarm editor" to alarmEditorHelp, "bubble editor" to bubbleEditorHelp)
+            val pages = Destination.entries.associate { it.name to pageHelp(it) }
+            for ((page, help) in pages + editors) {
                 Locale.setDefault(Locale.ENGLISH)
-                val help = pageHelp(page)
-                assertEquals(page, help.page)
-
                 assertBilingual("$page.summary", help.summary)
                 assertTrue("$page should have at least 2 features", help.features.size >= 2)
                 help.features.forEachIndexed { i, feature ->
@@ -68,6 +68,17 @@ class PageHelpTest {
             }
         } finally {
             Locale.setDefault(original)
+        }
+    }
+
+    @Test
+    fun anEditorExplainsItselfInsteadOfThePageBehindIt() {
+        for (help in listOf(alarmEditorHelp, bubbleEditorHelp)) {
+            assertBilingual("${help.page} editor title", checkNotNull(help.title))
+            assertNotEquals(pageHelp(help.page).summary, help.summary)
+            assertTrue(help.features.none { it in pageHelp(help.page).features })
+            // The page's own guide explains the list, which isn't on screen here.
+            assertTrue(help.resolveLessons().none { it.key == help.page.lesson().key })
         }
     }
 

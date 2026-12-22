@@ -1,8 +1,6 @@
 package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,7 +39,7 @@ private fun BatchNote(text: String) {
             Modifier.fillMaxWidth().padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Outlined.Info, null, tint = colors.onTertiaryContainer)
+            Illustration(Artwork.QUESTION, Modifier.size(32.dp))
             Text(text, Modifier.weight(1f), color = colors.onTertiaryContainer)
         }
     }
@@ -137,8 +135,8 @@ internal fun AssistantBatchReview(
                 if (idea.task == Task.QR || idea.task == Task.PHOTO)
                     BatchNote(
                         tr(
-                            "Uses the camera. After creating, practice it once in Tools so Android can ask for camera access.",
-                            "Usa la cámara. Después de crearla, practícala una vez en Herramientas para que Android pida acceso a la cámara.",
+                            "Uses the camera. After creating, practice it once in Challenges so Android can ask for camera access.",
+                            "Usa la cámara. Después de crearla, practícala una vez en Retos para que Android pida acceso a la cámara.",
                         ),
                     )
                 val twin =

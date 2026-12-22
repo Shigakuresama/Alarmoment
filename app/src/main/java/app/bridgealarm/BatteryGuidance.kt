@@ -110,7 +110,7 @@ fun BatteryLink(a: MainActivity, background: BackgroundAccess) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(if (warning) Icons.Outlined.WarningAmber else Icons.Outlined.BatteryFull, null)
+            Illustration(Artwork.ROUTINE, Modifier.size(32.dp))
             Text(label, Modifier.weight(1f), style = type.labelLarge)
             Icon(
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,

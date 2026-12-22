@@ -47,12 +47,15 @@ internal fun AlarmEditorLayout(
                             .padding(horizontal = 16.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            tr("Manual alarm", "Alarma manual"),
-                            modifier = Modifier.semantics { heading() },
-                            style = type.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            WholeWords(
+                                tr("Manual alarm", "Alarma manual"),
+                                Modifier.weight(1f).semantics { heading() },
+                                style = type.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            HelpButton(alarmEditorHelp)
+                        }
                         content()
                     }
                     Surface(color = colors.surface) {

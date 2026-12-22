@@ -24,8 +24,7 @@ internal fun LazyListScope.localGroupAccess(a: MainActivity, device: DeviceStatu
     item(key = "local-alarm-access") {
         Panel {
             Info(
-                if (step == SetupStep.TIMING) Icons.Outlined.AlarmOff
-                else Icons.Outlined.PhonelinkLock,
+                if (step == SetupStep.TIMING) Artwork.CLOCK else Artwork.PADLOCK,
                 tr("On this phone", "En este teléfono"),
                 access.explanation,
                 warm = true,
@@ -140,35 +139,26 @@ internal fun GroupPage(
                         if (group == null && view?.premium == true)
                             PremiumBadge(Modifier.padding(top = 8.dp))
                     }
-                    if (group == null) HelpButton(a, Destination.GROUPS)
+                    HelpButton(a, Destination.GROUPS)
                     if (view != null && pinned(state.server)) {
                         IconButton({ service.refresh() }) {
                             Icon(Icons.Outlined.Refresh, tr("Sync now", "Sincronizar ahora"))
                         }
                         val label = tr("Account", "Cuenta")
-                        FilledTonalIconButton(
-                            { account = true },
-                            Modifier.semantics { contentDescription = label },
-                        ) {
-                            when {
-                                own != null && !own.isEmpty ->
-                                    ProfileAvatar(own, view.me, 36.dp, premium = view.premium)
-                                view.premium ->
-                                    PremiumAvatarRing(
-                                        Modifier.size(36.dp),
-                                        ringWidth = 2.dp,
-                                        gap = 1.dp,
-                                    ) {
-                                        Box(
-                                            Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(Icons.Outlined.PersonOutline, null)
-                                        }
-                                    }
-                                else -> Icon(Icons.Outlined.PersonOutline, null)
+                        // An open group needs the room for its name.
+                        if (group == null)
+                            FilledTonalIconButton(
+                                { account = true },
+                                Modifier.semantics { contentDescription = label },
+                            ) {
+                                // Without a photo or a name, it shows the username's first letter.
+                                ProfileAvatar(
+                                    own ?: AccountProfile(),
+                                    view.me,
+                                    36.dp,
+                                    premium = view.premium,
+                                )
                             }
-                        }
                     }
                 }
             }
@@ -233,7 +223,7 @@ internal fun GroupPage(
                         }
                 } else {
                     item {
-                        Action(tr("New group", "Nuevo grupo"), Icons.Outlined.GroupAdd) {
+                        Action(tr("New group", "Nuevo grupo"), Artwork.PEOPLE) {
                             open(GroupForm("invite"))
                         }
                     }
@@ -241,7 +231,7 @@ internal fun GroupPage(
                         item {
                             Panel {
                                 Info(
-                                    Icons.Outlined.WbTwilight,
+                                    Artwork.HIGH_FIVE,
                                     tr("Plan together", "Organícense juntos"),
                                     tr(
                                         "Create a group or ask a friend to invite @${view.me}. You’ll see invitations here.",
@@ -302,11 +292,10 @@ private fun GroupSummary(
         }
     Panel(Modifier.animateContentSize()) {
         Info(
-            if (g.joined) Icons.Outlined.Group else Icons.Outlined.MailOutline,
+            if (g.joined) Artwork.PEOPLE else Artwork.WRITE,
             g.name,
             summary,
             !g.joined,
-            art = if (g.joined) Artwork.PEOPLE else null,
         )
         if (friend != null) ProfileLine(friend, other)
         if (!g.organizerView && !g.joined && g.expires > 0L)
@@ -468,7 +457,7 @@ private fun PrivateTools(
         }
     Panel {
         Info(
-            Icons.Outlined.Lock,
+            Artwork.PADLOCK,
             tr("Private between you", "Privado entre ustedes"),
             tr(
                 "Only on your phones. Alarmoment’s server never sees these.",

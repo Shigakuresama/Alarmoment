@@ -201,7 +201,7 @@ private fun AlarmHero(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Outlined.Alarm, null, Modifier.size(21.dp), tint = colors.primary)
+            Illustration(Artwork.CLOCK, Modifier.size(28.dp))
             Text(
                 (if (count == 0) tr("Practice", "Práctica") else "Alarmoment") +
                     if (count > 1) "  × $count" else "",

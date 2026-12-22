@@ -333,7 +333,7 @@ internal fun Challenge(
                         else -> error("Unexpected nested challenge")
                     }
                     if (count > 0 && quiet != null) SoundStatus(quiet)
-                    OutlinedButton({ fallback = true }, Modifier.fillMaxWidth()) {
+                    SoftButton({ fallback = true }, Modifier.fillMaxWidth()) {
                         Text(tr("Use math instead", "Cambiar a cálculo"))
                     }
                 }

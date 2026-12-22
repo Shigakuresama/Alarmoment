@@ -363,7 +363,7 @@ internal fun PrivateTransferDialog(
                         Modifier.fillMaxWidth(),
                         enabled = ready,
                     ) {
-                        Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp))
+                        Illustration(Artwork.PADLOCK, Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Encrypt & share", "Cifrar y compartir"))
                     }
@@ -385,7 +385,7 @@ internal fun PrivateTransferDialog(
                                 copyText(a, encoded)
                                 copied = true
                             }) {
-                                Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                                Illustration(Artwork.COPY, Modifier.size(24.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     if (copied) tr("Copied", "Copiado")
@@ -444,7 +444,7 @@ internal fun PrivateTransferDialog(
                                 pasted.trim().startsWith(PrivateTransfer.PREFIX) &&
                                 PrivateTransfer.passphraseOk(secret),
                     ) {
-                        Icon(Icons.Outlined.LockOpen, null, Modifier.size(18.dp))
+                        Illustration(Artwork.PADLOCK, Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Decrypt locally", "Descifrar en este teléfono"))
                     }

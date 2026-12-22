@@ -15,8 +15,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -552,7 +550,7 @@ internal fun ProfileEditorDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     SoftButton({ picker.launch("image/*") }, enabled = !busy) {
-                        Icon(Icons.Outlined.Image, null, Modifier.size(18.dp))
+                        Illustration(Artwork.SCENE, Modifier.size(24.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(tr("Pick photo", "Elegir foto"))
                     }

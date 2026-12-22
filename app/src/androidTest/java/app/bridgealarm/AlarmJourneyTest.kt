@@ -86,7 +86,11 @@ class AlarmJourneyTest : PhoneFlow() {
         val rows = engine.data.value.alarms
         val expected = engine.phrase
         assertTrue(expected.length >= 4)
+        // Dismiss is the default and has nothing to rehearse, so Home offers every challenge.
+        assertEquals(Task.SIMPLE, engine.defaultTask)
         choose("Practice silently")
+        ready("Silent practice")
+        act("Practice Phrase")
         ready("Your answer")
         val input = ui.onNode(hasSetTextAction() and hasText("Your answer"))
         val typo = expected.replaceRange(2, 3, "#")
@@ -98,15 +102,13 @@ class AlarmJourneyTest : PhoneFlow() {
         assertEquals(TextRange(2), config[SemanticsProperties.TextSelectionRange])
         shot("typo")
         input.performTextReplacement(expected)
-        ready("Set a personal alarm")
+        ready("Silent practice")
         assertEquals(rows, engine.data.value.alarms)
         tab("Settings")
         ready("Challenge library")
         choose("Challenge library")
         ready("Silent practice")
-        ui.onNode(hasScrollToIndexAction())
-            .performScrollToNode(hasContentDescription("Practice Phrase"))
-        ui.onNodeWithContentDescription("Practice Phrase").performScrollTo().performClick()
+        act("Practice Phrase")
         ready("Exit practice")
         choose("Exit practice")
         assertEquals(rows, engine.data.value.alarms)
@@ -222,6 +224,7 @@ class AlarmJourneyTest : PhoneFlow() {
             )
             ui.onNodeWithContentDescription("Add alarm").performClick()
             fill("Label", name)
+            choose("Phrase")
             // Resolving a new label replaces the progress bar and changes the dialog layout.
             ready("Practice phrase")
             choose("Fixed phrase")

@@ -174,7 +174,7 @@ internal fun LazyListScope.home(
             if (checkSync)
                 Panel(Modifier.clickable(onClick = calendar)) {
                     Info(
-                        Icons.Outlined.SyncProblem,
+                        Artwork.CALENDAR,
                         tr("Check calendar sync", "Revisar sincronización"),
                         view.error.ifBlank {
                             tr(
@@ -182,7 +182,6 @@ internal fun LazyListScope.home(
                                 "Quizá falten cambios. Abre Calendarios para revisarlo.",
                             )
                         },
-                        art = Artwork.CALENDAR,
                     ) {
                         Icon(Icons.Outlined.ChevronRight, null)
                     }

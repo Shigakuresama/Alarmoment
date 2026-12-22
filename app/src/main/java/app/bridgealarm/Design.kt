@@ -54,8 +54,8 @@ internal fun bridgePalette(dark: Boolean): ColorScheme =
             background = Color(0xff111123),
             onBackground = Color(0xffF7F5FF),
             surface = Color(0xff1E1D34),
-            surfaceContainer = Color(0xff212038),
-            surfaceContainerHigh = Color(0xff2A2944),
+            surfaceContainer = Color(0xff2E2D4A),
+            surfaceContainerHigh = Color(0xff252440),
             outlineVariant = Color(0xff565470),
             onSurface = Color(0xffF7F5FF),
             surfaceVariant = Color(0xff34334F),
@@ -152,32 +152,24 @@ fun Panel(
     }
 }
 
+/** The picture for something that needs attention, on the warning color. */
 @Composable
-fun Badge(icon: ImageVector, warm: Boolean = false) {
+internal fun WarmPicture(art: Artwork) {
     Box(
-        Modifier.size(46.dp)
-            .background(
-                if (warm) colors.tertiaryContainer else colors.secondaryContainer,
-                CircleShape,
-            ),
+        Modifier.size(54.dp).background(colors.tertiaryContainer, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            null,
-            tint = if (warm) colors.onTertiaryContainer else colors.onSecondaryContainer,
-        )
+        Illustration(art, Modifier.size(38.dp))
     }
 }
 
 @Composable
 internal fun Info(
-    icon: ImageVector,
+    art: Artwork,
     title: String,
     description: String,
     warm: Boolean = false,
     category: Category? = null,
-    art: Artwork? = null,
     end: @Composable () -> Unit = {},
 ) {
     Row(
@@ -186,9 +178,9 @@ internal fun Info(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when {
-            art != null -> Illustration(art, Modifier.size(54.dp))
             category != null -> CategoryBadge(category)
-            else -> Badge(icon, warm)
+            warm -> WarmPicture(art)
+            else -> Illustration(art, Modifier.size(54.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold)

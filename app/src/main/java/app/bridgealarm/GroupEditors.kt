@@ -8,8 +8,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -390,7 +388,7 @@ internal fun SharedAlarmEditor(
                             BridgeLanguage.locale,
                         ),
                     ),
-            Icons.Outlined.Schedule,
+            Artwork.CLOCK,
         ) {
             val t = LocalTime.parse(clock)
             TimePickerDialog(

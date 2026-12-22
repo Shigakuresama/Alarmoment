@@ -5,8 +5,6 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -60,7 +58,7 @@ internal fun LazyListScope.calendars(
         item {
             Panel {
                 Info(
-                    Icons.Outlined.CalendarMonth,
+                    Artwork.CALENDAR,
                     tr("Connect a calendar", "Conectar un calendario"),
                     calendarDisclosure,
                 )
@@ -107,7 +105,7 @@ internal fun LazyListScope.calendars(
             item {
                 Panel {
                     Info(
-                        Icons.Outlined.Sync,
+                        Artwork.SEARCH,
                         tr("Find your calendars", "Busca tus calendarios"),
                         tr(
                             "Add your accounts in Android and enable sync for the calendars you want.",

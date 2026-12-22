@@ -3,8 +3,6 @@ package app.bridgealarm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -86,7 +84,7 @@ internal fun LazyListScope.calendarEvents(
         item(key = "events-empty") {
             Panel {
                 Info(
-                    Icons.Outlined.EventAvailable,
+                    Artwork.EVENT,
                     if (!device.calendar || v.sources.isEmpty())
                         tr("Connect a calendar", "Conectar un calendario")
                     else tr("No upcoming event alarms", "No hay alarmas de eventos"),
@@ -122,7 +120,7 @@ internal fun LazyListScope.calendarEvents(
             val alarm = groups.unlinked[i]
             Panel {
                 Info(
-                    Icons.Outlined.EventBusy,
+                    Artwork.EXCLUDE,
                     a.time(alarm.fire) + " · " + alarm.title,
                     day(alarm.fire) + " · " + alarm.statusText(a.engine().options.hourlyWindow()),
                 )
@@ -174,7 +172,7 @@ private fun EventCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(Icons.Outlined.Repeat, null, Modifier.size(16.dp))
+                        Illustration(Artwork.REPEAT, Modifier.size(22.dp))
                         Hint(
                             tr(
                                 "Repeats · ${group.later} more upcoming",
@@ -192,7 +190,7 @@ private fun EventCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Outlined.Alarm, null, tint = colors.primary)
+                Illustration(Artwork.CLOCK, Modifier.size(34.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     val ring =
                         if (alarm.fire.localDay() == alarm.start.localDay()) a.time(alarm.fire)

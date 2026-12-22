@@ -33,7 +33,17 @@ internal fun HelpButton(
     page: Destination,
     modifier: Modifier = Modifier,
 ) {
-    var open by rememberSaveable(page) { mutableStateOf(false) }
+    HelpButton(pageHelp(page), modifier) { a.destination = it }
+}
+
+/** An editor passes no [navigate], because leaving it would lose the draft. */
+@Composable
+internal fun HelpButton(
+    help: PageHelp,
+    modifier: Modifier = Modifier,
+    navigate: ((Destination) -> Unit)? = null,
+) {
+    var open by rememberSaveable(help.page) { mutableStateOf(false) }
     val label = tr("Help for this page", "Ayuda de esta página")
     FilledTonalIconButton(
         onClick = { open = true },
@@ -48,11 +58,14 @@ internal fun HelpButton(
     }
     if (open) {
         PageHelpSheet(
-            page = page,
-            navigate = { target ->
-                open = false
-                a.destination = target
-            },
+            help = help,
+            navigate =
+                navigate?.let { go ->
+                    { target ->
+                        open = false
+                        go(target)
+                    }
+                },
             close = { open = false },
         )
     }
@@ -61,13 +74,13 @@ internal fun HelpButton(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PageHelpSheet(
-    page: Destination,
-    navigate: (Destination) -> Unit,
+    help: PageHelp,
+    navigate: ((Destination) -> Unit)?,
     close: () -> Unit,
 ) {
-    val help = remember(page) { pageHelp(page) }
-    val tips = remember(page, BridgeLanguage.locale) { help.resolveTips() }
-    val lessons = remember(page, BridgeLanguage.locale) { help.resolveLessons() }
+    val page = help.page
+    val tips = remember(help, BridgeLanguage.locale) { help.resolveTips() }
+    val lessons = remember(help, BridgeLanguage.locale) { help.resolveLessons() }
     val compact = LocalDensity.current.fontScale > 1.55f
 
     ModalBottomSheet(
@@ -85,7 +98,7 @@ private fun PageHelpSheet(
             ) {
                 if (!compact) Illustration(page.art, Modifier.size(40.dp))
                 WholeWords(
-                    page.label,
+                    help.title?.text ?: page.label,
                     Modifier.weight(1f).semantics { heading() },
                     style = type.headlineSmall,
                     fontWeight = FontWeight.Bold,
@@ -163,7 +176,7 @@ private fun PageHelpSheet(
                         }
                     }
                 }
-                if (page != Destination.TIPS) {
+                if (navigate != null && page != Destination.TIPS) {
                     item(key = "open-tips") {
                         SoftButton(
                             { navigate(Destination.TIPS) },
@@ -206,7 +219,7 @@ private fun PageHelpSheet(
                         }
                     }
                 }
-                if (page != Destination.GUIDES) {
+                if (navigate != null && page != Destination.GUIDES) {
                     item(key = "open-guides") {
                         SoftButton(
                             { navigate(Destination.GUIDES) },
@@ -275,12 +288,7 @@ private fun HelpTipCard(tip: Tip) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                Modifier.size(38.dp).background(colors.tertiaryContainer, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(tip.icon, null, Modifier.size(20.dp), tint = colors.onTertiaryContainer)
-            }
+            Illustration(tip.art, Modifier.size(46.dp))
             WholeWords(
                 tip.title,
                 Modifier.weight(1f).semantics { heading() },

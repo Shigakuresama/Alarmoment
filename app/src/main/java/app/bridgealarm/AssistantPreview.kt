@@ -1,8 +1,6 @@
 package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -121,7 +119,7 @@ internal fun AssistantPreview(
             }
         }
         TypeAiPhrase(a, idea, change)
-        Action(action, Icons.Outlined.EditCalendar) {
+        Action(action, Artwork.PENCIL) {
             review(idea)
         }
     }

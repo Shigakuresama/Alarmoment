@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -165,7 +163,8 @@ internal fun SceneGallery(
         Modifier.fillMaxWidth(),
         enabled = !busy,
     ) {
-        Icon(Icons.Outlined.AddPhotoAlternate, null)
+        Illustration(Artwork.SCENE, Modifier.size(28.dp))
+        Spacer(Modifier.width(8.dp))
         Text(tr("Add photo or GIF", "Añadir foto o GIF"))
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())

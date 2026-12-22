@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,7 +57,7 @@ internal fun FriendCard(
         )
     }
     Panel {
-        Info(Icons.Outlined.Handshake, summary, checkLabel(c.state) + " · @" + other)
+        Info(Artwork.HIGH_FIVE, summary, checkLabel(c.state) + " · @" + other)
         if (c.strict) StrictSummary(c)
         if (c.state == "cheated" && c.cheatReason.isNotBlank()) Hint(cheatReasonLabel(c.cheatReason))
         if (c.strict && c.state == "accepted" && !mine) PartnerCheckin(a, g, c)

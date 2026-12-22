@@ -538,12 +538,12 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     if (view.premium)
                         Hint(
                             tr(
-                                "Premium includes the AI alarm assistant, AI phrases, wake-up planning and smart calendar phrases.",
-                                "Premium incluye el asistente de IA, las frases de IA, la ayuda para planear cuándo despertar y las frases inteligentes del calendario.",
+                                "Premium includes the AI alarm assistant, AI phrasing for alarms and calendars, your own calendar phrases and wake-up planning.",
+                                "Premium incluye el asistente de alarmas con IA, las frases con IA para alarmas y calendarios, tus propias frases de calendario y la ayuda para planear cuándo despertar.",
                             ),
                         )
                     SoftButton({ editing = true }) {
-                        Icon(Icons.Outlined.Face, null, Modifier.size(18.dp))
+                        Illustration(Artwork.PENCIL, Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Edit name & picture", "Editar nombre e imagen"))
                     }

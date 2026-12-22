@@ -38,7 +38,7 @@ private fun LocalDate.previewLabel(): String =
 @Composable
 internal fun BirthdayButton(open: () -> Unit) {
     TextButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Icon(Icons.Outlined.Cake, null, Modifier.size(19.dp))
+        Illustration(Artwork.CAKE, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text(tr("Birthday alarms", "Alarmas de cumpleaños"))
     }
@@ -143,7 +143,7 @@ private fun ContactBirthdays(a: MainActivity, view: ViewData) {
     Panel {
         if (connected && allowed)
             Info(
-                Icons.Outlined.CheckCircle,
+                Artwork.DONE,
                 tr("Birthday alarms are on", "Alarmas de cumpleaños activadas"),
                 tr(
                     "Each birthday in your contacts gets an alarm. Change the time or turn it off under Birthdays from contacts.",
@@ -152,7 +152,7 @@ private fun ContactBirthdays(a: MainActivity, view: ViewData) {
             )
         else {
             Info(
-                Icons.Outlined.Cake,
+                Artwork.CAKE,
                 tr("From your contacts", "De tus contactos"),
                 tr(
                     "An alarm at 9:00 on each birthday, Google Contacts included. Names and dates are read on this phone and never uploaded.",
@@ -184,7 +184,7 @@ private fun BirthdayFindingCard(
         when (finding.state) {
             BirthdayState.HIDDEN -> {
                 Info(
-                    Icons.Outlined.VisibilityOff,
+                    Artwork.EXCLUDE,
                     tr("Hidden in Alarmoment", "Oculto en Alarmoment"),
                     tr(
                         "You hid this from the list. Show it again here.",
@@ -203,7 +203,7 @@ private fun BirthdayFindingCard(
             }
             BirthdayState.SYNC_OFF -> {
                 Info(
-                    Icons.Outlined.SyncDisabled,
+                    Artwork.PAUSE_UNTIL,
                     tr("Sync is off in Android", "Sincronización desactivada en Android"),
                     names,
                 )
@@ -223,7 +223,7 @@ private fun BirthdayFindingCard(
             }
             BirthdayState.AMBIGUOUS_COPIES -> {
                 Info(
-                    Icons.Outlined.ContentCopy,
+                    Artwork.COPY,
                     tr("Duplicate copies found", "Hay copias duplicadas"),
                     names,
                 )
@@ -242,7 +242,7 @@ private fun BirthdayFindingCard(
             }
             BirthdayState.NOT_LISTED -> {
                 Info(
-                    Icons.Outlined.Cake,
+                    Artwork.CAKE,
                     tr("No separate Birthdays calendar", "No hay un calendario de Cumpleaños"),
                     tr(
                         "Android hasn’t listed a separate Birthdays calendar for this account.",
@@ -253,7 +253,7 @@ private fun BirthdayFindingCard(
             }
             BirthdayState.READY ->
                 Info(
-                    Icons.Outlined.CheckCircle,
+                    Artwork.DONE,
                     tr("Birthdays is on this phone", "Cumpleaños está en este teléfono"),
                     tr("Look for it in Calendars: ", "Búscalo en Calendarios: ") + names,
                 )

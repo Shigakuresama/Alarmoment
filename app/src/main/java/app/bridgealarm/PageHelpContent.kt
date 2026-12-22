@@ -21,6 +21,8 @@ internal data class PageHelp(
     val extraTips: List<HelpExtraTip> = emptyList(),
     val extraLessons: List<() -> Lesson> = emptyList(),
     val fallbackSteps: List<BilingualText> = emptyList(),
+    /** Named only when the help is about an editor rather than the page behind it. */
+    val title: BilingualText? = null,
 )
 
 /** Reused tips looked up from [tipTopics] so copy is never maintained twice. */
@@ -32,7 +34,7 @@ internal fun PageHelp.resolveTips(topics: List<TipTopic> = tipTopics()): List<Ti
 /** Reused step-by-step lessons from [Tutorials] and [GuideCatalog], or fallback steps when needed. */
 internal fun PageHelp.resolveLessons(): List<Lesson> =
     buildList {
-        if (page.hasGuide) add(page.lesson())
+        if (title == null && page.hasGuide) add(page.lesson())
         for (make in extraLessons) add(make())
     }
 
@@ -558,10 +560,10 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         ),
                     ),
                     HelpFeature(
-                        Artwork.STARS,
+                        Artwork.AI_PEN,
                         BilingualText(
-                            "With AI phrasing (Premium), smart phrases write a new phrase from the title for every ring, and alarm cards show moving stars.",
-                            "Con frases de IA (Premium), cada aviso trae una frase nueva escrita desde el título y su tarjeta muestra estrellitas en movimiento.",
+                            "With AI phrasing (Premium), the AI writes a new phrase from the title for every ring. Its cards have small moving stars.",
+                            "Con las frases con IA (Premium), la IA escribe una frase nueva según el título cada vez que suena. Sus tarjetas tienen estrellitas que se mueven.",
                         ),
                     ),
                 ),
@@ -611,10 +613,10 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         ),
                     ),
                     HelpFeature(
-                        Artwork.WRITE,
+                        Artwork.AI_PEN,
                         BilingualText(
                             "With AI phrasing (Premium), get a fresh phrase written from the alarm title for every ring.",
-                            "Con frases de IA (Premium), cada aviso recibe una frase nueva basada en el título de la alarma.",
+                            "Con las frases con IA (Premium), recibe una frase nueva según el título cada vez que suena la alarma.",
                         ),
                     ),
                     HelpFeature(

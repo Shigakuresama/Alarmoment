@@ -37,7 +37,8 @@ internal fun BrandHeader(a: MainActivity, open: (Destination) -> Unit, add: () -
                     Modifier.weight(1f).semantics { heading() },
                     maxLines = 1,
                     softWrap = false,
-                    autoSize = TextAutoSize.StepBased(12.sp, 27.sp, .5.sp),
+                    // Beside two buttons on a small phone, large text only fits below 12 sp.
+                    autoSize = TextAutoSize.StepBased(8.sp, 27.sp, .5.sp),
                     style =
                         type.headlineLarge.copy(
                             color = colors.onBackground,

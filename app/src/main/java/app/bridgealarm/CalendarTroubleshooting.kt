@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 fun SyncPaused(a: MainActivity) {
     Panel {
         Info(
-            Icons.Outlined.SyncDisabled,
+            Artwork.PAUSE_UNTIL,
             tr("Phone auto-sync is off", "Sincronización automática desactivada"),
             tr(
                 "Google Calendar may not receive changes. Alarms already on this phone still work.",
@@ -94,7 +94,7 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
     var expanded by rememberSaveable { mutableStateOf(false) }
     var copied by remember(status, background) { mutableStateOf(false) }
     Panel {
-        Info(Icons.Outlined.Sync, title, details, status.needsHelp)
+        Info(Artwork.CALENDAR, title, details, status.needsHelp)
         if (status.errors > 0 && Build.VERSION.SDK_INT >= 31 && !a.exact()) {
             SoftButton(
                 { a.settings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM) },

@@ -604,7 +604,11 @@ fun App(a: MainActivity) {
                             navigate(Destination.CALENDARS)
                         },
                         browse,
-                        { practice = e.defaultTask },
+                        {
+                            // Dismiss has nothing to rehearse, so offer every challenge.
+                            if (e.defaultTask.isChallenge) practice = e.defaultTask
+                            else navigate(Destination.CHALLENGES)
+                        },
                         { rehearsal = it },
                         home,
                         folds,

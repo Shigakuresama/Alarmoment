@@ -3,8 +3,6 @@ package app.bridgealarm
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -29,7 +27,7 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
     AudioOutputPanel(a, o, ::update)
     Panel {
         Info(
-            Icons.Outlined.Snooze,
+            Artwork.SNOOZED,
             tr("Snooze", "Posponer"),
             tr("Ring again after", "Volver a sonar en"),
             true,
@@ -73,7 +71,7 @@ fun WakeSettings(a: MainActivity, screen: Boolean) {
 internal fun TimeSettings(a: MainActivity, device: DeviceStatus) {
     Panel {
         Info(
-            Icons.Outlined.Public,
+            Artwork.GLOBE,
             tr("Time zone", "Zona horaria"),
             device.zone +
                 "\n" +
