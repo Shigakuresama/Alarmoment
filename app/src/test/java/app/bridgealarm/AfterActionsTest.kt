@@ -47,4 +47,46 @@ class AfterActionsTest {
         row.remove("after")
         assertEquals("", restored(root.toString().toByteArray()))
     }
+
+    @Test fun oldSerializedCopyStartsEmpty() {
+        // Serialized with the original 0.5.13 DuplicateDraft class before adding after.
+        val old = checkNotNull(javaClass.getResourceAsStream("/after-old-copy.txt"))
+        val draft = java.io.ObjectInputStream(java.util.Base64.getMimeDecoder().wrap(old)).use {
+            it.readObject() as DuplicateDraft
+        }
+        assertEquals("Walk", draft.title)
+        assertEquals("", draft.template().after)
+    }
+
+    @Test fun copyCarriesActions() {
+        val actions = AfterActions(flash = true).encode()
+        val alarm = Alarm("local", "Read", 123, Task.MATH, clock = "08:00", after = actions)
+        assertEquals(actions, alarm.duplicate("new", 0)?.after)
+        assertEquals(actions, alarm.duplicateDraft("new", 0)?.template()?.after)
+    }
+
+    @Test fun calendarRefreshUsesLatestActions() {
+        val source = Source("local", Mode.TIMED, 0, Task.MATH, after = AfterActions(speak = true).encode())
+        val item = Occurrence("read", 0, "Read", 120000)
+        val row = checkNotNull(Rules.merge(source, item, null, 0, "Read"))
+        assertEquals(source.after, row.after)
+        for (old in listOf(row, row.copy(snoozes = 1), row.copy(anchor = item.start, hours = 2))) {
+            assertEquals(source.after, Rules.merge(source, item, old.copy(after = ""), 0, "Read")?.after)
+            assertEquals("", Rules.merge(source.copy(after = ""), item, old, 0, "Read")?.after)
+        }
+    }
+
+    @Test fun remoteAndCheckRowsStartEmpty() {
+        val now = 1736000000000L
+        val item = SharedTime("alarm/once", 2, now + 600000, title = "Team", alarm = "alarm")
+        val check = SharedCheck("one", "alex", "Ready", item.at, "accepted", 2)
+        val group = AlarmGroup("g", "Walks", "alex", "sam", 2, 3, true, events = listOf(item), checks = listOf(check))
+        val view = SharedView("id", "alex", listOf(group), now)
+        val rows = SharedPlan.forPhone(view, emptyList(), now, Task.PHRASE, "Wake up").write
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it.after.isEmpty() && it.shared })
+        val alarm = Alarm("local", "Read", now, Task.MATH, awakeCheck = true, after = AfterActions(speak = true).encode())
+        assertEquals("", alarm.awakeFollowUp(now)?.after)
+        assertEquals("", Alarm(TEST_ALARM_ID, "Check", now, Task.MATH).after)
+    }
 }

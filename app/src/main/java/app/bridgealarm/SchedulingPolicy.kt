@@ -124,6 +124,7 @@ internal fun Alarm.duplicate(
             days = days,
             clock = clock,
             sound = sound,
+            after = after,
             phrase = phrase,
             phraseMode = phraseMode,
             scheduledDay = dated,
@@ -160,7 +161,13 @@ internal data class DuplicateDraft(
     /** The original had an edit lock or strict accountability. A copy starts without either. */
     val accountabilityOff: Boolean,
     val recurrence: RepeatOptions = RepeatOptions(),
+    val after: String? = null,
 ) : java.io.Serializable {
+    // Keep drafts saved before actions existed readable across an update.
+    private companion object {
+        const val serialVersionUID = -1989384560361481993L
+    }
+
     /** Starting values for the editor. This row is never saved. */
     fun template(): Alarm =
         Alarm(
@@ -173,6 +180,7 @@ internal data class DuplicateDraft(
             days = days,
             clock = clock,
             sound = sound,
+            after = after.orEmpty(),
             phrase = phrase,
             phraseMode = phraseMode,
             scheduledDay = scheduledDay,
@@ -206,6 +214,7 @@ internal fun Alarm.duplicateDraft(
         copy.awakeCheck,
         originalPaused = state == State.PAUSED || pausedOn(now, zone),
         recurrence = copy.repeatOptions(),
+        after = copy.after,
         accountabilityOff = lockEditsMinutes != 0 || strictAccountability,
     )
 }
