@@ -111,6 +111,7 @@ internal fun CategoryStylePicker(
     entry: Category,
     setTone: (Int) -> Unit,
     setIcon: (String) -> Unit,
+    onInvalidEmoji: (Boolean) -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val palette = tones()
@@ -177,6 +178,7 @@ internal fun CategoryStylePicker(
                     .background(if (selected) colors.secondaryContainer else colors.surfaceVariant)
                     .selectable(selected, role = Role.RadioButton) {
                         focus.clearFocus()
+                        if (!useEmoji) onInvalidEmoji(false)
                         emoji = useEmoji
                     }.padding(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -188,7 +190,7 @@ internal fun CategoryStylePicker(
         }
     }
     if (emoji) {
-        EmojiGrid(entry.glyph, setIcon)
+        EmojiGrid(entry.glyph, setIcon, onInvalidEmoji)
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -305,7 +307,7 @@ internal fun CategoryMark(category: Category, modifier: Modifier) {
     }
     if (emoji != null) EmojiPicture(emoji, modifier)
     else {
-        val label = category.icon.label()
+        val label = category.name.ifBlank { category.icon.label() }
         Illustration(category.icon.art, modifier.semantics { contentDescription = label })
     }
 }
@@ -326,7 +328,7 @@ private fun EmojiPicture(value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun EmojiGrid(glyph: String, setIcon: (String) -> Unit) {
+private fun EmojiGrid(glyph: String, setIcon: (String) -> Unit, onInvalid: (Boolean) -> Unit) {
     val focus = LocalFocusManager.current
     var input by rememberSaveable { mutableStateOf("") }
     val invalid = input.isNotEmpty() && !drawableEmoji(input)
@@ -334,10 +336,13 @@ private fun EmojiGrid(glyph: String, setIcon: (String) -> Unit) {
         input,
         { value ->
             input = value.take(34)
-            if (drawableEmoji(value)) setIcon(EMOJI + value)
+            val valid = drawableEmoji(value)
+            onInvalid(value.isNotEmpty() && !valid)
+            if (valid) setIcon(EMOJI + value)
         },
         Modifier.fillMaxWidth(),
-        label = { Text(tr("Paste an emoji", "Pega un emoji")) },
+        label = { Text(tr("Emoji", "Emoji")) },
+        placeholder = { Text(tr("Type or paste", "Escribe o pega")) },
         singleLine = true,
         isError = invalid,
     )
@@ -371,6 +376,7 @@ private fun EmojiGrid(glyph: String, setIcon: (String) -> Unit) {
                         .background(if (selected) colors.secondaryContainer else Color.Transparent)
                         .selectable(selected, role = Role.RadioButton) {
                             input = ""
+                            onInvalid(false)
                             focus.clearFocus()
                             setIcon(EMOJI + value)
                         }.padding(5.dp))

@@ -35,6 +35,7 @@ internal fun CategorySheet(
     var glyph by rememberSaveable {
         mutableStateOf(original?.glyph ?: if (onCreated == null) "calendar" else "clock")
     }
+    var invalidEmoji by rememberSaveable { mutableStateOf(false) }
     var sources by rememberSaveable {
         mutableStateOf<List<String>>(v.links.filterValues { it == id }.keys.toList())
     }
@@ -102,7 +103,7 @@ internal fun CategorySheet(
                 )
                 if (!unique)
                     Text(tr("Choose a different name", "Elige otro nombre"), color = colors.error)
-                CategoryStylePicker(entry, { tone = it }, { glyph = it })
+                CategoryStylePicker(entry, { tone = it }, { glyph = it }) { invalidEmoji = it }
                 if (onCreated == null) {
                     HorizontalDivider()
                     Text(tr("Calendars", "Calendarios"), style = type.titleMedium)
@@ -145,7 +146,7 @@ internal fun CategorySheet(
                     onCreated?.invoke(entry)
                     close()
                 },
-                enabled = unique && validText(entry.name, 28),
+                enabled = !invalidEmoji && unique && validText(entry.name, 28),
             ) {
                 Text(tr("Save category", "Guardar categoría"))
             }

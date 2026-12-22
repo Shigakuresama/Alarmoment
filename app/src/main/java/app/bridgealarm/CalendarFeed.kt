@@ -125,9 +125,13 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                             num(Calendars.VISIBLE) == 1L,
                             // Google is the only adapter that we request a sync from.
                             deviceOnly = type != "com.google",
-                            calendarColor = runCatching {
-                                str(Calendars.CALENDAR_COLOR).toLongOrNull()?.toInt()
-                            }.getOrNull(),
+                            calendarColor = try {
+                                str(Calendars.CALENDAR_COLOR).toLongOrNull()
+                                    ?.takeIf { it in Int.MIN_VALUE.toLong()..0xffffffffL }
+                                    ?.toInt()
+                            } catch (_: RuntimeException) {
+                                null
+                            },
                             accountTypeBucket =
                                 when (type) {
                                     "com.google" -> AccountTypeBucket.GOOGLE

@@ -91,7 +91,8 @@ fun BridgeTheme(content: @Composable () -> Unit) {
                 outline = Color(0xff77738E),
             )
     MaterialTheme(colorScheme = palette, typography = AlarmomentTypography) {
-        MatchSystemBars()
+        // RingStartup has a dark backdrop. AlarmScene sets the bars for each chosen face.
+        if (LocalView.current.context !is RingActivity) MatchSystemBars()
         content()
     }
 }
