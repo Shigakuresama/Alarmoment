@@ -66,19 +66,19 @@ class MediaLibraryTest {
         val orphan =
             File(root.root, "ring-scene-${digest("gone")}.media").apply { writeText("orphan") }
         val owners = listOf("", "office")
-        open().migrate(false, owners, { null }) { fail() }
+        open().migrate(false, owners) { fail() }
         assertTrue(old.exists() && durable.isEmpty())
         assertThrows(IllegalStateException::class.java) {
-            open().migrate(true, owners, { null }) { error("interrupted") }
+            open().migrate(true, owners) { error("interrupted") }
         }
         assertTrue(old.exists() && category.exists() && orphan.exists() && !complete)
-        open().migrate(true, owners, { null }) {
+        open().migrate(true, owners) {
             assertTrue(old.exists())
             assertEquals(mapOf("" to digest("old"), "office" to digest("work")), it)
         }
         assertTrue(complete)
         assertFalse(old.exists() || category.exists() || orphan.exists())
-        open().migrate(true, owners, { null }) { fail() }
+        open().migrate(true, owners) { fail() }
         assertEquals(3, durable.size)
         assertEquals(3, thumbnails)
     }
@@ -94,23 +94,31 @@ class MediaLibraryTest {
     }
 
     @Test
-    fun identicalGifWithConflictingConsentStaysStill() {
-        val token = "a".repeat(36)
-        legacy("ring-scene.media", token)
-        legacy("ring-scene-${digest("work")}.media", "b".repeat(36))
-        open().migrate(true, listOf("", "work"), { token }) {
-            assertEquals(1, it.values.toSet().size)
-        }
+    fun aGifFromBeforeTheLibraryPlaysWhenItsFileIsRecoveredLater() {
+        val file = File(root.root, "ring-scene.media")
+        file.writeBytes(("AMG1" + "a".repeat(36) + "BROKEN").toByteArray())
+        assertFalse(open().migrate(true, listOf("")) {})
+        assertTrue(durable.isEmpty())
+        // The GIFs already in the library are switched on once, before this one arrives.
+        open().playOlderThan(Long.MAX_VALUE)
+        legacy(file.name, "a".repeat(36))
+        assertTrue(open().migrate(true, listOf("")) {})
         assertTrue(durable.single().isGif)
-        assertFalse(durable.single().gifApproved)
+        assertTrue(durable.single().gifApproved)
     }
 
     @Test
-    fun matchingEmbeddedTokenPreservesApproval() {
-        val token = "a".repeat(36)
-        legacy("ring-scene.media", token)
-        open().migrate(true, listOf(""), { token }) {}
-        assertTrue(durable.single().gifApproved)
+    fun aRecoveredCopyLeavesAGifHeldStillAlone() {
+        legacy("ring-scene.media", "a".repeat(36))
+        legacy("ring-scene-${digest("work")}.media", "b".repeat(36))
+        open().migrate(true, listOf("", "work")) { assertEquals(1, it.values.toSet().size) }
+        val id = durable.single().mediaId
+        open().approve(id, false)
+        complete = false
+        legacy("ring-scene.media", "a".repeat(36))
+        open().migrate(true, listOf("")) {}
+        assertEquals(id, durable.single().mediaId)
+        assertFalse(durable.single().gifApproved)
     }
 
     @Test
@@ -138,7 +146,7 @@ class MediaLibraryTest {
         val current = File(root.root, "ring-scene.media").apply { writeText("incomplete") }
         val backup = File(root.root, "ring-scene.media.bak").apply { writeText("current") }
         File(root.root, "ring-scene.jpg").writeText("older")
-        open().migrate(true, listOf(""), { null }) {
+        open().migrate(true, listOf("")) {
             assertEquals(mapOf("" to digest("current")), it)
             assertTrue(current.exists())
         }
@@ -174,28 +182,35 @@ class MediaLibraryTest {
     }
 
     @Test
-    fun oneCorruptLegacyFileDoesNotBlockGoodFilesOrClearLegacyConsent() {
+    fun clipsFromOlderVersionsPlayWithoutTouchingLaterChoices() {
+        val db = open()
+        val old = db.add(byteArrayOf(1), true)
+        val photo = db.add(byteArrayOf(2), false)
+        val released = old.createdAt + 1
+        durable = durable.map { if (it.mediaId == photo.mediaId) it.copy(createdAt = 1) else it }
+        val held = MediaItem("c".repeat(64), true, 1, released)
+        durable = durable + held
+        open().playOlderThan(released)
+        assertTrue(durable.single { it.mediaId == old.mediaId }.gifApproved)
+        assertFalse(durable.single { it.mediaId == photo.mediaId }.gifApproved)
+        assertFalse(durable.single { it.mediaId == held.mediaId }.gifApproved)
+    }
+
+    @Test
+    fun oneCorruptLegacyFileDoesNotBlockGoodFiles() {
         val good = File(root.root, "ring-scene.jpg").apply { writeText("good") }
         val corrupt =
             File(root.root, "ring-scene-${digest("bad")}.media").apply {
                 writeBytes(("AMG1" + "c".repeat(36) + "BROKEN").toByteArray())
             }
         val links = mutableMapOf<String, String>()
-        val done = open().migrate(true, listOf("", "bad"), { null }) { links.putAll(it) }
+        val done = open().migrate(true, listOf("", "bad")) { links.putAll(it) }
         assertFalse(done)
         assertFalse(complete)
         assertEquals(mapOf("" to digest("good")), links)
         assertEquals(listOf(digest("good")), durable.map { it.mediaId })
         assertFalse(good.exists())
         assertTrue(corrupt.exists())
-
-        val prefs = MemoryPrefs()
-        val options = OptionStore(prefs)
-        prefs.edit().putString("screen.play." + digest("bad"), "c".repeat(36)).commit()
-        options.syncApproval(durable, clearLegacyKeys = false)
-        assertEquals("c".repeat(36), options.approvedGif("bad"))
-        options.syncApproval(durable, clearLegacyKeys = true)
-        assertNull(options.approvedGif("bad"))
     }
 
     @Test
@@ -207,7 +222,7 @@ class MediaLibraryTest {
         }
         val owners = listOf("") + (1..LibraryQuota.MEDIA.count + 1).map { "cat-$it" }
         val links = mutableMapOf<String, String>()
-        val done = open().migrate(true, owners, { null }) { links.putAll(it) }
+        val done = open().migrate(true, owners) { links.putAll(it) }
         assertTrue(done)
         assertTrue(complete)
         assertEquals(LibraryQuota.MEDIA.count + 2, durable.size)
@@ -231,7 +246,7 @@ class MediaLibraryTest {
                 complete,
             )
         val links = mutableMapOf<String, String>()
-        assertTrue(db.migrate(true, listOf(""), { null }) { links.putAll(it) })
+        assertTrue(db.migrate(true, listOf("")) { links.putAll(it) })
         assertEquals(mapOf("" to digest("legacy-low-space")), links)
         assertThrows(StorageLow::class.java) { db.add("brand-new".toByteArray(), false) }
     }

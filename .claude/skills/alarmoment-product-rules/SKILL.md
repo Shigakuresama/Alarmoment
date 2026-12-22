@@ -39,6 +39,8 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 
 - With **Pause sound during challenges**, the alarm goes quiet the moment the answer box is tapped or focused, before any letter is typed. Leaving the challenge brings the sound back.
 - The challenge types are code, phrase, math, combo, random, photo, QR and memory. Calendar-based phrases relate to the event or calendar name.
+- **GIFs always move (0.5.13).** A GIF or animated WebP someone added plays on the alarm, in the preview and in the selected tile, also in Battery Saver and with Android's animations off. Only **Play this GIF**, **Animate backgrounds**, the pause button and an open keyboard hold it still. Aurora and Coast follow Battery Saver and Android's setting.
+- **A new AI phrase every ring (0.5.13, premium).** Personal and calendar alarms with smart phrases take a different phrase each time, written from the title. It has its own switch and consent because titles are sent without a tap. An alarm never waits for the network: phrases wait on the phone, and its own suggestions are the fallback. Groups, friends and contact birthdays are never sent.
 - **Sound & snooze** routes alarms and previews. Default and Speaker use alarm volume. Bluetooth uses audible media output and falls back to speaker at alarm volume when unavailable or disconnected. Test audibility on hardware.
 
 ## Strict accountability and sharing (0.5.10)

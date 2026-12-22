@@ -7,7 +7,7 @@ Set an alarm, follow several calendars or wake up together. Try the challenge in
 <tr><td>Check the next alarm</td><td>Choose a tool</td><td>Practice a challenge</td></tr>
 </table>
 
-[Android preview 0.5.12](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.12-preview.2301) · [Changes in 0.5.12](docs/releases/0.5.12-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
+[Android preview 0.5.13](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.13-preview.2401) · [Changes in 0.5.13](docs/releases/0.5.13-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
 
 These screens use fictional data. The preview can update the previous signed Alarmoment preview. It installs alongside Bridge Alarm and the Play app. Each app keeps separate alarms. Check the other installation before setting the same wake-up twice. To participate in closed testing, join and install through Google Play.
 
@@ -21,6 +21,14 @@ This test is for invited adults with a Google Play account in **Argentina, Colom
 Share the first link with invited testers. If a chat browser shows a network error, open it in Chrome and check the account in both Chrome and Play Store.
 
 [Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
+
+### Android changes for 0.5.13
+
+See the [0.5.13 guide in English and Spanish](docs/releases/0.5.13-alarmoment.md) for full details.
+
+- **GIFs move**, including those added before the update, in Battery Saver and with Android's animations off. Animated WebP pictures play too.
+- **New AI phrase every ring** for alarms and calendar events with smart phrases, on premium accounts that turn it on.
+- **Premium badge** in the account section.
 
 ### Android changes for 0.5.12
 

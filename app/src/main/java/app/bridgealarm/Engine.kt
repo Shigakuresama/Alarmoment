@@ -168,6 +168,27 @@ class Engine internal constructor(private val app: Context) {
     private val clock = app.getSystemService(AlarmManager::class.java)
     val data = MutableStateFlow(ViewData())
     val access = MutableStateFlow(savedAccess())
+    internal val ringPhrases = RingPhrases(app, device)
+
+    /** Smart phrases come from the AI, a new one for every ring. */
+    internal val newPhrases
+        get() = access.value == Access.VERIFIED && aiRings
+
+    private fun phraseKey(alarm: Alarm, rules: List<Source>) =
+        alarm
+            .smartTitle(rules.firstOrNull { it.id == alarm.source })
+            ?.takeIf { newPhrases }
+            ?.let { PhraseNeeds.key(it, BridgeLanguage.spanish) }
+
+    /** What [alarm] asks a person to type: now if it is ringing, otherwise the next time it does. */
+    internal fun phraseFor(alarm: Alarm): String =
+        if (alarm.state == State.RINGING) ringPhrases.current(alarm) ?: alarm.phrase
+        else nextAiPhrase(alarm) ?: alarm.phrase
+
+    internal fun nextAiPhrase(alarm: Alarm): String? = aiPhrases(alarm)?.next
+
+    internal fun aiPhrases(alarm: Alarm): PhrasePool? =
+        phraseKey(alarm, data.value.sources)?.let(ringPhrases::pool)
 
     private fun savedAccess() =
         when {
@@ -184,8 +205,10 @@ class Engine internal constructor(private val app: Context) {
 
     /** The account's premium grant, kept so premium calendar phrases still work offline. */
     fun premium(on: Boolean) {
-        if (prefs.getBoolean("premium", false) != on) prefs.edit { putBoolean("premium", on) }
+        val before = prefs.getBoolean("premium", false)
+        if (before != on) prefs.edit { putBoolean("premium", on) }
         access.value = savedAccess()
+        if (before && !on) ringPhrases.clear()
     }
 
     val phrase
@@ -275,6 +298,8 @@ class Engine internal constructor(private val app: Context) {
         if (app.unlocked()) PersonalScene.start(app)
         // The home-screen widget redraws only if what it shows changed.
         AlarmWidget.refresh(app)
+        ringPhrases.finish(data.value.ringing)
+        ringPhrases.topUp()
     }
 
     fun refresh(
@@ -564,6 +589,7 @@ class Engine internal constructor(private val app: Context) {
         strictAccountability: Boolean = false,
         copiedPhrase: String = "",
         recurrence: RepeatOptions = RepeatOptions(),
+        opening: String? = null,
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -625,11 +651,18 @@ class Engine internal constructor(private val app: Context) {
                     strictAccountability = strictAccountability,
                 ),
             )
+            openWith(projected, opening)
             // Editing the alarm shows the person is up: a waiting check is withdrawn.
             dropAwakeCheck(updated.id)
             stored = true
             schedule(focus = updated.id)
         }
+    }
+
+    /** With a new phrase for every ring, the one written on a saved AI draft is the first. */
+    private fun openWith(alarm: Alarm, phrase: String?) {
+        val key = phraseKey(alarm, emptyList()) ?: return
+        if (phrase != null) ringPhrases.lead(key, phrase)
     }
 
     /** The one place a personal alarm from the editor or the assistant becomes a row. */
@@ -716,11 +749,17 @@ class Engine internal constructor(private val app: Context) {
                 return@work
             }
             val spanish = BridgeLanguage.spanish
+            val opening = mutableMapOf<String, String>()
             val rows =
                 drafts.map { idea ->
+                    val id = UUID.randomUUID().toString()
                     val usesPhrase = idea.task == Task.PHRASE || idea.task == Task.RANDOM
                     // An AI draft brings its own phrase, which the person saw before creating.
-                    val written = if (usesPhrase) TypedPhrase.custom(idea.phrase) else null
+                    var written = if (usesPhrase) TypedPhrase.custom(idea.phrase) else null
+                    if (written != null && newPhrases) {
+                        opening[id] = written
+                        written = null
+                    }
                     val mode =
                         if (usesPhrase && written == null) ManualPhrase.SMART
                         else ManualPhrase.FIXED
@@ -730,7 +769,7 @@ class Engine internal constructor(private val app: Context) {
                                 mode.resolve(idea.title, phrase, null, smart, spanish)
                             else phrase
                     manualRow(
-                        UUID.randomUUID().toString(),
+                        id,
                         null,
                         idea.title,
                         idea.clock,
@@ -746,6 +785,8 @@ class Engine internal constructor(private val app: Context) {
                     ) ?: return@work
                 }
             db.runInTransaction { rows.forEach(::save) }
+            // The last to lead goes first, so the soonest alarm of a title asks for its own.
+            rows.sortedByDescending { it.fire }.forEach { openWith(it, opening[it.id]) }
             schedule()
             result = BatchSave.Created(rows.map { it.id })
         }
@@ -1152,8 +1193,11 @@ class Engine internal constructor(private val app: Context) {
                 dao.put(waiting)
                 AwakeNotice.show(app, waiting)
             }
+            val rules = dao.sources()
             ringers.forEach {
                 dao.put(it.ringing())
+                // It rings either way. Without a new phrase it asks for the one it was saved with.
+                runCatching { ringPhrases.ring(it, phraseKey(it, rules), now) }
                 ledger.fired(it)
                 cancel(it)
                 // A strict personal or friend alarm watches for restarts, force stops and clock changes.

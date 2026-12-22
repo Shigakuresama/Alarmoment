@@ -137,6 +137,8 @@ internal fun GroupPage(
                         )
                         if (peerProfile != null && !peerProfile.isEmpty)
                             Box(Modifier.padding(top = 8.dp)) { ProfileLine(peerProfile, peer) }
+                        if (group == null && view?.premium == true)
+                            Box(Modifier.padding(top = 8.dp)) { PremiumBadge() }
                     }
                     if (view != null && pinned(state.server)) {
                         IconButton({ service.refresh() }) {

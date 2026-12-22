@@ -23,6 +23,8 @@ fun ManualPhraseEditor(
     choose: (ManualPhrase) -> Unit,
     typePhrase: (String) -> Unit,
     practice: (String) -> Unit,
+    ai: Boolean = false,
+    aiSwitch: @Composable () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PhraseOptions(
@@ -51,12 +53,19 @@ fun ManualPhraseEditor(
                 },
             )
         }
+        if (mode == ManualPhrase.SMART) aiSwitch()
         if (mode == ManualPhrase.SMART)
             Hint(
-                tr(
-                    "Suggested on this phone from the label. Rename it to get a new suggestion.",
-                    "Sugerencia local basada en el nombre. Cámbialo para obtener otra.",
-                ),
+                if (ai)
+                    tr(
+                        "The AI writes a new phrase for every ring. If none is ready, this phone suggests one.",
+                        "La IA escribe una frase nueva cada vez que suena. Si no hay ninguna lista, este teléfono sugiere una.",
+                    )
+                else
+                    tr(
+                        "Suggested on this phone from the label. Rename it to get a new suggestion.",
+                        "Sugerencia local basada en el nombre. Cámbialo para obtener otra.",
+                    ),
             )
         Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(19.dp)) {
             Column(

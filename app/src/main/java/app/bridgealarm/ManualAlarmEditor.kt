@@ -114,10 +114,11 @@ internal fun ManualAlarmEditor(
     var sound by rememberSaveable { mutableStateOf(seed?.sound.orEmpty()) }
     // An AI draft arrives with its own phrase. Everything else starts with a local suggestion.
     val written = idea?.phrase?.ifBlank { null }
+    val newPhrases = newPhrases(a)
     var mode by rememberSaveable {
         mutableStateOf(
             seed?.phraseMode
-                ?: if (written == null) ManualPhrase.SMART else ManualPhrase.FIXED,
+                ?: if (written == null || newPhrases) ManualPhrase.SMART else ManualPhrase.FIXED,
         )
     }
     var fixed by rememberSaveable {
@@ -137,6 +138,10 @@ internal fun ManualAlarmEditor(
     val answer =
         if (usesPhrase) mode.editorAnswer(title, fixed, seed, a.engine().smart)
         else seed?.phrase ?: a.engine().phrase
+    val everyRing = newPhrases && mode == ManualPhrase.SMART
+    // With a new phrase for every ring, the draft's own is the first, unless it gets another title.
+    val opening = written?.takeIf { everyRing && title.trim() == idea.title.trim() }
+    val waiting = opening ?: waitingPhrase(a, title).takeIf { everyRing }
     trying?.let { text -> ChallengePreview(a, text, categoryId = categoryId) { trying = null } }
     val needsDays = repeat == Pattern.CUSTOM && days == 0
     val prefix =
@@ -203,6 +208,7 @@ internal fun ManualAlarmEditor(
                         lockEditsMinutes = lockMinutes,
                         strictAccountability = strict,
                         copiedPhrase = copy?.phrase.orEmpty(),
+                        opening = opening.takeIf { usesPhrase },
                     )
             },
         close = close,
@@ -338,15 +344,15 @@ internal fun ManualAlarmEditor(
                         ManualPhraseEditor(
                             mode,
                             fixed,
-                            answer,
+                            waiting ?: answer,
                             { mode = it },
                             { fixed = it },
                             { trying = it },
-                        )
-                        AiPhrases(a, title) {
-                            fixed = it
-                            mode = ManualPhrase.FIXED
+                            newPhrases,
+                        ) {
+                            AiRingSwitch(a)
                         }
+                        if (mode == ManualPhrase.FIXED) AiPhrases(a, title) { fixed = it }
                     }
                 }
                 if (strict && !task.allowedWithStrictLock)

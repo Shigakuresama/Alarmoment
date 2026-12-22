@@ -211,7 +211,8 @@ private fun CalendarExamples(a: MainActivity, snapshot: ViewData) {
                                         it.challenge() == Task.PHRASE
                                 }
                                 .minByOrNull { it.fire }
-                        (name + " · " + source.phraseStyle.label()) to example?.phrase
+                        (name + " · " + source.phraseStyle.label()) to
+                            example?.let { nextPhrase(a, it) }
                     } else name to CalendarPhrases.text(source, calendar.name)
                 }
         }

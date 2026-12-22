@@ -197,11 +197,12 @@ class RingActivity : ComponentActivity() {
                             val engine = engine()
                             val options = engine.options.read()
                             val pause by engine.audio.pause.collectAsStateWithLifecycle()
+                            val phrase = remember(a.fire) { engine.phraseFor(a) }
                             if (a.friend) FriendRing(this@RingActivity, a, view.ringing.size)
                             else
                                 Challenge(
                                     a.challenge(),
-                                    a.phrase,
+                                    phrase,
                                     time(a.fire),
                                     view.ringing.size,
                                     shared = a.shared,

@@ -396,6 +396,7 @@ internal fun AlarmAssistant(
             }
         if (premium && message.isEmpty() && batch == null)
             AiSwitch(
+                a,
                 aiOn,
                 tone,
                 change = { on ->

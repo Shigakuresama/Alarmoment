@@ -184,7 +184,7 @@ class PauseAndQuickTest : ToolFlow() {
             ready("Manual alarm")
             fill("Label", title)
             // Daily, so the alarm stays editable after it is stopped below.
-            choose("Daily")
+            pick("Daily")
             reveal(hasText(awakeLabel))
             ui.onNode(hasText(awakeLabel) and isToggleable()).assertIsOff().performClick()
             ui.onNode(hasText(awakeLabel) and isToggleable()).assertIsOn()

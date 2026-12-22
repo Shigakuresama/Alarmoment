@@ -9,9 +9,29 @@ import java.util.Locale
 internal object TitleWords {
     private const val MAX_TITLE = 160
     private val contacts = Regex("""(?i)\S*(?:@|://|www\.|\.[a-z]{2,}\b)\S*|\S*\d\S*""")
+
+    // Not "building" or "security": their codes also have inspections and reviews.
+    private const val LABELS =
+        "access|alarm|confirmation|door|elevator|entrance|entry|garage|gate|invite|keypad|lobby|" +
+            "lock|lockbox|locker|login|meet|meeting|parking|safe|verification|wi-?fi|zoom"
+
+    // What names a code. It and the words after it never become the phrase to type.
     private val sensitiveSuffix =
         Regex(
-            """(?i)\b(?:password|passcode|pin|access code|meeting id|meeting code|verification code|c[oó]digo|clave|contrase[nñ]a)\b.*""",
+            """(?i)\b(?:password|passcode|pin|meeting id|(?:$LABELS)[\s-]*codes?|""" +
+                """c[oó]digo|clave|contrase[nñ]a)\b.*""",
+        )
+
+    // Anything that could be a code or password, except a dress code, a QR code, a code review
+    // and code that someone writes. Reads folded text.
+    private val secret =
+        Regex(
+            """(?<!\p{L})(?:pass(?:w(?:or)?d|code|phrase|key)s?|pwd?|pins?|nip|""" +
+                """(?:meeting|room|zoom) id|(?:pass|key|wi-?fi)(?=\s*[:=])|""" +
+                """(?:$LABELS)[\s_-]*codes?|comb(?:o|ination)s?|combinacion(?:es)?|""" +
+                """codigos?|claves?|contrasenas?)(?!\p{L})|""" +
+                """(?<!\b(?:dress|qr|write|learn to|how to|time to)[\s-]?)codes?(?!\p{L})""" +
+                """(?!\s+reviews?(?![\w-]))""",
         )
     private val marks = Regex("\\p{M}+")
     private val word = Regex("[A-Za-zÀ-ÖØ-öø-ÿ]+")
@@ -39,6 +59,10 @@ internal object TitleWords {
             return null
         return text
     }
+
+    /** When unsure it says yes: a plainer phrase is better than sending a secret to the AI. */
+    fun mayHoldCode(title: String) =
+        secret.containsMatchIn(fold(Normalizer.normalize(title, Normalizer.Form.NFKC)))
 
     fun clean(title: String): List<String> {
         val text =

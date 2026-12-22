@@ -177,6 +177,43 @@ class AccountProfileFlowTest : PhoneFlow() {
     }
 
     @Test
+    fun onlyPremiumAccountsShowTheBadge() {
+        val a = ui.activity
+        val service = a.groups()
+        val before = service.state.value
+        val premium = SharedView(uid, "studio_demo", emptyList(), 1L, premium = true)
+        var sheet by mutableStateOf(true)
+        fun show(view: SharedView) = GroupState(ready = true, view = view)
+        val badges = { ui.onAllNodesWithText("Premium").fetchSemanticsNodes().size }
+        try {
+            service.state.value = show(premium)
+            screen {
+                val state by service.state.collectAsState()
+                val view = checkNotNull(state.view)
+                if (sheet) AccountSheet(a, state, view) { sheet = false }
+                else
+                    Box(Modifier.safeDrawingPadding()) {
+                        GroupPage(a, ViewData(), a.readDeviceStatus()) {}
+                    }
+            }
+            ready("Premium")
+            ui.onNodeWithText("Premium includes", substring = true).assertExists()
+            shot("account-premium")
+            service.state.value = show(premium.copy(premium = false))
+            waitFor { badges() == 0 }
+            ui.onNodeWithText("@studio_demo").assertExists()
+            tap("Close")
+            ready("Alarm groups")
+            assertEquals(0, badges())
+            service.state.value = show(premium)
+            waitFor { badges() == 1 }
+            shot("groups-premium")
+        } finally {
+            service.state.value = before
+        }
+    }
+
+    @Test
     fun transferDialogSendsAndOpensAFriendCard() {
         val a = ui.activity
         val imported = mutableListOf<Pair<String, AccountProfile>>()

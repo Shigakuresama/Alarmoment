@@ -45,7 +45,7 @@ class HomeViewsTest : ToolFlow() {
             tap("Save category")
             waitFor { entry() != null }
             ready("Manual alarm")
-            choose("Daily")
+            pick("Daily")
             val action = hasText("Save") and isEnabled()
             waitFor { ui.onAllNodes(action).fetchSemanticsNodes().size == 1 }
             ui.onNode(action).performClick()

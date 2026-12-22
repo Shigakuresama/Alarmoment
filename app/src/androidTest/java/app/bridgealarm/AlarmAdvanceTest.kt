@@ -14,7 +14,7 @@ class AlarmAdvanceTest : ToolFlow() {
         skipGuide()
         ui.onNodeWithContentDescription("Add alarm").performClick()
         ready("Manual alarm")
-        choose("Daily")
+        pick("Daily")
         customAdvance()
         ready("Apply")
         val before = engine.data.value.alarms
@@ -55,7 +55,7 @@ class AlarmAdvanceTest : ToolFlow() {
             skipGuide()
             ui.onNodeWithContentDescription("Add alarm").performClick()
             ready("Manual alarm")
-            choose("Daily")
+            pick("Daily")
             fill("Label", label)
             customAdvance()
             ready("Apply")

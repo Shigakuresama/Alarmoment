@@ -3,8 +3,10 @@ package app.bridgealarm
 import android.content.Context
 import android.os.StatFs
 import android.util.AtomicFile
+import androidx.core.content.edit
 import java.io.*
 import java.security.MessageDigest
+import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -61,9 +63,6 @@ internal class MediaLibrary(
 ) {
     var items = initial
         private set
-
-    val migrationComplete
-        get() = migrated
 
     private fun commit(next: List<MediaItem>, complete: Boolean = migrated) {
         save(next, complete)
@@ -129,6 +128,14 @@ internal class MediaLibrary(
         commit(items.map { if (it.mediaId == id && it.isGif) it.copy(gifApproved = on) else it })
     }
 
+    /** GIFs saved before [time] were held still by default, not because anyone asked for it. */
+    fun playOlderThan(time: Long) {
+        if (items.any { it.isGif && !it.gifApproved && it.createdAt < time })
+            commit(
+                items.map { if (it.isGif && it.createdAt < time) it.copy(gifApproved = true) else it },
+            )
+    }
+
     fun delete(id: String, detach: () -> Unit) {
         if (items.none { it.mediaId == id }) return
         detach()
@@ -136,13 +143,12 @@ internal class MediaLibrary(
         sweep()
     }
 
-    // Leave all inputs intact until both stores are durable. Replay can only reduce consent.
+    // Leave all inputs intact until both stores are durable.
     // Migrate per file without applying new-import quotas so one damaged or over-quota file
     // never blocks the rest of the library.
     fun migrate(
         unlocked: Boolean,
         owners: List<String>,
-        approval: (String) -> String?,
         link: (Map<String, String>) -> Unit,
     ): Boolean {
         if (!unlocked) return false
@@ -173,15 +179,11 @@ internal class MediaLibrary(
                         else paths[file.name]
                     val raw = file.readBytes()
                     val wrapped = raw.size > 40 && String(raw, 0, 4, Charsets.US_ASCII) == "AMG1"
-                    val approved =
-                        wrapped &&
-                            owner != null &&
-                            approval(owner) == String(raw, 4, 36, Charsets.US_ASCII)
                     val data =
                         if (wrapped) SceneGif(ByteArrayInputStream(raw, 40, raw.size - 40)).clean()
                         else raw
-                    val entry = add(data, wrapped, approved, enforceLimits = false)
-                    if (entry.gifApproved && !approved) approve(entry.mediaId, false)
+                    // GIFs move unless someone turns them off, however late their file is recovered.
+                    val entry = add(data, wrapped, approved = true, enforceLimits = false)
                     if (owner != null) links[owner] = entry.mediaId
                     succeeded.add(file)
                 } catch (_: Exception) {
@@ -200,6 +202,11 @@ internal class MediaLibrary(
 }
 
 internal object SceneStore {
+    // The day of 0.5.13. Up to 0.5.11 every GIF was held still, and nothing tells those apart from one
+    // turned off in 0.5.12, which had been out for a day. A later one was turned off on purpose.
+    private val PLAY_BY_DEFAULT = Instant.parse("2026-12-23T08:00:00Z").toEpochMilli()
+    private const val OLD_CLIPS_PLAY = "oldClipsPlay"
+
     val items = MutableStateFlow<List<MediaItem>>(emptyList())
     private var library: MediaLibrary? = null
 
@@ -278,10 +285,13 @@ internal object SceneStore {
             db.migrate(
                 c.unlocked(),
                 listOf("") + e.mediaCategories().map { it.id },
-                e.options::approvedGif,
                 e.options::linkMedia,
             )
-        e.options.syncApproval(db.items, clearLegacyKeys = complete)
+        if (!e.prefs.getBoolean(OLD_CLIPS_PLAY, false)) {
+            db.playOlderThan(PLAY_BY_DEFAULT)
+            e.prefs.edit(commit = true) { putBoolean(OLD_CLIPS_PLAY, true) }
+        }
+        e.options.syncApproval(db.items)
         items.value = db.items
         if (db.items != beforeItems || (!beforeMigrated && complete)) PersonalScene.notifyChanged()
         if (complete) library = db

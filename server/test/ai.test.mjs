@@ -60,6 +60,52 @@ test('phrases keep only words that can be typed exactly', async t => {
   assert.match(calls[0].content, /Antibiotic/)
 })
 
+const rings = { action: 'aiRings', lang: 'en', tone: 'gentle',
+  titles: [{ title: 'Antibiotic', count: 3, avoid: ['Water first'] }, { title: 'Studio review', count: 1, avoid: [] }] }
+
+test('each title gets its own new phrases for the coming rings', async t => {
+  const { send, premium, calls } = await setup(t, { replies: [reply({ sets: [
+    // Answers can come back in another order.
+    { index: 1, phrases: ['The studio is waiting', 'One too many'] },
+    { index: 0, phrases: ['WATER first.', 'Take it with water!', 'take it with water', 'Go', 'One pill then breakfast', 'Your health comes first', 'One too many'] },
+    { index: 7, phrases: ['Nobody asked for this'] }
+  ] })] })
+  await premium()
+  assert.deepEqual(await send(rings), { rings: [
+    ['Take it with water', 'One pill then breakfast', 'Your health comes first'], ['The studio is waiting']
+  ] })
+  assert.deepEqual(JSON.parse(calls[0].content).alarms, [
+    { index: 0, title: 'Antibiotic', count: 3, avoid: ['Water first'] },
+    { index: 1, title: 'Studio review', count: 1, avoid: [] }
+  ])
+  assert.match(calls[0].system, /avoid/)
+})
+
+test('one title without phrases does not hold back the others', async t => {
+  const { send, premium } = await setup(t, { replies: [
+    reply({ sets: [{ index: 1, phrases: ['The studio is waiting'] }] }), reply({ sets: [] }), reply({ sets: [
+      { index: 0, phrases: ['Water first'] }] })
+  ] })
+  await premium()
+  assert.deepEqual(await send(rings), { rings: [[], ['The studio is waiting']] })
+  await assert.rejects(send(rings), /ai_unavailable/)
+  await assert.rejects(send(rings), /ai_unavailable/)
+})
+
+test('a request for coming rings is bounded and counts once', async t => {
+  const { send, premium, calls } = await setup(t, { aiDailyLimit: 1,
+    replies: [reply({ sets: [{ index: 0, phrases: ['Take it with water'] }] })] })
+  await premium()
+  const [title] = rings.titles
+  for (const titles of [undefined, [], Array(11).fill(title), [{ ...title, count: 0 }], [{ ...title, count: 9 }],
+    [{ ...title, count: 1.5 }], [{ ...title, avoid: Array(21).fill('Water first') }], [{ ...title, avoid: 'Water' }],
+    [{ ...title, title: ' ' }], [{ ...title, title: 'x'.repeat(71) }]])
+    await assert.rejects(send({ ...rings, titles }), { message: 'invalid' }, JSON.stringify(titles))
+  assert.equal(calls.length, 0)
+  await send(rings)
+  await assert.rejects(send(rings), /ai_limit/)
+})
+
 test('assistant drafts are checked before the phone sees them', async t => {
   const { send, premium, calls } = await setup(t, { replies: [reply({ note: 'Three reminders drafted', alarms: [
     { title: 'Antibiotic morning', time: '08:00', days: [1, 2, 3, 4, 5, 6, 7], date: '2026-12-22', task: 'MATH', phrase: 'Take the antibiotic.' },

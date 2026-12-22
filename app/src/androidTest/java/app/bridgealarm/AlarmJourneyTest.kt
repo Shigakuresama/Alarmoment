@@ -140,7 +140,7 @@ class AlarmJourneyTest : PhoneFlow() {
         fun current() = engine.data.value.alarms.singleOrNull { it.manual && it.active }
         try {
             ui.onNodeWithContentDescription("Add alarm").performClick()
-            choose("Daily")
+            pick("Daily")
             fill("Label", title)
             saveAlarm()
             ready("Skip next")

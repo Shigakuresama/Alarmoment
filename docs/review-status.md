@@ -1,5 +1,15 @@
 # Android review coverage
 
+## Android changes for 0.5.13
+
+The [release notes](releases/0.5.13-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.13 (24) (demo preview 2401). The Room schema stays at version 14. New AI phrases need the service deployed from the same version.
+
+| Area | Automated coverage | Separate verification |
+| --- | --- | --- |
+| GIFs that move | `MediaLibraryTest` and `SceneWebpTest` cover older still GIFs and animated WebP files. `GifSceneTest` samples the picture in Battery Saver, with Android’s animations off and after adding a file again, and checks that the clock stays readable on a light GIF. `LiveChallengesTest#liveGif` rings one. | Update an install that has a GIF from 0.5.11 on a physical phone. |
+| New AI phrase every ring | `RingPhrasesTest` covers order, repeats, limits and what a title may reveal: one that seems to hold a code or password is never sent. `AiRingsTest` covers the switch, its consent, a calendar series, assistant drafts, reports and forgetting the phrase of a finished ring. `LiveChallengesTest#liveAiPhrases` rings two alarms and a calendar event with three phrases. The service answers in these tests are invented. | Use a premium account against the deployed service, across several days and offline. |
+| Premium badge | `AccountProfileFlowTest#onlyPremiumAccountsShowTheBadge` and `AiAssistSpanishTest` cover premium and free accounts and large Spanish text. | Sign in with a premium account on a physical phone. |
+
 ## Android changes for 0.5.11
 
 The [release notes](releases/0.5.11-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.11 (22) (demo preview 2201). Room upgrades additively from version 13 to version 14. Verify the version and signature of each built artifact separately before distribution.

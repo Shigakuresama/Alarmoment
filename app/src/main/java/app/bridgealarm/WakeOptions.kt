@@ -203,8 +203,6 @@ class OptionStore(private val prefs: SharedPreferences) {
         prefs.edit { if (face == null) remove(key) else putString(key, face.name) }
     }
 
-    internal fun approvedGif(owner: String) = prefs.getString("screen.play." + digest(owner), null)
-
     internal fun mediaId(owner: String) =
         prefs.getString("screen.media." + digest(owner), null).orEmpty()
 
@@ -222,13 +220,14 @@ class OptionStore(private val prefs: SharedPreferences) {
     }
 
     @android.annotation.SuppressLint("UseKtx")
-    internal fun syncApproval(items: List<MediaItem>, clearLegacyKeys: Boolean = true) {
+    internal fun syncApproval(items: List<MediaItem>) {
         val editor = prefs.edit()
         prefs.all.keys
             .filter {
+                // The last two are from before the library and no longer decide anything.
                 it.startsWith("screen.approved.") ||
-                    (clearLegacyKeys &&
-                        (it.startsWith("screen.clip.") || it.startsWith("screen.play.")))
+                    it.startsWith("screen.clip.") ||
+                    it.startsWith("screen.play.")
             }
             .forEach { editor.remove(it) }
         items

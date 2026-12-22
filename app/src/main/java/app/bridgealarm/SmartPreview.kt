@@ -31,7 +31,7 @@ fun SmartPreview(
     var example by rememberSaveable { mutableStateOf(sample) }
     val title = if (testing) example else appointment?.takeIf { allowed } ?: sample
     // A slow prediction for the previous title must never be offered for practice.
-    val prediction by
+    val suggested by
         key(title, spanish, appointmentCalendar) {
             produceState<String?>(null) {
                 if (title.isNotBlank())
@@ -42,11 +42,18 @@ fun SmartPreview(
                         }
             }
         }
+    val prediction = waitingPhrase(a, title).takeIf { !testing && allowed } ?: suggested
     Hint(
-        tr(
-            "On-device AI uses the event title. Names, specialties and places may appear on the lock screen. Choose Private to hide them.",
-            "La IA del teléfono usa el título del evento. Pueden aparecer nombres, especialidades y lugares en el bloqueo. Elige Privada para ocultarlos.",
-        ),
+        if (newPhrases(a))
+            tr(
+                "The AI writes a new phrase for every ring from the event title. Names and places may appear on the lock screen. Choose Private to hide them.",
+                "La IA escribe una frase nueva cada vez con el título del evento. Pueden aparecer nombres y lugares en el bloqueo. Elige Privada para ocultarlos.",
+            )
+        else
+            tr(
+                "On-device AI uses the event title. Names, specialties and places may appear on the lock screen. Choose Private to hide them.",
+                "La IA del teléfono usa el título del evento. Pueden aparecer nombres, especialidades y lugares en el bloqueo. Elige Privada para ocultarlos.",
+            ),
     )
     Surface(shape = Shell, color = colors.secondaryContainer) {
         Column(
@@ -104,7 +111,7 @@ fun SmartPreview(
     if (!allowed) {
         if (BuildConfig.PRO_PREVIEW) {
             Action(
-                tr("Try Pro · no charge", "Probar Pro · sin coste"),
+                tr("Try Premium · no charge", "Probar Premium · sin coste"),
                 Icons.Outlined.StarOutline,
             ) {
                 engine.preview(true)

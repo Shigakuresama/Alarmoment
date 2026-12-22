@@ -115,8 +115,8 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
         }
         Hint(
             tr(
-                "Motion pauses in Battery Saver and follows Android’s animation settings.",
-                "El movimiento se pausa con el ahorro de batería y respeta los ajustes de animación de Android.",
+                "Your GIFs move even in Battery Saver. Aurora and Coast pause then, and with Android’s animations off.",
+                "Tus GIF se mueven incluso con el ahorro de batería. Aurora y Costa se detienen entonces, y también sin las animaciones de Android.",
             ),
         )
         Toggle(
@@ -189,7 +189,14 @@ internal fun FaceOption(
             color = background,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                if (face.fullImage) SceneImage(scene, Modifier.matchParentSize(), thumbnail = true)
+                // The chosen GIF moves here too, so one that is held still gets noticed early.
+                if (face.fullImage)
+                    SceneImage(
+                        scene,
+                        Modifier.matchParentSize(),
+                        thumbnail = true,
+                        clip = selected && scene.playGif && scene.motion,
+                    )
                 if (face == AlarmFace.HORIZON) {
                     Image(
                         androidx.compose.ui.res.painterResource(R.drawable.sunrise),

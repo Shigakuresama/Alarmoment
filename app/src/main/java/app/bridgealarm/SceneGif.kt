@@ -127,7 +127,7 @@ internal class SceneGif(source: InputStream) {
         const val MAX_EDGE = 1440
         const val MAX_PIXELS = 1_500_000
         const val MAX_FRAMES = 180
-        private const val MAX_WORK = 108_000_000L
+        const val MAX_WORK = 108_000_000L
         private val DEFAULT_CONTROL = byteArrayOf(0x21, 0xf9.toByte(), 4, 0, 10, 0, 0, 0)
     }
 }

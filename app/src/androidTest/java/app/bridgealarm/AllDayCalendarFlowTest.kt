@@ -1,12 +1,6 @@
 package app.bridgealarm
 
 import android.Manifest
-import android.content.ContentUris
-import android.content.ContentValues
-import android.net.Uri
-import android.provider.CalendarContract as C
-import android.provider.CalendarContract.Calendars
-import android.provider.CalendarContract.Events
 import android.view.View
 import android.widget.TimePicker
 import androidx.compose.ui.semantics.getOrNull
@@ -17,34 +11,15 @@ import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Only the isolated test fixture writes to CalendarContract. The app has read access only. */
 class AllDayCalendarFlowTest : ToolFlow() {
     private val account = "allday@example.invalid"
     private val name = "Holidays"
-
-    private fun Uri.asAdapter() =
-        buildUpon()
-            .appendQueryParameter(C.CALLER_IS_SYNCADAPTER, "true")
-            .appendQueryParameter(Calendars.ACCOUNT_NAME, account)
-            .appendQueryParameter(Calendars.ACCOUNT_TYPE, C.ACCOUNT_TYPE_LOCAL)
-            .build()
-
-    private fun <T> writeFixture(block: () -> T): T {
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_CALENDAR)
-        try {
-            return block()
-        } finally {
-            automation.dropShellPermissionIdentity()
-        }
-    }
 
     private fun setTime(hour: Int) {
         onView(isAssignableFrom(TimePicker::class.java))
@@ -70,52 +45,16 @@ class AllDayCalendarFlowTest : ToolFlow() {
     @Test
     fun configureAllDayAlarmsInEnglishAndSpanish() {
         assertTrue(ui.activity.has(Manifest.permission.READ_CALENDAR))
-        val resolver = ui.activity.contentResolver
         val date = LocalDate.now().plusDays(2)
-        val calendar = writeFixture {
-            checkNotNull(
-                resolver.insert(
-                    Calendars.CONTENT_URI.asAdapter(),
-                    ContentValues().apply {
-                        put(Calendars.ACCOUNT_NAME, account)
-                        put(Calendars.ACCOUNT_TYPE, C.ACCOUNT_TYPE_LOCAL)
-                        put(Calendars.NAME, "holidays")
-                        put(Calendars.OWNER_ACCOUNT, account)
-                        put(Calendars.CALENDAR_DISPLAY_NAME, name)
-                        put(Calendars.CALENDAR_ACCESS_LEVEL, Calendars.CAL_ACCESS_OWNER)
-                        put(Calendars.SYNC_EVENTS, 1)
-                        put(Calendars.VISIBLE, 1)
-                        put(Calendars.CALENDAR_TIME_ZONE, "UTC")
-                    },
-                ),
-            )
-        }
+        fun midnight(day: LocalDate) = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val calendar = TestCalendar(ui.activity.contentResolver, name, account)
         try {
-            writeFixture {
-                checkNotNull(
-                    resolver.insert(
-                        Events.CONTENT_URI.asAdapter(),
-                        ContentValues().apply {
-                            put(Events.CALENDAR_ID, ContentUris.parseId(calendar))
-                            put(Events.TITLE, "Alarmoment School break")
-                            put(Events.ALL_DAY, 1)
-                            put(Events.EVENT_TIMEZONE, "UTC")
-                            put(
-                                Events.DTSTART,
-                                date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-                            )
-                            put(
-                                Events.DTEND,
-                                date
-                                    .plusDays(3)
-                                    .atStartOfDay(ZoneOffset.UTC)
-                                    .toInstant()
-                                    .toEpochMilli(),
-                            )
-                        },
-                    ),
-                )
-            }
+            calendar.add(
+                "Alarmoment School break",
+                midnight(date),
+                midnight(date.plusDays(3)),
+                allDay = true,
+            )
             engine.refresh()
             waitFor { engine.data.value.choices.any { it.account == account } }
             val id = engine.data.value.choices.single { it.account == account }.id
@@ -187,7 +126,7 @@ class AllDayCalendarFlowTest : ToolFlow() {
                 engine.disconnect(it)
                 waitFor { engine.data.value.sources.none { row -> row.id == id } }
             }
-            writeFixture { resolver.delete(calendar.asAdapter(), null, null) }
+            calendar.remove()
         }
     }
 }

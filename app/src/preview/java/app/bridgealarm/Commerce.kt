@@ -23,7 +23,7 @@ fun StorePanel(a: MainActivity) {
     Panel {
         Info(
             Icons.Outlined.StarOutline,
-            "Alarmoment Pro",
+            "Alarmoment Premium",
             tr(
                 "On-device phrase suggestions and custom calendar phrases.",
                 "Sugerencias de frases en el dispositivo y frases propias por calendario.",
@@ -47,7 +47,7 @@ fun StorePanel(a: MainActivity) {
         }
         if (BuildConfig.PRO_PREVIEW) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                val name = tr("Try Pro · no charge", "Probar Pro · sin coste")
+                val name = tr("Try Premium · no charge", "Probar Premium · sin coste")
                 Text(name, Modifier.weight(1f))
                 Switch(
                     access == Access.TEST,
