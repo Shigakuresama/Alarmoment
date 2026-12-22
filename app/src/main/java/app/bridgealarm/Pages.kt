@@ -105,6 +105,9 @@ internal fun LazyListScope.calendars(
                 )
             }
         groupedCalendars(a, visible, browse)
+        item(key = "calendar-birthdays") {
+            BirthdayHelp(a, v, hidden, { id -> setHidden(hidden - id) }, browse)
+        }
         item(key = "calendar-category") { AddCategory(a, visible) }
         item(key = "calendar-tip") { CalendarTipLink(openTips) }
         if (v.sources.isNotEmpty())

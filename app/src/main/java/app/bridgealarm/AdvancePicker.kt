@@ -1,7 +1,9 @@
 package app.bridgealarm
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -13,32 +15,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-@Composable
-internal fun CalendarAdvance(
-    seconds: Int,
-    compact: Boolean = false,
-    preview: (@Composable (Int) -> String)? = null,
-    change: (Int) -> Unit,
-) {
-    Text(tr("Minutes before", "Minutos antes"), style = type.labelLarge)
-    Choices(
-        sharedLeadMinutes,
-        if (seconds % 60 == 0) seconds / 60 else -1,
-        { if (compact) "$it min" else it.toString() },
-    ) {
-        change(it * 60)
-    }
-    AdvancePicker(seconds, preview, change)
-}
+/** The editor has other "Custom" choices, such as the repeat pattern. */
+internal const val ADVANCE_CUSTOM = "advance-custom"
+
+/** The quick choice, in minutes, that matches these seconds exactly. */
+internal fun Int.advancePreset(): Int? = sharedLeadMinutes.firstOrNull { it * 60 == this }
 
 @Composable
 internal fun MainActivity.eventPreview(start: Long, seconds: Int): String {
@@ -50,6 +44,7 @@ internal fun MainActivity.eventPreview(start: Long, seconds: Int): String {
     return "$label · " + stamp(at)
 }
 
+/** One control for every alarm: quick presets, or an exact amount through Custom. */
 @Composable
 internal fun AdvancePicker(
     seconds: Int,
@@ -57,21 +52,50 @@ internal fun AdvancePicker(
     change: (Int) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    OutlinedButton(
-        { open = true },
-        Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Icon(Icons.Outlined.Timer, null, Modifier.size(22.dp))
-        Column(Modifier.padding(horizontal = 10.dp).weight(1f)) {
+    val custom = seconds.advancePreset() == null
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.Timer, null, Modifier.size(20.dp), tint = colors.primary)
             Text(tr("Ring early", "Aviso previo"), style = type.titleSmall)
-            Text(
-                if (seconds == 0) tr("On time", "A la hora indicada") else earlyLabel(seconds),
-                style = type.bodySmall,
-                color = colors.onSurfaceVariant,
-            )
         }
-        Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp))
+        ChoiceRows(
+            sharedLeadMinutes,
+            seconds.advancePreset() ?: -1,
+            { change(it * 60) },
+            preferredColumns = 3,
+        ) { minutes, _ ->
+            ChoiceText(if (minutes == 0) tr("On time", "A la hora") else "$minutes min")
+        }
+        Surface(
+            onClick = { open = true },
+            modifier =
+                Modifier.fillMaxWidth().testTag(ADVANCE_CUSTOM).semantics {
+                    role = Role.Button
+                    selected = custom
+                },
+            shape = RoundedCornerShape(16.dp),
+            color = if (custom) colors.secondaryContainer else colors.surfaceContainer,
+            contentColor = if (custom) colors.onSecondaryContainer else colors.onSurface,
+            border = if (custom) BorderStroke(1.5.dp, colors.primary) else null,
+        ) {
+            Row(
+                Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Custom", "Personalizado"), style = type.labelLarge)
+                    Text(
+                        if (custom) earlyLabel(seconds)
+                        else tr("Hours, minutes and seconds", "Horas, minutos y segundos"),
+                        style = type.bodySmall,
+                    )
+                }
+                Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp))
+            }
+        }
     }
     if (open)
         AdvanceDialog(seconds, preview, { open = false }) {

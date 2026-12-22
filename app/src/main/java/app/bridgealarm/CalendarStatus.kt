@@ -10,6 +10,50 @@ enum class CalendarRead {
     READY,
 }
 
+/** What Android listed, in numbers only. */
+data class CalendarDiscovery(
+    val listed: Int = 0,
+    val syncOff: Int = 0,
+    val ambiguous: Int = 0,
+    val copies: Int = 0,
+    val skipped: Int = 0,
+    val google: Int = 0,
+    val local: Int = 0,
+    val other: Int = 0,
+) {
+    fun lines() =
+        listOf(
+            tr(
+                "Calendars $listed · sync off $syncOff · unclear copies $ambiguous",
+                "Calendarios $listed · sin sincronizar $syncOff · copias dudosas $ambiguous",
+            ),
+            tr(
+                "Duplicate copies $copies · without identity $skipped",
+                "Copias duplicadas $copies · sin identidad $skipped",
+            ),
+            tr(
+                "Google $google · on device $local · other $other",
+                "Google $google · del teléfono $local · otros $other",
+            ),
+        )
+
+    companion object {
+        fun from(view: ViewData): CalendarDiscovery {
+            val all = view.choices
+            return CalendarDiscovery(
+                all.size,
+                all.count { it.syncState == CalendarSyncState.SYNC_OFF },
+                all.count { it.syncState == CalendarSyncState.AMBIGUOUS_COPIES },
+                all.sumOf { it.duplicateCopies },
+                view.skippedCalendars,
+                all.count { it.accountTypeBucket == AccountTypeBucket.GOOGLE },
+                all.count { it.accountTypeBucket == AccountTypeBucket.LOCAL },
+                all.count { it.accountTypeBucket == AccountTypeBucket.OTHER },
+            )
+        }
+    }
+}
+
 data class CalendarStatus(
     val read: CalendarRead,
     val deviceSync: Boolean?,
@@ -20,6 +64,7 @@ data class CalendarStatus(
     val scheduled: Int,
     val rechecking: Int,
     val errors: Int,
+    val discovery: CalendarDiscovery = CalendarDiscovery(),
 ) {
     val needsHelp
         get() = read != CalendarRead.READY || deviceSync == false || rechecking > 0 || errors > 0
@@ -44,7 +89,8 @@ data class CalendarStatus(
                 CalendarRead.UNAVAILABLE -> tr("Read failed", "Lectura fallida")
             }
         fun number(n: Int?) = n?.toString() ?: "—"
-        return listOf(
+        val lines =
+            listOf(
                 "Alarmoment $version · Android $android",
                 tr("Phone auto-sync $sync", "Sincronización automática $sync"),
                 "$readable · ${mode.label()}",
@@ -61,7 +107,7 @@ data class CalendarStatus(
                     "Omitidas de día completo ${number(allDay)} · rechazadas ${number(declined)}",
                 ),
             )
-            .joinToString("\n")
+        return (lines + discovery.lines()).joinToString("\n")
     }
 
     companion object {
@@ -86,6 +132,7 @@ data class CalendarStatus(
                 alarms.count { it.state == State.ARMED },
                 alarms.count { it.active && it.missingSince > 0 },
                 alarms.count { it.state == State.ERROR },
+                CalendarDiscovery.from(view),
             )
         }
     }

@@ -68,18 +68,27 @@ internal class BackupAlert(private val app: Context) {
         if (attached || failed.value || engine.data.value.ringing.isEmpty()) return
         failed.value = true
         engine.prefs.edit { putBoolean("audioStartFailed", true) }
+        val affected = tracked()
+        engine.noteDelivery(affected) { it.copy(audioFailed = true) }
         runCatching {
             Notices.channels(app)
             if (!notifications.areNotificationsEnabled()) return@runCatching
             val n = Notices.ringing(app, backup = true)
             n.flags = n.flags or Notification.FLAG_INSISTENT
             notifications.notify(ID, n)
+            // Android accepts the call even when the channel is off. Only claim a real alert.
+            if (enabled(app)) engine.noteDelivery(affected) { it.copy(backupAlertPosted = true) }
         }
     }
+
+    private fun tracked() =
+        engine.data.value.ringing.filter { it.tracked }.map { it.id to it.fire }
 
     /** Called on the main thread before starting any media, including sticky recovery. */
     fun acquired() {
         attached = true
+        // The player started after all. If it fails now, [warn] records that again.
+        if (failed.value) engine.noteDelivery(tracked()) { it.copy(audioFailed = false) }
         cancel()
     }
 

@@ -60,7 +60,7 @@ class EditorLayoutTest : ToolFlow() {
         val save = ui.onNodeWithText("Save")
         readyToSave("Save")
         save.assertHeightIsAtLeast(48.dp)
-        choose("Custom")
+        ui.onNode(hasText("Custom") and !hasTestTag(ADVANCE_CUSTOM)).performScrollTo().performClick()
         ready("Select at least one day.")
         save.assertIsNotEnabled()
         val monday = ui.onNodeWithText(DayOfWeek.MONDAY.shortName())

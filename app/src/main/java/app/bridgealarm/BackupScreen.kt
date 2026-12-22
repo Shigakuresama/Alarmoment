@@ -148,6 +148,15 @@ private fun BackupControls(
                         "Couldn’t confirm the account backup. Check your connection and backup status before trying again.",
                         "No se pudo confirmar la copia de la cuenta. Revisa la conexión y el estado de la copia antes de reintentar.",
                     )
+            } catch (large: OversizedBackup) {
+                status = large.message.orEmpty()
+            } catch (unsupported: UnsupportedBackupVersionException) {
+                status =
+                    unsupported.message
+                        ?: tr(
+                            "Update Alarmoment to restore this backup",
+                            "Actualiza Alarmoment para restaurar esta copia",
+                        )
             } catch (_: Exception) {
                 status =
                     tr(
@@ -218,8 +227,8 @@ private fun BackupControls(
             }
             Hint(
                 tr(
-                    "Includes personal alarm labels, times, repeat days, challenges and phrases, plus reminder text, schedules and styles, even when paused. Excludes calendars, groups, sign-in details, photos and audio files.",
-                    "Incluye nombres, horas, días, retos y frases de las alarmas personales y el texto, los horarios y estilos de los recordatorios, incluso los pausados. Excluye calendarios, grupos, datos de acceso, fotos y audios.",
+                    "Includes personal alarm labels, times, repeat days, challenges and phrases, plus reminder text, schedules and styles, even when paused. Excludes calendars, groups, sign-in details, photos, GIFs, and audio files.",
+                    "Incluye nombres, horas, días, retos y frases de las alarmas personales y el texto, los horarios y estilos de los recordatorios, incluso los pausados. Excluye calendarios, grupos, datos de acceso, fotos, GIF y archivos de audio.",
                 ),
             )
             Hint(

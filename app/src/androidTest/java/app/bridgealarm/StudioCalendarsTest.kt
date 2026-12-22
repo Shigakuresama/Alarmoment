@@ -83,7 +83,7 @@ class StudioCalendarsTest : ToolFlow() {
         ready("Edit this alarm")
         choose("Edit this alarm")
         choose("Code + math")
-        choose("Ring early")
+        customAdvance()
         ready("Apply")
         ui.onNodeWithContentDescription("Hours").performTextReplacement("0")
         ui.onNodeWithContentDescription("Minutes").performTextReplacement("0")

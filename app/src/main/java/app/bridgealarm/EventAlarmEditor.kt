@@ -20,12 +20,14 @@ internal fun EventAlarmEditor(a: MainActivity, alarm: Alarm) {
     key(alarm.id, alarm.start, alarm.fire, alarm.task, alarm.leadSeconds) {
         var expanded by rememberSaveable { mutableStateOf(false) }
         var task by rememberSaveable { mutableStateOf(alarm.task) }
+        var recurrence by rememberSaveable { mutableStateOf(alarm.repeatOptions()) }
         var early by rememberSaveable { mutableIntStateOf(alarm.leadSeconds) }
         OutlinedButton(
             {
                 expanded = !expanded
                 result = null
                 if (!expanded) {
+                    recurrence = alarm.repeatOptions()
                     task = alarm.task
                     early = alarm.leadSeconds
                 }
@@ -44,16 +46,22 @@ internal fun EventAlarmEditor(a: MainActivity, alarm: Alarm) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Challenge for this event", "Reto de esta cita"), style = type.labelLarge)
                 TaskPicker(task) { task = it }
-                CalendarAdvance(
+                if (alarm.series.isEmpty()) RepeatEditor(a, recurrence, alarm) { recurrence = it }
+                AdvancePicker(
                     early,
-                    compact = true,
                     preview = { a.eventPreview(alarm.start, it) },
                 ) {
                     early = it
                 }
-                val planned = CalendarTiming.alertAt(alarm.start, early, a.wallTime)
+                val preview = recurrence.apply(alarm.copy(leadSeconds = early),
+                    alarm.anchor.takeIf { it > 0 } ?: alarm.start, a.wallTime, a.engine().options.hourlyWindow())
+                val planned = if (recurrence.daily || recurrence.hours > 0) preview.fire
+                    else CalendarTiming.alertAt(alarm.start, early, a.wallTime)
                 a.RefreshDraftAt(planned)
-                Hint(tr("Rings at ", "Sonará a las ") + a.stamp(planned))
+                val needsStop = alarm.repeats && !recurrence.daily && recurrence.hours == 0
+                if (needsStop) Hint(tr("Use Stop repeating in alarm options.", "Usa Detener repetición en las opciones."))
+                else if (!preview.active) Hint(tr("No rings before the end.", "No quedan alarmas antes del final."))
+                else Hint(tr("Rings at ", "Sonará a las ") + a.stamp(planned))
                 if (early > 0 && planned == alarm.start) {
                     Hint(
                         tr(
@@ -65,14 +73,14 @@ internal fun EventAlarmEditor(a: MainActivity, alarm: Alarm) {
                 Button(
                     {
                         saving = true
-                        a.engine().editEvent(alarm, early, task) {
+                        a.engine().editEvent(alarm, early, task, recurrence) {
                             saving = false
                             result = it
                             if (it) expanded = false
                         }
                     },
                     Modifier.fillMaxWidth(),
-                    enabled = !saving,
+                    enabled = !saving && preview.active && !needsStop,
                 ) {
                     Text(tr("Apply to this event", "Aplicar al evento"))
                 }

@@ -35,6 +35,10 @@ fun SyncPaused(a: MainActivity) {
 
 @Composable
 fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: BackgroundAccess) {
+    TextButton({
+        val summary = a.engine().diagnostics.summary()
+        a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Alarmoment", summary))
+    }) { Text(tr("Copy diagnostic counts", "Copiar recuentos de diagnóstico")) }
     val incomplete = status.read == CalendarRead.PARTIAL
     val title =
         when {

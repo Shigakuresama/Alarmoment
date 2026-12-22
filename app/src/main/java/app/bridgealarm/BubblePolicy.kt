@@ -197,11 +197,7 @@ data class BubbleRule(
         }
 
     fun inWindow(minute: Int) =
-        when {
-            from == until -> true
-            from < until -> minute in from until until
-            else -> minute >= from || minute < until
-        }
+        LocalMinuteWindow.contains(from, until, minute)
 }
 
 data class BubbleHistory(
@@ -251,6 +247,9 @@ object BubblePolicy {
             if (inside(target)) return target
             // If a gap runs into quiet hours, use the next opening. Never shorten a gap
             // to force a bubble into the last few seconds of a window.
+            // Legacy bubbles also support short display windows and all-day reminders.
+            if ((rule.until - rule.from + 1440) % 1440 >= 60)
+                return LocalMinuteWindow(rule.until, rule.from).nextOpening(target, zone)
             val local = Instant.ofEpochMilli(target).atZone(zone)
             var date = local.toLocalDate()
             repeat(3) {

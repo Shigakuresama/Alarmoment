@@ -95,7 +95,7 @@ internal fun widgetModel(
         when {
             next != null ->
                 time(next.fire) to
-                    (day(next.fire) + next.title.trim().let { if (it.isEmpty()) "" else " · $it" })
+                    (day(next.fire) + (if (next.isHourly) " · " + next.repeatLabel() else "") + next.title.trim().let { if (it.isEmpty()) "" else " · $it" })
             schedule.attention.isNotEmpty() ->
                 tr("Not scheduled", "Sin programar") to
                     tr("Open Alarmoment to check", "Abre Alarmoment para revisar")

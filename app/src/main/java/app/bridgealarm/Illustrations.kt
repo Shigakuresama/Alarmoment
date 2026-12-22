@@ -42,6 +42,7 @@ internal enum class ArtSheet(
 }
 
 internal enum class Artwork(val cell: Int, val sheet: ArtSheet = ArtSheet.TOOLS) {
+    DISMISS(0),
     CLOCK(0),
     CALENDAR(1),
     PEOPLE(2),
@@ -99,6 +100,18 @@ private object Sheets {
 /** Draw just one cell of a shared illustration sheet. No decoded bitmaps per menu row. */
 @Composable
 internal fun Illustration(art: Artwork, modifier: Modifier) {
+    if (art == Artwork.DISMISS) {
+        val color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+        Canvas(modifier) {
+            val radius = size.minDimension * .39f
+            drawCircle(color.copy(alpha = .14f), radius)
+            drawCircle(color, radius, style = androidx.compose.ui.graphics.drawscope.Stroke(radius * .09f))
+            val side = radius * .85f
+            drawRoundRect(color, center - androidx.compose.ui.geometry.Offset(side / 2, side / 2),
+                androidx.compose.ui.geometry.Size(side, side), androidx.compose.ui.geometry.CornerRadius(side / 5))
+        }
+        return
+    }
     val resources = LocalResources.current
     val sheet = remember(art.sheet, resources) { Sheets.get(resources, art.sheet) }
     val cell = art.size

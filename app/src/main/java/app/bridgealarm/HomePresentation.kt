@@ -90,7 +90,7 @@ internal fun Alarm.completedOn(day: Long, zone: ZoneId = ZoneId.systemDefault())
 
 /** A repeating personal alarm stopped today stays in the list at its next time. */
 internal fun Alarm.stoppedToday(now: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean =
-    manual && daily && active && completedOn(now.localDay(zone), zone)
+    manual && repeats && active && completedOn(now.localDay(zone), zone)
 
 internal data class AlarmSection(val rows: List<Alarm>, val category: Category? = null)
 

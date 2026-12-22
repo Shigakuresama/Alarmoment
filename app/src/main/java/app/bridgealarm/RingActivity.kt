@@ -1,5 +1,7 @@
 package app.bridgealarm
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -23,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
@@ -153,7 +156,7 @@ class RingActivity : ComponentActivity() {
             else if (view.ringing.isNotEmpty()) {
                 Toast.makeText(
                         this@RingActivity,
-                        tr(
+                        if (!view.ringing.first().task.isChallenge) tr("Use Stop to dismiss", "Usa Detener para apagar") else tr(
                             "Solve the challenge to stop the alarm",
                             "Resuelve el reto para apagar la alarma",
                         ),
@@ -202,7 +205,8 @@ class RingActivity : ComponentActivity() {
                                     time(a.fire),
                                     view.ringing.size,
                                     shared = a.shared,
-                                    interact = { if (options.quiet) engine.audio.interact(a.id) },
+                                    repeating = a.repeats,
+                                    interact = { if (options.quiet) engine.audio.interact(a.id, a.task) },
                                     quiet = (pause?.alarmId == a.id).takeIf { options.quiet },
                                     scene =
                                         engine.options.scene(
@@ -211,6 +215,12 @@ class RingActivity : ComponentActivity() {
                                         ),
                                     // Strict accountability has no snooze.
                                     footer = {
+                                        if (a.repeats) {
+                                            val next = a.nextRing(maxOf(System.currentTimeMillis(), a.fire), engine.options.hourlyWindow())
+                                            Text(tr("Stop this ring", "Detener esta alarma") + (next?.let {
+                                                tr(" · Next: ", " · Siguiente: ") + time(it)
+                                            } ?: tr(" · Last ring", " · Última alarma")))
+                                        }
                                         if (!a.strictAccountability) SnoozeAction(a, options)
                                     },
                                 ) {
@@ -245,6 +255,7 @@ internal fun Challenge(
     footer: @Composable () -> Unit = {},
     exit: () -> Unit = {},
     practiceGuide: @Composable () -> Unit = {},
+    repeating: Boolean = false,
     onSolved: () -> Unit,
 ) {
     val stages = rememberSaveable(task) { ArrayList(task.stages()) }
@@ -260,7 +271,51 @@ internal fun Challenge(
             complete = true
             if (stage + 1 < stages.size) stage++ else onSolved()
         }
-        if (!fallback && current !in Task.basics) {
+        val route = when {
+            current == Task.SIMPLE -> RingRoute.SIMPLE_DISMISS
+            current.supportsMathFallback && !fallback -> RingRoute.INTERACTIVE_PUZZLE
+            else -> RingRoute.TEXT_PUZZLE
+        }
+        if (route == RingRoute.SIMPLE_DISMISS) {
+            AlarmScene(scene, time, count, pause) {
+                if (count == 0) practiceGuide()
+                Panel {
+                    RingStatus(count, shared)
+                    val stop = if (repeating) tr("Stop this ring", "Detener esta alarma") else tr("Stop", "Detener")
+                    // Semantics click is independent of touch gestures for TalkBack and switches.
+                    Surface(
+                        Modifier.fillMaxWidth()
+                            .focusable()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyUp && event.key in setOf(
+                                        Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter,
+                                    )
+                                ) {
+                                    finishStep()
+                                    true
+                                } else false
+                            }
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Button
+                                onClick(stop) { finishStep(); true }
+                            }
+                            .pointerInput(Unit) {
+                                detectTapGestures(onLongPress = { finishStep() })
+                            },
+                        shape = Shell,
+                        color = colors.primary,
+                    ) {
+                        Text(
+                            tr("Hold · ", "Mantén pulsado · ") + stop,
+                            Modifier.padding(24.dp),
+                            color = colors.onPrimary,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(32.dp))
+                ChallengeFooter(count, exit, footer)
+            }
+        } else if (route == RingRoute.INTERACTIVE_PUZZLE) {
             AlarmScene(scene, time, count, pause) {
                 if (count == 0) practiceGuide()
                 Panel {
@@ -602,3 +657,5 @@ private fun ChallengeFooter(count: Int, exit: () -> Unit, footer: @Composable ()
             Text(tr("Exit practice", "Salir de la práctica"))
         }
 }
+
+private enum class RingRoute { TEXT_PUZZLE, INTERACTIVE_PUZZLE, SIMPLE_DISMISS }

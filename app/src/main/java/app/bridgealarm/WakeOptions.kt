@@ -80,15 +80,15 @@ internal fun datedOrNext(
     return if (first < floor && second >= floor) second else first
 }
 
-internal fun Alarm.expiredDate(now: Long) = scheduledDay != 0L && !daily && nextLocal(now) <= now
+internal fun Alarm.expiredDate(now: Long) = scheduledDay != 0L && !repeats && nextLocal(now) <= now
 
 /**
  * The target a dated one-time alarm was saved for, when it is still its own date and clock here.
- * Passed as notBefore, it keeps the second of two repeated times on the night clocks fall back.
- * A past target changes nothing, and after a zone change the time is resolved afresh (zero).
+ * Passed as notBefore, it keeps the second of two repeated times on the night clocks fall back. A
+ * past target changes nothing, and after a zone change the time is resolved afresh (zero).
  */
 internal fun Alarm.savedTarget(zone: ZoneId = ZoneId.systemDefault()): Long {
-    if (daily || scheduledDay == 0L || clock.isBlank()) return 0L
+    if (repeats || scheduledDay == 0L || clock.isBlank()) return 0L
     val local = Instant.ofEpochMilli(start).atZone(zone)
     val same =
         local.toLocalDate().toEpochDay() == scheduledDay &&
@@ -101,28 +101,29 @@ internal fun Alarm.refreshedLocally(now: Long, zone: ZoneId = ZoneId.systemDefau
     rearmedAt(nextLocal(now, zone, savedTarget(zone)))
 
 fun Alarm.nextLocal(now: Long, zone: ZoneId = ZoneId.systemDefault(), notBefore: Long = 0L): Long {
-    val mask = if (!daily) 0 else days.takeIf { it in 1..127 } ?: 127
+    val mask = if (!repeats) 0 else days.takeIf { it in 1..127 } ?: 127
     // Search by the target's local date, then subtract elapsed time. This also covers
     // daylight-saving changes and a Monday event with a Sunday-night alert.
     val candidate =
         if (mask > 0) nextRepeat(mask, clock, now + advanceMillis, pausedUntil, zone)
         else datedOrNext(mask, clock, scheduledDay, now + advanceMillis, zone, notBefore)
     val target =
-        if (daily && skippedDay != 0L && candidate.localDay(zone) == skippedDay)
+        if (repeats && skippedDay != 0L && candidate.localDay(zone) == skippedDay)
             nextForDays(mask, clock, candidate, zone)
         else candidate
     return target - advanceMillis
 }
 
 fun Alarm.canUndoSkip(now: Long, zone: ZoneId = ZoneId.systemDefault()) =
-    daily &&
+    repeats && anchor == 0L &&
         active &&
         skippedDay != 0L &&
         nextForDays(days, clock, now + advanceMillis, zone).localDay(zone) == skippedDay
 
 fun Alarm.skipOnce(now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm? {
-    if (!manual || !active || !daily || snoozes != 0 || fire <= now || pausedOn(now, zone))
+    if (!manual || !active || !repeats || snoozes != 0 || fire <= now || pausedOn(now, zone))
         return null
+    if (anchor != 0L || isHourly) return copy(skipFire = fire).project(fire)
     val skip = if (canUndoSkip(now, zone)) 0L else start.localDay(zone)
     val edited = copy(skippedDay = skip)
     val at = edited.nextLocal(now, zone)
@@ -135,7 +136,7 @@ fun Alarm.resumed(now: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm {
 }
 
 fun Alarm.pattern() =
-    if (!daily) Pattern.ONCE
+    if (!repeats) Pattern.ONCE
     else Pattern.entries.find { it.days == days && days > 0 } ?: Pattern.CUSTOM
 
 data class WakeOptions(
@@ -168,6 +169,7 @@ internal data class RingScene(
     val owner: String = "",
     val motion: Boolean = true,
     val playGif: Boolean = false,
+    val mediaId: String = "",
 ) {
     companion object {
         fun resolve(fallback: AlarmFace, categoryId: String, custom: AlarmFace?): RingScene =
@@ -177,6 +179,18 @@ internal data class RingScene(
 }
 
 class OptionStore(private val prefs: SharedPreferences) {
+    fun hourlyWindow() = if (prefs.getBoolean("hourlyQuietEnabled", false))
+        LocalMinuteWindow(prefs.getInt("hourlyQuietFrom", 1320), prefs.getInt("hourlyQuietUntil", 420))
+        else null
+
+    fun setWindow(window: LocalMinuteWindow?) = prefs.edit {
+        putBoolean("hourlyQuietEnabled", window != null)
+        if (window != null) {
+            putInt("hourlyQuietFrom", window.from)
+            putInt("hourlyQuietUntil", window.until)
+        }
+    }
+
     internal fun faceOverride(categoryId: String): AlarmFace? {
         if (categoryId.isEmpty()) return null
         val value = prefs.getString("screen." + digest(categoryId), null) ?: return null
@@ -189,34 +203,82 @@ class OptionStore(private val prefs: SharedPreferences) {
         prefs.edit { if (face == null) remove(key) else putString(key, face.name) }
     }
 
-    // One token for the current import, another only for an explicit opt-in.
-    internal fun gifId(owner: String): String? =
-        prefs.getString("screen.clip." + digest(owner), null)
+    internal fun approvedGif(owner: String) = prefs.getString("screen.play." + digest(owner), null)
 
-    internal fun approvedGif(owner: String): String? =
-        prefs.getString("screen.play." + digest(owner), null)
+    internal fun mediaId(owner: String) =
+        prefs.getString("screen.media." + digest(owner), null).orEmpty()
 
-    internal fun gifPlayback(owner: String): Boolean? =
-        gifId(owner)?.let { it == approvedGif(owner) }
+    internal fun gifId(owner: String) =
+        mediaId(owner).takeIf { id -> SceneStore.items.value.any { it.mediaId == id && it.isGif } }
 
-    internal fun replaceGif(owner: String, id: String?) {
+    internal fun gifPlayback(owner: String) =
+        gifId(owner)?.let { prefs.getBoolean("screen.approved." + it, false) }
+
+    @android.annotation.SuppressLint("UseKtx")
+    internal fun linkMedia(links: Map<String, String>) {
+        val editor = prefs.edit()
+        links.forEach { (owner, id) -> editor.putString("screen.media." + digest(owner), id) }
+        check(editor.commit())
+    }
+
+    @android.annotation.SuppressLint("UseKtx")
+    internal fun syncApproval(items: List<MediaItem>, clearLegacyKeys: Boolean = true) {
+        val editor = prefs.edit()
+        prefs.all.keys
+            .filter {
+                it.startsWith("screen.approved.") ||
+                    (clearLegacyKeys &&
+                        (it.startsWith("screen.clip.") || it.startsWith("screen.play.")))
+            }
+            .forEach { editor.remove(it) }
+        items
+            .filter { it.gifApproved }
+            .forEach { editor.putBoolean("screen.approved." + it.mediaId, true) }
+        check(editor.commit())
+    }
+
+    internal fun clearCategory(owner: String) {
+        require(owner.isNotEmpty())
         val key = digest(owner)
-        prefs.edit {
-            putString("screen.clip." + key, id)
+        prefs.edit(commit = true) {
+            remove("screen." + key)
+            remove("screen.media." + key)
             remove("screen.play." + key)
+            remove("screen.clip." + key)
         }
     }
 
-    internal fun setGifPlayback(owner: String, id: String, enabled: Boolean) {
-        if (gifId(owner) == id)
-            prefs.edit { putString("screen.play." + digest(owner), if (enabled) id else null) }
+    internal fun ownersUsing(id: String, categories: List<Category>) =
+        mediaOwners(id, categories, ::mediaId) {
+            if (it.isEmpty()) read().face else faceOverride(it)
+        }
+
+    @android.annotation.SuppressLint("UseKtx")
+    internal fun detach(id: String) {
+        val editor = prefs.edit().remove("screen.approved." + id)
+        prefs.all
+            .filter { it.key.startsWith("screen.media.") && it.value == id }
+            .keys
+            .forEach {
+                val hash = it.removePrefix("screen.media.")
+                editor.remove(it)
+                val face = if (hash == digest("")) "face" else "screen." + hash
+                if (prefs.getString(face, null) == AlarmFace.PHOTO.name) {
+                    if (face == "face") editor.putString(face, AlarmFace.DAWN.name)
+                    else editor.remove(face)
+                }
+            }
+        check(editor.commit())
     }
 
     internal fun scene(categoryId: String = "", fallback: AlarmFace = read().face): RingScene {
         val scene = RingScene.resolve(fallback, categoryId, faceOverride(categoryId))
         return scene.copy(
             motion = prefs.getBoolean("backgroundMotion", true),
-            playGif = scene.face == AlarmFace.PHOTO && gifPlayback(scene.owner) == true,
+            mediaId = if (scene.face == AlarmFace.PHOTO) mediaId(scene.owner) else "",
+            playGif =
+                scene.face == AlarmFace.PHOTO &&
+                    prefs.getBoolean("screen.approved." + mediaId(scene.owner), false),
         )
     }
 
@@ -264,5 +326,23 @@ fun Alarm.challenge(): Task =
     if (task != Task.RANDOM) task
     else Task.basics[digest("$id:$start").take(8).toLong(16).rem(3).toInt()]
 
-fun Alarm.statusText() =
-    if (state == State.ARMED && snoozes > 0) tr("Snoozed", "Pospuesta") else state.label()
+fun Alarm.statusText(quiet: LocalMinuteWindow? = null) =
+    when {
+        state == State.ARMED && snoozes > 0 -> tr("Snoozed", "Pospuesta")
+        state == State.QUEUED && suppressed(quiet) ->
+            tr("Held by quiet hours", "En pausa por horas de silencio")
+        else -> state.label()
+    }
+
+internal fun mediaOwners(
+    id: String,
+    categories: List<Category>,
+    pointer: (String) -> String,
+    face: (String) -> AlarmFace?,
+) =
+    (listOf("") + categories.map { it.id }).filter {
+        id.isNotEmpty() && pointer(it) == id && face(it) == AlarmFace.PHOTO
+    }
+
+internal fun RingScene.visibleFace(unlocked: Boolean) =
+    if (face == AlarmFace.PHOTO && !unlocked) AlarmFace.DAWN else face

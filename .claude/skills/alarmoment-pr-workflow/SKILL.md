@@ -44,9 +44,9 @@ The PR body covers what changes (user-visible), how it works, and test evidence 
 - `scripts/verify-play.py`: the REQUIRED permission and service lists, when the manifest changes.
 - `app/build.gradle.kts`: `versionCode` + `versionName` once per release, not per PR.
 
-## 0.5.10 review checklist
+## 0.5.11 review checklist
 
-Gradle and the 0.5.10 (21) release notes are aligned at 0.5.10 (21) (demo preview 2101). Verify the actual package version and distribution before reporting a release.
+Gradle and the 0.5.11 (22) release notes are aligned at 0.5.11 (22) (demo preview 2201). Verify the actual package version and distribution before reporting a release. (See also `docs/releases/0.5.11-alarmoment.md` and `docs/releases/0.5.10-alarmoment.md`.)
 
 - Check personal edit locks, the seven-day bypass notice and protocol 1 partner check-ins. Cover code delivery, confirmation, missed windows, partner cancellation and the 72-hour limit. Before deploying the updated service, apply outstanding migrations in order through `server/migrations/003-accountability.sql` for `cheated_until`.
 - Inspect the Play release manifest. Exclude the accessibility service and device-admin receiver. Keep only optional copyable ADB / Wireless Debugging reliability commands for Doze and app-ops. Demo and Debug can offer the disclosed Accessibility Guard and native Device-Owner Lock Task mode.

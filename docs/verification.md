@@ -152,3 +152,13 @@ Check each method for one executed, passing case. Use the group command with the
 | Reconnect A, both `removalSynced` | The removal reaches the other phone. Personal alarms remain. |
 
 Exercise report, blocking, account deletion in-app and the browser deletion page on distinct staging accounts. Verify results at the service and on both devices. When Google is enabled, also exercise login, cancellation, linking, reauthentication and browser deletion with designated Google test accounts. Remove test accounts and turn off test alarms when done. Record staging, production and Play review separately.
+
+## Repeats, shared media and reliability in 0.5.11
+
+Automated tests cover the recurrence engine, Room 13 → 14 migration (`AllMigrationsTest#schema13`), resilient media migration (`MediaLibraryTest`), delivery ledger (`DeliveryLedgerTest`), Birthdays diagnostics (`BirthdayDiscoveryTest`), sound readiness (`SoundReadinessTest`), and live `Simple dismiss` ringing (`LiveChallengesTest#liveSimple`). Confirm the following on physical phones before relying on them:
+
+- **Hourly repeats & quiet hours:** schedule an hourly alarm across a **Quiet hours for hourly alarms** boundary, snooze across the boundary, and reboot during a ringing alarm to confirm neither snoozed nor recovered rings are dropped. Confirm that changing **From** / **Until** only takes effect after tapping **Apply**, and that regular, daily, and calendar alarms still ring during quiet hours.
+- **Calendar spans & distant birthdays:** attach **Every day of this event** to a multi-day synthetic or test event, edit its end date and title in the calendar app, and verify Alarmoment stays synchronized without changing the calendar. Open **Can't find Birthdays?**, check a real Google Birthdays calendar if present, and pick an all-day date over 45 days away with all-day alarms left off.
+- **Shared media library:** upgrade an install that already has a default photo and a category GIF, confirm both survive and stay linked, reuse one imported photo/GIF/sound across two categories or alarms, and check the in-use delete warning before removing it.
+- **Simple dismiss & accessibility:** ring a `Task.SIMPLE` alarm with TalkBack on and with a hardware keyboard/D-pad, checking that focus lands on the control, announces the merged label cleanly, and stops the alarm without offering Random, strict locks, or group sharing.
+- **Reliability & UI:** tap through **Sound & snooze** options (Default/System, Speaker, Bluetooth) and **Ring early** to verify buttons stay fixed in EN/ES and at 200% text, confirm **Duplicate → Cancel** leaves no second alarm, and verify **Delete** asks first and refuses if the alarm begins ringing.

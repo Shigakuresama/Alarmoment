@@ -124,6 +124,8 @@ class AllMigrationsTest {
 
     @Test fun schema12() = upgrade(12)
 
+    @Test fun schema13() = upgrade(13)
+
     private fun upgrade(version: Int) {
         // The first exported schema is v2. Its only addition over v1 was the armed timestamp.
         val file = "app.bridgealarm.Store/${maxOf(2,version)}.json"
@@ -173,6 +175,12 @@ class AllMigrationsTest {
             try {
                 val records = current.records()
                 val row = checkNotNull(records.get("early"))
+                current.openHelper.writableDatabase.query("PRAGMA synchronous").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals(2, it.getInt(0))
+                }
+                assertEquals(0, row.hours)
+                assertEquals(-1, row.pickedMinute)
                 assertEquals(State.ARMED, row.state)
                 assertEquals(whenDue, row.fire)
                 assertEquals(0L, row.scheduledDay)

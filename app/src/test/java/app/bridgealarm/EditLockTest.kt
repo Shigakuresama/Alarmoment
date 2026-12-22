@@ -74,4 +74,44 @@ class EditLockTest {
             java.util.Locale.setDefault(saved)
         }
     }
+
+    @Test
+    fun theEditWindowEndsAtOneFixedInstant() {
+        val answered =
+            alarm.copy(
+                lockEditsMinutes = LOCK_UNTIL_RINGS,
+                daily = true,
+                days = 127,
+                clock = "07:00",
+                completedAt = now,
+            )
+        val end = now + EDIT_WINDOW_AFTER_ANSWER_MS
+        assertEquals(end, answered.editGraceUntil(now))
+        assertEquals(end, answered.editGraceUntil(end - 1))
+        assertNull(answered.editGraceUntil(end))
+        // A small clock correction keeps the window but never moves its end.
+        assertEquals(end, answered.editGraceUntil(now - 30_000L))
+        assertFalse(answered.editsLocked(now - 30_000L))
+        // Setting the clock back doesn't reopen it.
+        assertNull(answered.editGraceUntil(now - 3_600_000L))
+        assertTrue(answered.editsLocked(now - 3_600_000L))
+    }
+
+    @Test
+    fun onlyAnActiveRepeatThatLocksUntilItRingsHasAnEditWindow() {
+        val answered =
+            alarm.copy(
+                lockEditsMinutes = LOCK_UNTIL_RINGS,
+                daily = true,
+                days = 127,
+                completedAt = now,
+            )
+        assertNotNull(answered.editGraceUntil(now))
+        assertNull(answered.copy(daily = false, days = 0).editGraceUntil(now))
+        assertNull(answered.copy(lockEditsMinutes = 30).editGraceUntil(now))
+        assertNull(answered.copy(lockEditsMinutes = 0).editGraceUntil(now))
+        assertNull(answered.copy(state = State.PAUSED).editGraceUntil(now))
+        assertNull(answered.copy(completedAt = 0L).editGraceUntil(now))
+        assertNull(answered.copy(fire = now).editGraceUntil(now))
+    }
 }

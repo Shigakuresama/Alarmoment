@@ -15,7 +15,7 @@ class AlarmAdvanceTest : ToolFlow() {
         ui.onNodeWithContentDescription("Add alarm").performClick()
         ready("Manual alarm")
         choose("Daily")
-        choose("Ring early")
+        customAdvance()
         ready("Apply")
         val before = engine.data.value.alarms
         // A draft only. Never change the emulator clock or set a real alarm in this test.
@@ -57,7 +57,7 @@ class AlarmAdvanceTest : ToolFlow() {
             ready("Manual alarm")
             choose("Daily")
             fill("Label", label)
-            choose("Ring early")
+            customAdvance()
             ready("Apply")
             set("Hours", hours.toString())
             set("Minutes", "05")
@@ -101,7 +101,7 @@ class AlarmAdvanceTest : ToolFlow() {
             assertEquals(alert, current()?.fire)
             choose("Edit")
             ready(earlyLabel(advance))
-            choose("Ring early")
+            customAdvance()
             tap("Reset to zero")
             tap("Apply")
             ready("On time")

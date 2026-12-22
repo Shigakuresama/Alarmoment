@@ -60,7 +60,7 @@ internal fun manualTiming(
             previous.clock == clock &&
             previous.days == days &&
             previous.scheduledDay == scheduledDay &&
-            previous.daily == (days > 0)
+            previous.repeats == (days > 0)
     if (previous != null && same) {
         if (
             previous.snoozes > 0 &&
@@ -128,6 +128,84 @@ internal fun Alarm.duplicate(
             phraseMode = phraseMode,
             scheduledDay = dated,
             categoryId = categoryId,
+            awakeCheck = awakeCheck,
+            hours = hours,
+            ticks = ticks,
+            endDay = endDay,
+            bypassQuiet = bypassQuiet,
+            anchor = if (anchor == 0L) 0L else next.at + advanceMillis,
         )
     return next.applyTo(draft, paused = false)
+}
+
+/**
+ * An unsaved copy. Nothing is stored or scheduled until Save copy, and [request] becomes the new
+ * alarm's ID, so two quick taps still make one alarm.
+ */
+internal data class DuplicateDraft(
+    val request: String,
+    val title: String,
+    val clock: String,
+    val days: Int,
+    val scheduledDay: Long,
+    val leadSeconds: Int,
+    val task: Task,
+    val sound: String,
+    val phrase: String,
+    val phraseMode: ManualPhrase,
+    val categoryId: String,
+    val awakeCheck: Boolean,
+    /** The original is paused and stays paused. */
+    val originalPaused: Boolean,
+    /** The original had an edit lock or strict accountability. A copy starts without either. */
+    val accountabilityOff: Boolean,
+    val recurrence: RepeatOptions = RepeatOptions(),
+) : java.io.Serializable {
+    /** Starting values for the editor. This row is never saved. */
+    fun template(): Alarm =
+        Alarm(
+            request,
+            title,
+            0L,
+            task,
+            leadSeconds = leadSeconds,
+            daily = days > 0,
+            days = days,
+            clock = clock,
+            sound = sound,
+            phrase = phrase,
+            phraseMode = phraseMode,
+            scheduledDay = scheduledDay,
+            categoryId = categoryId,
+            awakeCheck = awakeCheck,
+            hours = recurrence.hours,
+            ticks = recurrence.ticks,
+            endDay = recurrence.endDay,
+            bypassQuiet = recurrence.bypass,
+        )
+}
+
+internal fun Alarm.duplicateDraft(
+    request: String,
+    now: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+): DuplicateDraft? {
+    val copy = duplicate(request, now, zone) ?: return null
+    return DuplicateDraft(
+        request,
+        copy.title,
+        copy.clock,
+        copy.days,
+        copy.scheduledDay,
+        copy.leadSeconds,
+        copy.task,
+        copy.sound,
+        copy.phrase,
+        copy.phraseMode,
+        copy.categoryId,
+        copy.awakeCheck,
+        originalPaused = state == State.PAUSED || pausedOn(now, zone),
+        recurrence = copy.repeatOptions(),
+        accountabilityOff = lockEditsMinutes != 0 || strictAccountability,
+    )
 }

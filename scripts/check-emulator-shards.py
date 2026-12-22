@@ -364,6 +364,9 @@ def check(text, workflow):
     declared = test_methods(TEST_DIR)
     named = {f"{suite}#{name}" for _, _, suite, names in cases for name in names}
     exceptions = {f"{suite}#{name}" for suite, names in OFFLINE_EXCEPTIONS.items() for name in names}
+    for version in range(1, 14):
+        if f"AllMigrationsTest#schema{version}" not in named:
+            problems.append(f"Missing Room upgrade coverage from schema {version}")
     for test in sorted(declared - named - exceptions):
         problems.append(f"Missing run_cases in emulator-check.sh for @Test {test}")
     for test in sorted(exceptions - declared):

@@ -55,14 +55,14 @@ interface Records {
 
     @Query(
         "DELETE FROM Alarm WHERE fire < :before AND completedAt < :completedBefore " +
-            "AND state IN ('DONE','SKIP','CANCELLED','MISSED')",
+            "AND (stopped=0 OR source='') AND state IN ('DONE','SKIP','CANCELLED','MISSED')",
     )
     fun prune(before: Long, completedBefore: Long)
 }
 
 @Database(
     entities = [Alarm::class, Source::class, Category::class, CategoryLink::class],
-    version = 13,
+    version = 14,
 )
 abstract class Store : RoomDatabase() {
     abstract fun records(): Records
@@ -192,6 +192,16 @@ abstract class Store : RoomDatabase() {
                 }
             }
 
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for (name in listOf("anchor", "hours", "endDay", "ticks", "spanEnd", "followSpan", "bypassQuiet", "skipFire")) {
+                    db.execSQL("ALTER TABLE Alarm ADD COLUMN $name INTEGER NOT NULL DEFAULT 0")
+                }
+                db.execSQL("ALTER TABLE Alarm ADD COLUMN pickedMinute INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE Alarm ADD COLUMN stopped INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         // Alarm responses must survive a sudden restart. The default WAL mode may leave
         // acknowledged changes in memory until its next checkpoint. On older Android
         // use one connection so the same durability setting covers every write.
@@ -225,6 +235,7 @@ abstract class Store : RoomDatabase() {
                     pauseAndCheck,
                     editLocks,
                     MIGRATION_12_13,
+                    MIGRATION_13_14,
                 )
                 .build()
     }

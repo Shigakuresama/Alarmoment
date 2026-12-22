@@ -197,7 +197,7 @@ internal fun CompactAlarm(
     val status =
         when {
             isNext -> tr("Next", "Próxima")
-            alarm.state != State.ARMED -> alarm.statusText()
+            alarm.state != State.ARMED -> alarm.statusText(a.engine().options.hourlyWindow())
             alarm.snoozes > 0 -> tr("Snoozed", "Pospuesta")
             alarm.manual -> alarm.repeatLabel()
             alarm.shared -> tr("Shared", "Compartida")
@@ -248,9 +248,10 @@ internal fun CompactAlarm(
                             style = type.labelMedium,
                         )
                     CompletionNote(a, alarm)
+                    EditGraceNote(a, alarm)
                     PausedNote(a, alarm)
                 }
-                val lockNow = rememberLockNow(a.wallTime, listOf(alarm))
+                val lockNow = LocalLockNow.current
                 if (alarm.editsLocked(lockNow)) LockMark(a, alarm)
                 else if (alarm.editableFor(null))
                     IconButton({ edit(alarm) }) {

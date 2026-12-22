@@ -47,8 +47,8 @@ internal fun CategorySheet(
             text = {
                 Text(
                     tr(
-                        "Its alarms and calendars will keep their times and use the default background. This category’s private background copy will be deleted.",
-                        "Sus alarmas y calendarios conservarán sus horas y usarán el fondo general. Se borrará la copia privada del fondo de esta categoría.",
+                        "Its alarms and calendars will keep their times and use the default background. Saved photos and GIFs stay in your library.",
+                        "Sus alarmas y calendarios conservarán sus horas y usarán el fondo general. Las fotos y los GIF se conservarán en tu biblioteca.",
                     ),
                 )
             },
@@ -235,7 +235,7 @@ fun LazyListScope.calendarAgenda(a: MainActivity, v: ViewData, browse: (String) 
                 Info(
                     Icons.Outlined.Event,
                     a.time(alarm.fire) + " · " + alarm.title,
-                    source + " · " + alarm.statusText(),
+                    source + " · " + alarm.statusText(a.engine().options.hourlyWindow()),
                     category = category,
                 )
                 if (alarm.leadSeconds > 0) Hint(alarm.leadSummary(a))

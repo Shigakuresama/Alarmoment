@@ -51,7 +51,8 @@ class AudioSession {
     }
 
     /** Keep a visible attempt quiet without a countdown or a wake lock. */
-    fun interact(id: String) {
+    fun interact(id: String, task: Task = Task.PHRASE) {
+        if (!task.isChallenge) return
         if (!accepts(id) || pausedFor(id)) return
         paused.value = Pause(id, saving = false)
         output?.stop()

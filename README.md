@@ -22,6 +22,16 @@ Share the first link with invited testers. If a chat browser shows a network err
 
 [Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
 
+### Android changes for 0.5.11
+
+See the [0.5.11 guide in English and Spanish](docs/releases/0.5.11-alarmoment.md) for full details.
+
+- **Daily and hourly repeating alarms** for personal and calendar-linked alarms (count, end date, indefinite, or every day of a multi-day event), synced cleanly with calendar edits, plus optional **Quiet hours for hourly alarms** that leave regular, daily, and calendar alarms ringing.
+- **Simple dismiss** (hold to stop) selectable per alarm or calendar rule, excluded from Random, default, strict locks, and friend/group alarms.
+- **Shared on-device media library** for reusable photos, GIFs, and custom sounds with safer per-GIF approval, in-use delete warnings, and custom sections ordered below defaults.
+- **Birthdays discovery** (**Can't find Birthdays?** help with counts-only diagnostics) and individual all-day picks beyond 45 days.
+- **UI stability and reliability updates**: fixed-position sound and snooze controls (**System / Sistema**, **Posponer**), unified **Ring early**, confirm-before-delete, duplicate-as-draft, dated receipts, Home sound-readiness checklist, private missed-alarm ledger, and Room schema 14 (additive from 13).
+
 ### Android changes for 0.5.10
 
 These features are in the Android source. The public preview above predates them. Check **Settings → About & privacy** for your installed version. See the [0.5.10 guide in English and Spanish](docs/releases/0.5.10-alarmoment.md).

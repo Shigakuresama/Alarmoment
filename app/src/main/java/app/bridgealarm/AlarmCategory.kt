@@ -104,3 +104,23 @@ internal fun CompletionNote(a: MainActivity, alarm: Alarm) {
         )
     }
 }
+
+/** The exact minute a repeating alarm locks again after it was answered. */
+@Composable
+internal fun EditGraceNote(a: MainActivity, alarm: Alarm) {
+    val until = alarm.editGraceUntil(LocalLockNow.current) ?: return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Icon(Icons.Outlined.LockOpen, null, Modifier.size(17.dp), tint = colors.primary)
+        Text(
+            tr(
+                "You can edit until ${a.time(until)}",
+                "Puedes editarla hasta ${a.spanishAt(until).removePrefix("a ")}",
+            ),
+            style = type.labelLarge,
+            color = colors.primary,
+        )
+    }
+}

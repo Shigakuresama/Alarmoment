@@ -153,8 +153,22 @@ class PolishFlowsTest : ToolFlow() {
             ui.onNode(hasSetTextAction() and hasText("Label"))
                 .assertTextContains("Bring the water (copy)")
             shot("duplicate-editor")
-            tap("Cancel")
             val copies = { engine.data.value.alarms.filter { it.title == "Bring the water (copy)" } }
+            // Nothing exists yet, and Cancel leaves only the original.
+            val before = engine.data.value.alarms
+            assertTrue(copies().isEmpty())
+            tap("Cancel")
+            // Alarms keeps its scroll position, so the header with the add button can be off screen.
+            ui.waitUntil("The copy editor closes", 10000) {
+                countWhileResumed { ui.onAllNodesWithText("Save copy") } == 0
+            }
+            assertEquals(before, engine.data.value.alarms)
+            reveal(hasText("Duplicate"))
+            tap("Duplicate")
+            ready("Manual alarm")
+            val save = hasText("Save copy") and isEnabled()
+            ui.waitUntil(10000) { ui.onAllNodes(save).fetchSemanticsNodes().size == 1 }
+            ui.onNode(save).performClick()
             waitFor { copies().singleOrNull()?.state == State.ARMED }
             val copy = copies().single()
             assertNotEquals(original.id, copy.id)
@@ -165,6 +179,31 @@ class PolishFlowsTest : ToolFlow() {
             reveal(hasContentDescription("Edit Bring the water (copy)"))
             reveal(hasContentDescription("Edit Bring the water"))
             shot("duplicate-rows")
+        }
+    }
+
+    @Test
+    fun deletingAPersonalAlarmAsksFirst() {
+        skipGuide()
+        val first = personal("test-polish-first", "Morning train", 30)
+        val daily = personal("test-polish-delete", "Bring the water", 150, daily = true)
+        seeded(first, daily) {
+            val row = hasText("Bring the water", substring = true) and hasClickAction()
+            reveal(row)
+            ui.onNode(row).performClick()
+            reveal(hasText("Skip next alarm"))
+            reveal(hasText("Delete alarm"))
+            tap("Delete alarm")
+            ready("Delete alarm?")
+            ui.onNodeWithText("This removes every future ring.").assertExists()
+            shot("delete-confirm")
+            tap("Keep alarm")
+            assertTrue(engine.data.value.alarms.any { it.id == daily.id && it.state == State.ARMED })
+            reveal(hasText("Delete alarm"))
+            tap("Delete alarm")
+            ready("Delete alarm?")
+            ui.onNode(hasText("Delete alarm") and hasAnyAncestor(isDialog())).performClick()
+            waitFor { engine.data.value.alarms.none { it.id == daily.id } }
         }
     }
 }

@@ -26,6 +26,7 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
     var show by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val revision by PersonalScene.revision.collectAsStateWithLifecycle()
+    val library by SceneStore.items.collectAsStateWithLifecycle()
     val custom = owner.isNotEmpty()
     val valid = !custom || view.categories.any { it.id == owner }
     var chosen by remember(owner) { mutableStateOf(engine.options.faceOverride(owner)) }
@@ -41,8 +42,8 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
     if (show && valid) ChallengePreview(a, engine.phrase, categoryId = owner) { show = false }
 
     val defaultName =
-        remember(options.face, revision) { RingScene(options.face).label(engine.options) }
-    val chosenName = remember(scope, revision) { scope.label(engine.options) }
+        remember(options.face, revision, library) { RingScene(options.face).label(engine.options) }
+    val chosenName = remember(scope, revision, library) { scope.label(engine.options) }
     Panel {
         Info(
             Icons.Outlined.Fullscreen,
@@ -96,6 +97,11 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
                     a,
                     owner,
                     if (custom) chosen else options.face,
+                    categories = view.categories,
+                    onDeleted = { affected ->
+                        if ("" in affected) update(options.copy(face = AlarmFace.DAWN))
+                        if (custom && owner in affected) chosen = null
+                    },
                     busy = busy,
                     onBusy = { busy = it },
                     select = ::select,
@@ -138,6 +144,7 @@ internal fun FaceOption(
     scene: RingScene,
     selected: Boolean,
     enabled: Boolean,
+    caption: String? = null,
     pick: () -> Unit,
 ) {
     val face = scene.face
@@ -163,7 +170,7 @@ internal fun FaceOption(
             AlarmFace.FOCUS -> Color.Black
             AlarmFace.CLASSIC -> colors.onSurface
         }
-    val label = scene.label(a.engine().options)
+    val label = caption ?: scene.label(a.engine().options)
     val shape = RoundedCornerShape(18.dp)
     Column(
         Modifier.fillMaxWidth()

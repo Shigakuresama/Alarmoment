@@ -54,7 +54,7 @@ internal fun ChallengeLibrary(a: MainActivity, view: ViewData, practice: (Task) 
                 )
             }
             ChallengeGrid(default, practice) { task ->
-                if (task != default) {
+                if (task.isChallenge && task != default) {
                     engine.prefs.edit { putString("task", task.name) }
                     default = task
                 }
@@ -75,6 +75,7 @@ private val practiceOrder =
         Task.QR,
         Task.RANDOM,
         Task.COMBO,
+        Task.SIMPLE,
     )
 
 @Composable
@@ -83,7 +84,7 @@ private fun ChallengeGrid(default: Task, practice: (Task) -> Unit, makeDefault: 
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         val columns =
             when {
-                maxWidth >= 640.dp * scale -> 4
+                maxWidth >= 640.dp * scale -> 3
                 maxWidth >= 296.dp * scale -> 2
                 else -> 1
             }
@@ -145,7 +146,7 @@ private fun ChallengeTile(
                         spring(.53f, 440f),
                         label = "Default star",
                     )
-                IconButton(
+                if (task.isChallenge) IconButton(
                     makeDefault,
                     Modifier.semantics {
                         contentDescription =

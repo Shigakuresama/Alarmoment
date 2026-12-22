@@ -1,18 +1,23 @@
 package app.bridgealarm
 
 import android.annotation.SuppressLint
-import android.database.ContentObserver
 import android.media.AudioAttributes
-import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Speaker
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 
 enum class AlarmAudioOutput {
     SYSTEM,
@@ -21,7 +26,7 @@ enum class AlarmAudioOutput {
 
     fun label() =
         when (this) {
-            SYSTEM -> tr("Default", "Predeterminado")
+            SYSTEM -> tr("System", "Sistema")
             SPEAKER -> tr("Speaker", "Altavoz")
             BLUETOOTH -> tr("Bluetooth", "Bluetooth")
         }
@@ -101,70 +106,98 @@ fun findOutputDevice(manager: AudioManager, type: Int?): AudioDeviceInfo? =
 fun hasBluetoothOutput(manager: AudioManager): Boolean =
     !AudioOutputPolicy.resolve(AlarmAudioOutput.BLUETOOTH, manager.outputTypes()).fellBackToSpeaker
 
+/** What the chosen route will really do right now. */
+internal fun AlarmAudioOutput.statusText(bluetooth: Boolean, mediaAudible: Boolean): String =
+    when {
+        this == AlarmAudioOutput.BLUETOOTH && !bluetooth ->
+            tr(
+                "No Bluetooth audio connected — will use phone speaker",
+                "Sin audio Bluetooth conectado — se usará el altavoz del teléfono",
+            )
+        this == AlarmAudioOutput.BLUETOOTH && !mediaAudible ->
+            tr(
+                "Media volume is muted — will use phone speaker until turned up",
+                "El volumen multimedia está silenciado — se usará el altavoz del teléfono hasta subirlo",
+            )
+        bluetooth -> tr("Bluetooth connected", "Bluetooth conectado")
+        else -> tr("No Bluetooth audio connected", "Sin audio Bluetooth conectado")
+    }
+
 @Composable
 internal fun AudioOutputPanel(
     a: MainActivity,
     options: WakeOptions,
     update: (WakeOptions) -> Unit,
 ) {
-    val manager = remember(a) { a.getSystemService(AudioManager::class.java) }
-    var connected by remember(manager) { mutableStateOf(hasBluetoothOutput(manager)) }
-    var mediaAudible by remember(manager) { mutableStateOf(isMediaAudible(manager)) }
-    fun refreshAudio() {
-        connected = hasBluetoothOutput(manager)
-        mediaAudible = isMediaAudible(manager)
-    }
-    LifecycleResumeEffect(manager) {
-        refreshAudio()
-        onPauseOrDispose {}
-    }
-    DisposableEffect(manager, a) {
-        val callback =
-            object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) =
-                    refreshAudio()
-
-                override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) =
-                    refreshAudio()
-            }
-        val observer =
-            object : ContentObserver(Handler(Looper.getMainLooper())) {
-                override fun onChange(selfChange: Boolean) = refreshAudio()
-            }
-        runCatching { manager.registerAudioDeviceCallback(callback, null) }
-        runCatching {
-            a.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
-        }
-        onDispose {
-            runCatching { manager.unregisterAudioDeviceCallback(callback) }
-            runCatching { a.contentResolver.unregisterContentObserver(observer) }
-        }
-    }
+    val sound = a.alarmLevel.state
+    val output = options.audioOutput
+    val fallback =
+        output == AlarmAudioOutput.BLUETOOTH && !(sound.bluetooth && sound.mediaAudible)
     Panel {
         Info(
             Icons.Outlined.Speaker,
             tr("Alarm output", "Salida de audio de la alarma"),
-            options.audioOutput.description(),
-            warm = options.audioOutput == AlarmAudioOutput.BLUETOOTH && connected && !mediaAudible,
+            tr("Where alarms and previews play", "Dónde suenan las alarmas y las pruebas"),
+            warm = fallback,
         )
-        Choices(AlarmAudioOutput.entries, options.audioOutput, { it.label() }) {
-            update(options.copy(audioOutput = it))
+        ChoiceRows(
+            AlarmAudioOutput.entries,
+            output,
+            { update(options.copy(audioOutput = it)) },
+            preferredColumns = 3,
+        ) { choice, _ ->
+            ChoiceText(choice.label())
         }
-        Hint(
-            when {
-                connected && options.audioOutput == AlarmAudioOutput.BLUETOOTH && !mediaAudible ->
-                    tr(
-                        "Media volume is muted — will use phone speaker until turned up",
-                        "El volumen multimedia está silenciado — se usará el altavoz del teléfono hasta subirlo",
-                    )
-                connected -> tr("Bluetooth connected", "Bluetooth conectado")
-                options.audioOutput == AlarmAudioOutput.BLUETOOTH ->
-                    tr(
-                        "No Bluetooth audio connected — will use phone speaker",
-                        "Sin audio Bluetooth conectado — se usará el altavoz del teléfono",
-                    )
-                else -> tr("No Bluetooth audio connected", "Sin audio Bluetooth conectado")
-            },
-        )
+        OutputFeedback(output, sound, fallback)
+    }
+}
+
+/**
+ * Reserves room for the longest description and status, so choosing a route or connecting a
+ * headset never moves the settings below. Other routes are only measured, never composed, so
+ * TalkBack reads just the active copy.
+ */
+@Composable
+private fun OutputFeedback(output: AlarmAudioOutput, sound: SoundState, warm: Boolean) {
+    val measurer = rememberTextMeasurer()
+    val body = type.bodyMedium
+    val status = type.labelLarge
+    val density = LocalDensity.current
+    val language = BridgeLanguage.locale
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (warm) colors.tertiaryContainer else colors.surfaceContainer,
+        contentColor = if (warm) colors.onTertiaryContainer else colors.onSurfaceVariant,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp)) {
+            val width = constraints.maxWidth
+            val reserved =
+                remember(measurer, width, body, status, density, language) {
+                    fun height(text: String, style: TextStyle) =
+                        measurer
+                            .measure(text, style, constraints = Constraints(maxWidth = width))
+                            .size
+                            .height
+                    val tallest = AlarmAudioOutput.entries.maxOf { route ->
+                        val states =
+                            listOf(true to true, true to false, false to true).maxOf { (on, loud) ->
+                                height(route.statusText(on, loud), status)
+                            }
+                        height(route.description(), body) + states
+                    }
+                    with(density) { tallest.toDp() } + 6.dp
+                }
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = reserved),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(output.description(), style = body)
+                Text(
+                    output.statusText(sound.bluetooth, sound.mediaAudible),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = status,
+                )
+            }
+        }
     }
 }

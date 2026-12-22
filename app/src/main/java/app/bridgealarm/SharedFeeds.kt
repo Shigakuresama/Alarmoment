@@ -82,7 +82,7 @@ data class CalendarGrant(
         )
             return null
         // CalendarPlanner verifies a provider rebuild before removing several appointments.
-        if (data.alarms.any { it.source == source && it.active && it.missingSince > 0L })
+        if (data.alarms.any { it.pickedMinute < 0 && it.source == source && it.active && it.missingSince > 0L })
             return null
         val entries =
             report.upcoming
@@ -155,7 +155,7 @@ data class CalendarGrant(
                     }
             return alarms
                 .filter {
-                    it.source == s.id && it.custom && it.active && it.eventKey() !in allDayKeys
+                    it.pickedMinute < 0 && it.source == s.id && it.custom && it.active && it.eventKey() !in allDayKeys
                 }
                 .map { sharedEvent(group, it.eventKey()) }
                 .toSet()

@@ -4,7 +4,6 @@ import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.test.*
 import androidx.test.filters.SdkSuppress
-import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -41,15 +40,10 @@ class CategorySceneTest : ToolFlow() {
         val db = Store.open(a.createDeviceProtectedStorageContext())
         val dao = db.records()
         fun scheduled() = engine.data.value.alarms.singleOrNull { it.id == row.id }
+        val original = SceneStore.items.value
         try {
-            // A background saved by build 13 must remain usable until it is replaced.
-            val legacy = File(a.noBackupFilesDir, "ring-scene.jpg")
-            a.resources.openRawResource(R.drawable.sunrise).use { source ->
-                legacy.outputStream().use { source.copyTo(it) }
-            }
-            assertNotNull(runBlocking { PersonalScene.read(a) })
             assertTrue(importTestImage(a, "", Color.rgb(220, 65, 90)))
-            assertFalse(legacy.exists())
+
             assertTrue(importTestImage(a, training.id, Color.rgb(20, 214, 113)))
             assertTrue(importTestImage(a, work.id, Color.rgb(41, 76, 230)))
             assertFalse(runBlocking { PersonalScene.choose(a, Uri.EMPTY, training.id) })
@@ -62,8 +56,12 @@ class CategorySceneTest : ToolFlow() {
             waitFor { scheduled()?.state == State.ARMED }
             openTool("Alarm screen")
             skipGuide()
-            choose("My photo")
-            assertEquals(RingScene(AlarmFace.PHOTO), settings.scene(training.id))
+            choose("Photo 1")
+            waitFor { settings.read().face == AlarmFace.PHOTO }
+            assertEquals(
+                RingScene(AlarmFace.PHOTO, mediaId = settings.mediaId("")),
+                settings.scene(training.id),
+            )
             choose("Apply to")
             tap(work.name)
             choose("Midnight")
@@ -76,12 +74,14 @@ class CategorySceneTest : ToolFlow() {
             assertEquals(AlarmFace.FOCUS, settings.scene(training.id).face)
             choose("Use default · My photo")
             assertNull(settings.faceOverride(training.id))
-            choose("My photo")
+            choose("Photo 2")
+            waitFor { settings.faceOverride(training.id) == AlarmFace.PHOTO }
             ui.activityRule.scenario.recreate()
             ready(training.name)
-            ui.onNodeWithText("My photo").assertIsSelected()
+            ui.onNodeWithText("Photo 2").assertIsSelected()
             shot("category-choices")
-            val cycling = RingScene(AlarmFace.PHOTO, training.id)
+            val cycling =
+                RingScene(AlarmFace.PHOTO, training.id, mediaId = settings.mediaId(training.id))
             assertEquals(cycling, settings.scene(training.id))
             val calendar = row.copy(source = "test-ride", categoryId = work.id)
             assertEquals(cycling, settings.scene(engine.data.value.category(calendar)!!.id))
@@ -107,16 +107,22 @@ class CategorySceneTest : ToolFlow() {
             assertNull(engine.data.value.category(calendar))
             assertNull(settings.faceOverride(training.id))
             assertFalse(PersonalScene.exists(a, training.id))
+            assertTrue(SceneStore.folder(a).media(cycling.mediaId).exists())
             assertTrue(PersonalScene.exists(a, work.id))
             assertTrue(PersonalScene.exists(a))
-            assertEquals(RingScene(AlarmFace.PHOTO), settings.scene(training.id))
+            assertEquals(
+                RingScene(AlarmFace.PHOTO, mediaId = settings.mediaId("")),
+                settings.scene(training.id),
+            )
             assertEquals(RingScene(AlarmFace.MIDNIGHT, work.id), settings.scene(work.id))
         } finally {
             engine.modify(row.id, true)
             for (id in owners.drop(1)) engine.removeCategory(id)
             waitFor { scheduled() == null && engine.data.value.categories.none { it.id in owners } }
             settings.save(previous)
-            for (id in owners) PersonalScene.remove(a, id)
+            (SceneStore.items.value - original.toSet()).forEach {
+                PersonalScene.delete(a, it.mediaId)
+            }
             db.close()
         }
     }

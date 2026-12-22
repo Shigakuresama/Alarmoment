@@ -209,7 +209,7 @@ class GroupService internal constructor(private val app: Context) {
                 is IOException -> "offline"
                 else -> "local"
             }
-        Log.w("BridgeGroups", "Group operation failed (${error.javaClass.simpleName})")
+        Log.w("Alarmoment", "Group operation failed (${error.javaClass.simpleName})")
         if (code == "session") {
             clear(code)
             return

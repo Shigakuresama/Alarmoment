@@ -1,5 +1,17 @@
 # Android review coverage
 
+## Android changes for 0.5.11
+
+The [release notes](releases/0.5.11-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.11 (22) (demo preview 2201). Room upgrades additively from version 13 to version 14. Verify the version and signature of each built artifact separately before distribution.
+
+| Area | Automated coverage | Separate verification |
+| --- | --- | --- |
+| Daily and hourly repeats, quiet hours and DST/zone handling | `PhaseThreeTest` and `AllMigrationsTest#schema13` cover finite/indefinite rules, quiet-hour draft recovery, snooze/reboot bypass, skip cursors, eastward/westward zone reanchoring, DST gaps and the 13 → 14 migration. | On physical phones verify hourly quiet hours across sleep, snooze and reboot, plus real timezone travel. |
+| Calendar span sync and Birthdays discovery | `PhaseThreeTest`, `BirthdayDiscoveryTest` and `SharedPlanTest` cover `DTEND`/`DURATION` (`P3600S`), unknown-end preservation, moved picked all-day events, >45-day picks, non-PII diagnostics and shared feed deduplication. | Confirm a real Google Birthdays calendar and recurring multi-day edits on hardware. |
+| Simple dismiss | `PhaseThreeTest` checks exclusions from Random, default, strict locks and groups; `LiveChallengesTest#liveSimple` rings and stops a real `Task.SIMPLE` alarm. | Verify TalkBack focus/merge announcement and keyboard dismissal on a physical phone. |
+| Shared on-device media library | `MediaLibraryTest`, `CategorySceneTest`, `GifSceneTest`, `LiveChallengesTest` and `StudioSceneTest` cover deduplication, resilient per-file migration, quotas, static thumbnails, GIF approval and custom section ordering. | Test large legacy GIF upgrades under low free space and live GIF playback on hardware. |
+| UI stability and reliability fixes | `DeliveryLedgerTest`, `SoundReadinessTest`, `PolishFlowsTest` and `AlarmJourneyTest` cover fixed-position choices, unified Ring early, delete confirmation, duplicate-as-draft, dated receipts, sound readiness checklist, overdue ledger and `UnsupportedBackupVersionException`. | Confirm audible output, vendor Do Not Disturb changes and real clock corrections on physical devices. |
+
 ## Android changes for 0.5.10
 
 The [release notes](releases/0.5.10-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.10 (21) (demo preview 2101). Verify the version and signature of each built artifact separately before distribution.

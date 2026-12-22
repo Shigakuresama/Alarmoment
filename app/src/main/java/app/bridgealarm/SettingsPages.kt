@@ -57,7 +57,7 @@ internal fun LazyListScope.preferences(
         SettingsGroup {
             Setting(
                 Destination.SOUNDS,
-                tr("Volume, vibration and snooze", "Volumen, vibración y repetición"),
+                tr("Volume, vibration and snooze", "Volumen, vibración y posponer"),
                 open,
             )
             Setting(

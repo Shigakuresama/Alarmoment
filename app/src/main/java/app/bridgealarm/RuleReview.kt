@@ -239,7 +239,7 @@ private fun RuleTimes(a: MainActivity, plan: RuleImpact) {
             Hint(
                 tr(
                     "The early reminder has passed. Rings at the start.",
-                    "Ya pasó el aviso anticipado. Sonará al empezar.",
+                    "Ya pasó el aviso previo. Sonará al empezar.",
                 ),
             )
     }

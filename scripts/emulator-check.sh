@@ -216,8 +216,8 @@ segment_qr() {
 segment_live() {
   access allow
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
-  run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory
-  screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory
+  run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory liveSimple
+  screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory live-simple
   screens shutter-paused shutter-still-paused answer-start answer-after-minute
 }
 
@@ -244,7 +244,7 @@ segment_setup() {
   run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
   run_cases RingLoadTest aReadFailureOffersRetryAndCloseWithoutDismissingAnAlarm
   screens ring-retry
-  run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 schema10 schema11 schema12 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
+  run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 schema10 schema11 schema12 schema13 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
   run_cases SeriesReadTest aClockEditWithOneReportedDatePreservesTheRestUntilSync aFailedReadPreservesDatesAndAShorterRuleActuallyRemovesThem aCancelledOccurrenceWinsOverItsSeries providerNeverTurnsAnOverlongTitleIntoAPartialAnswer
   access deny
   run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
@@ -368,8 +368,8 @@ segment_studio_a1() {
   start_studio
   run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed eachCalendarsTutorialOpensTheViewItTeaches searchForAChallengeAndStartSilentPractice deviceDefaultSpanishOverrideAndReturn setupOpensSystemSoundControlsAndPreservesMode
   screens toolbox tool-tip tool-replay tutorial-calendars tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
-  run_cases PolishFlowsTest quickSoundTestRingsInFifteenSecondsAndCanBeCancelled ringWarningStaysHiddenOnAHealthyPhoneAndNamesMissingLockScreenAccess describeItFillsANewAlarmWithoutSavingIt duplicateCreatesASecondEditableRow
-  screens sound-test-quick ring-warning describe-filled duplicate-editor duplicate-rows
+  run_cases PolishFlowsTest quickSoundTestRingsInFifteenSecondsAndCanBeCancelled ringWarningStaysHiddenOnAHealthyPhoneAndNamesMissingLockScreenAccess describeItFillsANewAlarmWithoutSavingIt duplicateCreatesASecondEditableRow deletingAPersonalAlarmAsksFirst
+  screens sound-test-quick ring-warning describe-filled duplicate-editor duplicate-rows delete-confirm
   run_cases MultiAlarmAssistantTest threeDraftsRemoveOneCreateTwoThenUndo
   screens multi-review multi-created
   run_cases InterfaceTest spanishLayoutKeepsTheContactAndControlsReachable
@@ -419,7 +419,7 @@ segment_studio_a2() {
   run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds dailyPreviewMovesOnWhenItsSecondPassesWithoutScheduling
   screens advance-picker advance-editor advance-home
   run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
-  screens gradual-volume alarm-muted challenge-pause
+  screens gradual-volume alarm-muted challenge-pause sound-checklist
   run_cases AudioOutputSettingsTest outputSurvivesRecreationInEnglishAndSpanish
   screens audio-output-en audio-output-es
   run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation anOldByEventViewMovesToCalendarsWithANoticeShownOnce

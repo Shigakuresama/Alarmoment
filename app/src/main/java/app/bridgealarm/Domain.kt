@@ -60,7 +60,14 @@ enum class Task {
     COMBO,
     PHOTO,
     QR,
-    MEMORY;
+    MEMORY,
+    SIMPLE;
+
+    val isChallenge get() = this != SIMPLE
+    val eligibleForRandom get() = this in basics
+    val allowedWithStrictLock get() = isChallenge
+    val supportsMathFallback get() = this in listOf(PHOTO, QR, MEMORY)
+    val requiresKeyboard get() = this in basics || this == COMBO
 
     companion object {
         val basics = listOf(PHRASE, CODE, MATH)
@@ -108,6 +115,7 @@ object Challenges {
 
     fun create(kind: Task, phrase: String): Puzzle =
         when (kind) {
+            Task.SIMPLE,
             Task.COMBO,
             Task.RANDOM,
             Task.PHOTO,
@@ -172,6 +180,20 @@ data class Source(
     @ColumnInfo(defaultValue = "-1") val allDayMinutes: Int = -1,
 )
 
+/** Why a calendar on this phone can or can't be read, without naming it. */
+enum class CalendarSyncState {
+    SYNCED,
+    SYNC_OFF,
+    /** Several synced copies share one identity and none is clearly the current one. */
+    AMBIGUOUS_COPIES,
+}
+
+enum class AccountTypeBucket {
+    GOOGLE,
+    LOCAL,
+    OTHER,
+}
+
 data class CalendarChoice(
     val id: String,
     val local: Long,
@@ -181,6 +203,14 @@ data class CalendarChoice(
     val primary: Boolean,
     val visible: Boolean = true,
     val deviceOnly: Boolean = false,
+    val syncState: CalendarSyncState =
+        if (sync) CalendarSyncState.SYNCED else CalendarSyncState.SYNC_OFF,
+    /** Other rows on this phone with the same identity. */
+    val duplicateCopies: Int = 0,
+    val accountTypeBucket: AccountTypeBucket =
+        if (deviceOnly) AccountTypeBucket.OTHER else AccountTypeBucket.GOOGLE,
+    /** Judged from the calendar's own name, never from the titles of its events. */
+    val birthdays: Boolean = false,
 )
 
 @Entity(indices = [Index("fire")])
@@ -223,6 +253,16 @@ data class Alarm(
     @ColumnInfo(defaultValue = "0") val lockEditsMinutes: Int = 0,
     // While it rings, only the challenge (or the accountability flow) can stop it.
     @ColumnInfo(defaultValue = "0") val strictAccountability: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val anchor: Long = 0,
+    @ColumnInfo(defaultValue = "0") val hours: Int = 0,
+    @ColumnInfo(defaultValue = "0") val endDay: Long = 0,
+    @ColumnInfo(defaultValue = "0") val ticks: Int = 0,
+    @ColumnInfo(defaultValue = "0") val spanEnd: Long = 0,
+    @ColumnInfo(defaultValue = "0") val followSpan: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val bypassQuiet: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val skipFire: Long = 0,
+    @ColumnInfo(defaultValue = "-1") val pickedMinute: Int = -1,
+    @ColumnInfo(defaultValue = "0") val stopped: Boolean = false,
 ) {
     val active
         get() = state in setOf(State.DETECTED, State.QUEUED, State.ARMED, State.ERROR)
@@ -269,6 +309,7 @@ data class Occurrence(
     val allDay: Boolean = false,
     val declined: Boolean = false,
     val cancelled: Boolean = false,
+    val spanEnd: Long = 0,
 )
 
 object Rules {
@@ -277,7 +318,10 @@ object Rules {
 
     fun merge(src: Source, item: Occurrence, old: Alarm?, now: Long, phrase: String): Alarm? {
         if (old?.state == State.RINGING) return old
+        if (old?.stopped == true) return old.copy(title = item.title, missingSince = 0)
         if (item.missing) {
+            if (old != null && old.pickedMinute >= 0 && old.start > now + 45L * 86400000)
+                return old.copy(missingSince = 0)
             if (old == null) return null
             return if (old.missingSince == 0L || now < old.missingSince)
                 old.copy(missingSince = now)
@@ -285,7 +329,17 @@ object Rules {
                 old.copy(state = State.CANCELLED, missingSince = 0)
             else old
         }
-        if (item.excluded) return old?.copy(state = State.CANCELLED, missingSince = 0)
+        if (item.excluded || item.cancelled || item.declined)
+            return old?.copy(state = State.CANCELLED, missingSince = 0)
+        if (old != null && old.repeats && !old.manual) {
+            val span = item.spanEnd.takeIf { it != 0L } ?: old.spanEnd
+            val revised = old.copy(title = item.title, phrase = phrase, anchor = item.start,
+                event = item.event, rowId = item.rowId, series = item.series,
+                transfer = item.transfer, missingSince = 0, spanEnd = span, sound = src.sound)
+            if (old.state == State.SKIP || old.anchor == item.start &&
+                (!old.followSpan || old.spanEnd == span) && old.state != State.CANCELLED) return revised
+            return revised.project(now)
+        }
         if (old != null && old.snoozes > 0 && old.start == item.start && old.active) {
             val refresh =
                 when (src.phraseStyle) {
@@ -338,6 +392,8 @@ object Rules {
             at,
             state,
             useRule,
+            spanEnd = item.spanEnd,
+            pickedMinute = old?.pickedMinute ?: -1,
             detected = if (same && (old.active || state != State.DETECTED)) old.detected else now,
             armed = if (same && old.active) old.armed else 0,
             phrase = phrase,

@@ -302,7 +302,7 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
                     alarm.challenge().label()
             alarm?.state == State.SKIP && alarm.custom -> tr("Excluded by you", "Excluido por ti")
             alarm?.state == State.MISSED && item.start > System.currentTimeMillis() ->
-                tr("The advance alert time has passed.", "Ya pasó el aviso anticipado.")
+                tr("The advance alert time has passed.", "Ya pasó el aviso previo.")
             source.mode == Mode.PREFIX && !source.acceptsTitle(item.title) && unscheduled ->
                 tr(
                     "Title needs ${source.prefixLabel()} at the start.",
@@ -311,7 +311,7 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
             source.mode == Mode.SELECT && unscheduled ->
                 tr("Waiting for your selection", "Pendiente de tu selección")
             alarm == null || alarm.state == State.CANCELLED -> tr("No alarm set", "Sin alarma")
-            else -> alarm.statusText()
+            else -> alarm.statusText(a.engine().options.hourlyWindow())
         }
     Panel {
         Text(item.title, style = type.titleMedium, fontWeight = FontWeight.SemiBold)

@@ -124,7 +124,7 @@ internal fun LazyListScope.calendarEvents(
                 Info(
                     Icons.Outlined.EventBusy,
                     a.time(alarm.fire) + " · " + alarm.title,
-                    day(alarm.fire) + " · " + alarm.statusText(),
+                    day(alarm.fire) + " · " + alarm.statusText(a.engine().options.hourlyWindow()),
                 )
             }
         }
@@ -199,7 +199,7 @@ private fun EventCard(
                         else day(alarm.fire) + " · " + a.time(alarm.fire)
                     Text(ring, fontWeight = FontWeight.SemiBold)
                     if (alarm.leadSeconds > 0) Hint(alarm.leadSummary(a))
-                    Hint(alarm.challengeLabel() + " · " + alarm.statusText())
+                    Hint(alarm.challengeLabel() + " · " + alarm.statusText(a.engine().options.hourlyWindow()))
                 }
             }
         }
