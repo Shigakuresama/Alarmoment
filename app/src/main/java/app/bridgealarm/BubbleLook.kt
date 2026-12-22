@@ -9,7 +9,7 @@ enum class BubbleShape(val side: Float, val top: Float, val bottom: Float = top)
     PILL(.15f, .15f),
     SPEECH(.04f, .04f, .24f),
     CLOUD(.15f, .22f, .15f),
-    LEAF(.16f, .16f),
+    LEAF(.20f, .16f),
     TICKET(.10f, .04f),
     HEXAGON(.14f, .04f),
     BURST(.12f, .15f);

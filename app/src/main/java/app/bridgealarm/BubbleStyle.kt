@@ -137,7 +137,20 @@ internal fun BubbleRule.surfaceTint(phase: Float) =
     color.tint(phase).copy(alpha = opacity.coerceIn(25, 100) / 100f)
 
 @Composable
-internal fun BubbleSwatch(rule: BubbleRule, animated: Boolean = false, compact: Boolean = false) {
+internal fun BubbleRule.lightFrame(animated: Boolean): BubbleRule {
+    if (!animated || light == BubbleLight.OFF || !ValueAnimator.areAnimatorsEnabled()) return this
+    var elapsed by remember(intervalMs, light) { mutableLongStateOf(0L) }
+    LaunchedEffect(intervalMs, light) {
+        val start = withFrameMillis { it }
+        while (ValueAnimator.areAnimatorsEnabled()) withFrameMillis { elapsed = it - start }
+        elapsed = 0L
+    }
+    return lit(elapsed, true)
+}
+
+@Composable
+internal fun BubbleSwatch(original: BubbleRule, animated: Boolean = false, compact: Boolean = false) {
+    val rule = original.lightFrame(animated)
     val phase = bubblePhase(rule, animated)
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Ink),
@@ -158,13 +171,13 @@ internal fun BubbleSwatch(rule: BubbleRule, animated: Boolean = false, compact: 
                     vertical = if (animated && !compact) 20.dp else 10.dp,
                 ),
             color = rule.surfaceTint(phase),
-            shape = RoundedCornerShape(24.dp),
+            shape = BubbleOutline(rule.shape, 24f),
             border = BorderStroke(1.dp, Color.White.copy(alpha = .36f)),
         ) {
             BubbleText(
                 rule,
                 phase,
-                Modifier.padding(horizontal = 18.dp, vertical = if (compact) 8.dp else 12.dp),
+                Modifier.bubbleInsets(rule.shape).padding(horizontal = if (rule.shape == BubbleShape.CARD) 18.dp else 6.dp, vertical = if (compact) 8.dp else 12.dp),
                 maxLines =
                     when {
                         !animated -> Int.MAX_VALUE
