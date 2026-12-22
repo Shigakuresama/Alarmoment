@@ -125,8 +125,10 @@ const actions = {
         if (!days.length && draft.date) try {
           const chosen = date(draft.date)
           const ahead = today.until(chosen).days
+          // Ringing next instead would be a different alarm from the one asked for.
+          if (ahead > 366) return []
           // A time already past today means the next time it comes, which the phone works out.
-          if (ahead >= 0 && ahead <= 366 && (ahead > 0 || draft.time > clockNow)) on = chosen.toString()
+          if (ahead >= 0 && (ahead > 0 || draft.time > clockNow)) on = chosen.toString()
         } catch {}
         return [{ title, time: draft.time, days, date: on,
           task: tasks.includes(draft.task) ? draft.task : '', phrase: typeable(draft.phrase) }]
@@ -156,6 +158,8 @@ const actions = {
       const line = shorten(data?.line, 70)
       if (!line || !clockPattern.test(data.wake)) return null
       const first = events.map(it => it.time).sort()[0]
+      // Nothing on the same day comes before midnight.
+      if (first === '00:00') return null
       if (data.wake < first) return { wake: data.wake, line }
       const early = Math.max(0, Number(first.slice(0, 2)) * 60 + Number(first.slice(3)) - 60)
       const pad = value => String(value).padStart(2, '0')

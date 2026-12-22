@@ -5,6 +5,7 @@ import { bridge } from '../bridge.mjs'
 import { day } from '../clock.mjs'
 import { anthropicModel } from '../model.mjs'
 import { aiReports, grantPremium, revokePremium } from '../premium.mjs'
+import { prune } from '../store.mjs'
 import { testDatabase } from '../testing/database.mjs'
 
 const usage = { input: 40, output: 12 }
@@ -112,6 +113,35 @@ test('the wake-up suggestion stays before the first event', async t => {
   assert.equal(late.wake, '08:00')
   assert.ok(late.line.length <= 70 && late.line.endsWith('word'))
   await assert.rejects(send({ ...request, events: [] }))
+})
+
+test('a draft dated more than a year ahead is dropped, not rung next', async t => {
+  const { send, premium } = await setup(t, { replies: [reply({ note: 'Drafted', alarms: [
+    { title: 'Far off', time: '08:00', days: [], date: '2028-06-01', task: '', phrase: '' },
+    { title: 'Soon', time: '08:00', days: [], date: '2026-12-23', task: '', phrase: '' }
+  ] })] })
+  await premium()
+  const result = await send({ action: 'aiAssist', text: 'two alarms', lang: 'en', tone: 'gentle', now: '2026-12-21T12:00' })
+  assert.deepEqual(result.alarms.map(it => it.title), ['Soon'])
+})
+
+test('a first event at midnight has no earlier wake-up to suggest', async t => {
+  const { send, premium } = await setup(t, { replies: [reply({ wake: '00:00', line: 'Red-eye day' })] })
+  await premium()
+  await assert.rejects(send({ action: 'aiDay', lang: 'en', tone: 'gentle', date: '2026-12-22',
+    events: [{ title: 'Red-eye flight', time: '00:00' }] }), /ai_unavailable/)
+})
+
+test('request counts are kept for 31 days and no longer', async t => {
+  const { store, clock, send, premium } = await setup(t)
+  await premium()
+  const today = Math.floor(clock.now / day)
+  for (const ago of [31, 30])
+    await store.run('INSERT INTO ai_usage(name, day, requests) VALUES($1,$2,1)', 'studio', today - ago)
+  // Cleanup runs at most every 15 minutes.
+  assert.equal(await store.transaction(tx => prune(tx, clock.now + 16 * 60_000)), true)
+  assert.deepEqual((await store.all('SELECT day FROM ai_usage ORDER BY day')).map(it => Number(it.day)),
+    [today - 30])
 })
 
 test('a daily limit counts answers, not service failures', async t => {
