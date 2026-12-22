@@ -260,6 +260,7 @@ segment_journeys_a() {
   run_cases AlarmJourneyTest silentPracticeKeepsTypoAtFirstDifference
   run_cases AlarmJourneyTest groupsExplainConnectionBeforeRegistration
   run_cases AlarmJourneyTest writeFailureKeepsDraftAndRetryCreatesOneAlarm
+  run_cases AlarmJourneyTest withNoSourceAndNoAccessNothingKeepsWatching
   run_cases AlarmJourneyTest nextAlarmActionsKeepTheSkippedDayAcrossRenameAndPractice
   screens next-personal skipped
   screens setup-summary calendar-consent first-launch settings test-active typo offline-groups draft-retry

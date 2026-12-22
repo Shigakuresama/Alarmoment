@@ -24,7 +24,11 @@ internal class CalendarReader(
         var error = ""
         val askAdapter = request.askAdapter
         val manualRequest = request.manual
-        if (!app.canReadFeeds()) return noPermission(sources)
+        if (!app.canReadFeeds()) {
+            // With nothing connected, the waiting jobs would only keep waking the phone.
+            if (sources.isEmpty()) runCatching { FeedJob.watch(app, false) }
+            return noPermission(sources)
+        }
         val automaticSync = if (sources.isEmpty()) null else CalendarSync.automatic()
         fun readError() {
             error =

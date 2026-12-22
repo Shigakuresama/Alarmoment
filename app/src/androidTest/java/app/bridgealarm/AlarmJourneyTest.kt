@@ -3,6 +3,7 @@ package app.bridgealarm
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
+import android.app.job.JobScheduler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.text.TextRange
@@ -346,13 +347,30 @@ class AlarmJourneyTest : PhoneFlow() {
     }
 
     @Test
+    fun withNoSourceAndNoAccessNothingKeepsWatching() {
+        assertFalse(ui.activity.canReadFeeds())
+        val jobs = ui.activity.getSystemService(JobScheduler::class.java)
+        fun watching() = jobs.allPendingJobs.any { it.service.className == FeedJob::class.java.name }
+        waitFor { engine.data.value.ready }
+        assertTrue(engine.data.value.sources.isEmpty())
+        // What a source disconnected after access was turned off would leave behind.
+        FeedJob.watch(ui.activity.applicationContext, true)
+        assertTrue(watching())
+        engine.refresh()
+        waitFor { !watching() }
+    }
+
+    @Test
     fun aSectionRetainsScrollAndReselectingItReturnsToTheTop() {
         waitFor { engine.data.value.sources.isNotEmpty() }
-        fun position() =
-            ui.onNode(hasScrollToIndexAction())
-                .fetchSemanticsNode()
-                .config[SemanticsProperties.VerticalScrollAxisRange]
-                .value()
+        fun position(): Float {
+            val lists = ui.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes()
+            // Seen once on CI with no list after reselecting a tab: say what was on screen.
+            check(lists.size == 1) {
+                "${lists.size} lists. " + ui.onAllNodes(isRoot())[0].printToString(maxDepth = 8)
+            }
+            return lists[0].config[SemanticsProperties.VerticalScrollAxisRange].value()
+        }
         for (section in listOf("Calendars", "Alarms")) {
             tab(section)
             ui.waitForIdle()
