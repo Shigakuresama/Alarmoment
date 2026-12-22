@@ -113,9 +113,10 @@ class AiAssistTest {
                 tone = AiTone.STRICT,
                 date = LocalDate.of(2026, 12, 22),
                 events = listOf(AiEvent("Studio review", millis(22, 9))),
-                zone = zone,
+                now = ZonedDateTime.of(2026, 12, 22, 2, 5, 0, 0, zone),
             )
         assertEquals("2026-12-22", day.getString("date"))
+        assertEquals("2026-12-22T02:05", day.getString("now"))
         assertEquals("09:00", day.getJSONArray("events").getJSONObject(0).getString("time"))
 
         val report = AiAssist.reportRequest("phrase", "offensive", "x".repeat(600))

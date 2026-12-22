@@ -295,7 +295,7 @@ internal fun AlarmAssistant(
                 tone,
                 planDate,
                 planEvents,
-                ZoneId.systemDefault(),
+                ZonedDateTime.now(),
             )
         askedDay = planDate.toEpochDay()
         ask(request, planLabel, "day")

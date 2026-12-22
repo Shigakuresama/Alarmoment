@@ -67,16 +67,19 @@ internal object AiAssist {
         tone: AiTone,
         date: LocalDate,
         events: List<AiEvent>,
-        zone: ZoneId,
+        now: ZonedDateTime,
     ): JSONObject {
         val rows = JSONArray()
         for (event in events.take(20)) rows.put(
             payload(
                 "title" to clean(event.title, 120),
-                "time" to time.format(local(event.start, zone)),
+                "time" to time.format(local(event.start, now.zone)),
             ),
         )
-        return request("aiDay", spanish, tone).put("date", date.toString()).put("events", rows)
+        return request("aiDay", spanish, tone)
+            .put("date", date.toString())
+            .put("now", moment.format(now))
+            .put("events", rows)
     }
 
     fun reportRequest(kind: String, reason: String, content: String) =

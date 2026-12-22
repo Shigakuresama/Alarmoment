@@ -132,6 +132,20 @@ test('a first event at midnight has no earlier wake-up to suggest', async t => {
     events: [{ title: 'Red-eye flight', time: '00:00' }] }), /ai_unavailable/)
 })
 
+test('a same-day wake-up request tells the model the current time', async t => {
+  const events = [{ title: 'Studio review', time: '09:00' }]
+  const day = { action: 'aiDay', lang: 'en', tone: 'gentle', date: '2026-12-22', events }
+  const answer = reply({ wake: '07:30', line: 'Studio review at 9' })
+  const { send, premium, calls } = await setup(t, { replies: [answer, answer] })
+  await premium()
+  await send({ ...day, now: '2026-12-22T02:05' })
+  assert.equal(JSON.parse(calls[0].content).currentTime, '02:05')
+  assert.match(calls[0].system, /later than currentTime/)
+  // The evening before, every time of that day is still ahead.
+  await send({ ...day, now: '2026-12-21T22:00' })
+  assert.equal('currentTime' in JSON.parse(calls[1].content), false)
+})
+
 test('request counts are kept for 31 days and no longer', async t => {
   const { store, clock, send, premium } = await setup(t)
   await premium()

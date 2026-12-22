@@ -141,19 +141,28 @@ const actions = {
   aiDay: {
     read(body) {
       requireThat(Array.isArray(body.events) && body.events.length >= 1 && body.events.length <= 20)
-      return { ...voice(body), date: date(body.date).toString(), events: body.events.map(event => {
+      // Older app builds don't send the time.
+      const now = body.now === undefined ? undefined : moment(body.now)
+      return { ...voice(body), date: date(body.date).toString(), now, events: body.events.map(event => {
         requireThat(typeof event?.time === 'string' && clockPattern.test(event.time))
         return { title: clip(event.title, 120), time: event.time }
       }) }
     },
-    ask: ({ language, tone, date, events }) => ({
-      system: 'You help someone plan their wake-up. From that day\'s calendar events, suggest one wake-up time ' +
-        'before the first one that leaves a realistic morning, usually 60 to 90 minutes and more if the event ' +
-        `suggests travel. Add one short "your day" line in ${language}, in a ${tone} tone, naming the first ` +
-        `thing, at most 70 characters. ${untrusted}`,
-      content: JSON.stringify({ date, events }),
-      schema: object({ wake: string, line: string })
-    }),
+    ask({ language, tone, date, events, now }) {
+      // Once the planned day has started, the phone can't use a time that has already passed.
+      const currentTime = now?.toPlainDate().toString() === date
+        ? now.toPlainTime().toString({ smallestUnit: 'minute' }) : undefined
+      return {
+        system: 'You help someone plan their wake-up. From that day\'s calendar events, suggest one wake-up time ' +
+          'before the first one that leaves a realistic morning, usually 60 to 90 minutes and more if the event ' +
+          `suggests travel. Add one short "your day" line in ${language}, in a ${tone} tone, naming the first ` +
+          'thing, at most 70 characters. ' +
+          (currentTime ? 'That day has already started, so the wake-up time must be later than currentTime. ' : '') +
+          untrusted,
+        content: JSON.stringify({ date, currentTime, events }),
+        schema: object({ wake: string, line: string })
+      }
+    },
     check(data, { events }) {
       const line = shorten(data?.line, 70)
       if (!line || !clockPattern.test(data.wake)) return null
