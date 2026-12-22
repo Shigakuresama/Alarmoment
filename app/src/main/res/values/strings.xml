@@ -13,8 +13,9 @@
     <string name="accountability_guard_desc">Optional. Only while a strict accountability alarm is ringing, it closes the power menu and the pages that would uninstall, force-stop or disable Alarmoment, and brings the alarm back to the front. It reads short screen labels only to recognize those pages; nothing is stored or sent. Emergency calls always work. A 10–15 second hardware reset cannot be blocked.</string>
     <style name="BridgeTheme" parent="AlarmomentBase"/>
     <style name="AlarmomentBase" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowBackground">@color/bridge_ring_start</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/bridge_start</item>
         <item name="android:fontFamily">sans</item>
     </style>
     <!-- The system draws this window before the first Compose frame, even over a locked phone. -->

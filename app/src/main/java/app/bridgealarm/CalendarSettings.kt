@@ -149,8 +149,8 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         if (expanded) tr("Expanded", "Abierto") else tr("Collapsed", "Cerrado")
                 },
         ) {
-            Info(
-                if (connected) Icons.Outlined.CheckCircle else Icons.Outlined.CalendarMonth,
+            CalendarHeader(
+                c, connected,
                 label.title,
                 c.account +
                     "\n" +
