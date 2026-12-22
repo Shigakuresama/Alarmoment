@@ -48,6 +48,11 @@ fun State.label() =
         State.RINGING -> tr("Ringing", "Sonando")
     }
 
+internal fun Alarm.statusLabel(quiet: LocalMinuteWindow? = null) =
+    if (state == State.QUEUED && suppressed(quiet))
+        tr("Held by quiet hours", "En pausa por horas de silencio")
+    else state.label()
+
 internal fun LazyListScope.home(
     a: MainActivity,
     view: ViewData,
@@ -348,7 +353,7 @@ private fun LazyListScope.recentAlarms(
                 if (alarm.state == State.DONE) Icons.Outlined.CheckCircle
                 else Icons.Outlined.History,
                 alarm.title,
-                day(alarm.fire) + " · " + a.time(alarm.fire) + " · " + alarm.state.label(),
+                day(alarm.fire) + " · " + a.time(alarm.fire) + " · " + alarm.statusLabel(a.engine().options.hourlyWindow()),
             )
             if (alarm.reusable)
                 FilledTonalButton({ edit(alarm) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

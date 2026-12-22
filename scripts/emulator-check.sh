@@ -216,8 +216,8 @@ segment_qr() {
 segment_live() {
   access allow
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
-  run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory
-  screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory
+  run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory liveSimple
+  screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory live-simple
   screens shutter-paused shutter-still-paused answer-start answer-after-minute
 }
 

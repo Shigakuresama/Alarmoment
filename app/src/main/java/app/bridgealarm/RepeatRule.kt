@@ -114,10 +114,18 @@ fun Alarm.project(
 }
 
 internal fun Alarm.reanchoredForZone(previousZone: ZoneId, newZone: ZoneId, now: Long): Alarm {
+    if (previousZone == newZone) {
+        return if (active && snoozes == 0) project(now, null, newZone) else this
+    }
     val localDate = LocalDate.ofEpochDay(scheduledDay.takeIf { it > 0L } ?: anchor.localDay(previousZone))
-    val shifted = localDate.atTime(LocalTime.parse(clock)).atZone(newZone)
-    return copy(anchor = shifted.toInstant().toEpochMilli(), skipFire = 0L)
-        .project(now, null, newZone)
+    val shifted = localDate.atTime(LocalTime.parse(clock)).atZone(newZone).toInstant().toEpochMilli()
+    val shiftedSkip = if (skipFire != 0L) {
+        val skipDate = (skipFire + advanceMillis).localDay(previousZone)
+        LocalDate.ofEpochDay(skipDate).atTime(LocalTime.parse(clock)).atZone(newZone)
+            .toInstant().toEpochMilli() - advanceMillis
+    } else 0L
+    val updated = copy(anchor = shifted, skipFire = shiftedSkip)
+    return if (active && snoozes == 0) updated.project(now, null, newZone) else updated
 }
 
 fun List<Alarm>.hourlyRoom(id: String) =
@@ -134,13 +142,21 @@ data class RepeatOptions(
     val valid get() = hours >= 0 && ticks >= 0 && endDay >= 0 && !(ticks > 0 && endDay > 0)
     fun allowsLock(minutes: Int) = hours == 0 || minutes < hours * 60L
 
-    fun apply(row: Alarm, origin: Long, now: Long, quiet: LocalMinuteWindow?): Alarm {
+    fun apply(
+        row: Alarm,
+        origin: Long,
+        now: Long,
+        quiet: LocalMinuteWindow?,
+        previous: Alarm? = row,
+    ): Alarm {
         if (!daily && hours == 0 && !span) return row
-        val scheduleChanged = row.anchor != origin || row.hours != hours || row.ticks != ticks ||
-            row.endDay != endDay || row.followSpan != span || !row.daily
+        val scheduleChanged = previous == null ||
+            previous.anchor != origin || previous.hours != hours || previous.ticks != ticks ||
+            previous.endDay != endDay || previous.followSpan != span || !previous.daily ||
+            previous.leadSeconds != row.leadSeconds
         val updated = row.copy(anchor = origin, hours = hours, ticks = ticks, endDay = endDay,
             daily = true, days = 127, bypassQuiet = bypass, followSpan = span,
-            skipFire = if (scheduleChanged) 0L else row.skipFire, stopped = false)
+            skipFire = if (scheduleChanged) 0L else previous.skipFire, stopped = false)
         return if (row.state == State.PAUSED || row.snoozes > 0) updated else updated.project(now, quiet)
     }
 }
@@ -149,5 +165,5 @@ fun Alarm.repeatOptions() = RepeatOptions(hours, ticks, endDay, bypassQuiet, fol
     repeats && !isHourly && days == 127)
 
 fun Alarm.suppressed(window: LocalMinuteWindow?) = isHourly && !bypassQuiet &&
-    snoozes == 0 && state != State.RINGING && fire <= start &&
+    snoozes == 0 && state != State.RINGING && fire <= start - advanceMillis &&
     window?.suppresses(fire, ZoneId.systemDefault()) == true

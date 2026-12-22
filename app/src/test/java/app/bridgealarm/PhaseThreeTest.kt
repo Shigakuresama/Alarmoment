@@ -313,6 +313,101 @@ class PhaseThreeTest {
         assertEquals(expected, daily.nextRing(gapStart, null, west))
     }
 
+    @Test fun equalZoneKeepsSkipAndCrossZoneShiftsSkipAndPausedOrSnoozedAnchors() {
+        val east = ZoneId.of("America/New_York")
+        val laAnchor = LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(west).toInstant().toEpochMilli()
+        val laNow = LocalDate.of(2026, 12, 9).atTime(20, 0).atZone(west).toInstant().toEpochMilli()
+        val skippedTonight = row.copy(
+            clock = "23:00",
+            hours = 0,
+            ticks = 3,
+            anchor = laAnchor,
+            start = laAnchor,
+            fire = laAnchor,
+            skipFire = laAnchor,
+            state = State.ARMED,
+        )
+        // Equal-zone clock correction keeps skipFire and stays on Dec 10.
+        val sameZone = skippedTonight.reanchoredForZone(west, west, laNow)
+        assertEquals(laAnchor, sameZone.skipFire)
+        assertEquals(LocalDate.of(2026, 12, 10).atTime(23, 0).atZone(west).toInstant().toEpochMilli(), sameZone.fire)
+
+        // Cross-zone move shifts skipFire to Dec 10 / keeps tonight skipped in NY.
+        val nyNow = LocalDate.of(2026, 12, 9).atTime(21, 0).atZone(east).toInstant().toEpochMilli()
+        val shifted = skippedTonight.reanchoredForZone(west, east, nyNow)
+        assertEquals(LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(east).toInstant().toEpochMilli(), shifted.skipFire)
+        assertEquals(LocalDate.of(2026, 12, 10).atTime(23, 0).atZone(east).toInstant().toEpochMilli(), shifted.fire)
+
+        // Paused and snoozed rows update anchor without changing state or snooze count.
+        val paused = skippedTonight.copy(state = State.PAUSED, skipFire = 0L)
+        val pausedMoved = paused.reanchoredForZone(west, east, nyNow)
+        assertEquals(State.PAUSED, pausedMoved.state)
+        assertEquals(LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(east).toInstant().toEpochMilli(), pausedMoved.anchor)
+
+        val snoozed = skippedTonight.copy(snoozes = 1, skipFire = 0L)
+        val snoozedMoved = snoozed.reanchoredForZone(west, east, nyNow)
+        assertEquals(1, snoozedMoved.snoozes)
+        assertEquals(LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(east).toInstant().toEpochMilli(), snoozedMoved.anchor)
+        assertEquals(snoozed.fire, snoozedMoved.fire)
+    }
+
+    @Test fun unrelatedManualEditKeepsSkipWhileScheduleChangeClearsIt() {
+        val anchor = Instant.parse("2026-12-09T12:00:00Z").toEpochMilli()
+        val now = anchor + 10 * 60000L
+        val existing = row.copy(
+            title = "Old",
+            anchor = anchor,
+            hours = 1,
+            daily = true,
+            days = 127,
+            start = anchor + 2 * hour,
+            fire = anchor + 2 * hour,
+            skipFire = anchor + hour,
+            state = State.ARMED,
+        )
+        // Fresh row built by manualRow zeroes anchor and skipFire.
+        val renamedRow = row.copy(title = "New", anchor = 0L, skipFire = 0L, hours = 1, daily = true, days = 127)
+        val renamed = RepeatOptions(hours = 1).apply(renamedRow, anchor, now, null, previous = existing)
+        assertEquals(anchor + hour, renamed.skipFire)
+        assertEquals(anchor + 2 * hour, renamed.fire)
+
+        // Changing leadSeconds clears skipFire.
+        val earlier = RepeatOptions(hours = 1).apply(renamedRow.copy(leadSeconds = 300), anchor, now, null, previous = existing)
+        assertEquals(0L, earlier.skipFire)
+        // Changing interval clears skipFire.
+        val slower = RepeatOptions(hours = 2).apply(renamedRow, anchor, now, null, previous = existing)
+        assertEquals(0L, slower.skipFire)
+    }
+
+    @Test fun armedHourlyAlarmNoOpAndRecoveredRingWithLeadBypassQuiet() {
+        val zone = ZoneId.systemDefault()
+        val baseDay = LocalDate.of(2026, 12, 9)
+        val start = baseDay.atTime(22, 25).atZone(zone).toInstant().toEpochMilli()
+        val lead = 1800 // 30-min Ring early -> fire at 21:55
+        val fire = start - lead * 1000L
+        val quietNight = LocalMinuteWindow(22 * 60, 7 * 60)
+        val hourly = row.copy(
+            start = start,
+            fire = fire,
+            leadSeconds = lead,
+            anchor = start,
+            hours = 1,
+            state = State.ARMED,
+        )
+        // Recovered at 22:01 -> fire 22:01:04 is <= start (22:25) yet > start - advanceMillis (21:55).
+        val recovered = hourly.copy(state = State.RINGING).recoveredRing(baseDay.atTime(22, 1).atZone(zone).toInstant().toEpochMilli())
+        assertTrue(recovered.fire <= recovered.start)
+        assertTrue(recovered.fire > recovered.start - recovered.advanceMillis)
+        assertFalse(recovered.suppressed(quietNight))
+
+        // Unchanged ARMED hourly alarm must not trigger cancel/re-arm.
+        val next = hourly.project(fire - 60000L, quietNight, zone)
+        val unchanged = next.fire == hourly.fire &&
+            (next.state == State.QUEUED) == (hourly.state == State.QUEUED) &&
+            (next.state != State.QUEUED || hourly.armed == 0L)
+        assertTrue(unchanged)
+    }
+
     @Test fun simpleIsPersonalAndBackupIsAdditive() {
         assertFalse(Task.SIMPLE.eligibleForRandom)
         assertFalse(Task.SIMPLE.isChallenge)

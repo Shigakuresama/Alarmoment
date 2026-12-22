@@ -115,9 +115,10 @@ class Engine internal constructor(private val app: Context) {
     private fun reprojectHourly(now: Long) {
         val window = options.hourlyWindow()
         val changes = dao.alarms().filter { it.active && it.isHourly }.mapNotNull { old ->
-            if (old.snoozes > 0 || old.fire > old.start) return@mapNotNull null
+            if (old.snoozes > 0 || old.fire > old.start - old.advanceMillis) return@mapNotNull null
             val next = old.project(now, window)
-            val unchanged = next.fire == old.fire && next.state == old.state &&
+            val unchanged = next.fire == old.fire &&
+                (next.state == State.QUEUED) == (old.state == State.QUEUED) &&
                 (next.state != State.QUEUED || old.armed == 0L)
             if (unchanged) null else old to next
         }
@@ -280,22 +281,26 @@ class Engine internal constructor(private val app: Context) {
             val previousZone = prefs.getString("lastZone", null)?.let {
                 runCatching { java.time.ZoneId.of(it) }.getOrNull()
             } ?: currentZone
+            val zoneMoved = zone || previousZone != currentZone
             // Before anything below re-arms, moves or expires an alarm that should have rung.
             ledger.captureOverdue(dao.alarms(), clockMoved)
-            if (zone || clockMoved) reprojectHourly(now)
-            if (reset || zone || !reconciled) {
+            if (zoneMoved || clockMoved) reprojectHourly(now)
+            if (reset || zoneMoved || !reconciled) {
                 reconciled = true
                 for (a in dao.alarms()) {
-                    if (
-                        zone &&
-                            a.manual && !a.isHourly &&
-                            !a.soundTest &&
-                            a.snoozes == 0 &&
-                            a.active &&
-                            a.clock.isNotEmpty()
-                    ) {
-                        if (a.anchor != 0L) save(a.reanchoredForZone(previousZone, currentZone, now))
-                        else save(a.refreshedLocally(now))
+                    if (zoneMoved && a.manual && !a.isHourly && !a.soundTest && a.clock.isNotEmpty()) {
+                        if (a.anchor != 0L && (a.active || a.state == State.PAUSED)) {
+                            val next = a.reanchoredForZone(previousZone, currentZone, now)
+                            val changed = next.fire != a.fire || next.anchor != a.anchor ||
+                                next.skipFire != a.skipFire || next.state == State.DONE ||
+                                (next.state == State.QUEUED) != (a.state == State.QUEUED)
+                            if (changed) {
+                                val finalRow = if (reset && next.state == State.ARMED) next.copy(state = State.DETECTED) else next
+                                save(finalRow)
+                            } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
+                        } else if (a.snoozes == 0 && a.active) {
+                            save(a.refreshedLocally(now))
+                        } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
                     } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
                     else if (reset && a.state == State.RINGING) {
                         // Re-enter via an exact alarm, never start media playback directly at boot.
@@ -612,7 +617,13 @@ class Engine internal constructor(private val app: Context) {
             val origin = existing?.takeIf { reuseFire == null && it.anchor != 0L && it.clock == time &&
                 it.hours == recurrence.hours }?.anchor ?: updated.start
             val base = if (reuseFire != null) updated.copy(stopped = false, skipFire = 0L) else updated
-            val projected = recurrence.apply(base, origin, System.currentTimeMillis(), options.hourlyWindow())
+            val projected = recurrence.apply(
+                base,
+                origin,
+                System.currentTimeMillis(),
+                options.hourlyWindow(),
+                previous = if (reuseFire != null) null else existing,
+            )
             if (projected.state == State.DONE) return@work
             save(
                 projected.copy(
@@ -894,8 +905,13 @@ class Engine internal constructor(private val app: Context) {
                 recurrence.hours > 0 && !allowedHourly(change.id) || change.editsLocked(System.currentTimeMillis())) return@work
             val base = change.copy(daily = false, hours = 0, ticks = 0, endDay = 0, followSpan = false,
                 anchor = 0, bypassQuiet = false, skipFire = 0)
-            val updated = recurrence.apply(base, change.anchor.takeIf { it != 0L } ?: change.start,
-                System.currentTimeMillis(), options.hourlyWindow())
+            val updated = recurrence.apply(
+                base,
+                change.anchor.takeIf { it != 0L } ?: change.start,
+                System.currentTimeMillis(),
+                options.hourlyWindow(),
+                previous = change,
+            )
             if (!updated.active) return@work
             if (expected.repeats && !updated.repeats) return@work
             save(updated)
@@ -1042,7 +1058,10 @@ class Engine internal constructor(private val app: Context) {
         val window = options.hourlyWindow()
         dao.alarms().filter { it.active && it.suppressed(window) }.forEach {
             val next = it.project(now, window)
-            if (next.fire != it.fire || next.state != it.state || (next.state == State.QUEUED && it.armed != 0L)) {
+            val unchanged = next.fire == it.fire &&
+                (next.state == State.QUEUED) == (it.state == State.QUEUED) &&
+                (next.state != State.QUEUED || it.armed == 0L)
+            if (!unchanged) {
                 diagnostics.record(Diagnostic.QUIET_HOURS_SUPPRESSED_HOURLY)
                 if (next.state == State.QUEUED && it.armed != 0L) cancel(it)
                 save(next)

@@ -58,7 +58,8 @@ internal fun Attention(
 ) {
     val first = rows.first()
     val permission = !device.exact && Build.VERSION.SDK_INT >= 31
-    val queued = first.state == State.QUEUED
+    val quietHeld = first.state == State.QUEUED && first.suppressed(a.engine().options.hourlyWindow())
+    val queued = first.state == State.QUEUED && !quietHeld
     Surface(color = colors.tertiaryContainer, shape = Shell) {
         Column(
             Modifier.fillMaxWidth().padding(18.dp),
@@ -79,6 +80,11 @@ internal fun Attention(
                         tr(
                             "Android needs exact alarm access.",
                             "Android necesita permiso para alarmas exactas.",
+                        )
+                    quietHeld ->
+                        tr(
+                            "Held by quiet hours.",
+                            "En pausa por horas de silencio.",
                         )
                     queued ->
                         tr(

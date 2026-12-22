@@ -241,4 +241,6 @@ class LiveChallengesTest : AlarmPhone() {
                 }
             }
         }
+
+    @Test fun liveSimple() = ring(Task.SIMPLE) { press("Hold · Stop") }
 }
