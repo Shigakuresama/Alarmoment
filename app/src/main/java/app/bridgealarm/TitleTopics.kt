@@ -9,9 +9,20 @@ import java.util.Locale
 internal object TitleWords {
     private const val MAX_TITLE = 160
     private val contacts = Regex("""(?i)\S*(?:@|://|www\.|\.[a-z]{2,}\b)\S*|\S*\d\S*""")
+    private const val PLACES =
+        "door|gate|garage|entrance|building|lobby|elevator|lockbox|locker|safe|wi-?fi"
+    private const val CODES =
+        "access|alarm|confirmation|entry|invite|keypad|lock|login|meet|meeting|parking|security|" +
+            "verification|zoom|$PLACES"
+
+    // "Door code KEYS" and "Code: falcon" give a secret away. "Code review" doesn't.
     private val sensitiveSuffix =
         Regex(
-            """(?i)\b(?:password|passcode|pin|access code|meeting id|meeting code|verification code|c[oó]digo|clave|contrase[nñ]a)\b.*""",
+            """(?i)\b(?:(?:password|passcode|pin|meeting id|c[oó]digo|clave|contrase[nñ]a""" +
+                """|(?:$CODES)[\s-]*codes?(?!\s+review)""" +
+                """|codes? (?:for|to) (?:(?:the|my|our|front|back|main|side) ){0,2}(?:$PLACES))\b""" +
+                """|codes?(?:\s*[:=#]|\s+is\b|\s+\S*\d)""" +
+                """|(?-i:(?<!\bto )[Cc]ode\s+\p{Lu}{3,}\b)).*""",
         )
     private val marks = Regex("\\p{M}+")
     private val word = Regex("[A-Za-zÀ-ÖØ-öø-ÿ]+")

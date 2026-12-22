@@ -126,6 +126,7 @@ internal data class PhraseNeed(
 /** What to ask the AI for, so the alarms of the next days have a new phrase waiting. */
 internal object PhraseNeeds {
     private const val REPEATING = 8
+    private val invisible = Regex("""\p{Cf}""")
 
     /** The saved name of a title's phrases. It doesn't reveal the title. */
     fun key(title: String, spanish: Boolean) = digest((if (spanish) "es|" else "en|") + title.trim())
@@ -135,13 +136,15 @@ internal object PhraseNeeds {
      * doctor an appointment is with.
      */
     fun topic(title: String, calendar: String, spanish: Boolean): String? {
-        val words = TitleWords.clean(title)
+        // Check the very text that would be sent. A hidden character could split a word in two.
+        val plain = title.replace(invisible, "")
+        val words = TitleWords.clean(plain)
         return when {
             title == "Alarmoment" -> if (spanish) "Empezar el día" else "Start the day"
             CalendarPhrases.forAppointments(calendar) ||
                 Appointments.isMedical(words.map(TitleWords::fold)) ->
                 if (spanish) "Cita" else "Appointment"
-            else -> AiAssist.clean(TitleWords.literal(title) ?: words.joinToString(" "), 70)
+            else -> AiAssist.clean(TitleWords.literal(plain) ?: words.joinToString(" "), 70)
         }.ifEmpty { null }
     }
 

@@ -146,6 +146,49 @@ class RingPhrasesTest {
     }
 
     @Test
+    fun codesForDoorsAndCallsStayOnThePhone() {
+        fun topic(title: String) = PhraseNeeds.topic(title, "Studio", spanish = false)
+        listOf(
+                "Door code ABCD",
+                "DOOR CODE ABCD",
+                "Gate code: blue falcon",
+                "Door code 4471",
+                "Code for the front door KEYS",
+                "Code to the gate falcon",
+                "Code WXYZ",
+                "Code: falcon",
+                "Wi-Fi code falcon",
+            )
+            .forEach { assertNull(it, topic(it)) }
+        assertEquals("Cabin check in", topic("Cabin check in lockbox code KEYS"))
+        assertEquals("Piano lesson", topic("Piano lesson, entry code WXYZ"))
+        assertEquals("Studio", topic("Studio code WXYZ"))
+        listOf(
+                "Studio review",
+                "Code review",
+                "CODE REVIEW",
+                "Security code review",
+                "Dress code for the gala",
+                "Learn to code",
+                "Learn to code HTML",
+                "Write code for the demo",
+                "QR code stickers",
+                "Lock the door",
+            )
+            .forEach { assertEquals(it, topic(it)) }
+    }
+
+    @Test
+    fun invisibleCharactersDontHideWhatATitleIsAbout() {
+        for (hidden in listOf("\u200B", "\u200C", "\u200D", "\u00AD", "\u2060", "\uFEFF")) {
+            fun topic(title: String) = PhraseNeeds.topic(title, "Studio", spanish = false)
+            assertEquals("Appointment", topic("Ther${hidden}apy with Dana"))
+            assertNull(topic("Pass${hidden}word falcon"))
+            assertEquals("Studio review", topic("Studio${hidden} review"))
+        }
+    }
+
+    @Test
     fun thePhoneAsksAgainOnceHalfAreGone() {
         val daily = personal("a", "Antibiotic")
         val first = needs(daily).single()
