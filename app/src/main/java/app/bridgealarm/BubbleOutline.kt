@@ -4,10 +4,12 @@ import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PathMeasure
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -18,6 +20,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** One silhouette in local pixels, including on the system overlay. */
 internal fun BubbleShape.path(w: Float, h: Float, radius: Float) =
@@ -80,28 +83,35 @@ internal fun BubbleShape.path(w: Float, h: Float, radius: Float) =
                 point(.13f, 1f)
                 point(0f, .5f)
             }
-            BubbleShape.BURST -> {
-                moveTo(0f, 0f)
-                repeat(5) {
-                    point((it + .5f) / 5, .13f)
-                    point((it + 1f) / 5, 0f)
-                }
-                repeat(3) {
-                    point(.9f, (it + .5f) / 3)
-                    point(1f, (it + 1f) / 3)
-                }
-                repeat(5) {
-                    point(1 - (it + .5f) / 5, .87f)
-                    point(1 - (it + 1f) / 5, 1f)
-                }
-                repeat(3) {
-                    point(.1f, 1 - (it + .5f) / 3)
-                    point(0f, 1 - (it + 1f) / 3)
-                }
-            }
+            BubbleShape.BURST -> burst(w, h)
         }
         close()
     }
+
+// Space the tips by distance along the rim so even a long reminder has equal teeth.
+private fun Path.burst(w: Float, h: Float) {
+    val short = minOf(w, h)
+    if (short <= 0f) return
+    val radius = short * .27f
+    val rim = Path().apply { addRoundRect(0f, 0f, w, h, radius, radius, Path.Direction.CW) }
+    val measure = PathMeasure(rim, true)
+    val count = (measure.length / (short * .22f)).roundToInt().coerceIn(16, 128)
+    val position = FloatArray(2)
+    val tangent = FloatArray(2)
+    val points =
+        List(2 * count) { index ->
+            measure.getPosTan(measure.length * index / (2 * count), position, tangent)
+            val depth = if (index % 2 == 0) 0f else short * .06f
+            Offset(position[0] - tangent[1] * depth, position[1] + tangent[0] * depth)
+        }
+    for (i in points.indices) {
+        val tip = points[i]
+        val before = tip + (points[(i + points.lastIndex) % points.size] - tip) * .2f
+        val after = tip + (points[(i + 1) % points.size] - tip) * .2f
+        if (i == 0) moveTo(before.x, before.y) else lineTo(before.x, before.y)
+        quadTo(tip.x, tip.y, after.x, after.y)
+    }
+}
 
 internal class BubbleOutline(private val shape: BubbleShape, private val radiusDp: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
