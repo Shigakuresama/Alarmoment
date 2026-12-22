@@ -36,7 +36,8 @@ class GroupJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         if (!unlocked() || !groups().access.allowed) return false
-        groups().refresh { jobFinished(params, false) }
+        // Stay awake for the phrases the coming alarms need, too.
+        groups().refresh { engine().ringPhrases.topUp { jobFinished(params, false) } }
         return true
     }
 

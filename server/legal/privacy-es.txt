@@ -1,5 +1,5 @@
 Política de privacidad de Alarmoment
-Actualizada el 21 de diciembre de 2026
+Actualizada el 22 de diciembre de 2026
 
 Tú eliges qué usar
 Alarmoment está diseñada para adolescentes y adultos a partir de los 13 años. Para crear una alarma o practicar no necesitas una cuenta ni dar tu fecha de nacimiento. No hay anuncios ni rastreadores publicitarios. No vendemos datos.
@@ -57,6 +57,8 @@ Si eliges tu cuenta, Neon guarda una copia cifrada con versión y fecha. Nadie d
 
 Funciones opcionales de IA para cuentas premium
 Las cuentas premium pueden activar sugerencias de IA. No se envía nada hasta que las actives, y puedes desactivarlas cuando quieras en Ajustes → Asistente de alarmas. Cada vez que pides una sugerencia, la app envía a nuestro servicio solo lo necesario: tu petición, las próximas citas del calendario y los borradores que estés cambiando para el asistente, el nombre de la alarma para las frases, o los títulos y horas de las citas de un día para proponer a qué hora despertar. Las peticiones al asistente y para despertar incluyen también la hora actual. Lo pasamos a Anthropic, la empresa que crea Claude. Según sus condiciones comerciales, Anthropic no entrena sus modelos con este contenido. Normalmente lo borra en un plazo de 30 días y puede conservarlo más tiempo si sus sistemas de seguridad lo marcan o la ley lo exige. Nuestro servicio no guarda lo que enviaste ni lo que recibiste. Conserva durante 31 días el número de peticiones de cada día y su tamaño. Los cumpleaños de tus contactos nunca se envían. Revisa cada sugerencia antes de guardarla. Si usas Denunciar en una sugerencia, guardamos las palabras denunciadas y tu motivo durante 30 días.
+
+Frase nueva de IA cada vez es un interruptor aparte, desactivado hasta que lo aceptes. Mientras está activo, la app envía por sí sola, hasta tres días antes de que suenen, los títulos de tus alarmas personales y citas del calendario que usan frases inteligentes. También envía las frases ya escritas para ellas, para no repetirlas. Se omiten los códigos, los enlaces, los números largos y las especialidades médicas que la app reconoce. No se envía nada de grupos, amigos ni cumpleaños de tus contactos. Anthropic trata este contenido como se describe arriba. Las frases esperan en tu teléfono y se borran al desactivar el interruptor.
 
 Servicio y conservación
 Neon aloja el servicio y la base de datos en Estados Unidos. El sitio y el servicio procesan direcciones de red y datos técnicos para responder y limitar abusos. Los proveedores pueden conservar registros operativos y copias según sus plazos. No seguimos tu actividad entre sitios. Las señales del navegador de no rastrear no cambian ese comportamiento.

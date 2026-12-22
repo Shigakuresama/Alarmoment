@@ -4,6 +4,9 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.filters.SdkSuppress
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -12,19 +15,32 @@ class LiveChallengesTest : AlarmPhone() {
     private val phrase = "Clouds above the lake"
     private val code = Regex("[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}")
 
-    private fun ring(task: Task, solve: () -> Unit) {
+    private fun ring(task: Task, solve: () -> Unit) = ring(task, gif = false, solve = solve)
+
+    private fun ring(
+        task: Task,
+        gif: Boolean,
+        change: (Alarm) -> Alarm = { it },
+        solve: () -> Unit,
+    ) {
         check(app.full() && manager.areNotificationsEnabled())
         val db = Store.open(app.createDeviceProtectedStorageContext())
         val dao = db.records()
         val saved = engine.options.read()
         val scene =
-            if (Build.VERSION.SDK_INT >= 29 && task == Task.MATH)
+            if (Build.VERSION.SDK_INT >= 29 && (gif || task == Task.MATH))
                 Category(id, "Cycling", 0, "sport")
             else null
         try {
             if (scene != null && Build.VERSION.SDK_INT >= 29) {
                 dao.put(scene)
-                check(importTestImage(app, scene.id, Color.rgb(20, 214, 113)))
+                check(
+                    if (gif)
+                        withSceneMedia(app, "gif", { it.write(sky()) }) {
+                            runBlocking { PersonalScene.choose(app, it, scene.id) }
+                        }
+                    else importTestImage(app, scene.id, Color.rgb(20, 214, 113)),
+                )
                 engine.options.setFaceOverride(scene.id, AlarmFace.PHOTO)
             }
             check(dao.alarms().none { it.active || it.state == State.RINGING })
@@ -32,22 +48,25 @@ class LiveChallengesTest : AlarmPhone() {
             sleepBeforeScheduling()
             val at = System.currentTimeMillis() + 7000L
             dao.put(
-                Alarm(
-                    id,
-                    "Practice walk",
-                    at,
-                    task,
-                    clock = "08:00",
-                    phrase = phrase,
-                    categoryId = scene?.id.orEmpty(),
+                change(
+                    Alarm(
+                        id,
+                        "Practice walk",
+                        at,
+                        task,
+                        clock = "08:00",
+                        phrase = phrase,
+                        categoryId = scene?.id.orEmpty(),
+                    ),
                 ),
             )
             engine.refresh()
             waitFor(5500) { row()?.state == State.ARMED }
             confirmSleepingAfterScheduling()
             waitForRingingWindow(19000)
-            if (scene != null) waitFor(5000) { cyclingImageVisible() }
-            captureScreen("live-" + task.name.lowercase())
+            if (gif) expectMovement { waitFor(5200, { "The GIF stayed still" }, it) }
+            else if (scene != null) waitFor(5000) { cyclingImageVisible() }
+            captureScreen("live-" + if (gif) "gif" else task.name.lowercase())
             assertEquals(1, players())
             solve()
             waitFor(16000, { "$task did not finish" }) {
@@ -243,4 +262,54 @@ class LiveChallengesTest : AlarmPhone() {
         }
 
     @Test fun liveSimple() = ring(Task.SIMPLE) { press("Hold · Stop") }
+
+    /** The clip moves on a real alarm over the lock screen, not only in the preview. */
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun liveGif() = ring(Task.SIMPLE, gif = true) { press("Hold · Stop") }
+
+    /** Two rings of a personal alarm and one of a calendar event, each solved with its own phrase. */
+    @Test
+    fun liveAiPhrases() {
+        val groups = app.groups()
+        val real = groups.suggest
+        val asked = mutableListOf<JSONObject>()
+        val rule = Source("lab-calendar", Mode.TIMED, 0, Task.PHRASE, PhraseStyle.SMART)
+        val db = Store.open(app.createDeviceProtectedStorageContext())
+        try {
+            groups.suggest = { request, done ->
+                asked += request
+                done(standInRings(request), "")
+            }
+            engine.premium(true)
+            instrumentation.runOnMainSync { engine.aiRings = true }
+            db.records().put(rule)
+            val typed = mutableListOf<String>()
+            fun type() {
+                val expected = checkNotNull(engine.ringPhrases.current(checkNotNull(row())))
+                waitFor { liveNode { it.isEditable } != null }
+                assertNotNull("Shown on the lock screen", liveNode { it.text?.toString() == expected })
+                assertNull("Not the saved phrase", liveNode { it.text?.toString() == phrase })
+                captureScreen("live-ai-phrase-${typed.size + 1}")
+                typed += expected
+                enterAnswer(expected)
+            }
+            val personal = { alarm: Alarm ->
+                alarm.copy(title = "Antibiotic", phraseMode = ManualPhrase.SMART)
+            }
+            ring(Task.PHRASE, gif = false, personal, ::type)
+            ring(Task.PHRASE, gif = false, personal, ::type)
+            ring(Task.PHRASE, gif = false, { it.copy(title = "Antibiotic", source = rule.id) }, ::type)
+            assertEquals("Every ring asks for another phrase", 3, typed.toSet().size)
+            assertEquals("aiRings", asked.first().getString("action"))
+        } finally {
+            instrumentation.runOnMainSync { engine.aiRings = false }
+            engine.premium(false)
+            engine.prefs.edit().remove("aiRings").commit()
+            groups.suggest = real
+            db.records().remove(rule)
+            engine.load()
+            db.close()
+        }
+    }
 }

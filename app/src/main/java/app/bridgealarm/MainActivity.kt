@@ -435,7 +435,7 @@ fun App(a: MainActivity) {
                 key(saved.id, saved.start, saved.challenge(), saved.phrase) {
                     ChallengePreview(
                         a,
-                        saved.phrase,
+                        remember { e.phraseFor(saved) },
                         saved.challenge(),
                         view.category(saved)?.id.orEmpty(),
                     ) {

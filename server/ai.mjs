@@ -4,7 +4,7 @@ import { Temporal } from '@js-temporal/polyfill'
 import { day, label, Problem, requireThat } from './clock.mjs'
 import { hasPremium } from './premium.mjs'
 
-export const aiActions = new Set(['aiPhrases', 'aiAssist', 'aiDay', 'aiReport'])
+export const aiActions = new Set(['aiPhrases', 'aiRings', 'aiAssist', 'aiDay', 'aiReport'])
 export const dailyLimit = 60
 
 const languages = { en: 'English', es: 'Spanish' }
@@ -78,6 +78,39 @@ const actions = {
     check(data) {
       const phrases = [...new Set((Array.isArray(data?.phrases) ? data.phrases : []).map(typeable).filter(Boolean))]
       return phrases.length ? { phrases: phrases.slice(0, 3) } : null
+    }
+  },
+
+  // One new phrase for every coming ring. The phone asks ahead, so an alarm never waits for this.
+  aiRings: {
+    read(body) {
+      requireThat(Array.isArray(body.titles) && body.titles.length >= 1 && body.titles.length <= 10)
+      return { ...voice(body), titles: body.titles.map(it => {
+        requireThat(Number.isInteger(it?.count) && it.count >= 1 && it.count <= 8)
+        requireThat(Array.isArray(it.avoid) && it.avoid.length <= 20)
+        return { title: label(it.title, 70), count: it.count, avoid: it.avoid.map(typeable).filter(Boolean) }
+      }) }
+    },
+    ask: ({ language, tone, titles }) => ({
+      system: 'You write the short phrases a person types to turn off their alarm. Each time an alarm rings it ' +
+        'shows a new one. For every alarm in the list, write as many phrases as its count, about its title, ' +
+        `encouraging and concrete. Write in ${language}, in a ${tone} tone. ${phraseRules} ` +
+        'Make every phrase say something different: change the idea and the verb, not one word. Never repeat or ' +
+        'lightly reword a phrase in avoid, which lists the ones the person has already seen. ' +
+        `Answer with one set per alarm, using its index. ${untrusted}`,
+      content: JSON.stringify({ alarms: titles.map((it, index) => ({ index, ...it })) }),
+      schema: object({ sets: { type: 'array', items: object({ index: { type: 'integer' },
+        phrases: { type: 'array', items: string } }) } })
+    }),
+    check(data, { titles }) {
+      const sets = Array.isArray(data?.sets) ? data.sets : []
+      const rings = titles.map(({ count, avoid }, index) => {
+        const seen = new Set(avoid.map(it => it.toLowerCase()))
+        const written = sets.find(it => it?.index === index)?.phrases
+        return (Array.isArray(written) ? written : []).map(typeable)
+          .filter(it => it && !seen.has(it.toLowerCase()) && seen.add(it.toLowerCase())).slice(0, count)
+      })
+      return rings.some(it => it.length) ? { rings } : null
     }
   },
 

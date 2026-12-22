@@ -100,8 +100,9 @@ class GroupService internal constructor(private val app: Context) {
     val state = MutableStateFlow(GroupState(ready = !pinned(BuildConfig.SHARING_ORIGIN)))
     internal val pending = MutableStateFlow<PendingReview?>(null)
     private val serial = Executors.newSingleThreadExecutor()
-    // Suggestions run beside sync, so a slow answer never delays a group or an alarm.
-    private val suggestions = Executors.newSingleThreadExecutor()
+    // Suggestions run beside sync, so a slow answer never delays a group or an alarm. The second
+    // thread keeps automatic phrases from delaying what a person asks for.
+    private val suggestions = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
     private val refreshQueue = GroupRefreshQueue(serial, ::syncNow)
     private val saving = AtomicBoolean()

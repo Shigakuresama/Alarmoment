@@ -1,15 +1,42 @@
 package app.bridgealarm
 
 import android.Manifest
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+
+/** New phrases for each title without the ones it already had, the way the service answers. */
+internal fun standInRings(request: JSONObject): JSONObject {
+    val lines =
+        listOf(
+            "Two minutes and it is done",
+            "Future me says thank you",
+            "No skipping this one today",
+            "One small step and then coffee",
+            "Today I keep my promise",
+            "First this and then the day",
+            "Up now and get it over with",
+            "Ready before the song ends",
+            "Done is better than later",
+            "I said I would and I will",
+        )
+    val titles = request.getJSONArray("titles")
+    val rings = JSONArray()
+    for (index in 0 until titles.length()) {
+        val row = titles.getJSONObject(index)
+        val avoid = row.getJSONArray("avoid").let { list -> List(list.length(), list::getString) }
+        rings.put(JSONArray((lines - avoid.toSet()).take(row.getInt("count"))))
+    }
+    return JSONObject().put("rings", rings)
+}
 
 /**
  * The premium AI screens against a stand-in service, so nothing leaves the phone. The server's own
@@ -25,16 +52,18 @@ open class StandInAi : ToolFlow() {
         real = groups.suggest
         groups.suggest = { request, done ->
             sent.add(request)
-            done(JSONObject(answer(request.getString("action"))), "")
+            val action = request.getString("action")
+            done(if (action == "aiRings") standInRings(request) else JSONObject(answer(action)), "")
         }
         engine.premium(true)
     }
 
     @After
     fun restore() {
+        engine.aiRings = false
         real?.let { ui.activity.groups().suggest = it }
         engine.premium(false)
-        check(engine.prefs.edit().remove("aiOn").remove("aiTone").commit())
+        check(engine.prefs.edit().remove("aiOn").remove("aiTone").remove("aiRings").commit())
     }
 
     protected fun answer(action: String) =
@@ -164,6 +193,9 @@ class AiAssistFlowTest : StandInAi() {
         ui.onNodeWithContentDescription("Add alarm").performClick()
         ready("Manual alarm")
         fill("Label", "Practice piano")
+        // Chosen phrases stay the same, so they live under Fixed.
+        ui.onNodeWithText("Write phrases with AI").assertDoesNotExist()
+        choose("Fixed phrase")
         choose("Write phrases with AI")
         ready("Scales first, then one song")
         shot("ai-phrases")
@@ -239,6 +271,12 @@ class AiAssistSpanishTest : StandInAi() {
             if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
             reveal(hasText("Sugerencias de IA"))
             shot("ai-es-switch")
+            reveal(hasText("Frase nueva de IA cada vez"))
+            tap("Frase nueva de IA cada vez")
+            ready("¿Una frase nueva de IA cada vez?")
+            shot("ai-es-rings")
+            tap("Ahora no")
+            assertFalse(engine.aiRings)
             fill("Describe una alarma", "Antibiótico a las 7 y a las 23")
             ui.onNodeWithContentDescription("Enviar solicitud").performClick()
             ready("Revisar alarmas (2)")
@@ -247,6 +285,51 @@ class AiAssistSpanishTest : StandInAi() {
             reveal(hasText("Denunciar sugerencia"))
             shot("ai-es-report")
         } finally {
+            switchLocale(locale)
+        }
+    }
+
+    @Test
+    fun spanishNewPhrasesAndTheBadgeFitLargeText() {
+        val a = ui.activity
+        val locale = AppLocale.selected(a)
+        val original = engine.data.value.alarms.map { it.id }.toSet()
+        val switch = "Frase nueva de IA cada vez"
+        try {
+            switchLocale("es")
+            ui.onNodeWithContentDescription("Añadir alarma").performClick()
+            ready("Alarma manual")
+            fill("Nombre", "Antibiótico de la noche")
+            choose(switch)
+            ready("¿Una frase nueva de IA cada vez?")
+            tap("Activar")
+            ui.onNodeWithText(switch).assertIsOn().performScrollTo()
+            shot("ai-es-rings-editor")
+            tap("Guardar")
+            waitFor { added(original).singleOrNull()?.let(engine::nextAiPhrase) != null }
+            assertEquals("es", sent.single().getString("lang"))
+            val row = hasText("Antibiótico de la noche", substring = true) and hasClickAction()
+            reveal(row)
+            ui.onNode(row).performClick()
+            reveal(hasText("Próxima frase de IA"))
+            reveal(hasText("Cambia cada vez que suena."))
+            shot("ai-es-rings-next")
+            val view = SharedView("u", "studio_demo", emptyList(), 1L, premium = true)
+            ui.runOnUiThread {
+                ui.activity.setContent {
+                    BridgeTheme {
+                        AccountSheet(ui.activity, GroupState(ready = true, view = view), view) {}
+                    }
+                }
+            }
+            ready("Premium")
+            ui.onNodeWithText("Premium incluye", substring = true).assertExists()
+            shot("account-premium-es")
+        } finally {
+            val left = added(original).map { it.id }
+            engine.removeBatch(left)
+            waitFor { added(original).isEmpty() }
+            ui.activityRule.scenario.recreate()
             switchLocale(locale)
         }
     }

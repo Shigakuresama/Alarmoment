@@ -339,6 +339,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                             ?.title
                                     else null
                             if (style == PhraseStyle.SMART) {
+                                AiRingSwitch(a)
                                 SmartPreview(
                                     a,
                                     smartAllowed,

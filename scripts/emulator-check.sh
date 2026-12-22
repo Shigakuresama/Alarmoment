@@ -216,8 +216,9 @@ segment_qr() {
 segment_live() {
   access allow
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
-  run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory liveSimple
-  screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory live-simple
+  run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory liveSimple liveGif liveAiPhrases
+  screens live-code live-phrase live-math live-combo live-random live-photo live-qr live-memory live-simple live-gif
+  screens live-ai-phrase-1 live-ai-phrase-2 live-ai-phrase-3
   screens shutter-paused shutter-still-paused answer-start answer-after-minute
 }
 
@@ -409,9 +410,11 @@ segment_studio_a1() {
   adb shell pm revoke "$app" android.permission.READ_CONTACTS
   run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate failuresKeepTheDraftListAndTheReportButton anAnswerStillArrivesAfterTheScreenIsRebuilt writeWithAiFillsAPhraseForANewAlarm planningTomorrowDraftsAWakeUpFromEvents
   screens ai-consent ai-drafts ai-phrases ai-plan
+  run_cases AiRingsTest aSmartAlarmHasItsNextPhraseReadyUntilTheSwitchIsOff repeatedCalendarEventsGetAnotherPhraseEachTime
+  screens ai-rings-consent ai-rings-editor ai-rings-next ai-rings-last ai-rings-calendar
   adb shell settings put system font_scale 2.0
-  run_cases AiAssistSpanishTest spanishAiScreensFitLargeText
-  screens ai-es-switch ai-es-drafts ai-es-report
+  run_cases AiAssistSpanishTest spanishAiScreensFitLargeText spanishNewPhrasesAndTheBadgeFitLargeText
+  screens ai-es-switch ai-es-rings ai-es-drafts ai-es-report ai-es-rings-editor ai-es-rings-next account-premium-es
   adb shell settings put system font_scale 1.0
   adb shell pm revoke "$app" android.permission.READ_CALENDAR
 }
@@ -482,7 +485,9 @@ segment_studio_b1b() {
   run_cases ScenePauseTest shortWindowsAlwaysOfferPause switchingToMathKeepsAnExplicitPause completingTheCodeKeepsAnExplicitPause \
     resumingSoundKeepsTheAnswerFieldInPlace resumingSoundKeepsTheMemoryCardsInPlace \
     aWrappedSoundStatusPreservesTheAnswerFieldAtDoubleTextSize shortLandscapeKeepsThePromptAndSoundBesideTheAnswer
-  run_cases GifSceneTest nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata newClipsPlayAndTheSwitchHoldsThemStill thumbnailRecoveryKeepsAnImportButRemovalCancelsIt
+  # The battery and animation cases set and restore Android's own switches.
+  run_cases GifSceneTest nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata newClipsPlayAndTheSwitchHoldsThemStill thumbnailRecoveryKeepsAnImportButRemovalCancelsIt \
+    aClipKeepsPlayingInBatterySaver aClipPlaysWithAndroidAnimationsOff addingAStillClipAgainPlaysIt anAnimatedWebpPlays aClipWithTheWrongFileTypeStillPlays
   screens gif-settings gif-live
   run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterCorrectingOneCharacter \
     solveVisibleCalculation randomPicksOneKeyboardChallenge combinationKeepsItsSecondStepAcrossRecreation \
@@ -505,8 +510,8 @@ segment_studio_b2() {
   run_cases AccountabilityFlowTest aLockedAlarmCannotBeEditedPausedOrDeleted theCheatBannerShowsTheExactMessageAndHasNoClose theGuardExplainsItselfBeforeAndroidSettingsOpen
   screens edit-lock cheat-banner guard-disclosure
   run_cases StrictCheckEditorTest intervalAndWindowAreValidatedInEnglish intervalAndWindowAreValidatedInSpanish
-  run_cases AccountProfileFlowTest ownAndFriendProfilesStayOnThisPhoneAndClearOnDelete importedPhotoIsSquareSmallAndWithoutLocation privateCardRoundTripsOnThisPhone editorSavesDisplayNameAndIllustration accountShowsLocalNameAndEditButton transferDialogSendsAndOpensAFriendCard spanishLabelsForProfileAndPrivateTools
-  screens profile-editor private-card profile-editor-es private-transfer-es
+  run_cases AccountProfileFlowTest ownAndFriendProfilesStayOnThisPhoneAndClearOnDelete importedPhotoIsSquareSmallAndWithoutLocation privateCardRoundTripsOnThisPhone editorSavesDisplayNameAndIllustration accountShowsLocalNameAndEditButton onlyPremiumAccountsShowTheBadge transferDialogSendsAndOpensAFriendCard spanishLabelsForProfileAndPrivateTools
+  screens profile-editor private-card profile-editor-es private-transfer-es account-premium groups-premium
   # Add two synthetic calendars from independent on-device accounts. The emulator is discarded.
   tables='content://com.android.calendar'
   start=$(date +%s)

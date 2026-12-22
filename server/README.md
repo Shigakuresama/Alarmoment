@@ -61,7 +61,7 @@ An organizer can invite up to nine other adults by username. Each person uses a 
 
 ## Premium AI
 
-An account with a premium grant can ask for alarm drafts (`aiAssist`), typeable phrases (`aiPhrases`) and a wake-up suggestion (`aiDay`), and report a result (`aiReport`). The function sends the request to Claude ([model.mjs](model.mjs)) outside any database transaction and stores only a daily request count, with a limit of 60 per account. Sync replies carry `premium: true` for granted accounts.
+An account with a premium grant can ask for alarm drafts (`aiAssist`), typeable phrases (`aiPhrases`) and a wake-up suggestion (`aiDay`), and report a result (`aiReport`). With **New AI phrase every ring** on, the phone asks ahead for the phrases its next alarms need (`aiRings`): up to 10 titles per request, each with the phrases to avoid. An older deployment rejects that action, and the phone keeps using its own phrases. The function sends the request to Claude ([model.mjs](model.mjs)) outside any database transaction and stores only a daily request count, with a limit of 60 per account. Sync replies carry `premium: true` for granted accounts.
 
 Grants are operator data. On the operator machine, `node operator.mjs grant NAME --apply` and `revoke NAME --apply` change them, and `ai-reports` lists reported results without account names for 30 days.
 

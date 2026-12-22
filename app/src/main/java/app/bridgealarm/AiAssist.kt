@@ -62,6 +62,19 @@ internal object AiAssist {
     fun phrasesRequest(title: String, spanish: Boolean, tone: AiTone): JSONObject =
         request("aiPhrases", spanish, tone).put("title", clean(title, 70))
 
+    /** Phrases for the coming rings, asked for ahead of time. */
+    fun ringsRequest(needs: List<PhraseNeed>, spanish: Boolean, tone: AiTone): JSONObject {
+        val titles = JSONArray()
+        for (need in needs) titles.put(
+            payload(
+                "title" to need.topic,
+                "count" to need.count,
+                "avoid" to JSONArray(need.avoid),
+            ),
+        )
+        return request("aiRings", spanish, tone).put("titles", titles)
+    }
+
     fun dayRequest(
         spanish: Boolean,
         tone: AiTone,
@@ -130,14 +143,19 @@ internal object AiAssist {
         return AiDrafts(ideas, clean(reply.optString("note"), 200))
     }
 
-    fun phrases(reply: JSONObject): List<String> {
-        val rows = reply.optJSONArray("phrases") ?: return emptyList()
-        return (0 until rows.length())
-            .map { phrase(rows.optString(it)) }
+    fun phrases(reply: JSONObject): List<String> = phrases(reply.optJSONArray("phrases")).take(3)
+
+    /** One list for each of the [count] titles asked about, in the same order. */
+    fun rings(reply: JSONObject, count: Int): List<List<String>> {
+        val rows = reply.optJSONArray("rings")
+        return List(count) { phrases(rows?.optJSONArray(it)) }
+    }
+
+    private fun phrases(rows: JSONArray?): List<String> =
+        (0 until (rows?.length() ?: 0))
+            .map { phrase(rows!!.optString(it)) }
             .filter { it.isNotEmpty() }
             .distinct()
-            .take(3)
-    }
 
     /** The "your day" line becomes the alarm's title on [date]. */
     fun wake(reply: JSONObject, date: LocalDate): AlarmIdea? {
@@ -237,7 +255,7 @@ internal object AiAssist {
 
     private fun local(millis: Long, zone: ZoneId) = Instant.ofEpochMilli(millis).atZone(zone)
 
-    private fun clean(value: String, size: Int): String {
+    fun clean(value: String, size: Int): String {
         var text = control.replace(value, " ").trim()
         if (text.length > size) {
             text = text.substring(0, size)

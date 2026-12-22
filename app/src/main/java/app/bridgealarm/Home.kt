@@ -496,6 +496,8 @@ internal fun Options(
                 val smart =
                     alarm.phraseMode == ManualPhrase.SMART || rule?.phraseStyle == PhraseStyle.SMART
                 if (smart) {
+                    val ai = aiPhrases(a, alarm, rule)
+                    val nextAi = ai?.next
                     Surface(color = colors.secondaryContainer, shape = Shell) {
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -507,17 +509,35 @@ internal fun Options(
                             ) {
                                 Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp))
                                 Text(
-                                    tr("Smart text", "Texto inteligente"),
+                                    if (nextAi == null) tr("Smart text", "Texto inteligente")
+                                    else tr("Next AI phrase", "Próxima frase de IA"),
                                     style = type.labelMedium,
                                 )
                             }
                             Text(
-                                alarm.phrase,
+                                nextAi ?: alarm.phrase,
                                 style = type.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
+                            if (nextAi != null)
+                                Text(
+                                    ai.used.lastOrNull()?.let {
+                                        tr("Last time: “$it”", "La última vez: «$it»")
+                                    }
+                                        ?: tr(
+                                            "It changes every time it rings.",
+                                            "Cambia cada vez que suena.",
+                                        ),
+                                    style = type.bodyMedium,
+                                )
                         }
                     }
+                    if (nextAi != null)
+                        AiReport(
+                            a,
+                            "phrase",
+                            listOfNotNull(nextAi, ai.used.lastOrNull()).joinToString("\n"),
+                        )
                 } else {
                     if (rule != null)
                         Hint(
