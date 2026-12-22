@@ -14,27 +14,32 @@ enum class BubbleShape(val side: Float, val top: Float, val bottom: Float = top)
     HEXAGON(.14f, .04f),
     BURST(.12f, .15f);
 
-    fun label() = when (this) {
-        CARD -> tr("Card", "Tarjeta")
-        PILL -> tr("Pill", "Cápsula")
-        SPEECH -> tr("Speech", "Diálogo")
-        CLOUD -> tr("Cloud", "Nube")
-        LEAF -> tr("Leaf", "Hoja")
-        TICKET -> tr("Ticket", "Entrada")
-        HEXAGON -> tr("Hexagon", "Hexágono")
-        BURST -> tr("Starburst", "Estrella")
-    }
+    fun label() =
+        when (this) {
+            CARD -> tr("Card", "Tarjeta")
+            PILL -> tr("Pill", "Cápsula")
+            SPEECH -> tr("Speech", "Diálogo")
+            CLOUD -> tr("Cloud", "Nube")
+            LEAF -> tr("Leaf", "Hoja")
+            TICKET -> tr("Ticket", "Entrada")
+            HEXAGON -> tr("Hexagon", "Hexágono")
+            BURST -> tr("Starburst", "Estrella")
+        }
 }
 
 enum class BubbleLight(val surface: Boolean, val letters: Boolean) {
-    OFF(false, false), BACKGROUND(true, false), TEXT(false, true), BOTH(true, true);
+    OFF(false, false),
+    BACKGROUND(true, false),
+    TEXT(false, true),
+    BOTH(true, true);
 
-    fun label() = when (this) {
-        OFF -> tr("Off", "No")
-        BACKGROUND -> tr("Bubble", "Burbuja")
-        TEXT -> tr("Text", "Texto")
-        BOTH -> tr("Both", "Ambos")
-    }
+    fun label() =
+        when (this) {
+            OFF -> tr("Off", "No")
+            BACKGROUND -> tr("Bubble", "Burbuja")
+            TEXT -> tr("Text", "Texto")
+            BOTH -> tr("Both", "Ambos")
+        }
 }
 
 internal fun BubbleRule.lit(elapsedMs: Long, animate: Boolean): BubbleRule {

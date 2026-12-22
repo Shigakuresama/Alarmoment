@@ -90,7 +90,8 @@ enum class BubblePreset(
         )
 
     fun matches(rule: BubbleRule) =
-        rule.shape == BubbleShape.CARD && rule.light == BubbleLight.OFF &&
+        rule.shape == BubbleShape.CARD &&
+            rule.light == BubbleLight.OFF &&
             rule.color == color &&
             rule.size == size &&
             rule.font == font &&

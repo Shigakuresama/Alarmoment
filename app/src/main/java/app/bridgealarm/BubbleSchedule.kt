@@ -137,12 +137,18 @@ internal object BubbleCodec {
                         ?: 100,
                 speedPercent =
                     o.optInt("speedPercent", 100).takeIf { it in BubbleRule.speedRange } ?: 100,
-                shape = BubbleShape.entries.find { it.name == o.optString("shape") } ?: BubbleShape.CARD,
-                light = BubbleLight.entries.find { it.name == o.optString("light") } ?: BubbleLight.OFF,
-                intervalMs = o.optInt("intervalMs").takeIf { it in BubbleRule.intervalRange } ?: 2000,
+                shape =
+                    BubbleShape.entries.find { it.name == o.optString("shape") }
+                        ?: BubbleShape.CARD,
+                light =
+                    BubbleLight.entries.find { it.name == o.optString("light") } ?: BubbleLight.OFF,
+                intervalMs =
+                    o.optInt("intervalMs").takeIf { it in BubbleRule.intervalRange } ?: 2000,
                 peak = o.optInt("peak").takeIf { it in BubbleRule.peakRange } ?: 80,
-                direction = BubbleDirection.entries.find { it.diagonal && it.name == o.optString("diagonal") }
-                    ?: BubbleDirection.valueOf(o.getString("direction")),
+                direction =
+                    BubbleDirection.entries.find {
+                        it.diagonal && it.name == o.optString("diagonal")
+                    } ?: BubbleDirection.valueOf(o.getString("direction")),
                 frequency = BubbleFrequency.valueOf(o.getString("frequency")),
                 every = o.getInt("every"),
                 minimum = o.getInt("minimum"),

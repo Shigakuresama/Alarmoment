@@ -56,9 +56,9 @@ private const val COMPACT_FIXED = 14f + 44f + 4f + 72f
 private const val LARGE_FIXED = 24f
 
 /**
- * The large layout stacks padding (22), the label and + (48), two detail lines and, with
- * reminders, the tally row (40). It is chosen only when the time still has at least 32dp left;
- * otherwise the compact layout keeps everything on one row. Larger fonts need more height.
+ * The large layout stacks padding (22), the label and + (48), two detail lines and, with reminders,
+ * the tally row (40). It is chosen only when the time still has at least 32dp left; otherwise the
+ * compact layout keeps everything on one row. Larger fonts need more height.
  */
 internal fun widgetLargeHeight(tally: Boolean, fontScale: Float): Float =
     22f + 48f + (if (tally) 40f else 0f) + kotlin.math.ceil(2 * 14 * 1.35f * fontScale) + 32f
@@ -87,17 +87,17 @@ internal fun widgetBubbles(
     color: (BubbleColor) -> Int,
 ) =
     bubbleTally(reminders, counts).map {
-                WidgetBubble(
-                    it.letter,
-                    color(it.color),
-                    it.count,
-                    tr(
-                        "${it.text}: ${it.count} ${if (it.count == 1) "time" else "times"} today",
-                        "${it.text}: ${it.count} ${if (it.count == 1) "vez" else "veces"} hoy",
-                    ),
-                    it.text,
-                )
-            }
+        WidgetBubble(
+            it.letter,
+            color(it.color),
+            it.count,
+            tr(
+                "${it.text}: ${it.count} ${if (it.count == 1) "time" else "times"} today",
+                "${it.text}: ${it.count} ${if (it.count == 1) "vez" else "veces"} hoy",
+            ),
+            it.text,
+        )
+    }
 
 internal fun widgetModel(
     alarms: List<Alarm>,
@@ -114,7 +114,9 @@ internal fun widgetModel(
         when {
             next != null ->
                 time(next.fire) to
-                    (day(next.fire) + (if (next.isHourly) " · " + next.repeatLabel() else "") + next.title.trim().let { if (it.isEmpty()) "" else " · $it" })
+                    (day(next.fire) +
+                        (if (next.isHourly) " · " + next.repeatLabel() else "") +
+                        next.title.trim().let { if (it.isEmpty()) "" else " · $it" })
             schedule.attention.isNotEmpty() ->
                 tr("Not scheduled", "Sin programar") to
                     tr("Open Alarmoment to check", "Abre Alarmoment para revisar")
@@ -124,9 +126,7 @@ internal fun widgetModel(
         }
     // Home's tally, shown only while a reminder is on.
     val tally =
-        if (reminders.none { it.active }) emptyList()
-        else
-            widgetBubbles(reminders, counts, color)
+        if (reminders.none { it.active }) emptyList() else widgetBubbles(reminders, counts, color)
     return WidgetModel(
         tr("Next alarm", "Próxima alarma"),
         shown,
@@ -147,11 +147,13 @@ internal object AlarmWidget {
     const val DAY = "app.bridgealarm.WIDGET_DAY"
     private var shown: WidgetModel? = null
 
-    private fun ids(c: Context, provider: Class<out AppWidgetProvider> = AlarmWidgetProvider::class.java): IntArray =
+    private fun ids(
+        c: Context,
+        provider: Class<out AppWidgetProvider> = AlarmWidgetProvider::class.java,
+    ): IntArray =
         runCatching {
-                AppWidgetManager.getInstance(c)
-                    ?.getAppWidgetIds(ComponentName(c, provider))
-            }
+            AppWidgetManager.getInstance(c)?.getAppWidgetIds(ComponentName(c, provider))
+        }
             .getOrNull() ?: IntArray(0)
 
     fun model(c: Context): WidgetModel {
@@ -189,7 +191,14 @@ internal object AlarmWidget {
         }
         try {
             nextDay(app)
-            if (daily.isNotEmpty()) BubbleWidget.push(app, daily)
+            if (daily.isNotEmpty()) {
+                try {
+                    BubbleWidget.push(app, daily)
+                } catch (e: RuntimeException) {
+                    // A launcher rejecting one layout should not prevent the alarm update.
+                    Log.w("Alarmoment", "bubble widget " + e.javaClass.simpleName)
+                }
+            }
             if (ids.isNotEmpty()) push(app, ids)
         } catch (e: RuntimeException) {
             Log.w("Alarmoment", "widget " + e.javaClass.simpleName)
@@ -208,10 +217,18 @@ internal object AlarmWidget {
         shown = model
     }
 
-    internal fun publish(c: Context, ids: IntArray, sizes: List<SizeF>, render: (Float, Float) -> RemoteViews) {
+    internal fun publish(
+        c: Context,
+        ids: IntArray,
+        sizes: List<SizeF>,
+        render: (Float, Float) -> RemoteViews,
+    ) {
         val manager = AppWidgetManager.getInstance(c)
         if (Build.VERSION.SDK_INT >= 31) {
-            manager.updateAppWidget(ids, RemoteViews(sizes.associateWith { render(it.width, it.height) }))
+            manager.updateAppWidget(
+                ids,
+                RemoteViews(sizes.associateWith { render(it.width, it.height) }),
+            )
         } else
             for (id in ids) {
                 val options = manager.getAppWidgetOptions(id)
@@ -284,8 +301,8 @@ internal object AlarmWidget {
             }
         }
 
-    internal fun circle(c: Context, bubble: WidgetBubble) =
-        RemoteViews(c.packageName, R.layout.widget_bubble).apply {
+    internal fun circle(c: Context, bubble: WidgetBubble, layout: Int = R.layout.widget_bubble) =
+        RemoteViews(c.packageName, layout).apply {
             setInt(R.id.widget_bubble_dot, "setColorFilter", bubble.color)
             setTextViewText(R.id.widget_bubble_letter, bubble.letter)
             setTextViewText(R.id.widget_bubble_count, "×${bubble.count}")

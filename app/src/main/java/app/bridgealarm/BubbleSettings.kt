@@ -70,8 +70,7 @@ fun BubbleSettings(a: MainActivity) {
     // A replayed guide belongs to the empty state only. Creating a reminder closes it.
     LaunchedEffect(items.isNotEmpty()) { if (items.isNotEmpty()) guide = false }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (items.isEmpty() && guide)
-            GuideCard(a, Destination.BUBBLES.lesson()) { guide = false }
+        if (items.isEmpty() && guide) GuideCard(a, Destination.BUBBLES.lesson()) { guide = false }
         if (items.isEmpty())
             Panel {
                 Illustration(
@@ -97,7 +96,10 @@ fun BubbleSettings(a: MainActivity) {
                 Action(tr("Create reminder", "Crear recordatorio"), Icons.Outlined.Add) {
                     editing = java.util.UUID.randomUUID().toString()
                 }
-                OutlinedButton({ preview = newBubbleRule().withSample() }, Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    { preview = newBubbleRule().withSample() },
+                    Modifier.fillMaxWidth(),
+                ) {
                     WholeWords(tr("Test bubble", "Probar burbuja"))
                 }
                 if (!guide && seen)
@@ -134,12 +136,16 @@ fun BubbleSettings(a: MainActivity) {
                     )
                 }
             }
-            Panel { BubbleAccessSettings(a, (items.firstOrNull { it.active } ?: items.first()).rule) }
+            Panel {
+                BubbleAccessSettings(a, (items.firstOrNull { it.active } ?: items.first()).rule)
+            }
         }
     }
     editing?.let { id ->
         key(id) {
-            BubbleEditor(a, id, items.find { it.id == id }?.rule ?: newBubbleRule()) { editing = null }
+            BubbleEditor(a, id, items.find { it.id == id }?.rule ?: newBubbleRule()) {
+                editing = null
+            }
         }
     }
     preview?.let { BubblePreview(it) { preview = null } }
@@ -256,8 +262,8 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
     var size by rememberSaveable { mutableStateOf(rule.size) }
     var shape by rememberSaveable { mutableStateOf(rule.shape) }
     var light by rememberSaveable { mutableStateOf(rule.light) }
-    var intervalMs by rememberSaveable { mutableStateOf(rule.intervalMs) }
-    var peak by rememberSaveable { mutableStateOf(rule.peak) }
+    var intervalMs by rememberSaveable { mutableIntStateOf(rule.intervalMs) }
+    var peak by rememberSaveable { mutableIntStateOf(rule.peak) }
     var effect by rememberSaveable { mutableStateOf(rule.effect) }
     var opacity by rememberSaveable { mutableIntStateOf(rule.opacity) }
     var textOpacity by rememberSaveable { mutableIntStateOf(rule.textOpacity) }
@@ -402,22 +408,38 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                                 color = it
                             }
                             Text(tr("Size", "Tamaño"), style = type.titleMedium)
-                            ChoiceRows(BubbleSize.entries, size, { size = it }, preferredColumns = 2) { item, _ ->
+                            ChoiceRows(
+                                BubbleSize.entries,
+                                size,
+                                { size = it },
+                                preferredColumns = 2,
+                            ) { item, _ ->
                                 ChoiceText(item.label())
                             }
                             Text(
                                 tr("Text effect", "Efecto del texto"),
                                 style = type.titleMedium,
                             )
-                            ChoiceRows(BubbleEffect.entries, effect, { effect = it }, preferredColumns = 2) { item, _ ->
+                            ChoiceRows(
+                                BubbleEffect.entries,
+                                effect,
+                                { effect = it },
+                                preferredColumns = 2,
+                            ) { item, _ ->
                                 ChoiceText(item.label())
                             }
                             Text(tr("Font", "Tipo de letra"), style = type.titleMedium)
-                            ChoiceRows(BubbleFont.entries, font, { font = it }, preferredColumns = 3) { item, _ ->
+                            ChoiceRows(
+                                BubbleFont.entries,
+                                font,
+                                { font = it },
+                                preferredColumns = 3,
+                            ) { item, _ ->
                                 ChoiceText(item.label())
                             }
                         }
-                        if (!pinned) BubbleSwatch(draft.withSample(), animated = true, compact = true)
+                        if (!pinned)
+                            BubbleSwatch(draft.withSample(), animated = true, compact = true)
                         BubbleControls(
                             draft,
                             background = { opacity = it },
@@ -436,9 +458,17 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                     }
                     Panel {
                         Text(tr("Frequency", "Frecuencia"), style = type.titleMedium)
-                        ChoiceRows(BubbleFrequency.entries, frequency, { focus.clearFocus(); frequency = it }, preferredColumns = 2) { item, _ ->
-                                ChoiceText(item.label())
-                            }
+                        ChoiceRows(
+                            BubbleFrequency.entries,
+                            frequency,
+                            {
+                                focus.clearFocus()
+                                frequency = it
+                            },
+                            preferredColumns = 2,
+                        ) { item, _ ->
+                            ChoiceText(item.label())
+                        }
                         if (fixed) {
                             MinuteField(
                                 tr("Every", "Cada"),
@@ -642,7 +672,10 @@ private fun DockPicker(rule: BubbleRule, choose: (BubbleDock) -> Unit) {
                             if (selected)
                                 Box(
                                     Modifier.size(38.dp)
-                                        .background(tint.copy(alpha = rule.opacity / 100f), CircleShape),
+                                        .background(
+                                            tint.copy(alpha = rule.opacity / 100f),
+                                            CircleShape,
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(

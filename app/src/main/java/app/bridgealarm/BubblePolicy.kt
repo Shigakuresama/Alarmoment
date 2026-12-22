@@ -16,8 +16,11 @@ enum class BubbleDirection(val x: Int = 0, val y: Int = 0) {
     DOWN_LEFT(-1, 1),
     DOWN_RIGHT(1, 1);
 
-    val diagonal get() = x != 0 && y != 0
-    val legacy get() = if (!diagonal) this else if (y < 0) UP else DOWN
+    val diagonal
+        get() = x != 0 && y != 0
+
+    val legacy
+        get() = if (!diagonal) this else if (y < 0) UP else DOWN
 
     // Keep the trip inside its scheduled slot, at the speed of the longer straight path.
     fun travel(width: Float, height: Float): Pair<Float, Float> {
@@ -223,8 +226,7 @@ data class BubbleRule(
                 tr("Random · $minimum–$maximum min", "Al azar · $minimum–$maximum min")
         }
 
-    fun inWindow(minute: Int) =
-        LocalMinuteWindow.contains(from, until, minute)
+    fun inWindow(minute: Int) = LocalMinuteWindow.contains(from, until, minute)
 }
 
 data class BubbleHistory(

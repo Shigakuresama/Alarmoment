@@ -5,11 +5,11 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
-import android.os.SystemClock
-import android.util.TypedValue
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.os.Build
+import android.os.SystemClock
+import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
 import android.view.View
@@ -116,6 +116,7 @@ internal class BubbleWindow(
     suspend fun show(rule: BubbleRule, allowed: () -> Boolean): BubbleResult {
         if (!allowed()) return BubbleResult.LOCKED
         val bounds = wm.currentWindowMetrics.bounds
+        val direction = rule.direction.pick(!ValueAnimator.areAnimatorsEnabled())
         val label =
             TextView(ui).apply {
                 text = rule.text
@@ -137,23 +138,34 @@ internal class BubbleWindow(
                         Typeface.BOLD,
                     )
                 val shape = rule.shape
-                val outerWidth = minOf(dp(340), bounds.width() - dp(36))
-                val outerHeight = (bounds.height() - dp(128)).coerceAtLeast(bounds.height() / 2)
+                val outerWidth =
+                    minOf(dp(340), bounds.width() - dp(if (direction.diagonal) 84 else 36))
+                val outerHeight =
+                    (bounds.height() - dp(if (direction.diagonal) 240 else 128)).coerceAtLeast(
+                        bounds.height() / 2,
+                    )
                 val gapX = if (shape == BubbleShape.CARD) dp(18) else dp(8)
                 val gapY = if (shape == BubbleShape.CARD) dp(13) else dp(7)
                 val available = (outerWidth * (1 - 2 * shape.side)).toInt() - 2 * gapX
                 val limit = (outerHeight * (1 - shape.top - shape.bottom)).toInt() - 2 * gapY
                 // Fit all lines before attaching, even with large system type in landscape.
                 do {
-                    measure(View.MeasureSpec.makeMeasureSpec(available, View.MeasureSpec.AT_MOST),
-                        View.MeasureSpec.UNSPECIFIED)
+                    measure(
+                        View.MeasureSpec.makeMeasureSpec(available, View.MeasureSpec.AT_MOST),
+                        View.MeasureSpec.UNSPECIFIED,
+                    )
                     if (measuredHeight <= limit || textSize <= density * 6) break
                     setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize * .94f)
                 } while (true)
                 val w = (measuredWidth + 2 * gapX) / (1 - 2 * shape.side)
                 val h = (measuredHeight + 2 * gapY) / (1 - shape.top - shape.bottom)
                 val side = gapX + (w * shape.side).toInt()
-                setPadding(side, gapY + (h * shape.top).toInt(), side, gapY + (h * shape.bottom).toInt())
+                setPadding(
+                    side,
+                    gapY + (h * shape.top).toInt(),
+                    side,
+                    gapY + (h * shape.bottom).toInt(),
+                )
                 maxWidth = outerWidth
             }
         val surface = BubbleDrawable(rule.shape, dp(26).toFloat())
@@ -221,8 +233,9 @@ internal class BubbleWindow(
             if (params.alpha <= 0f) return BubbleResult.UNAVAILABLE
             view.alpha = 1f
             val dx = ((bounds.width() - view.width) / 2 - dp(18)).coerceAtLeast(0)
-            val dy = ((bounds.height() - view.height) / 2 - dp(96)).coerceAtLeast(0)
-            val direction = rule.direction.pick(!ValueAnimator.areAnimatorsEnabled())
+            val dy =
+                ((bounds.height() - view.height) / 2 - minOf(dp(96), bounds.height() / 6))
+                    .coerceAtLeast(0)
             val colorEvaluator = android.animation.ArgbEvaluator()
             val (travelX, travelY) = direction.travel(dx.toFloat(), dy.toFloat())
             val start = SystemClock.elapsedRealtime()
@@ -234,7 +247,10 @@ internal class BubbleWindow(
                 val phase = ((factor + 1f) * .5f * rule.travelMillis / rule.cycleMillis) % 1f
                 val frame = rule.lit(elapsed, animate)
                 label.alpha = (frame.textAlpha / params.alpha).coerceAtMost(1f)
-                surface.fill(rule.color.tint(phase).toArgb(), (frame.opacity / 100f / params.alpha).coerceAtMost(1f))
+                surface.fill(
+                    rule.color.tint(phase).toArgb(),
+                    (frame.opacity / 100f / params.alpha).coerceAtMost(1f),
+                )
                 if (rule.effect == BubbleEffect.PULSE) {
                     view.scaleX = pulseScale(phase)
                     view.scaleY = view.scaleX
@@ -251,9 +267,15 @@ internal class BubbleWindow(
                         view.alpha = 0f
                         block = BubbleResult.UNAVAILABLE
                     }
-                if (animate && block == null && (direction != BubbleDirection.STILL ||
-                        rule.light != BubbleLight.OFF || rule.color == BubbleColor.AURORA ||
-                        rule.effect == BubbleEffect.PULSE || rule.effect == BubbleEffect.SHIMMER))
+                if (
+                    animate &&
+                        block == null &&
+                        (direction != BubbleDirection.STILL ||
+                            rule.light != BubbleLight.OFF ||
+                            rule.color == BubbleColor.AURORA ||
+                            rule.effect == BubbleEffect.PULSE ||
+                            rule.effect == BubbleEffect.SHIMMER)
+                )
                     view.postOnAnimation { move() }
             }
             move()
