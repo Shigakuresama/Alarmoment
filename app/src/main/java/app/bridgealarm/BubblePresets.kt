@@ -77,6 +77,8 @@ enum class BubblePreset(
     /** Applies only the look. Text, timing, enabled, persistent and position stay as they are. */
     fun applyTo(rule: BubbleRule) =
         rule.copy(
+            shape = BubbleShape.CARD,
+            light = BubbleLight.OFF,
             color = color,
             size = size,
             font = font,
@@ -88,7 +90,8 @@ enum class BubblePreset(
         )
 
     fun matches(rule: BubbleRule) =
-        rule.color == color &&
+        rule.shape == BubbleShape.CARD && rule.light == BubbleLight.OFF &&
+            rule.color == color &&
             rule.size == size &&
             rule.font == font &&
             rule.effect == effect &&

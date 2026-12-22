@@ -4,13 +4,27 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.random.Random
 
-enum class BubbleDirection {
+enum class BubbleDirection(val x: Int = 0, val y: Int = 0) {
     MIX,
-    DOWN,
-    UP,
-    RIGHT,
-    LEFT,
-    STILL;
+    DOWN(0, 1),
+    UP(0, -1),
+    RIGHT(1),
+    LEFT(-1),
+    STILL,
+    UP_LEFT(-1, -1),
+    UP_RIGHT(1, -1),
+    DOWN_LEFT(-1, 1),
+    DOWN_RIGHT(1, 1);
+
+    val diagonal get() = x != 0 && y != 0
+    val legacy get() = if (!diagonal) this else if (y < 0) UP else DOWN
+
+    // Keep the trip inside its scheduled slot, at the speed of the longer straight path.
+    fun travel(width: Float, height: Float): Pair<Float, Float> {
+        val distance = kotlin.math.hypot(width, height)
+        val scale = if (diagonal && distance > 0) maxOf(width, height) / distance else 1f
+        return x * width * scale to y * height * scale
+    }
 
     fun label() =
         when (this) {
@@ -19,13 +33,17 @@ enum class BubbleDirection {
             UP -> tr("Up", "Arriba")
             RIGHT -> tr("Right", "Derecha")
             LEFT -> tr("Left", "Izquierda")
+            UP_LEFT -> BubbleDock.TOP_LEFT.label()
+            UP_RIGHT -> BubbleDock.TOP_RIGHT.label()
+            DOWN_LEFT -> BubbleDock.BOTTOM_LEFT.label()
+            DOWN_RIGHT -> BubbleDock.BOTTOM_RIGHT.label()
             STILL -> tr("Still", "Fijo")
         }
 
     fun pick(reduce: Boolean, random: Random = Random.Default) =
         when {
             reduce -> STILL
-            this == MIX -> listOf(DOWN, UP, RIGHT, LEFT).random(random)
+            this == MIX -> entries.filter { it != MIX && it != STILL }.random(random)
             else -> this
         }
 }
@@ -144,6 +162,10 @@ data class BubbleRule(
     val speedPercent: Int = 100,
     /** Leave a small movable circle on screen after the bubble floats by. */
     val persistent: Boolean = false,
+    val shape: BubbleShape = BubbleShape.CARD,
+    val light: BubbleLight = BubbleLight.OFF,
+    val intervalMs: Int = 2000,
+    val peak: Int = 80,
     val dock: BubbleDock = BubbleDock.BOTTOM_RIGHT,
 ) {
     companion object {
@@ -152,6 +174,9 @@ data class BubbleRule(
         /** Text is never drawn fainter than this, and the slider starts here. */
         const val TEXT_OPACITY_FLOOR = 70
         val editableTextOpacity = TEXT_OPACITY_FLOOR..100
+        // More than three flashes per second can trigger photosensitive epilepsy.
+        val intervalRange = 400..10_000
+        val peakRange = 75..80
         val speedRange = 50..200
     }
 
@@ -186,6 +211,8 @@ data class BubbleRule(
                 until in 0..1439 &&
                 opacity in 25..100 &&
                 textOpacity in textOpacityRange &&
+                intervalMs in intervalRange &&
+                peak in peakRange &&
                 speedPercent in speedRange &&
                 validTiming
 
