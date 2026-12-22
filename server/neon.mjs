@@ -1,6 +1,7 @@
 import { database } from './store.mjs'
 import { handler, json } from './http.mjs'
 import { hostedOptions } from './host.mjs'
+import { anthropicModel } from './model.mjs'
 
 const apiRoutes = new Map([['/health', 'health'], ['/v1', 'v1'], ['/api/deletion', 'deletion']])
 const headers = {
@@ -43,7 +44,9 @@ function video(request, bytes) {
 
 function connect() {
   const { connection, clientId } = hostedOptions(process.env)
-  return { store: database(connection), clientId }
+  // Without a key, everything else works and the AI actions answer that they are off.
+  const key = process.env.ANTHROPIC_API_KEY?.trim()
+  return { store: database(connection), clientId, model: key ? anthropicModel(key) : undefined }
 }
 
 // Serve only the generated public files. Even the privacy page of a sleeping

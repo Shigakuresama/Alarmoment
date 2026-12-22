@@ -1,9 +1,11 @@
 import { createHmac } from 'node:crypto'
+import { aiActions, assistant } from './ai.mjs'
 import { backupActions, backup } from './backups.mjs'
 import { identity } from './auth.mjs'
 import { day, minute, requireThat } from './clock.mjs'
 import { digest, prune } from './store.mjs'
 import { pairs } from './pair.mjs'
+import { hasPremium } from './premium.mjs'
 
 // Stable fingerprints survive JSON member reordering during Android process recreation.
 function canonical(value) {
@@ -68,8 +70,9 @@ async function apply(tx, groups, user, input, token, now) {
   return {}
 }
 
-export function bridge({ store, clock = Date.now, ...options }) {
+export function bridge({ store, clock = Date.now, model, aiDailyLimit, ...options }) {
   const auth = identity(store, options)
+  const ai = assistant({ store, auth, model, limit: aiDailyLimit })
   let nextPrune = 0
   async function request(input, token = '') {
     requireThat(input && typeof input === 'object' && typeof input.action === 'string')
@@ -84,6 +87,7 @@ export function bridge({ store, clock = Date.now, ...options }) {
         return now + 15 * minute
       })
     }
+    if (aiActions.has(input.action)) return ai(input, token, now)
     return store.transaction(async tx => {
       const groups = pairs(tx)
       const result = await prepare?.(tx)
@@ -101,8 +105,10 @@ export function bridge({ store, clock = Date.now, ...options }) {
       if (outcome.signedOut) return outcome
       const notices = await tx.all(`SELECT seq,kind,gid,at FROM notices WHERE name=$1 AND seq>$2
         ORDER BY seq DESC LIMIT 30`, name, Number.isSafeInteger(input.after) ? input.after : 0)
+      // Only premium accounts carry the flag, so older replies stay the same.
+      const premium = await hasPremium(tx, name, now) ? { premium: true } : {}
       return { protocol: 1, now, name, uid: user.uid, restored: user.restored, restricted: user.restricted, linked: Boolean(user.linked), google: auth.enabled,
-        cheatedUntil: user.cheatedUntil, expires: user.expires, ...(result?.token ? { token: result.token } : {}), ...outcome,
+        cheatedUntil: user.cheatedUntil, expires: user.expires, ...(result?.token ? { token: result.token } : {}), ...premium, ...outcome,
         muted: await groups.muted(name), groups: await groups.list(name, now), notices: notices.reverse() }
     })
   }

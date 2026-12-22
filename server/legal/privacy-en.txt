@@ -1,5 +1,5 @@
 Alarmoment privacy policy
-Updated December 16, 2026
+Updated December 21, 2026
 
 You choose what to use
 Alarmoment is designed for teens and adults aged 13 and up. You can set an alarm or practice without an account or a birth date. There are no ads or advertising trackers. We do not sell data.
@@ -17,12 +17,14 @@ Sergio Correa Martinengo is responsible for data processed by Alarmoment. For he
 We use your email address and message to handle your request. You can also use this address to exercise any applicable rights of access, portability, objection, restriction or withdrawal of consent. You may contact your local data protection authority.
 
 What stays on your phone
-The phone stores alarms, calendar rules, identifiers, phrases, history, language and reminders. Some data is available before you unlock the phone after a restart so alarms can ring. The assistant interprets requests on the phone and only suggests alarms. It may use the time of a visible calendar alarm. We do not send your requests or events to an AI service.
+The phone stores alarms, calendar rules, identifiers, phrases, history, language and reminders. Some data is available before you unlock the phone after a restart so alarms can ring. The built-in assistant interprets requests on the phone and only suggests alarms. It may use the time of a visible calendar alarm. Unless you turn on the optional AI features described below, we do not send your requests or events to an AI service.
 
 Calendars are optional
 With permission, the app lists calendars and accounts on the device. It reads event titles, times, repeats, status and identifiers in selected calendars to keep alarms current, even when the app is closed. It does not edit events or record your voice. Android and your providers manage sync and voice requests. When account tools are on, the app can ask Android to refresh connected calendars.
 
 Revoking permission stops further reads. Hiding a calendar keeps its alarms active. Disconnecting it in Calendars removes its upcoming personal alarms. If you already shared it, revoking permission or disconnecting it here only pauses updates. The group keeps times already sent and the rule can resume on reconnection. To remove the rule, open the group and choose Shared calendars → Disconnect calendar.
+
+Birthdays from contacts are optional. If you turn them on and allow Contacts access, the app reads names and birthdays on this phone to set birthday alarms. It does not upload them, share them with groups or send them to an AI service. Revoking access stops further reads.
 
 Camera, screen and sound
 The camera is optional. Photo and QR challenges process and discard images on the phone. They do not open links or upload images. You can choose math. A photo selected as a background is stored separately at a smaller size without the original metadata. Remove it in Alarm screen. Imported sounds are copied with their name, duration and fingerprint. You can remove the copy in sound settings. Original files are preserved.
@@ -52,6 +54,9 @@ Optional backups for adults
 Every backup is manual. It includes all supported personal alarms, labels, times, repeats, challenges and phrases, plus the text, times and styles of valid reminders, including paused ones. It excludes calendars, groups, contacts, sign-in data, photos, imported sounds and history. Your phone encrypts the backup. We cannot recover your backup passphrase. Restored alarms and reminders start paused.
 
 If you choose your account, Neon stores one encrypted copy with a revision and save time. Nobody in your group receives it. We keep it until you replace it, delete it in Tools → Cloud backup or delete your account. If you choose a folder or Google Drive, the file stays in the location you select. Provider terms apply. Delete that file there.
+
+Optional AI features for premium accounts
+Premium accounts can turn on AI suggestions. Nothing is sent until you turn them on, and you can turn them off at any time in Settings → Alarm assistant. Each time you ask for a suggestion, the app sends our service only what it needs: your request, the next calendar events and any drafts you are changing for the assistant, the alarm title for phrases, or one day’s event titles and times for a wake-up suggestion. We pass it to Anthropic, the company that makes Claude. Under its commercial terms Anthropic does not train its models on this content. It normally deletes it within 30 days and can keep it longer if its safety systems flag it or the law requires it. Our service does not store what you sent or what came back. It keeps a daily count of requests and their size for 31 days. Birthdays from contacts are never sent. Check every suggestion before you save it. If you use Report on a suggestion, we keep the reported words and your reason for 30 days.
 
 Service and retention
 Neon hosts the service and database in the United States. The site and service process network addresses and technical information to respond and limit abuse. Providers may keep operational logs and backups on their own schedules. We do not track you across sites. Browser Do Not Track signals do not change this behavior.
