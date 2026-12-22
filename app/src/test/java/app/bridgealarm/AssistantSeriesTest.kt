@@ -167,9 +167,19 @@ class AssistantSeriesTest {
                 "Stretch every 4 hours from 9 am to my lunch break" to false,
                 "Stretch every 4 hours from 9 am to when I leave" to false,
                 "Stretch every 4 hours from 9 am to end of day" to false,
+                "Stretch every 4 hours from 9 am to sunset" to false,
+                "Stretch every 4 hours from 9 am to work" to false,
+                "Stretch every 4 hours from 9 am to a meeting" to false,
+                "Estirar cada 4 horas de 9 al atardecer" to true,
+                "Estirar cada 4 horas de 9 a salir del trabajo" to true,
+                // Minutes the range can't take would end the series early.
+                "Stretch every 4 hours from 9 am to five twenty pm" to false,
+                "Estirar cada 4 horas de 9 a 5 y veinte" to true,
             )) assertNull(text, read(text, spanish))
         // What the alarm is for is not a stop, and "around" doesn't hide the hour.
         assertNotNull(read("Stretch every 4 hours from 9 am to loosen up"))
+        assertNotNull(read("Stretch every 8 hours from 7 am to take a walk"))
+        assertNotNull(read("Estirar cada 8 horas de 7 a.m. a caminar", true))
         assertEquals(listOf("09:00", "13:00", "17:00"),
             read("Stretch every 4 hours from 9 am to around 5 pm")?.clocks())
     }
@@ -184,6 +194,7 @@ class AssistantSeriesTest {
                 Triple("Stretch every 4 hours from 9 o'clock to 5 o'clock", false, "09:00 13:00 17:00"),
                 Triple("Estirar cada 4 horas de 9 y media a 5 de la tarde", true, "09:30 13:30"),
                 Triple("Estirar cada 2 horas de 9 al mediodía", true, "09:00 11:00"),
+                Triple("Stretch every 4 hours from 9:03 am to five oh five pm", false, "09:03 13:03 17:03"),
             )) {
             val batch = read(text, spanish)
             assertEquals(text, clocks, batch?.clocks()?.joinToString(" "))

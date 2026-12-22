@@ -31,8 +31,10 @@ internal object AssistantSeries {
         """(?<![\p{L}])(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|""" +
             """$spanishHours)(?![\p{L}])"""
     private const val beforeHour = """(?:(?:half past|(?:a )?quarter (?:to|past))\s+)?"""
+    // The minutes AssistantClock reads after a spoken hour.
     private const val afterHour =
-        """(?:\s+(?:thirty|fifteen|forty[\s-]five|y\s+(?:media|cuarto)|menos\s+cuarto)(?![\p{L}])|\s*o['’]?clock)?"""
+        """(?:\s+(?:thirty|fifteen|forty[\s-]five|oh\s+(?:one|two|three|four|five|six|seven|eight|nine)|""" +
+            """y\s+(?:media|cuarto|quince|treinta)|menos\s+cuarto|en punto)(?![\p{L}])|\s*o['’]?clock)?"""
     private const val time =
         """(?:$beforeHour(?:\d{1,2}(?::\d{2})?|$hourWords)$afterHour""" +
             """(?:\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)(?![\p{L}]))?""" +
@@ -73,16 +75,43 @@ internal object AssistantSeries {
             RegexOption.IGNORE_CASE,
         )
 
-    // "To lunch" or "to when I leave" stops at an unknown time. "To stretch" says what the alarm is for.
-    private val namedStop =
+    // After "from 9 to" comes the stop, unless it says what the alarm is for ("to stretch"). A stop
+    // that isn't a time ("lunch", "sunset", "when I leave") is asked about.
+    private val afterStart =
         Regex(
-            """\b(?:from|starting(?:\s+at)?|desde|de)\s+(?:las?\s+)?$time\s*(?:(?:to|al|a)\s+|[-–—]\s*)""" +
-                """(?:the|my|our|your|la|el|mi|mis|las|los|when|cuando|end of|midday|breakfast|lunch(?:time)?|""" +
-                """dinner(?:time)?|supper|bed(?:time)?|evening|afternoon|night|desayunar|comer|cenar|dormir)""" +
-                """(?![\p{L}])""",
+            """\b(from|starting(?:\s+at)?|desde|de)\s+(?:las?\s+)?$time\s+(to|al|a)\s+(\p{L}+)""",
             RegexOption.IGNORE_CASE,
         )
-    private val spanishMinutes = Regex("""y\s+(?:media|cuarto)|menos\s+cuarto""", RegexOption.IGNORE_CASE)
+    private val actions =
+        ("apply be brush call change charge check clean do drink eat exercise feed get give have help keep log " +
+                "loosen make measure meditate move pray practice read refill relax remind rest review rinse see send " +
+                "sip stand stay stretch study swallow take test turn use walk wash water")
+            .split(' ')
+    private val spanishAction = Regex("""\p{L}+(?:ar|er|ir)(?:me|te|se|nos|l[aeo]s?)?""")
+    // Verbs that say until when, and nouns that look like verbs.
+    private val spanishStops =
+        "acostarme acostarte acostarse almorzar amanecer anochecer atardecer cenar comer desayunar dormir salir".split(' ')
+
+    // More minutes after the stop ("five twenty pm", "5 y veinte") mean the range cut it short.
+    private val leftoverMinutes =
+        Regex(
+            """^\s*(?:(?:oh|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|""" +
+                """twenty|thirty|forty|fifty)|(?:y|menos)\s+(?:cinco|diez|veinte|veinticinco|\d{1,2}))(?![\p{L}\d])""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    private fun namesStop(words: String) =
+        afterStart.findAll(words).any { found ->
+            val (opener, connector, next) = found.destructured
+            val word = next.lowercase()
+            when {
+                connector.equals("to", ignoreCase = true) -> word !in actions
+                opener.lowercase() in listOf("de", "desde") -> word in spanishStops || !spanishAction.matches(word)
+                else -> false
+            }
+        }
+    private val spanishMinutes =
+        Regex("""y\s+(?:media|cuarto|quince|treinta)|menos\s+cuarto""", RegexOption.IGNORE_CASE)
 
     fun mentions(input: String) = interval.containsMatchIn(AssistantClock.maskQuoted(input))
 
@@ -121,7 +150,8 @@ internal object AssistantSeries {
                     clockMarks.containsMatchIn(it.value) ||
                     beside(words, it.range)
             }
-        if (span == null && (unreadStop.containsMatchIn(words) || namedStop.containsMatchIn(words))) return null
+        if (span == null && (unreadStop.containsMatchIn(words) || namesStop(words))) return null
+        if (span != null && leftoverMinutes.containsMatchIn(words.substring(span.range.last + 1))) return null
         if (span != null) {
             val said = span.groupValues[2]
             rest = rest.replaceRange(span.range, cue(said) + said)
