@@ -1,0 +1,244 @@
+package app.bridgealarm
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/** Premium AI screens. Without a premium account none of them appear. */
+private const val AI_ON = "aiOn"
+private const val AI_TONE = "aiTone"
+
+@Composable
+internal fun premiumAi(a: MainActivity): Boolean {
+    val access by a.engine().access.collectAsStateWithLifecycle()
+    return access == Access.VERIFIED
+}
+
+internal var MainActivity.aiOn: Boolean
+    get() = engine().prefs.getBoolean(AI_ON, false)
+    set(value) = engine().prefs.edit { putBoolean(AI_ON, value) }
+
+internal var MainActivity.aiTone: AiTone
+    get() =
+        AiTone.entries.firstOrNull { it.name == engine().prefs.getString(AI_TONE, null) }
+            ?: AiTone.GENTLE
+    set(value) = engine().prefs.edit { putString(AI_TONE, value.name) }
+
+internal fun AiTone.label() =
+    when (this) {
+        AiTone.GENTLE -> tr("Gentle", "Suave")
+        AiTone.FUNNY -> tr("Funny", "Divertido")
+        AiTone.STRICT -> tr("Strict", "Firme")
+    }
+
+internal fun aiIssue(code: String) =
+    when (code) {
+        "offline" ->
+            tr(
+                "Couldn’t reach the AI service. Check your connection.",
+                "No se pudo conectar con la IA. Revisa tu conexión.",
+            )
+        "ai_limit" ->
+            tr(
+                "You’ve used today’s AI suggestions. Try again tomorrow.",
+                "Ya usaste las sugerencias de IA de hoy. Vuelve mañana.",
+            )
+        "ai_declined" -> tr("The AI declined this request.", "La IA no aceptó esta petición.")
+        "premium",
+        "session" ->
+            tr(
+                "AI needs your premium account. Sign in from Groups.",
+                "La IA necesita tu cuenta premium. Inicia sesión en Grupos.",
+            )
+        else ->
+            tr("AI suggestions aren’t available right now.", "La IA no está disponible ahora.")
+    }
+
+/** What leaves the phone, agreed to before the first request. */
+@Composable
+internal fun AiConsent(agree: () -> Unit, close: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(tr("Turn on AI suggestions?", "¿Activar las sugerencias de IA?")) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    tr(
+                        "When you ask for a suggestion, your request, the alarm title or your calendar event titles and times go through Alarmoment’s service to Anthropic, the maker of Claude.",
+                        "Cuando pides una sugerencia, tu petición, el nombre de la alarma o los títulos y horas de tus citas pasan por el servicio de Alarmoment a Anthropic, la empresa de Claude.",
+                    ),
+                )
+                Text(
+                    tr(
+                        "Anthropic doesn’t train on them. Birthdays from contacts are never sent. Nothing is saved until you confirm it.",
+                        "Anthropic no entrena con ellos. Los cumpleaños de tus contactos nunca se envían. No se guarda nada hasta que lo confirmes.",
+                    ),
+                )
+            }
+        },
+        confirmButton = { TextButton(agree) { Text(tr("Turn on", "Activar")) } },
+        dismissButton = { TextButton(close) { Text(tr("Not now", "Ahora no")) } },
+    )
+}
+
+/** The assistant's on/off switch and writing tone. */
+@Composable
+internal fun AiSwitch(on: Boolean, tone: AiTone, change: (Boolean) -> Unit, pick: (AiTone) -> Unit) {
+    Panel {
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(on, role = Role.Switch, onValueChange = change),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Outlined.AutoAwesome, null, tint = colors.primary)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    tr("AI suggestions", "Sugerencias de IA"),
+                    style = type.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Hint(tr("Premium · by Claude", "Premium · con Claude"))
+            }
+            Switch(on, null)
+        }
+        if (on) Choices(AiTone.entries, tone, { it.label() }, pick)
+    }
+}
+
+/** Sends the shown suggestion and a reason to the service, for review. */
+@Composable
+internal fun AiReport(a: MainActivity, kind: String, content: String) {
+    var open by rememberSaveable(content) { mutableStateOf(false) }
+    var result by rememberSaveable(content) { mutableStateOf("") }
+    if (result.isEmpty())
+        TextButton({ open = true }, Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Flag, null)
+            Spacer(Modifier.width(8.dp))
+            Text(tr("Report suggestion", "Denunciar sugerencia"))
+        }
+    else Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Hint(result) }
+    if (!open) return
+    fun send(reason: String) {
+        open = false
+        a.groups().suggest(AiAssist.reportRequest(kind, reason, content)) { reply, issue ->
+            result =
+                if (reply != null) tr("Reported. Thank you.", "Denunciada. Gracias.")
+                else aiIssue(issue)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(tr("Report this suggestion?", "¿Denunciar esta sugerencia?")) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    tr(
+                        "The suggested words and your reason are kept for 30 days.",
+                        "Las palabras sugeridas y tu motivo se guardan 30 días.",
+                    ),
+                )
+                for ((reason, label) in
+                    listOf(
+                        "offensive" to tr("Offensive", "Ofensiva"),
+                        "wrong" to tr("Wrong", "Incorrecta"),
+                        "other" to tr("Something else", "Otro motivo"),
+                    )) OutlinedButton(
+                    { send(reason) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(label)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton({ open = false }) { Text(tr("Cancel", "Cancelar")) } },
+    )
+}
+
+/** "Write with AI" under a phrase challenge. A phrase is used only when the person taps it. */
+@Composable
+internal fun AiPhrases(a: MainActivity, title: String, use: (String) -> Unit) {
+    if (!premiumAi(a)) return
+    var options by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+    var issue by rememberSaveable { mutableStateOf("") }
+    var consent by rememberSaveable { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    var tone by remember { mutableStateOf(a.aiTone) }
+    val focus = LocalFocusManager.current
+
+    fun ask() {
+        focus.clearFocus()
+        asking = true
+        issue = ""
+        a.groups()
+            .suggest(AiAssist.phrasesRequest(title, BridgeLanguage.spanish, tone)) { reply, code ->
+                asking = false
+                options = ArrayList(reply?.let(AiAssist::phrases).orEmpty())
+                if (options.isEmpty()) issue = aiIssue(code)
+            }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Choices(AiTone.entries, tone, { it.label() }) {
+            tone = it
+            a.aiTone = it
+        }
+        OutlinedButton(
+            { if (a.aiOn) ask() else consent = true },
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            enabled = title.isNotBlank() && !asking,
+        ) {
+            Icon(Icons.Outlined.AutoAwesome, null)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (asking) tr("Writing…", "Escribiendo…")
+                else tr("Write phrases with AI", "Escribir frases con IA"),
+            )
+        }
+        if (title.isBlank()) Hint(tr("Add a label first.", "Primero ponle un nombre."))
+        for (phrase in options) Surface(
+            { use(phrase) },
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = colors.secondaryContainer,
+        ) {
+            Text(phrase, Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
+        }
+        if (options.isNotEmpty()) AiReport(a, "phrase", options.joinToString("\n"))
+        if (issue.isNotEmpty())
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Hint(issue) }
+    }
+    if (consent)
+        AiConsent(
+            {
+                consent = false
+                a.aiOn = true
+                ask()
+            },
+            { consent = false },
+        )
+}

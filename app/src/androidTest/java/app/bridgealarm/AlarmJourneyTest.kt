@@ -182,13 +182,15 @@ class AlarmJourneyTest : PhoneFlow() {
             assertEquals(original.fire, current()?.fire)
             // The expanded controls still expose pause and resume.
             ui.onNodeWithContentDescription("Alarm options").performClick()
-            ready("Pause alarm")
-            choose("Pause alarm")
+            ui.waitUntil(10000) {
+                countWhileResumed { ui.onAllNodesWithContentDescription("Pause alarm") } == 1
+            }
+            act("Pause alarm")
             waitFor {
                 engine.data.value.alarms.any { it.id == original.id && it.state == State.PAUSED }
             }
             ui.onNodeWithContentDescription("Options").performScrollTo().performClick()
-            choose("Resume alarm")
+            act("Resume alarm")
             ready("Skip next")
             assertEquals(original.id, current()?.id)
         } finally {

@@ -3,6 +3,7 @@ package app.bridgealarm
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -131,6 +133,7 @@ private fun TabButton(
             tween(190),
             label = "Tab color",
         )
+    val scale by animateFloatAsState(if (selected) 1.05f else .94f, tween(180), label = "Tab icon")
     val ink = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
 
     @Composable
@@ -141,7 +144,13 @@ private fun TabButton(
                     Badge { Text(invitations.toString(), fontSize = 11.sp) }
             },
         ) {
-            DestinationGlyph(item, selected, Modifier.size(if (horizontal) 25.dp else 28.dp))
+            Illustration(
+                item.art,
+                Modifier.size(if (horizontal) 27.dp else 30.dp).graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
+            )
         }
     }
     @Composable

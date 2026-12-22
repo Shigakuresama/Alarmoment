@@ -1,0 +1,177 @@
+package app.bridgealarm
+
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class AiAssistTest {
+    private val zone = ZoneId.of("America/New_York")
+
+    private fun at(day: Int, hour: Int, minute: Int = 0) =
+        ZonedDateTime.of(2026, 12, day, hour, minute, 0, 0, zone)
+
+    private fun millis(day: Int, hour: Int, minute: Int = 0) =
+        at(day, hour, minute).toInstant().toEpochMilli()
+
+    private fun drafts(vararg alarms: String) =
+        JSONObject("""{"note":"Drafted","alarms":[${alarms.joinToString(",")}]}""")
+
+    private fun draft(
+        title: String,
+        time: String,
+        days: String = "[]",
+        date: String = "",
+        task: String = "",
+        phrase: String = "",
+    ) =
+        """{"title":"$title","time":"$time","days":$days,"date":"$date","task":"$task","phrase":"$phrase"}"""
+
+    @Test
+    fun draftsBecomeReviewableAlarmIdeas() {
+        val result =
+            AiAssist.drafts(
+                drafts(
+                    draft("Antibiotic", "08:00", "[1,2,3,4,5,6,7]", task = "MATH", phrase = "Take the antibiotic"),
+                    draft("Water the plants", "09:15", date = "2026-12-23", phrase = "Plants need water"),
+                ),
+                spanish = false,
+            )
+        assertEquals("Drafted", result.note)
+        assertEquals(
+            listOf(
+                AlarmIdea("Antibiotic", "08:00", 127, Task.MATH, true, phrase = "Take the antibiotic"),
+                AlarmIdea(
+                    "Water the plants",
+                    "09:15",
+                    0,
+                    Task.PHRASE,
+                    false,
+                    scheduledDay = LocalDate.of(2026, 12, 23).toEpochDay(),
+                    phrase = "Plants need water",
+                ),
+            ),
+            result.ideas,
+        )
+    }
+
+    @Test
+    fun draftsWithoutAPhraseUseTheUsualChallengeAndBadTimesAreDropped() {
+        val result =
+            AiAssist.drafts(
+                drafts(draft("Study session", "14:00", "[1,3]"), draft("Broken", "25:00")),
+                spanish = false,
+            )
+        assertEquals(listOf(AlarmIdea("Study session", "14:00", 5, Task.MATH, false)), result.ideas)
+    }
+
+    @Test
+    fun changingOneDraftKeepsItsEarlyAlert() {
+        val before = AlarmIdea("Run", "06:30", 0, Task.MEMORY, false, leadSeconds = 45)
+        val reply = drafts(draft("Run", "06:15", task = "MEMORY"))
+        assertEquals(45, AiAssist.drafts(reply, false, listOf(before)).ideas.single().leadSeconds)
+    }
+
+    @Test
+    fun requestsSendOnlyWhatTheServiceReads() {
+        val request =
+            AiAssist.draftRequest(
+                "diez minutos antes",
+                spanish = true,
+                tone = AiTone.FUNNY,
+                now = at(21, 12, 5),
+                next = listOf(AiEvent("Studio review", millis(22, 9))),
+                current = listOf(AlarmIdea("Pills", "07:00", 5, Task.MATH, true, phrase = "Pills first")),
+            )
+        assertEquals("aiAssist", request.getString("action"))
+        assertEquals("es", request.getString("lang"))
+        assertEquals("funny", request.getString("tone"))
+        assertEquals("2026-12-21T12:05", request.getString("now"))
+        val event = request.getJSONArray("next").getJSONObject(0)
+        assertEquals("Studio review", event.getString("title"))
+        assertEquals("2026-12-22T09:00", event.getString("start"))
+        val sent = request.getJSONArray("current").getJSONObject(0)
+        assertEquals("[1,3]", sent.getJSONArray("days").toString())
+        assertEquals("07:00", sent.getString("time"))
+        assertEquals("", sent.getString("date"))
+        assertEquals("MATH", sent.getString("task"))
+        assertEquals("Pills first", sent.getString("phrase"))
+
+        val phrases = AiAssist.phrasesRequest("  Practice\npiano ", spanish = false, AiTone.GENTLE)
+        assertEquals("aiPhrases", phrases.getString("action"))
+        assertEquals("Practice piano", phrases.getString("title"))
+        assertEquals("en", phrases.getString("lang"))
+
+        val day =
+            AiAssist.dayRequest(
+                spanish = false,
+                tone = AiTone.STRICT,
+                date = LocalDate.of(2026, 12, 22),
+                events = listOf(AiEvent("Studio review", millis(22, 9))),
+                zone = zone,
+            )
+        assertEquals("2026-12-22", day.getString("date"))
+        assertEquals("09:00", day.getJSONArray("events").getJSONObject(0).getString("time"))
+
+        val report = AiAssist.reportRequest("phrase", "offensive", "x".repeat(600))
+        assertEquals("aiReport", report.getString("action"))
+        assertEquals(500, report.getString("content").length)
+    }
+
+    @Test
+    fun aDayPlanIsForTodayOnlyBeforeFourInTheMorning() {
+        assertEquals(LocalDate.of(2026, 12, 21), AiAssist.planDay(at(21, 3, 59)))
+        assertEquals(LocalDate.of(2026, 12, 22), AiAssist.planDay(at(21, 4)))
+    }
+
+    @Test
+    fun onlyThatDaysVisibleOwnEventsAreSent() {
+        fun row(id: String, title: String, source: String, start: Long) =
+            Alarm(id, title, start, Task.PHRASE, source)
+        val alarms =
+            listOf(
+                row("1", "Secret appointment", "private", millis(22, 12, 30)),
+                row("2", "Studio review", "open", millis(22, 9)),
+                row("3", "Hidden", "hidden", millis(22, 10)),
+                row("4", "Group trip", "group:abc", millis(22, 11)),
+                row("5", "Birthday", CONTACT_BIRTHDAYS, millis(22, 9)),
+                row("6", "My alarm", "", millis(22, 8)),
+                row("7", "Next week", "open", millis(28, 9)),
+            )
+        val sources =
+            listOf(
+                Source("open", Mode.TIMED, 0, Task.PHRASE),
+                Source("private", Mode.TIMED, 0, Task.PHRASE, PhraseStyle.PRIVATE),
+            )
+        assertEquals(
+            listOf(AiEvent("Studio review", millis(22, 9)), AiEvent("", millis(22, 12, 30))),
+            AiAssist.events(alarms, sources, setOf("hidden"), at(21, 18), LocalDate.of(2026, 12, 22)),
+        )
+        assertEquals(
+            listOf("Studio review", "", "Next week"),
+            AiAssist.events(alarms, sources, setOf("hidden"), at(21, 18)).map { it.title },
+        )
+    }
+
+    @Test
+    fun aWakeUpSuggestionBecomesADatedAlarm() {
+        val date = LocalDate.of(2026, 12, 22)
+        assertEquals(
+            AlarmIdea("Studio review at 9", "07:30", 0, Task.MEMORY, false, date.toEpochDay()),
+            AiAssist.wake(JSONObject("""{"wake":"07:30","line":"Studio review at 9"}"""), date),
+        )
+        assertNull(AiAssist.wake(JSONObject("""{"wake":"soon","line":"Studio review"}"""), date))
+    }
+
+    @Test
+    fun onlyPhrasesThatCanBeTypedAreOffered() {
+        val reply =
+            JSONObject(
+                """{"phrases":["Good morning studio","   ","${"x".repeat(70)}","Good morning studio","One two"]}""",
+            )
+        assertEquals(listOf("Good morning studio", "One two"), AiAssist.phrases(reply))
+    }
+}

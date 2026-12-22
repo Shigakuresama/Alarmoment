@@ -1,0 +1,212 @@
+package app.bridgealarm
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal enum class AiTone {
+    GENTLE,
+    FUNNY,
+    STRICT,
+}
+
+internal data class AiEvent(val title: String, val start: Long)
+
+internal data class AiDrafts(val ideas: List<AlarmIdea>, val note: String)
+
+/**
+ * Premium suggestions. The phone sends only what one request needs and turns the answer into
+ * drafts. Nothing is saved until the person confirms it.
+ */
+internal object AiAssist {
+    private val moment = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm", Locale.ROOT)
+    private val time = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+    private val clockPattern = Regex("""([01]\d|2[0-3]):[0-5]\d""")
+    private val control = Regex("""[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+""")
+
+    fun draftRequest(
+        text: String,
+        spanish: Boolean,
+        tone: AiTone,
+        now: ZonedDateTime,
+        next: List<AiEvent> = emptyList(),
+        current: List<AlarmIdea> = emptyList(),
+    ): JSONObject =
+        request("aiAssist", spanish, tone).apply {
+            put("text", clean(text, 500))
+            put("now", moment.format(now))
+            val events = JSONArray()
+            for (event in next.take(5)) events.put(
+                payload(
+                    "title" to clean(event.title, 120),
+                    "start" to moment.format(local(event.start, now.zone)),
+                ),
+            )
+            put("next", events)
+            if (current.isNotEmpty()) {
+                val drafts = JSONArray()
+                for (idea in current.take(AssistantBatch.LIMIT)) drafts.put(draft(idea))
+                put("current", drafts)
+            }
+        }
+
+    fun phrasesRequest(title: String, spanish: Boolean, tone: AiTone): JSONObject =
+        request("aiPhrases", spanish, tone).put("title", clean(title, 70))
+
+    fun dayRequest(
+        spanish: Boolean,
+        tone: AiTone,
+        date: LocalDate,
+        events: List<AiEvent>,
+        zone: ZoneId,
+    ): JSONObject {
+        val rows = JSONArray()
+        for (event in events.take(20)) rows.put(
+            payload(
+                "title" to clean(event.title, 120),
+                "time" to time.format(local(event.start, zone)),
+            ),
+        )
+        return request("aiDay", spanish, tone).put("date", date.toString()).put("events", rows)
+    }
+
+    fun reportRequest(kind: String, reason: String, content: String) =
+        payload(
+            "action" to "aiReport",
+            "kind" to kind,
+            "reason" to reason,
+            "content" to clean(content, 500),
+        )
+
+    /** [current] are the drafts the request was changing, if any. */
+    fun drafts(
+        reply: JSONObject,
+        spanish: Boolean,
+        current: List<AlarmIdea> = emptyList(),
+    ): AiDrafts {
+        val rows = reply.optJSONArray("alarms") ?: JSONArray()
+        var ideas =
+            (0 until minOf(rows.length(), AssistantBatch.LIMIT)).mapNotNull {
+                idea(rows.optJSONObject(it), spanish)
+            }
+        // The service has no early alerts. A changed draft keeps the one it had.
+        if (current.size == 1 && ideas.size == 1)
+            ideas = listOf(ideas.single().copy(leadSeconds = current.single().leadSeconds))
+        return AiDrafts(ideas, clean(reply.optString("note"), 200))
+    }
+
+    fun phrases(reply: JSONObject): List<String> {
+        val rows = reply.optJSONArray("phrases") ?: return emptyList()
+        return (0 until rows.length())
+            .map { phrase(rows.optString(it)) }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(3)
+    }
+
+    /** The "your day" line becomes the alarm's title on [date]. */
+    fun wake(reply: JSONObject, date: LocalDate): AlarmIdea? {
+        val clock = reply.optString("wake").takeIf(clockPattern::matches) ?: return null
+        val line = clean(reply.optString("line"), 70).ifEmpty { return null }
+        val task = AlarmInterpreter.usualTask(line, LocalTime.parse(clock))
+        return AlarmIdea(line, clock, 0, task, false, date.toEpochDay())
+    }
+
+    /** The day a wake-up suggestion is for. In the small hours that is still today. */
+    fun planDay(now: ZonedDateTime): LocalDate =
+        if (now.hour < 4) now.toLocalDate() else now.toLocalDate().plusDays(1)
+
+    /**
+     * Upcoming calendar events Alarmoment already shows, all of them or those on [date]. Group
+     * and contact-birthday rows never leave the phone, and a private calendar sends times only.
+     */
+    fun events(
+        alarms: List<Alarm>,
+        sources: List<Source>,
+        hidden: Set<String>,
+        now: ZonedDateTime,
+        date: LocalDate? = null,
+    ): List<AiEvent> {
+        val private = sources.filter { it.phraseStyle == PhraseStyle.PRIVATE }.map { it.id }.toSet()
+        val after = now.toInstant().toEpochMilli()
+        return alarms
+            .asSequence()
+            .filter {
+                it.active &&
+                    !it.manual &&
+                    !it.shared &&
+                    it.source != CONTACT_BIRTHDAYS &&
+                    it.source !in hidden &&
+                    it.start > after &&
+                    (date == null || local(it.start, now.zone).toLocalDate() == date)
+            }
+            .sortedBy { it.start }
+            .map { AiEvent(if (it.source in private) "" else clean(it.title, 120), it.start) }
+            .distinct()
+            .take(if (date == null) 5 else 20)
+            .toList()
+    }
+
+    private fun request(action: String, spanish: Boolean, tone: AiTone) =
+        payload(
+            "action" to action,
+            "lang" to if (spanish) "es" else "en",
+            "tone" to tone.name.lowercase(Locale.ROOT),
+        )
+
+    private fun draft(idea: AlarmIdea) =
+        payload(
+            "title" to clean(idea.title, 70),
+            "time" to idea.clock,
+            "days" to JSONArray((1..7).filter { idea.days and (1 shl (it - 1)) != 0 }),
+            "date" to
+                if (idea.days == 0 && idea.scheduledDay != 0L)
+                    LocalDate.ofEpochDay(idea.scheduledDay).toString()
+                else "",
+            "task" to idea.task.name,
+            "phrase" to idea.phrase,
+        )
+
+    private fun idea(row: JSONObject?, spanish: Boolean): AlarmIdea? {
+        if (row == null) return null
+        val clock = row.optString("time").takeIf(clockPattern::matches) ?: return null
+        val title =
+            clean(row.optString("title"), 70).ifEmpty { if (spanish) "Mi alarma" else "My alarm" }
+        var days = 0
+        val listed = row.optJSONArray("days")
+        for (index in 0 until (listed?.length() ?: 0)) {
+            val day = listed!!.optInt(index)
+            if (day in 1..7) days = days or (1 shl (day - 1))
+        }
+        val date =
+            row.optString("date")
+                .takeIf { days == 0 && it.isNotEmpty() }
+                ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() } ?: 0L
+        val phrase = phrase(row.optString("phrase"))
+        val asked = Task.entries.firstOrNull { it.name == row.optString("task") }
+        val task =
+            asked
+                ?: if (phrase.isNotEmpty()) Task.PHRASE
+                else AlarmInterpreter.usualTask(title, LocalTime.parse(clock))
+        return AlarmIdea(title, clock, days, task, asked != null, date, phrase = phrase)
+    }
+
+    private fun phrase(value: String) = TypedPhrase.custom(value).orEmpty()
+
+    private fun local(millis: Long, zone: ZoneId) = Instant.ofEpochMilli(millis).atZone(zone)
+
+    private fun clean(value: String, size: Int): String {
+        var text = control.replace(value, " ").trim()
+        if (text.length > size) {
+            text = text.substring(0, size)
+            if (text.last().isHighSurrogate()) text = text.dropLast(1)
+        }
+        return text.trim()
+    }
+}

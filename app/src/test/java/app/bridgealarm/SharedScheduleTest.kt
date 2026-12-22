@@ -15,6 +15,13 @@ class SharedScheduleTest {
     private val group = view.groups.single()
 
     @Test
+    fun premiumIsOnlyOnWhenTheServiceSaysSo() {
+        assertFalse(view.premium)
+        val response = JSONObject(fixture.getJSONObject("response").toString()).put("premium", true)
+        assertTrue(SharedView.parse(response).premium)
+    }
+
+    @Test
     fun oldSnapshotsRemainUnrestrictedAndANewRestrictionIsRead() {
         assertFalse(view.restricted)
         val response =

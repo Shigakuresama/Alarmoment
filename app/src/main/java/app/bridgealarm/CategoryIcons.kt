@@ -12,11 +12,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
@@ -82,10 +85,17 @@ internal val Category.icon
 private fun CalendarTone.background() = if (colors.surface.luminance() < .5f) ink else surface
 
 @Composable
+private fun CalendarTone.foreground() = if (colors.surface.luminance() < .5f) surface else ink
+
+/** A category tone is a preset's position, or an opaque ARGB color, which is always negative. */
+@Composable
+private fun toneColor(tone: Int): Color =
+    if (tone < 0) Color(tone) else tones().let { it.getOrElse(tone) { _ -> it.first() } }.background()
+
+@Composable
 fun CategoryBadge(entry: Category) {
-    val palette = tones()
-    val tone = palette.getOrElse(entry.tone) { palette.first() }
-    val background by animateColorAsState(tone.background(), tween(175), label = "Category color")
+    val background by
+        animateColorAsState(toneColor(entry.tone), tween(175), label = "Category color")
     Box(
         Modifier.size(46.dp).background(background, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center,
@@ -104,41 +114,57 @@ internal fun CategoryStylePicker(
 ) {
     val focus = LocalFocusManager.current
     val palette = tones()
-    val index = entry.tone.takeIf { it in palette.indices } ?: 0
-    val tone = palette[index]
-    Text(tr("Color", "Color") + " · " + tone.name, style = type.labelLarge)
+    val custom = entry.tone.takeIf { it < 0 }
+    val index = if (custom != null) -1 else entry.tone.takeIf { it in palette.indices } ?: 0
+    val applied = toneColor(entry.tone)
+    var picking by rememberSaveable { mutableStateOf(false) }
+    if (picking)
+        ColorPickerDialog(
+            applied.toArgb(),
+            {
+                setTone(it)
+                picking = false
+            },
+        ) {
+            picking = false
+        }
+    Text(
+        tr("Color", "Color") + " · " + (custom?.let(::hexColor) ?: palette[index].name),
+        style = type.labelLarge,
+    )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val across = if (maxWidth >= 336.dp) 7 else 4
         FlowRow(
             Modifier.fillMaxWidth().selectableGroup(),
-            maxItemsInEachRow = if (maxWidth >= 288.dp) 6 else 3,
+            maxItemsInEachRow = across,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
+            // Each swatch shows the color the category will really have in this theme.
             palette.forEachIndexed { i, color ->
-                val checked = index == i
-                Box(
-                    Modifier.size(48.dp)
-                        .clip(CircleShape)
-                        .selectable(checked, role = Role.RadioButton) {
-                            focus.clearFocus()
-                            setTone(i)
-                        }
-                        .semantics { contentDescription = color.name },
-                    contentAlignment = Alignment.Center,
+                Swatch(
+                    Brush.linearGradient(listOf(color.background(), color.background())),
+                    color.foreground(),
+                    index == i,
+                    color.name,
                 ) {
-                    Box(
-                        Modifier.size(38.dp)
-                            .background(color.surface, CircleShape)
-                            .border(
-                                if (checked) 2.dp else 1.dp,
-                                if (checked) color.ink else color.ink.copy(alpha = .24f),
-                                CircleShape,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (checked) Icon(Icons.Outlined.Check, null, tint = color.ink)
-                    }
+                    focus.clearFocus()
+                    setTone(i)
                 }
             }
+            val wheel = List(7) { Color.hsv(it * 60f, .75f, .95f) }
+            Swatch(
+                custom?.let { Brush.linearGradient(listOf(applied, applied)) }
+                    ?: Brush.sweepGradient(wheel),
+                if (custom != null && applied.luminance() < .5f) Color.White else Color.Black,
+                custom != null,
+                tr("Custom color", "Color personalizado"),
+                Icons.Outlined.Colorize,
+            ) {
+                focus.clearFocus()
+                picking = true
+            }
+            // Seven choices: an empty place keeps the second row under the first.
+            if (across == 4) Spacer(Modifier.size(48.dp))
         }
     }
     val current = entry.icon
@@ -155,7 +181,7 @@ internal fun CategoryStylePicker(
             with(LocalDensity.current) {
                 (constraints.maxWidth / columns).toDp().coerceIn(48.dp, 66.dp)
             }
-        val tint = tone.background()
+        val tint = applied
         FlowRow(
             Modifier.fillMaxWidth().selectableGroup(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -167,6 +193,38 @@ internal fun CategoryStylePicker(
                     setIcon(icon.id)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Swatch(
+    fill: Brush,
+    mark: Color,
+    checked: Boolean,
+    name: String,
+    idle: ImageVector? = null,
+    choose: () -> Unit,
+) {
+    Box(
+        Modifier.size(48.dp)
+            .clip(CircleShape)
+            .selectable(checked, role = Role.RadioButton, onClick = choose)
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(38.dp)
+                .background(fill, CircleShape)
+                .border(
+                    if (checked) 2.dp else 1.dp,
+                    if (checked) colors.primary else colors.outlineVariant,
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) Icon(Icons.Outlined.Check, null, tint = mark)
+            else idle?.let { Icon(it, null, Modifier.size(20.dp), tint = mark) }
         }
     }
 }

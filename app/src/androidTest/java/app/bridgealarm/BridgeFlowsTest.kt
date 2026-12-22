@@ -40,6 +40,10 @@ open class PhoneFlow {
 
     fun choose(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
 
+    /** A card action shows a short label; its full wording is the description. */
+    fun act(description: String) =
+        ui.onNodeWithContentDescription(description).performScrollTo().performClick()
+
     /** The advance picker's own Custom choice. The repeat pattern has one with the same name. */
     fun customAdvance() = ui.onNodeWithTag(ADVANCE_CUSTOM).performScrollTo().performClick()
 

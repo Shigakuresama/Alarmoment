@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
+import android.provider.ContactsContract
 
 // This asks the existing Google calendar adapter to sync its own account. No sync settings
 // are changed, and the OS may defer the request. A request is not proof of delivery.
@@ -43,7 +44,7 @@ class VisibleCalendarChanges(private val app: Context) {
     private var pending = false
     private val reconcile = Runnable {
         pending = false
-        if (watching && app.has(Manifest.permission.READ_CALENDAR)) app.engine().refresh()
+        if (watching && app.canReadFeeds()) app.engine().refresh()
     }
     private var watching = false
     private val observer =
@@ -59,17 +60,19 @@ class VisibleCalendarChanges(private val app: Context) {
         }
 
     fun attach() {
-        if (watching || !app.has(Manifest.permission.READ_CALENDAR)) return
+        if (watching || !app.canReadFeeds()) return
         watching =
             runCatching {
-                app.contentResolver.registerContentObserver(
-                    CalendarContract.CONTENT_URI,
-                    true,
-                    observer,
-                )
+                if (app.has(Manifest.permission.READ_CALENDAR))
+                    watch(CalendarContract.CONTENT_URI)
+                if (app.has(Manifest.permission.READ_CONTACTS))
+                    watch(ContactsContract.AUTHORITY_URI)
             }
                 .isSuccess
     }
+
+    private fun watch(uri: android.net.Uri) =
+        app.contentResolver.registerContentObserver(uri, true, observer)
 
     // Some adapters refresh their tables in batches without a final notification.
     // Use Android's minute signal only while visible, never as an alarm or a network poll.

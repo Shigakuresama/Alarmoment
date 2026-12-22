@@ -18,6 +18,10 @@ internal fun AlarmIdea.repeatLabel() =
             .filter { (days and it.bit()) != 0 }
             .joinToString(" · ") { it.shortName() }
 
+/** The AI phrase this draft will ask for, when its challenge types one. */
+internal val AlarmIdea.typedPhrase
+    get() = phrase.takeIf { task == Task.PHRASE || task == Task.RANDOM }.orEmpty()
+
 private fun AlarmIdea.reason() =
     when {
         explicitTask -> tr("Your choice", "Tu elección")
@@ -97,7 +101,10 @@ internal fun AssistantPreview(
             Illustration(idea.task.art, Modifier.size(58.dp))
             Column(Modifier.weight(1f)) {
                 Text(idea.task.label(), style = type.titleMedium)
-                Hint(idea.reason())
+                Hint(
+                    if (idea.typedPhrase.isEmpty()) idea.reason()
+                    else tr("Type “${idea.typedPhrase}”", "Escribe «${idea.typedPhrase}»"),
+                )
             }
         }
         Action(action, Icons.Outlined.EditCalendar) {

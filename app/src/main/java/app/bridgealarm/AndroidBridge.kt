@@ -36,6 +36,15 @@ class FeedJob : JobService() {
                                 JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS,
                             ),
                         )
+                        .apply {
+                            if (c.has(android.Manifest.permission.READ_CONTACTS))
+                                addTriggerContentUri(
+                                    JobInfo.TriggerContentUri(
+                                        android.provider.ContactsContract.AUTHORITY_URI,
+                                        JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS,
+                                    ),
+                                )
+                        }
                         .setTriggerContentUpdateDelay(600)
                         .setTriggerContentMaxDelay(1500)
                         .build()

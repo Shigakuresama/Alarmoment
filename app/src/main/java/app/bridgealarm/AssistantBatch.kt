@@ -15,6 +15,8 @@ internal data class AlarmBatch(
     val drafts: List<BatchDraft>,
     val unclear: List<String> = emptyList(),
     val leftOut: List<String> = emptyList(),
+    /** A course length like "for 7 days". Alarms repeat daily, so the review says it isn't set. */
+    val course: String = "",
 ) : java.io.Serializable
 
 /**
@@ -35,6 +37,7 @@ internal data class AlarmBatch(
  * - A time with no AM or PM anywhere in the request is read as morning and marked as assumed.
  * - At most [LIMIT] alarms. Extra clauses are listed in [AlarmBatch.leftOut].
  * - A request with fewer than two times is not a batch; the single-alarm assistant handles it.
+ *   "Every 8 hours" is one too: [AssistantSeries] turns it into its times.
  */
 internal object AssistantBatch {
     const val LIMIT = 10
@@ -111,6 +114,7 @@ internal object AssistantBatch {
     ): AlarmBatch? {
         val raw = input.trim()
         if (!validText(raw, 240)) return null
+        AssistantSeries.read(raw, now, spanish, nextEvent)?.let { return it }
         val all = clauses(raw)
         if (all.size < 2) return null
         val clauses = all.take(LIMIT).map(::Clause)

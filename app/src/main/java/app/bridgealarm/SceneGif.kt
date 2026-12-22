@@ -30,12 +30,19 @@ internal class SceneGif(source: InputStream) {
     private fun blocks(frame: GifFrame? = null) {
         while (true) {
             val length = read()
-            if (frame != null) output.write(length)
             if (length == 0) break
-            transfer(length, keep = frame != null)
-            frame?.feed(buffer, length)
+            transfer(length, keep = false)
+            // ffmpeg can leave padding after the end code. Keep only the bytes the image uses.
+            val used = frame?.feed(buffer, length) ?: 0
+            if (used > 0) {
+                output.write(used)
+                output.write(buffer, 0, used)
+            }
         }
-        frame?.finish()
+        if (frame != null) {
+            output.write(0)
+            frame.finish()
+        }
     }
 
     private fun palette(flags: Int, fallback: Int = 0): Int {

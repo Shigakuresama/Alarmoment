@@ -7,6 +7,63 @@ import org.junit.Test
 /** One request makes several drafts. Nothing is saved before Create, and Undo removes the batch. */
 class MultiAlarmAssistantTest : ToolFlow() {
     @Test
+    fun aRequestAboutAntibioticsNamesAllThreeAlarms() {
+        val original = engine.data.value.alarms.map { it.id }.toSet()
+        fun added() = engine.data.value.alarms.filter { it.id !in original }
+        openTool("Alarm assistant")
+        skipGuide()
+        fill("Describe an alarm", "Set 3 alarms at 8am, 2pm and 8pm to take antibiotics")
+        ui.onNodeWithContentDescription("Send request").performClick()
+        ready("Review alarms (3)")
+        reveal(hasText("Create 3 alarms"))
+        shot("multi-antibiotics")
+        try {
+            tap("Create 3 alarms")
+            waitFor(20000) { added().size == 3 && added().all { it.state == State.ARMED } }
+            val rows = added().sortedBy { it.clock }
+            assertEquals(listOf("08:00", "14:00", "20:00"), rows.map { it.clock })
+            assertEquals(List(3) { "Take antibiotics" }, rows.map { it.title })
+            ready("Created 3 alarms")
+            tap("Undo")
+            waitFor { added().isEmpty() }
+        } finally {
+            val left = added().map { it.id }
+            if (left.isNotEmpty()) {
+                engine.removeBatch(left)
+                waitFor { added().isEmpty() }
+            }
+        }
+    }
+
+    @Test
+    fun anEightHourSeriesBecomesThreeTitledDailyAlarms() {
+        val original = engine.data.value.alarms.map { it.id }.toSet()
+        fun added() = engine.data.value.alarms.filter { it.id !in original }
+        openTool("Alarm assistant")
+        skipGuide()
+        fill("Describe an alarm", "Antibiotic every 8 hours from 7 am for 7 days")
+        ui.onNodeWithContentDescription("Send request").performClick()
+        ready("Review alarms (3)")
+        reveal(hasText("isn’t set", substring = true))
+        shot("multi-series")
+        reveal(hasText("Create 3 alarms"))
+        try {
+            tap("Create 3 alarms")
+            waitFor(20000) { added().size == 3 && added().all { it.state == State.ARMED } }
+            val rows = added().sortedBy { it.clock }
+            assertEquals(listOf("07:00", "15:00", "23:00"), rows.map { it.clock })
+            assertEquals(List(3) { "Antibiotic" }, rows.map { it.title })
+            assertTrue(rows.all { it.days == 127 })
+        } finally {
+            val left = added().map { it.id }
+            if (left.isNotEmpty()) {
+                engine.removeBatch(left)
+                waitFor { added().isEmpty() }
+            }
+        }
+    }
+
+    @Test
     fun threeDraftsRemoveOneCreateTwoThenUndo() {
         val original = engine.data.value.alarms.map { it.id }.toSet()
         fun added() = engine.data.value.alarms.filter { it.id !in original }

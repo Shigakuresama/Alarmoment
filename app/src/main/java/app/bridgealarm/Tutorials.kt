@@ -109,8 +109,8 @@ private fun Destination.steps(): List<String> =
                     "Elige el fondo general o una categoría. Sus alarmas y calendarios usarán el mismo fondo.",
                 ),
                 tr(
-                    "Choose a style, photo or short GIF. It can appear on the lock screen. New GIFs stay still until you turn on Play this GIF.",
-                    "Elige un estilo, una foto o un GIF corto. Podrá verse en la pantalla bloqueada. Los GIF se quedan quietos hasta que elijas Animar este GIF.",
+                    "Choose a style, photo or short GIF. It can appear on the lock screen. A new GIF plays by itself. Turn off Play this GIF to keep it still.",
+                    "Elige un estilo, una foto o un GIF corto. Podrá verse en la pantalla bloqueada. Un GIF nuevo se anima solo. Desactiva Animar este GIF para dejarlo fijo.",
                 ),
                 tr(
                     "Preview the time and challenge. To remove a category’s override, choose Use default.",

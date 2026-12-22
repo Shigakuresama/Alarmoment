@@ -124,8 +124,10 @@ internal object PersonalScene {
                 check(version == generation)
                 val db = SceneStore.open(c)
                 db.sweep()
-                val entry = db.add(encoded.bytes, encoded.gif)
+                // A newly added GIF plays. Adding the same file again keeps the saved choice.
+                val entry = db.add(encoded.bytes, encoded.gif, approved = true)
                 c.engine().options.linkMedia(mapOf(owner to entry.mediaId))
+                c.engine().options.syncApproval(db.items, clearLegacyKeys = db.migrationComplete)
                 generation++
                 SceneStore.items.value = db.items
                 changes.value++

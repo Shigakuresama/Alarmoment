@@ -24,7 +24,7 @@ internal class CalendarReader(
         var error = ""
         val askAdapter = request.askAdapter
         val manualRequest = request.manual
-        if (!app.has(Manifest.permission.READ_CALENDAR)) return noPermission(sources)
+        if (!app.canReadFeeds()) return noPermission(sources)
         val automaticSync = if (sources.isEmpty()) null else CalendarSync.automatic()
         fun readError() {
             error =
@@ -73,10 +73,23 @@ internal class CalendarReader(
                 val calendar = calendars[source.id]
                 if (calendar == null || !calendar.sync) {
                     error =
-                        tr(
-                            "Check Google Calendar sync. Existing alarms kept.",
-                            "Revisa la sincronización. Se conservan las alarmas.",
-                        )
+                        when {
+                            source.id == CONTACT_BIRTHDAYS ->
+                                tr(
+                                    "Allow contacts to keep birthdays current. Existing alarms kept.",
+                                    "Permite los contactos para actualizar cumpleaños. Se conservan las alarmas.",
+                                )
+                            !app.has(Manifest.permission.READ_CALENDAR) ->
+                                tr(
+                                    "Allow calendar access to receive changes.",
+                                    "Permite el acceso para recibir cambios.",
+                                )
+                            else ->
+                                tr(
+                                    "Check Google Calendar sync. Existing alarms kept.",
+                                    "Revisa la sincronización. Se conservan las alarmas.",
+                                )
+                        }
                     continue
                 }
                 try {
@@ -88,7 +101,7 @@ internal class CalendarReader(
                     Log.w("Alarmoment", "Calendar read unavailable: " + e.javaClass.simpleName)
                 }
             }
-            if (!app.has(Manifest.permission.READ_CALENDAR)) throw SecurityException()
+            if (!app.canReadFeeds()) throw SecurityException()
 
             val checked = System.currentTimeMillis()
             val changes = CalendarPlanner.changes(reads, saved, checked, request.selection, smart)

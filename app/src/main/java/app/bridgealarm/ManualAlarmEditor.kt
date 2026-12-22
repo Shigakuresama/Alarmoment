@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -111,8 +112,17 @@ internal fun ManualAlarmEditor(
     fun isPast(at: Long) = scheduledDay != 0L && at <= a.wallTime
     val passed = isPast(timing.at)
     var sound by rememberSaveable { mutableStateOf(seed?.sound.orEmpty()) }
-    var mode by rememberSaveable { mutableStateOf(seed?.phraseMode ?: ManualPhrase.SMART) }
-    var fixed by rememberSaveable { mutableStateOf(seed?.phrase ?: a.engine().phrase) }
+    // An AI draft arrives with its own phrase. Everything else starts with a local suggestion.
+    val written = idea?.phrase?.ifBlank { null }
+    var mode by rememberSaveable {
+        mutableStateOf(
+            seed?.phraseMode
+                ?: if (written == null) ManualPhrase.SMART else ManualPhrase.FIXED,
+        )
+    }
+    var fixed by rememberSaveable {
+        mutableStateOf(seed?.phrase ?: written ?: a.engine().phrase)
+    }
     var trying by rememberSaveable { mutableStateOf<String?>(null) }
     val usesPhrase = task == Task.PHRASE || task == Task.RANDOM
     val request = rememberSaveable { copy?.request ?: UUID.randomUUID().toString() }
@@ -324,14 +334,20 @@ internal fun ManualAlarmEditor(
                 EditorSection(tr("Challenge", "Reto"))
                 TaskPicker(task) { task = it }
                 AnimatedVisibility(usesPhrase) {
-                    ManualPhraseEditor(
-                        mode,
-                        fixed,
-                        answer,
-                        { mode = it },
-                        { fixed = it },
-                        { trying = it },
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ManualPhraseEditor(
+                            mode,
+                            fixed,
+                            answer,
+                            { mode = it },
+                            { fixed = it },
+                            { trying = it },
+                        )
+                        AiPhrases(a, title) {
+                            fixed = it
+                            mode = ManualPhrase.FIXED
+                        }
+                    }
                 }
                 if (strict && !task.allowedWithStrictLock)
                     Hint(tr("Strict accountability requires a challenge", "La responsabilidad estricta requiere un reto"))

@@ -114,9 +114,18 @@ fun Alarm.project(
 }
 
 internal fun Alarm.reanchoredForZone(previousZone: ZoneId, newZone: ZoneId, now: Long): Alarm {
-    if (previousZone == newZone) {
-        return if (active && snoozes == 0) project(now, null, newZone) else this
-    }
+    val moved = anchoredIn(previousZone, newZone)
+    // A snoozed or recovering ring keeps its time. Only an ordinary next ring is worked out again.
+    return if (active && snoozes == 0 && !recovering(now)) moved.project(now, null, newZone) else moved
+}
+
+/** Waiting to ring again after a restart cut its ring short (see [recoveredRing]). */
+private fun Alarm.recovering(now: Long) =
+    snoozes == 0 && active && fire > start - advanceMillis && fire <= now + RING_RECOVERY_MS
+
+/** The repeat's anchor and skip, kept on the same local dates and clock in [newZone]. */
+private fun Alarm.anchoredIn(previousZone: ZoneId, newZone: ZoneId): Alarm {
+    if (previousZone == newZone || anchor == 0L) return this
     val localDate = LocalDate.ofEpochDay(scheduledDay.takeIf { it > 0L } ?: anchor.localDay(previousZone))
     val shifted = localDate.atTime(LocalTime.parse(clock)).atZone(newZone).toInstant().toEpochMilli()
     val shiftedSkip = if (skipFire != 0L) {
@@ -124,8 +133,7 @@ internal fun Alarm.reanchoredForZone(previousZone: ZoneId, newZone: ZoneId, now:
         LocalDate.ofEpochDay(skipDate).atTime(LocalTime.parse(clock)).atZone(newZone)
             .toInstant().toEpochMilli() - advanceMillis
     } else 0L
-    val updated = copy(anchor = shifted, skipFire = shiftedSkip)
-    return if (active && snoozes == 0) updated.project(now, null, newZone) else updated
+    return copy(anchor = shifted, skipFire = shiftedSkip)
 }
 
 internal data class RefreshUpdate(val row: Alarm, val save: Boolean)
@@ -137,27 +145,33 @@ internal fun Alarm.reconciledForRefresh(
     previousZone: ZoneId,
     currentZone: ZoneId,
     now: Long,
-): RefreshUpdate? = when {
-    reset && state == State.RINGING -> RefreshUpdate(recoveredRing(now), save = false)
-    zoneMoved && manual && !isHourly && !soundTest && clock.isNotEmpty() && (active || state == State.PAUSED) ->
-        if (anchor != 0L) {
-            val next = reanchoredForZone(previousZone, currentZone, now)
-            val changed = next.fire != fire || next.anchor != anchor ||
-                next.skipFire != skipFire || next.state == State.DONE ||
-                (next.state == State.QUEUED) != (state == State.QUEUED)
-            when {
-                changed -> RefreshUpdate(
-                    if ((reset || firstRun) && next.state == State.ARMED) next.copy(state = State.DETECTED) else next,
-                    save = true,
-                )
-                state == State.ARMED -> RefreshUpdate(copy(state = State.DETECTED), save = false)
-                else -> null
-            }
-        } else if (snoozes == 0 && active) RefreshUpdate(refreshedLocally(now), save = true)
-        else if (state == State.ARMED) RefreshUpdate(copy(state = State.DETECTED), save = false)
-        else null
-    state == State.ARMED -> RefreshUpdate(copy(state = State.DETECTED), save = false)
-    else -> null
+): RefreshUpdate? {
+    val clockRepeat = manual && !isHourly && !soundTest && clock.isNotEmpty()
+    // A ringing alarm is never disturbed, but its repeat still moves to the new zone for its next ring.
+    val ringing = if (zoneMoved && clockRepeat && state == State.RINGING) anchoredIn(previousZone, currentZone) else this
+    return when {
+        reset && state == State.RINGING -> RefreshUpdate(ringing.recoveredRing(now), save = false)
+        ringing !== this -> RefreshUpdate(ringing, save = false)
+        zoneMoved && clockRepeat && (active || state == State.PAUSED) ->
+            if (anchor != 0L) {
+                val next = reanchoredForZone(previousZone, currentZone, now)
+                val changed = next.fire != fire || next.anchor != anchor ||
+                    next.skipFire != skipFire || next.state == State.DONE ||
+                    (next.state == State.QUEUED) != (state == State.QUEUED)
+                when {
+                    changed -> RefreshUpdate(
+                        if ((reset || firstRun) && next.state == State.ARMED) next.copy(state = State.DETECTED) else next,
+                        save = true,
+                    )
+                    state == State.ARMED -> RefreshUpdate(copy(state = State.DETECTED), save = false)
+                    else -> null
+                }
+            } else if (snoozes == 0 && active && !recovering(now)) RefreshUpdate(refreshedLocally(now), save = true)
+            else if (state == State.ARMED) RefreshUpdate(copy(state = State.DETECTED), save = false)
+            else null
+        state == State.ARMED -> RefreshUpdate(copy(state = State.DETECTED), save = false)
+        else -> null
+    }
 }
 
 fun List<Alarm>.hourlyRoom(id: String) =

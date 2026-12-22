@@ -23,6 +23,7 @@ internal fun LazyListScope.calendars(
     hidden: Set<String>,
     setHidden: (Set<String>) -> Unit,
     openTips: () -> Unit,
+    birthdayAlarms: () -> Unit,
     select: (CalendarView) -> Unit,
 ) {
     val e = a.engine()
@@ -67,7 +68,14 @@ internal fun LazyListScope.calendars(
                 Action(access.action) { access.request(a) }
             }
         }
-        if (v.categories.isNotEmpty()) groupedCalendars(a, v.copy(choices = emptyList()), browse)
+        // Contact birthdays work without calendar access.
+        val birthdays =
+            v.choices.filter { c ->
+                c.id == CONTACT_BIRTHDAYS && v.sources.any { it.id == c.id }
+            }
+        if (v.categories.isNotEmpty() || birthdays.isNotEmpty())
+            groupedCalendars(a, v.copy(choices = birthdays), browse)
+        item(key = "calendar-birthdays") { BirthdayButton(birthdayAlarms) }
         item(key = "calendar-tip") { CalendarTipLink(openTips) }
     } else if (!v.calendarReady)
         item {
@@ -105,9 +113,7 @@ internal fun LazyListScope.calendars(
                 )
             }
         groupedCalendars(a, visible, browse)
-        item(key = "calendar-birthdays") {
-            BirthdayHelp(a, v, hidden, { id -> setHidden(hidden - id) }, browse)
-        }
+        item(key = "calendar-birthdays") { BirthdayButton(birthdayAlarms) }
         item(key = "calendar-category") { AddCategory(a, visible) }
         item(key = "calendar-tip") { CalendarTipLink(openTips) }
         if (v.sources.isNotEmpty())

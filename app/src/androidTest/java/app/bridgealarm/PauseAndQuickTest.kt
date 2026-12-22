@@ -105,8 +105,8 @@ class PauseAndQuickTest : ToolFlow() {
             val row = hasText("Bring the water", substring = true) and hasClickAction()
             reveal(row)
             ui.onNode(row).performClick()
-            reveal(hasText("Pause until…"))
-            tap("Pause until…")
+            reveal(hasContentDescription("Pause until…"))
+            act("Pause until…")
             // Android's date picker opens a week ahead. Accept that date.
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
             val day = LocalDate.now().plusDays(DEFAULT_PAUSE_DAYS).toEpochDay()
@@ -119,8 +119,8 @@ class PauseAndQuickTest : ToolFlow() {
             assertEquals(day, paused.fire.localDay())
             assertEquals(armed.clock, paused.clock)
             reveal(hasText("Paused until " + pauseDateLabel(day)))
-            ui.onNodeWithText("Skip next alarm").assertDoesNotExist()
-            reveal(hasText("Change pause date"))
+            ui.onNodeWithContentDescription("Skip next alarm").assertDoesNotExist()
+            reveal(hasContentDescription("Change pause date"))
             shot("pause-until")
             reveal(hasText("Resume now"))
             tap("Resume now")
@@ -132,7 +132,7 @@ class PauseAndQuickTest : ToolFlow() {
             assertEquals(armed.fire, rows().single { it.id == water.id }.fire)
             ui.waitForIdle()
             ui.onNodeWithText("Paused until", substring = true).assertDoesNotExist()
-            reveal(hasText("Pause until…"))
+            reveal(hasContentDescription("Pause until…"))
         }
     }
 

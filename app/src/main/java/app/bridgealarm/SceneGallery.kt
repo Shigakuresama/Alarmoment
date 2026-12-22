@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,13 +114,41 @@ internal fun SceneGallery(
                     focus = id
                 }
         }
+    val revision by PersonalScene.revision.collectAsStateWithLifecycle()
+    val chosen =
+        remember(selected, owner, revision, items) {
+            if (selected == AlarmFace.PHOTO) settings.mediaId(owner) else ""
+        }
+    // The switch sits by the preview button, where a still GIF gets noticed.
+    items
+        .find { it.mediaId == chosen && it.isGif }
+        ?.let { gif ->
+            Toggle(tr("Play this GIF", "Animar este GIF"), gif.gifApproved) { enabled ->
+                work { withContext(Dispatchers.IO) { PersonalScene.approve(a, chosen, enabled) } }
+            }
+            Hint(
+                tr(
+                    "Applies everywhere this GIF is used, including other categories. Avoid flashing clips.",
+                    "Se aplica a todas las categorías que usan este GIF. Evita los destellos.",
+                ),
+            )
+            if (!settings.read().backgroundMotion)
+                Hint(
+                    tr(
+                        "Turn on Animate backgrounds below to see motion.",
+                        "Activa Animar fondos más abajo para ver el movimiento.",
+                    ),
+                )
+        }
+    // At large text one column, so a name such as "Medianoche" doesn't break mid-word.
+    val columns = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (pair in AlarmFace.entries.filterNot { it == AlarmFace.PHOTO }.chunked(2)) {
+        for (row in AlarmFace.entries.filterNot { it == AlarmFace.PHOTO }.chunked(columns)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (face in pair) Box(Modifier.weight(1f)) {
+                for (face in row) Box(Modifier.weight(1f)) {
                     FaceOption(a, RingScene(face, owner), face == selected, !busy) { select(face) }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                if (row.size < columns) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -141,11 +170,6 @@ internal fun SceneGallery(
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (error.isNotEmpty()) Text(error, color = colors.error)
-    val revision by PersonalScene.revision.collectAsStateWithLifecycle()
-    val chosen =
-        remember(selected, owner, revision, items) {
-            if (selected == AlarmFace.PHOTO) settings.mediaId(owner) else ""
-        }
     val ordered = items.asReversed()
     for (pair in ordered.take(limit).chunked(2)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -189,26 +213,6 @@ internal fun SceneGallery(
         }
     }
     if (limit < items.size) TextButton({ limit += 10 }) { Text(tr("Show more", "Mostrar más")) }
-    items
-        .find { it.mediaId == chosen && it.isGif }
-        ?.let { gif ->
-            Toggle(tr("Play this GIF", "Animar este GIF"), gif.gifApproved) { enabled ->
-                work { withContext(Dispatchers.IO) { PersonalScene.approve(a, chosen, enabled) } }
-            }
-            Hint(
-                tr(
-                    "Applies everywhere this GIF is used, including other categories. Avoid flashing clips.",
-                    "Se aplica a todas las categorías que usan este GIF. Evita los destellos.",
-                ),
-            )
-            if (!settings.read().backgroundMotion)
-                Hint(
-                    tr(
-                        "Turn on Animate backgrounds below to see motion.",
-                        "Activa Animar fondos más abajo para ver el movimiento.",
-                    ),
-                )
-        }
     deleting?.let { target ->
         val affected = settings.ownersUsing(target.mediaId, categories)
         val names = categories.filter { it.id in affected }.joinToString { it.name }

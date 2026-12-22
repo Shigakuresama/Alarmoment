@@ -39,7 +39,8 @@ internal object AssistantClock {
         val command = quoted.replace(text) { " ".repeat(it.value.length) }
     }
 
-    fun expand(input: String): Wording? {
+    fun expand(typed: String): Wording? {
+        val input = AssistantSubject.withoutCount(typed)
         val original = Wording(input, false)
         val candidates =
             (spanish.findAll(original.command) + english.findAll(original.command)).toList()

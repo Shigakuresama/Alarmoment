@@ -141,7 +141,7 @@ fun ReviewCalendarRule(
                     val alarms = a.engine().data.value.alarms
                     val report =
                         readRuleReport(
-                            CalendarFeed(a.contentResolver),
+                            PhoneFeed(a),
                             updated.id,
                             alarms,
                             System.currentTimeMillis(),

@@ -5,6 +5,13 @@ import org.junit.Test
 
 class GroupConnectionTest {
     @Test
+    fun onlyAiOutagesKeepTheirNameAmongServerErrors() {
+        assertEquals("ai_off", (serviceFailure("{\"error\":\"ai_off\"}") as? RemoteError)?.kind)
+        assertFalse(serviceFailure("{\"error\":\"unavailable\"}") is RemoteError)
+        assertFalse(serviceFailure("<html>Bad gateway</html>") is RemoteError)
+    }
+
+    @Test
     fun healthRequiresTheCurrentProtocolAndTerms() {
         val status =
             payload("ok" to true, "protocol" to 1, "terms" to GROUP_TERMS, "google" to false)

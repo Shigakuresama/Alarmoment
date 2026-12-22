@@ -25,7 +25,14 @@ fun ManualPhraseEditor(
     practice: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Choices(ManualPhrase.entries, mode, { it.label() }, choose)
+        PhraseOptions(
+            ManualPhrase.entries,
+            mode,
+            { it.icon },
+            { it.label() },
+            { it.detail() },
+            choose,
+        )
         if (mode == ManualPhrase.FIXED) {
             OutlinedTextField(
                 fixed,

@@ -65,6 +65,13 @@ internal fun AssistantBatchReview(
                 ),
             )
         }
+        if (batch.course.isNotEmpty())
+            BatchNote(
+                tr(
+                    "These repeat every day until you turn them off, so “${batch.course}” isn’t set. To set a last day, edit each alarm after creating it.",
+                    "Se repiten cada día hasta que las apagues, así que «${batch.course}» no se aplicó. Para fijar el último día, edita cada alarma después de crearla.",
+                ),
+            )
         batch.unclear.forEach {
             BatchNote(
                 tr(
@@ -100,6 +107,8 @@ internal fun AssistantBatchReview(
                         style = type.titleMedium,
                     )
                     Text(idea.title + " · " + idea.task.label(), style = type.bodyLarge)
+                    if (idea.typedPhrase.isNotEmpty())
+                        Hint(tr("Type “${idea.typedPhrase}”", "Escribe «${idea.typedPhrase}»"))
                 }
                 if (at <= a.wallTime)
                     Text(
