@@ -98,12 +98,28 @@ class CalendarTitleChallengeTest {
     fun literalTextNormalizesCopiedAccentsAndProtectsCommonSensitiveValues() {
         fun text(value: String) = CalendarPhrases.text(source, "Doctor", false, value)
         assertEquals("Té con mamá", text("  Te\u0301\u00a0con mam\u200bá "))
-        assertEquals("Clase 109", text("Clase 109"))
+        // Only a code's own name hides a title someone chose to type.
+        for (value in
+            listOf(
+                "Clase 109",
+                "Building code inspection",
+                "Code 30 minutes",
+                "Code review with Dana",
+                "Dress code: formal",
+                "Security code review",
+                "Zip code 94110",
+            )) {
+            assertEquals(value, text(value))
+        }
         for (value in
             listOf(
                 "",
                 "  ",
                 "Access code 5421",
+                "Access code review-blue",
+                "Door code: falcon",
+                "Gate code 4471",
+                "Wi-Fi code falcon",
                 "https://example.invalid",
                 "alex@example.invalid",
                 "PIN 3012",

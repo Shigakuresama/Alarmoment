@@ -127,13 +127,14 @@ internal data class PhraseNeed(
 internal object PhraseNeeds {
     private const val REPEATING = 8
     private val invisible = Regex("""\p{Cf}""")
+    private val longNumber = Regex("""\s*\S*\p{N}(?:[ .()\-]*\p{N}){3,}\S*\s*""")
 
     /** The saved name of a title's phrases. It doesn't reveal the title. */
     fun key(title: String, spanish: Boolean) = digest((if (spanish) "es|" else "en|") + title.trim())
 
     /**
-     * What the AI may read. Codes, links and long numbers stay on the phone, and so does which
-     * doctor an appointment is with.
+     * What the AI may read, or null for nothing. A title that may hold a code stays on the phone.
+     * So do links, long numbers and which doctor an appointment is with.
      */
     fun topic(title: String, calendar: String, spanish: Boolean): String? {
         // Check the very text that would be sent. A hidden character could split a word in two.
@@ -144,7 +145,11 @@ internal object PhraseNeeds {
             CalendarPhrases.forAppointments(calendar) ||
                 Appointments.isMedical(words.map(TitleWords::fold)) ->
                 if (spanish) "Cita" else "Appointment"
-            else -> AiAssist.clean(TitleWords.literal(plain) ?: words.joinToString(" "), 70)
+            TitleWords.mayHoldCode(plain) -> ""
+            else -> {
+                val text = TitleWords.literal(plain) ?: words.joinToString(" ")
+                AiAssist.clean(text.replace(longNumber, " "), 70)
+            }
         }.ifEmpty { null }
     }
 

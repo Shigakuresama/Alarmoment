@@ -142,8 +142,8 @@ private fun AiRingsConsent(agree: () -> Unit, close: () -> Unit) {
                 )
                 Text(
                     tr(
-                        "Codes, links and medical specialties are left out. Groups, friends and birthdays from contacts are never sent. Anthropic doesn’t train on them.",
-                        "Se omiten los códigos, los enlaces y las especialidades médicas. Nunca se envía nada de grupos, amigos ni cumpleaños de tus contactos. Anthropic no entrena con ellos.",
+                        "Titles that seem to include a code or password aren’t sent. Links, long numbers and recognized medical specialties are left out. Groups, friends and birthdays from contacts are never sent. Anthropic doesn’t train on them.",
+                        "Los títulos que parecen incluir un código o una contraseña no se envían. Se omiten los enlaces, los números largos y las especialidades médicas reconocidas. Nunca se envía nada de grupos, amigos ni cumpleaños de tus contactos. Anthropic no entrena con ellos.",
                     ),
                 )
                 Text(

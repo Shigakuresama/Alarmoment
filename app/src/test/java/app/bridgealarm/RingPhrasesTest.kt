@@ -136,7 +136,12 @@ class RingPhrasesTest {
         assertEquals("Take 2 pills", topic("Take 2 pills"))
         assertEquals("Antibiotic", topic("Antibiotic"))
         assertEquals("吃药", topic("吃药"))
-        assertEquals("Team call", topic("Team call 555 010 9921 passcode 7781"))
+        assertEquals("Team call", topic("Team call 555 010 9921"))
+        assertEquals("Front door", topic("Front door 4471"))
+        assertEquals("Bus to town", topic("Bus 4471 to town"))
+        assertEquals("Lock the shed", topic("Lock the shed 44-71 - 2"))
+        assertEquals("Portón", topic("Portón 4471#", spanish = true))
+        assertEquals("Gym 6:30", topic("Gym 6:30"))
         assertEquals("Review", topic("Review https://example.com/a?b=1"))
         assertNull(topic("https://example.com/room"))
         assertEquals("Appointment", topic("Therapy with Dana"))
@@ -146,36 +151,72 @@ class RingPhrasesTest {
     }
 
     @Test
-    fun codesForDoorsAndCallsStayOnThePhone() {
+    fun aTitleThatMentionsACodeOrPasswordIsNeverSent() {
         fun topic(title: String) = PhraseNeeds.topic(title, "Studio", spanish = false)
         listOf(
                 "Door code ABCD",
                 "DOOR CODE ABCD",
                 "Gate code: blue falcon",
-                "Door code 4471",
                 "Code for the front door KEYS",
-                "Code to the gate falcon",
+                "Code for the cabin falcon",
                 "Code WXYZ",
                 "Code: falcon",
                 "Wi-Fi code falcon",
+                "Cabin check in lockbox code KEYS",
+                "Cabin check in, use code falcon",
+                "Studio code WXYZ",
+                "Airbnb code falcon",
+                "Get the code falcon from Dana",
+                "Change to code falcon",
+                "Promo code SAVE20",
+                "door_code_falcon",
+                "Doorcode falcon",
+                "Code44 falcon",
+                "Ｇａｔｅ ｃｏｄｅ falcon",
+                "Team call 555 010 9921 passcode 7781",
+                "Team call access code review-blue",
+                "Team call access code review blue",
+                "Security code review-blue",
+                "Security code falcon",
+                "Lock combo falcon",
+                "Locker combination 7 3 9",
+                "Cabin, wifi: falcon",
+                "Zoom ID falcon",
+                "Passwd falcon",
+                // The secret can come first.
+                "KEYS is the door code",
+                "Bluebird wifi password",
+                "Falcon, Dana's passwords",
+                "Halcón es la clave",
+                "Código del portón halcón",
+                "NIP halcón",
+                "Contraseñas halcón",
+                "CÓDIGO HALCÓN",
+                "CONTRASEÑA HALCÓN",
             )
             .forEach { assertNull(it, topic(it)) }
-        assertEquals("Cabin check in", topic("Cabin check in lockbox code KEYS"))
-        assertEquals("Piano lesson", topic("Piano lesson, entry code WXYZ"))
-        assertEquals("Studio", topic("Studio code WXYZ"))
+    }
+
+    @Test
+    fun everydayCodesArentSecrets() {
         listOf(
                 "Studio review",
                 "Code review",
                 "CODE REVIEW",
+                "Code reviews with Dana",
                 "Security code review",
                 "Dress code for the gala",
+                "Dress code: formal",
                 "Learn to code",
                 "Learn to code HTML",
+                "Time to code",
                 "Write code for the demo",
                 "QR code stickers",
+                "Coding class",
                 "Lock the door",
+                "Spin class",
             )
-            .forEach { assertEquals(it, topic(it)) }
+            .forEach { assertEquals(it, PhraseNeeds.topic(it, "Studio", spanish = false)) }
     }
 
     @Test
