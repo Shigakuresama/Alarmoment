@@ -85,14 +85,19 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
             )
         fun query(fields: Array<String>) =
             checkNotNull(resolver.query(Calendars.CONTENT_URI, fields, null, null, null))
-        val cursor =
+        fun optional(fields: Array<String>) =
             try {
-                query(columns + Calendars.IS_PRIMARY)
+                query(fields)
             } catch (e: RuntimeException) {
-                if (e !is IllegalArgumentException && e !is android.database.sqlite.SQLiteException)
-                    throw e
-                query(columns)
+                if (e !is IllegalArgumentException && e !is android.database.sqlite.SQLiteException &&
+                    e !is SecurityException) throw e
+                null
             }
+        // Some providers expose only one of the two optional columns.
+        val cursor = optional(columns + Calendars.IS_PRIMARY + Calendars.CALENDAR_COLOR)
+            ?: optional(columns + Calendars.IS_PRIMARY)
+            ?: optional(columns + Calendars.CALENDAR_COLOR)
+            ?: query(columns)
         var skipped = 0
         val raw = buildList {
             cursor.use { c ->
@@ -120,6 +125,9 @@ class CalendarFeed(private val resolver: ContentResolver) : InventoryFeed {
                             num(Calendars.VISIBLE) == 1L,
                             // Google is the only adapter that we request a sync from.
                             deviceOnly = type != "com.google",
+                            calendarColor = runCatching {
+                                str(Calendars.CALENDAR_COLOR).toLongOrNull()?.toInt()
+                            }.getOrNull(),
                             accountTypeBucket =
                                 when (type) {
                                     "com.google" -> AccountTypeBucket.GOOGLE

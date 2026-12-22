@@ -211,6 +211,7 @@ data class CalendarChoice(
         if (deviceOnly) AccountTypeBucket.OTHER else AccountTypeBucket.GOOGLE,
     /** Judged from the calendar's own name, never from the titles of its events. */
     val birthdays: Boolean = false,
+    val calendarColor: Int? = null,
 )
 
 @Entity(indices = [Index("fire")])

@@ -12,6 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -124,6 +126,7 @@ internal fun CategorySheet(
                             label.title + if (old != null && old.id != id) " · " + old.name else "",
                             choice.id in sources,
                             detail = label.account,
+                            leading = { CalendarMark(choice, old) },
                         ) { on ->
                             sources = if (on) sources + choice.id else sources - choice.id
                         }
@@ -157,6 +160,7 @@ fun ToggleLine(
     on: Boolean,
     enabled: Boolean = true,
     detail: String? = null,
+    leading: (@Composable () -> Unit)? = null,
     change: (Boolean) -> Unit,
 ) {
     Row(
@@ -174,6 +178,7 @@ fun ToggleLine(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Checkbox(on, null, enabled = enabled)
+        leading?.invoke()
         Column(Modifier.weight(1f)) {
             Text(label, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
             if (detail != null)
@@ -287,5 +292,53 @@ fun LazyListScope.groupedCalendars(a: MainActivity, v: ViewData, browse: (String
         } else if (entries.isNotEmpty() && v.categories.isNotEmpty())
             item { Section(tr("Uncategorized", "Sin categoría")) }
         items(entries, key = { it.id }) { calendar -> CalendarSettings(a, v, calendar, browse) }
+    }
+}
+
+// The black and white WCAG contrast ratios intersect at sqrt(.0525) - .05.
+internal fun useBlackInk(argb: Int) = Color(argb).luminance() >= .179129f
+
+@Composable
+internal fun CalendarMark(choice: CalendarChoice, category: Category?, connected: Boolean = false) {
+    val icon = if (connected) Icons.Outlined.CheckCircle else Icons.Outlined.CalendarMonth
+    val color = choice.calendarColor?.let { Color(it).copy(alpha = 1f) }
+    if (category != null) {
+        Box {
+            CategoryBadge(category)
+            if (color != null)
+                Spacer(Modifier.align(Alignment.BottomEnd).size(17.dp)
+                    .border(1.dp, colors.outline, CircleShape)
+                    .padding(1.dp).border(2.dp, colors.surface, CircleShape)
+                    .background(color, CircleShape))
+        }
+    } else if (color == null) Badge(icon)
+    else Box(
+        Modifier.size(46.dp).background(color, CircleShape).border(1.dp, colors.outlineVariant, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = if (useBlackInk(choice.calendarColor)) Color.Black else Color.White)
+    }
+}
+
+@Composable
+internal fun CalendarHeader(
+    choice: CalendarChoice,
+    connected: Boolean,
+    title: String,
+    description: String,
+    category: Category?,
+    end: @Composable () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CalendarMark(choice, category, connected)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Hint(description)
+        }
+        end()
     }
 }
