@@ -301,8 +301,8 @@ internal object AlarmWidget {
             }
         }
 
-    internal fun circle(c: Context, bubble: WidgetBubble, layout: Int = R.layout.widget_bubble) =
-        RemoteViews(c.packageName, layout).apply {
+    internal fun circle(c: Context, bubble: WidgetBubble) =
+        RemoteViews(c.packageName, R.layout.widget_bubble).apply {
             setInt(R.id.widget_bubble_dot, "setColorFilter", bubble.color)
             setTextViewText(R.id.widget_bubble_letter, bubble.letter)
             setTextViewText(R.id.widget_bubble_count, "×${bubble.count}")

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One reminder: its letter on its color, with ×N like Home's tally. Fixed boxes keep the circle round; text shrinks to fit at large font sizes. -->
+<!-- One reminder: its letter on its color, with ×N like Home's tally. Fixed boxes keep the circle round; text shrinks to fit at large font sizes. The letter sits a little high, clear of the count. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_bubble"
     android:layout_width="38dp"
@@ -14,21 +14,24 @@
         android:layout_gravity="top|start"
         android:background="@drawable/widget_dot_ring"
         android:importantForAccessibility="no"
+        android:padding="1dp"
         android:src="@drawable/widget_dot" />
 
     <TextView
         android:id="@+id/widget_bubble_letter"
         android:layout_width="28dp"
-        android:layout_height="28dp"
+        android:layout_height="22dp"
         android:layout_gravity="top|start"
         android:autoSizeMaxTextSize="14sp"
-        android:autoSizeMinTextSize="7sp"
-        android:autoSizeStepGranularity="1sp"
+        android:autoSizeMinTextSize="6dp"
+        android:autoSizeStepGranularity="1dp"
         android:autoSizeTextType="uniform"
         android:gravity="center"
         android:importantForAccessibility="no"
+        android:includeFontPadding="false"
         android:maxLines="1"
-        android:padding="4dp"
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="2dp"
         android:textColor="#FFFFFF"
         android:textStyle="bold" />
 
@@ -38,12 +41,13 @@
         android:layout_height="15dp"
         android:layout_gravity="bottom|end"
         android:autoSizeMaxTextSize="10sp"
-        android:autoSizeMinTextSize="6sp"
-        android:autoSizeStepGranularity="1sp"
+        android:autoSizeMinTextSize="5dp"
+        android:autoSizeStepGranularity="1dp"
         android:autoSizeTextType="uniform"
         android:background="@drawable/widget_count"
         android:gravity="center"
         android:importantForAccessibility="no"
+        android:includeFontPadding="false"
         android:maxLines="1"
         android:paddingStart="2dp"
         android:paddingEnd="2dp"

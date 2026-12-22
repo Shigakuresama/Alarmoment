@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -116,7 +117,7 @@ class BubbleFeaturesDeviceTest {
                 view.measure(exact(w), exact(h))
                 view.layout(0, 0, view.measuredWidth, view.measuredHeight)
                 val tally = view.findViewById<LinearLayout>(R.id.widget_tally)
-                assertTrue(view.findViewById<TextView>(R.id.widget_label).text.contains("8638"))
+                assertTrue(view.findViewById<TextView>(R.id.widget_total).text.contains("8638"))
                 assertEquals(if (h == 40) 2 else 3, tally.childCount)
                 val badge = view.findViewById<TextView>(R.id.widget_bubble_count)
                 assertEquals("×1234", badge.text.toString())
@@ -136,6 +137,83 @@ class BubbleFeaturesDeviceTest {
                         "Árbol",
                         view.findViewById<TextView>(R.id.bubble_title).text.toString(),
                     )
+            }
+        }
+    }
+
+    /**
+     * Draws the widget at launcher sizes, day and night. The list names each reminder with its count
+     * at the end of the row, and no count covers the letter in a circle.
+     */
+    @Test
+    fun widgetNamesEachReminderWithItsCountDayAndNight() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val reminders =
+            listOf(
+                    BubbleRule("Bring the water", color = BubbleColor.OCEAN, enabled = true),
+                    BubbleRule("Stretch for a minute", color = BubbleColor.BERRY, enabled = true),
+                    BubbleRule("Call home", enabled = true),
+                    BubbleRule("Read a page", color = BubbleColor.FOREST, enabled = true),
+                    BubbleRule("Take a walk", color = BubbleColor.SUNSET, enabled = true),
+                )
+                .mapIndexed { i, rule -> BubbleEntry("qa-widget-$i", rule) }
+        val counts = reminders.withIndex().associate { (i, item) -> item.id to i + 1 }
+        val rows = widgetBubbles(reminders, counts) { it.tint().toArgb() }
+        for (night in listOf(false, true)) {
+            val config =
+                Configuration(app.resources.configuration).apply {
+                    fontScale = 1f
+                    uiMode =
+                        (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                            if (night) Configuration.UI_MODE_NIGHT_YES
+                            else Configuration.UI_MODE_NIGHT_NO
+                }
+            val context = app.createConfigurationContext(config)
+            for ((w, h) in listOf(110 to 40, 236 to 60, 236 to 150, 320 to 250)) {
+                val density = context.resources.displayMetrics.density
+                val width = (w * density).toInt()
+                val height = (h * density).toInt()
+                val picture =
+                    ui.runOnIdle {
+                        val view =
+                            BubbleWidget.views(context, rows, w.toFloat(), h.toFloat())
+                                .apply(context, FrameLayout(context))
+                        fun exact(px: Int) =
+                            View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY)
+                        view.measure(exact(width), exact(height))
+                        view.layout(0, 0, width, height)
+                        val letter = view.findViewById<TextView>(R.id.widget_bubble_letter)
+                        val count = view.findViewById<TextView>(R.id.widget_bubble_count)
+                        assertEquals("B", letter.text.toString())
+                        assertEquals("×1", count.text.toString())
+                        val place = android.graphics.Rect()
+                        fun place(part: View) =
+                            android.graphics.Rect(0, 0, part.width, part.height).also {
+                                (view as android.view.ViewGroup).offsetDescendantRectToMyCoords(part, it)
+                            }
+                        place.set(place(letter))
+                        // The drawn letter, not its whole box.
+                        val glyph = android.graphics.Rect()
+                        letter.paint.getTextBounds("B", 0, 1, glyph)
+                        val baseline = place.top + letter.baseline
+                        assertTrue(
+                            "$w x $h: the count starts at ${place(count)}, the letter ends at $baseline",
+                            place(count).top >= baseline + glyph.bottom ||
+                                place(count).left >= place.right,
+                        )
+                        if (h > 100)
+                            assertTrue(place(count).left > width / 2 && place(count).right <= width)
+                        android.graphics.Bitmap.createBitmap(
+                                width,
+                                height,
+                                android.graphics.Bitmap.Config.ARGB_8888,
+                            )
+                            .also { view.draw(android.graphics.Canvas(it)) }
+                    }
+                val name = "bubble-widget-$w-$h-" + if (night) "night" else "day"
+                java.io.File(app.filesDir, "$name.png").outputStream().use {
+                    picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
             }
         }
     }

@@ -83,6 +83,10 @@ class BubbleFeaturesTest {
         assertEquals(WidgetFit(false, 1, 6), bubbleWidgetFit(110f, 40f, 7))
         assertEquals(WidgetFit(true, 2, 5), bubbleWidgetFit(240f, 144f, 7))
         assertEquals(WidgetFit(true, 3, 0), bubbleWidgetFit(240f, 144f, 3))
+        // A list needs its heading and two rows. Below that, circles say more.
+        assertEquals(WidgetFit(false, 4, 0), bubbleWidgetFit(240f, 111f, 4))
+        assertEquals(WidgetFit(true, 2, 0), bubbleWidgetFit(240f, 112f, 2))
+        assertEquals(WidgetFit(true, 1, 3), bubbleWidgetFit(240f, 112f, 4))
     }
 
     @Test
