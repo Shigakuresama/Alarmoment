@@ -1,4 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    </queries>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -36,6 +45,10 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".AfterActivity" android:exported="false" android:showWhenLocked="true"
+            android:excludeFromRecents="true" android:taskAffinity="${applicationId}.after"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <receiver android:name=".AfterTorchOff" android:exported="false"/>
         <activity android:name=".RingActivity" android:theme="@style/BridgeRingTheme" android:exported="false" android:directBootAware="true"
             android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.ring" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"/>

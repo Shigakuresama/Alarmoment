@@ -50,6 +50,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     var confirmPrimary by rememberSaveable(c.id) { mutableStateOf(false) }
     if (remove && current != null) ConfirmDisconnect(current, e) { remove = false }
     var sound by rememberSaveable(current) { mutableStateOf(current?.sound.orEmpty()) }
+    var after by rememberSaveable(current) { mutableStateOf(current?.after.orEmpty()) }
     val updated =
         Source(
             c.id,
@@ -62,6 +63,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
             prefix
                 ?.takeIf { mode == Mode.PREFIX || PrefixRule.valid(it) }
                 ?.let(PrefixRule::normalize) ?: if (mode != Mode.PREFIX) current?.prefix else null,
+            after = after,
             allDayMinutes = allDayMinutes,
         )
     // Read a disconnected calendar only while its owner is setting up this specific rule.
@@ -353,6 +355,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         }
                     }
                     SoundChoice(a, sound) { sound = it }
+                    AfterRow(a, after, c.name) { after = it }
                     if (updated != current && !invalid)
                         Action(
                             if (connected) tr("Save rules", "Guardar reglas")

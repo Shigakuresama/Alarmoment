@@ -112,6 +112,7 @@ internal fun ManualAlarmEditor(
     fun isPast(at: Long) = scheduledDay != 0L && at <= a.wallTime
     val passed = isPast(timing.at)
     var sound by rememberSaveable { mutableStateOf(seed?.sound.orEmpty()) }
+    var after by rememberSaveable { mutableStateOf(seed?.after.orEmpty()) }
     // An AI draft arrives with its own phrase. Everything else starts with a local suggestion.
     val written = idea?.phrase?.ifBlank { null }
     val newPhrases = newPhrases(a)
@@ -207,6 +208,7 @@ internal fun ManualAlarmEditor(
                         notBefore = notBefore,
                         lockEditsMinutes = lockMinutes,
                         strictAccountability = strict,
+                        after = after,
                         copiedPhrase = copy?.phrase.orEmpty(),
                         opening = opening.takeIf { usesPhrase },
                     )
@@ -363,6 +365,7 @@ internal fun ManualAlarmEditor(
             Panel {
                 EditorSection(tr("Alarm sound", "Sonido de alarma"))
                 SoundChoice(a, sound) { sound = it }
+                AfterRow(a, after, title) { after = it }
             }
             Panel {
                 EditorSection(tr("Accountability", "Responsabilidad"))
