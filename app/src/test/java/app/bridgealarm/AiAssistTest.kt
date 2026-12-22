@@ -3,15 +3,23 @@ package app.bridgealarm
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class AiAssistTest {
     private val zone = ZoneId.of("America/New_York")
+    private val previous = Locale.getDefault()
+
+    @Before fun english() = Locale.setDefault(Locale.US)
+
+    @After fun restore() = Locale.setDefault(previous)
 
     private fun at(day: Int, hour: Int, minute: Int = 0) =
         ZonedDateTime.of(2026, 12, day, hour, minute, 0, 0, zone)
@@ -68,6 +76,22 @@ class AiAssistTest {
                 spanish = false,
             )
         assertEquals(listOf(AlarmIdea("Study session", "14:00", 5, Task.MATH, false)), result.ideas)
+    }
+
+    @Test
+    fun draftsWithOneNameKeepTheirOwnEarlyAlerts() {
+        val current =
+            listOf(
+                AlarmIdea("Run", "07:00", 127, Task.MEMORY, false, leadSeconds = 45),
+                AlarmIdea("Run", "18:00", 127, Task.MEMORY, false),
+            )
+        fun leads(vararg times: String): List<Int> {
+            val reply = drafts(*times.map { draft("Run", it, task = "MEMORY") }.toTypedArray())
+            return AiAssist.drafts(reply, false, current).ideas.map { it.leadSeconds }
+        }
+        assertEquals(listOf(45, 0), leads("08:00", "19:00"))
+        // Returned in another order, the unchanged time says which is which.
+        assertEquals(listOf(0, 45), leads("18:00", "21:00"))
     }
 
     @Test

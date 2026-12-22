@@ -139,4 +139,14 @@ class AssistantAdvanceTest {
                 "thirteen minutes early",
             )) assertNull(phrase, parse("Tomorrow at 7 am with $phrase"))
     }
+
+    @Test
+    fun aQuotedNameIsNeverReadAsAnEarlyAlert() {
+        val named = "At 7 am called \"45 seconds early\""
+        assertEquals(AssistantAdvance.Request(named, null), AssistantAdvance.read(named))
+        val both = "At 7 am called \"5 minutes early\" 45 seconds early"
+        val request = checkNotNull(AssistantAdvance.read(both))
+        assertEquals(45, request.seconds)
+        assertEquals("At 7 am called \"5 minutes early\"", request.text.trim())
+    }
 }

@@ -106,11 +106,23 @@ internal object AiAssist {
         // draft keeps both, unless the words named an early alert ([lead]).
         val shared = current.map { it.leadSeconds }.distinct().singleOrNull() ?: 0
         val count = ideas.size
+        // Each draft on screen goes to one row at most: the same name and time first, then the name.
+        val taken = mutableSetOf<Int>()
+        fun claim(made: AlarmIdea, sameClock: Boolean) =
+            current.indices
+                .firstOrNull {
+                    it !in taken &&
+                        current[it].title.equals(made.title, ignoreCase = true) &&
+                        (!sameClock || current[it].clock == made.clock)
+                }
+                ?.also { taken += it }
+        val unchanged = ideas.map { claim(it, sameClock = true) }
+        val matched = ideas.mapIndexed { index, made -> unchanged[index] ?: claim(made, sameClock = false) }
         ideas =
             ideas.mapIndexed { index, made ->
                 val before =
-                    current.firstOrNull { it.title.equals(made.title, ignoreCase = true) }
-                        ?: current.getOrNull(index).takeIf { current.size == count }
+                    matched[index]?.let(current::get)
+                        ?: current.getOrNull(index).takeIf { current.size == count && index !in taken }
                 val changed = made.copy(leadSeconds = lead ?: before?.leadSeconds ?: shared)
                 if (made.explicitTask || before?.explicitTask != true) changed
                 else changed.copy(task = before.task, explicitTask = true)
