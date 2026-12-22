@@ -72,7 +72,7 @@ class PlayStore(private val host: Activity) : BillingClientStateListener {
             access.value = Receipt.resolve(access.value, true, valid.isNotEmpty(), pending)
             message.value =
                 when (access.value) {
-                    Access.VERIFIED -> tr("Pro restored", "Pro restaurado")
+                    Access.VERIFIED -> tr("Premium restored", "Premium restaurado")
                     Access.PENDING -> tr("Payment pending", "Pago pendiente")
                     else -> tr("No verified purchase", "Sin compra verificada")
                 }

@@ -23,7 +23,7 @@ enum class PhraseStyle {
             CALENDAR_NAME -> tr("Calendar name", "Nombre del calendario")
             CALENDAR -> tr("By topic", "Por tema")
             PRIVATE -> tr("Private", "Privada")
-            SMART -> tr("Smart text · Pro", "Texto inteligente · Pro")
+            SMART -> tr("Smart text · Premium", "Texto inteligente · Premium")
             CUSTOM -> tr("My own", "Personal")
         }
 }

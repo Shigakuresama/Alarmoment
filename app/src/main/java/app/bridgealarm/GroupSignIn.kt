@@ -436,6 +436,25 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
     }
 }
 
+/** Marks an account that has Premium. */
+@Composable
+internal fun PremiumBadge() {
+    Surface(
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
+        shape = RoundedCornerShape(50),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(Icons.Outlined.WorkspacePremium, null, Modifier.size(16.dp))
+            Text("Premium", style = type.labelLarge)
+        }
+    }
+}
+
 @Composable
 internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, close: () -> Unit) {
     var request by remember { mutableStateOf("") }
@@ -523,9 +542,10 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     ProfileAvatar(profile, view.me, 44.dp)
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(profile.displayName.ifBlank { "@" + view.me })
                         if (profile.displayName.isNotBlank()) Hint("@" + view.me)
+                        if (view.premium) PremiumBadge()
                     }
                 }
             },
@@ -534,6 +554,13 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (view.premium)
+                        Hint(
+                            tr(
+                                "Premium includes the AI alarm assistant, AI phrases, wake-up planning and smart calendar phrases.",
+                                "Premium incluye el asistente de IA, las frases de IA, la ayuda para planear cuándo despertar y las frases inteligentes del calendario.",
+                            ),
+                        )
                     OutlinedButton({ editing = true }) {
                         Icon(Icons.Outlined.Face, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
