@@ -486,9 +486,9 @@ segment_studio_b1b() {
     resumingSoundKeepsTheAnswerFieldInPlace resumingSoundKeepsTheMemoryCardsInPlace \
     aWrappedSoundStatusPreservesTheAnswerFieldAtDoubleTextSize shortLandscapeKeepsThePromptAndSoundBesideTheAnswer
   # The battery and animation cases set and restore Android's own switches.
-  run_cases GifSceneTest nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata newClipsPlayAndTheSwitchHoldsThemStill thumbnailRecoveryKeepsAnImportButRemovalCancelsIt \
+  run_cases GifSceneTest nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata newClipsPlayAndTheSwitchHoldsThemStill thumbnailRecoveryKeepsAnImportButRemovalCancelsIt theSampleClockStaysReadableOnALightClip \
     aClipKeepsPlayingInBatterySaver aClipPlaysWithAndroidAnimationsOff addingAStillClipAgainPlaysIt anAnimatedWebpPlays aClipWithTheWrongFileTypeStillPlays
-  screens gif-settings gif-live
+  screens gif-settings gif-live gif-option
   run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterCorrectingOneCharacter \
     solveVisibleCalculation randomPicksOneKeyboardChallenge combinationKeepsItsSecondStepAcrossRecreation \
     matchAllAnimalPairs

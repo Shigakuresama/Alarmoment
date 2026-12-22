@@ -125,7 +125,7 @@ internal object PersonalScene {
                 val entry = db.add(encoded.bytes, encoded.gif, approved = true)
                 if (encoded.gif && !entry.gifApproved) db.approve(entry.mediaId, true)
                 c.engine().options.linkMedia(mapOf(owner to entry.mediaId))
-                c.engine().options.syncApproval(db.items, clearLegacyKeys = db.migrationComplete)
+                c.engine().options.syncApproval(db.items)
                 generation++
                 SceneStore.items.value = db.items
                 changes.value++
@@ -203,7 +203,7 @@ internal object PersonalScene {
             val db = SceneStore.open(c)
             db.approve(id, on)
             SceneStore.items.value = db.items
-            c.engine().options.syncApproval(db.items, clearLegacyKeys = db.migrationComplete)
+            c.engine().options.syncApproval(db.items)
             changes.value++
         }
 

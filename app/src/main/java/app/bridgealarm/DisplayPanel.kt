@@ -189,9 +189,14 @@ internal fun FaceOption(
             color = background,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                if (face.fullImage) SceneImage(scene, Modifier.matchParentSize(), thumbnail = true)
                 // The chosen GIF moves here too, so one that is held still gets noticed early.
-                if (selected && scene.playGif && scene.motion) SceneClip(scene)
+                if (face.fullImage)
+                    SceneImage(
+                        scene,
+                        Modifier.matchParentSize(),
+                        thumbnail = true,
+                        clip = selected && scene.playGif && scene.motion,
+                    )
                 if (face == AlarmFace.HORIZON) {
                     Image(
                         androidx.compose.ui.res.painterResource(R.drawable.sunrise),

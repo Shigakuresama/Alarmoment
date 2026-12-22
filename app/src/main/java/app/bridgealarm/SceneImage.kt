@@ -50,18 +50,21 @@ private fun loadArt(scene: RingScene, thumbnail: Boolean): SceneArt? {
     }
 }
 
+/** With [clip], a saved GIF plays over its still thumbnail, which shows until it has loaded. */
 @Composable
 internal fun SceneImage(
     scene: RingScene,
     modifier: Modifier,
     thumbnail: Boolean = false,
     moving: Boolean = false,
+    clip: Boolean = false,
 ) {
     if (scene.face.landscape) {
         SceneLandscape(scene.face, modifier, moving && !thumbnail, thumbnail)
         return
     }
     val art = loadArt(scene, thumbnail)
+    val live = if (clip) loadArt(scene, thumbnail = false) as? SceneArt.Clip else null
     Box(modifier) {
         val fill = Modifier.matchParentSize()
         when (art) {
@@ -76,26 +79,21 @@ internal fun SceneImage(
                     alignment = Alignment.CenterStart,
                 )
         }
+        if (live != null) SceneClip(live.animation, sceneCanMove(chosen = true), fill)
+        // The clock is near the top when it rings, but in the middle of a thumbnail.
+        val middle = if (art == null) .05f else if (thumbnail) .49f else .24f
         Box(
             fill.background(
                 Brush.verticalGradient(
                     0f to Ink.copy(alpha = .86f),
                     .31f to Ink.copy(alpha = if (art == null) .20f else .49f),
-                    .50f to Ink.copy(alpha = if (art == null) .05f else .24f),
+                    .50f to Ink.copy(alpha = middle),
                     .82f to Ink.copy(alpha = .77f),
                     1f to Ink.copy(alpha = .91f),
                 ),
             ),
         )
     }
-}
-
-/** Plays a saved GIF over its still thumbnail, which stays visible until the clip has loaded. */
-@Composable
-internal fun BoxScope.SceneClip(scene: RingScene) {
-    val art = loadArt(scene, thumbnail = false)
-    if (art is SceneArt.Clip)
-        SceneClip(art.animation, sceneCanMove(chosen = true), Modifier.matchParentSize())
 }
 
 // Native playback keeps the animated pixels off the composition and alarm scheduling threads.

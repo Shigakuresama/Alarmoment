@@ -9,19 +9,21 @@ import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.util.Base64
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
 /** A gently changing, single-pixel sky. No photographer, storage permission or network. */
-internal fun sky(frames: Int = 36): ByteArray {
+internal fun sky(frames: Int = 36, light: Boolean = false): ByteArray {
     val out = ByteArrayOutputStream()
     fun bytes(vararg values: Int) = values.forEach(out::write)
     out.write("GIF89a".toByteArray())
@@ -35,7 +37,8 @@ internal fun sky(frames: Int = 36): ByteArray {
         val shade = (42 * sin(2.0 * PI * i / 36)).toInt()
         bytes(0x21, 0xf9, 4, 4, 8, 0, 0, 0)
         bytes(0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0x80)
-        bytes(92 + shade, 134 - shade, 190, 70, 90, 120)
+        if (light) bytes(212 + shade, 212 - shade, 255, 70, 90, 120)
+        else bytes(92 + shade, 134 - shade, 190, 70, 90, 120)
         bytes(2, 2, 0x44, 1, 0)
     }
     bytes(0x3b)
@@ -132,6 +135,29 @@ class GifSceneTest : ToolFlow() {
             } finally {
                 shell("settings put global low_power 0")
                 shell("cmd battery reset")
+            }
+        }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun theSampleClockStaysReadableOnALightClip() =
+        withClip(sky(light = true)) {
+            openTool("Alarm screen")
+            skipGuide()
+            choose("Apply to")
+            tap(category.name)
+            val option = hasText("GIF", substring = true) and isSelected()
+            reveal(option)
+            // Beside the white digits, in the middle of the picture.
+            fun beside() =
+                ui.onNode(option).captureToImage().toPixelMap().let { it[it.width / 8, it.height / 3] }
+            val first = beside()
+            waitFor { abs(beside().red - first.red) > .04f }
+            shot("gif-option")
+            repeat(5) {
+                val color = beside()
+                assertTrue("White digits on $color", color.blue < .75f)
+                Thread.sleep(100)
             }
         }
 
