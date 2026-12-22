@@ -122,7 +122,7 @@ class ChallengeLibraryTest : ToolFlow() {
         reveal(hasText("No upcoming typing challenges on this calendar."))
         reveal(hasText("Alarmoment Forest hike"))
         ui.onNodeWithText("Alarmoment River hike").assertDoesNotExist()
-        ui.onAllNodesWithText("Try this phrase").assertCountEquals(1)
+        ui.onNodeWithText("Alarmoment Forest hike").assertHasClickAction()
         shot("calendar-phrases")
         reveal(hasText("Challenges"))
         tap("Challenges")

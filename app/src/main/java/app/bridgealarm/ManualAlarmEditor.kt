@@ -25,7 +25,7 @@ internal data class ManualSave(
     val stored: Boolean = false,
 )
 
-// Only a smart phrase needs to wait for the model. Key its result to the draft
+// Only a phrase from the name needs to wait for the model. Key its result to the draft
 // so the previous title's answer cannot be saved while a new one is generated.
 @Composable
 private fun ManualPhrase.editorAnswer(
@@ -122,6 +122,7 @@ internal fun ManualAlarmEditor(
     // An AI draft arrives with its own phrase. Everything else starts with a local suggestion.
     val written = idea?.phrase?.ifBlank { null }
     val newPhrases = newPhrases(a)
+    val premium = premiumAi(a)
     var mode by rememberSaveable {
         mutableStateOf(
             seed?.phraseMode
@@ -145,10 +146,10 @@ internal fun ManualAlarmEditor(
     val answer =
         if (usesPhrase) mode.editorAnswer(title, fixed, seed, a.engine().smart)
         else seed?.phrase ?: a.engine().phrase
-    val everyRing = newPhrases && mode == ManualPhrase.SMART
-    // With a new phrase for every ring, the draft's own is the first, unless it gets another title.
-    val opening = written?.takeIf { everyRing && title.trim() == idea.title.trim() }
-    val waiting = opening ?: waitingPhrase(a, title).takeIf { everyRing }
+    val phrasing = newPhrases && mode == ManualPhrase.SMART
+    val pickPhrasing = pickAiPhrasing(a) { mode = ManualPhrase.SMART }
+    // With AI phrasing, the draft's own phrase is the first, unless it gets another title.
+    val opening = written?.takeIf { phrasing && title.trim() == idea.title.trim() }
     trying?.let { text -> ChallengePreview(a, text, categoryId = categoryId) { trying = null } }
     val needsDays = repeat == Pattern.CUSTOM && days == 0
     val prefix =
@@ -352,13 +353,22 @@ internal fun ManualAlarmEditor(
                         ManualPhraseEditor(
                             mode,
                             fixed,
-                            waiting ?: answer,
-                            { mode = it },
+                            answer,
+                            { if (premium && it == ManualPhrase.SMART) pickPhrasing() else mode = it },
                             { fixed = it },
                             { trying = it },
-                            newPhrases,
+                            premium,
+                            phrasing,
                         ) {
-                            AiRingSwitch(a)
+                            AlarmAiPhrasing(
+                                a,
+                                title,
+                                opening,
+                                known = alarm?.smartTitle(null) == title.trim(),
+                                pickPhrasing,
+                            ) {
+                                trying = it
+                            }
                         }
                         if (mode == ManualPhrase.FIXED) AiPhrases(a, title) { fixed = it }
                     }
@@ -386,7 +396,15 @@ internal fun ManualAlarmEditor(
                     tr("Prevent last-minute edits", "Impedir cambios de último minuto"),
                     style = type.titleSmall,
                 )
-                Choices(editLockPresets.filter(recurrence::allowsLock), lockMinutes, ::editLockLabel) { lockMinutes = it }
+                // "Lock immediately until it rings" is too long for a segment.
+                Choices(
+                    editLockPresets.filter(recurrence::allowsLock),
+                    lockMinutes,
+                    ::editLockLabel,
+                    tiles = true,
+                ) {
+                    lockMinutes = it
+                }
                 Hint(
                     if (lockMinutes == 0)
                         tr(

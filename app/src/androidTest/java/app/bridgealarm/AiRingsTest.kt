@@ -11,7 +11,7 @@ import org.junit.Test
 
 /** A different AI phrase every time an alarm rings. LiveChallengesTest rings them for real. */
 class AiRingsTest : StandInAi() {
-    private val switch = "New AI phrase every ring"
+    private val off = "AI phrasing is off. Until you turn it on, this phone suggests the phrases."
 
     private fun asked() = sent.filter { it.getString("action") == "aiRings" }
 
@@ -28,61 +28,101 @@ class AiRingsTest : StandInAi() {
 
     private fun rule(alarm: Alarm) = engine.data.value.sources.firstOrNull { it.id == alarm.source }
 
-    @Test
-    fun aSmartAlarmHasItsNextPhraseReadyUntilTheSwitchIsOff() {
-        val original = engine.data.value.alarms.map { it.id }.toSet()
+    /** A new daily alarm that asks to type a phrase, not saved yet. */
+    private fun newAlarm(name: String) {
         ui.onNodeWithContentDescription("Add alarm").performClick()
         ready("Manual alarm")
-        fill("Label", "Antibiotic")
+        fill("Label", name)
         pick("Daily")
-        choose(switch)
-        ready("New AI phrase every ring?")
-        shot("ai-rings-consent")
+        pick("Phrase")
+    }
+
+    @Test
+    fun anAlarmHasItsNextPhraseReadyUntilAiPhrasingIsOff() {
+        val original = engine.data.value.alarms.map { it.id }.toSet()
+        newAlarm("Antibiotic")
+        // Off, it still shows what each tone sounds like.
+        ready(off)
+        ui.onNodeWithText("Team meeting").performScrollTo()
+        shot("ai-phrasing-off")
+        choose("Turn on AI phrasing")
+        ready("Turn on AI phrasing?")
+        shot("ai-phrasing-consent")
         tap("Not now")
-        ui.onNodeWithText(switch).assertIsOff()
-        choose(switch)
-        ready("New AI phrase every ring?")
+        ready(off)
+        choose("AI phrasing")
+        ready("Turn on AI phrasing?")
         tap("Turn on")
-        ui.onNodeWithText(switch).assertIsOn().performScrollTo()
-        shot("ai-rings-editor")
-        assertTrue("Nothing is sent before the alarm is saved", sent.isEmpty())
+        ready("Write examples")
+        ui.onNodeWithText(off).assertDoesNotExist()
+        assertTrue("Nothing is sent before the person asks", sent.isEmpty())
+        choose("Write examples")
+        ready("Two minutes and it is done")
+        val examples = asked().single()
+        assertEquals(listOf("Antibiotic"), topics(examples))
+        assertEquals("en", examples.getString("lang"))
+        assertEquals("gentle", examples.getString("tone"))
+        choose("Funny")
+        waitFor { asked().size == 2 }
+        assertEquals("funny", asked().last().getString("tone"))
+        ready("Report suggestion")
+        shot("ai-phrasing-alarm")
         try {
             tap("Save")
             waitFor { added(original).singleOrNull()?.state == State.ARMED }
             val alarm = added(original).single()
             assertEquals(ManualPhrase.SMART, alarm.phraseMode)
-            waitFor { engine.nextAiPhrase(alarm) != null }
-            val request = asked().single()
-            assertEquals(listOf("Antibiotic"), topics(request))
-            assertEquals("en", request.getString("lang"))
-            assertEquals("gentle", request.getString("tone"))
             val first = checkNotNull(engine.nextAiPhrase(alarm))
             assertNotEquals("The alarm keeps its own for when the AI has none", alarm.phrase, first)
 
             val row = hasText("Antibiotic", substring = true) and hasClickAction()
             reveal(row)
             ui.onNode(row).performClick()
-            reveal(hasText("Next AI phrase"))
+            reveal(hasText("AI phrasing"))
             reveal(hasText(first))
-            reveal(hasText("It changes every time it rings."))
-            shot("ai-rings-next")
+            reveal(hasText("A new one every time it rings."))
+            shot("ai-phrasing-next")
             ring(alarm)
             ready("Last time: “$first”")
             val second = checkNotNull(engine.nextAiPhrase(alarm))
             assertNotEquals(first, second)
             reveal(hasText(second))
-            shot("ai-rings-last")
+            shot("ai-phrasing-last")
 
             ui.runOnUiThread { engine.aiRings = false }
-            ready("Smart text")
+            ready("AI phrasing · off")
             ui.onNodeWithText(second).assertDoesNotExist()
             ui.onNodeWithText(alarm.phrase).assertExists()
-            assertEquals("Off means no more requests", 1, asked().size)
+            assertEquals("The examples were enough", 2, asked().size)
         } finally {
             val left = added(original).map { it.id }
             engine.removeBatch(left)
             waitFor { added(original).isEmpty() }
         }
+    }
+
+    @Test
+    fun examplesSayWhyThereAreNone() {
+        ui.runOnUiThread { engine.aiRings = true }
+        val service = ui.activity.groups().suggest
+        var offline = true
+        ui.activity.groups().suggest = { asked, done ->
+            if (offline) done(null, "offline") else service(asked, done)
+        }
+        newAlarm("Door code ABCD")
+        choose("Write examples")
+        ready("This title stays on your phone, so the phone suggests the phrase.")
+        fill("Label", "Antibiotic")
+        choose("Write examples")
+        ready("Couldn’t reach the AI service. Check your connection.")
+        shot("ai-phrasing-offline")
+        assertTrue(sent.isEmpty())
+        offline = false
+        choose("Try again")
+        ready("Two minutes and it is done")
+        ui.onNodeWithText("Try again").assertDoesNotExist()
+        assertEquals(listOf("Antibiotic"), topics(asked().single()))
+        tap("Cancel")
     }
 
     @Test
@@ -112,14 +152,11 @@ class AiRingsTest : StandInAi() {
             reveal(hasText("Prefix"))
             tap("Prefix")
             ready("2 matching alarms")
-            reveal(hasText("Smart text · Premium"))
-            tap("Smart text · Premium")
-            reveal(hasText(switch))
-            tap(switch)
-            ready("New AI phrase every ring?")
-            tap("Turn on")
-            reveal(hasText(switch))
-            shot("ai-rings-calendar")
+            pick("Phrase")
+            pickAiPhrasing()
+            reveal(hasText("Piano lesson"))
+            reveal(hasText("Two minutes and it is done"))
+            shot("ai-phrasing-calendar")
             reveal(hasText("Connect calendar"))
             tap("Connect calendar")
             ready("Confirm rule")
@@ -152,6 +189,15 @@ class AiRingsTest : StandInAi() {
                 }
             calendar.remove()
         }
+    }
+
+    /** Chooses it for the open calendar and agrees to what it sends. */
+    private fun pickAiPhrasing() {
+        reveal(hasText("AI phrasing"))
+        tap("AI phrasing")
+        ready("Turn on AI phrasing?")
+        tap("Turn on")
+        waitFor { engine.aiRings }
     }
 
     private fun ferns(phrase: String, after: Long, days: Int = 127, day: Long = 0) =
@@ -200,7 +246,7 @@ class AiRingsTest : StandInAi() {
                 else
                     JSONObject(
                         """{"note":"","alarms":[{"title":"Fern care","time":"07:00",
-                        "days":[1,2,3,4,5,6,7],"date":"","task":"phrase","phrase":"$own"}]}""",
+                        "days":[1,2,3,4,5,6,7],"date":"","task":"PHRASE","phrase":"$own"}]}""",
                     ),
                 "",
             )
@@ -261,11 +307,10 @@ class AiRingsTest : StandInAi() {
         ui.onNode(row).performClick()
         reveal(hasText(only))
         ring(alarm)
-        ready("Smart text")
-        assertNull(engine.nextAiPhrase(alarm))
+        waitFor { engine.nextAiPhrase(alarm) == null }
         reveal(hasText("Last time: “$only”"))
         reveal(hasText("Report suggestion"))
-        shot("ai-rings-reported")
+        shot("ai-phrasing-report")
     }
 
     @Test

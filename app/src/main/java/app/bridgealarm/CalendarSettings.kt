@@ -90,6 +90,9 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 ?.let { ruleImpact(updated, it, v.alarms, System.currentTimeMillis()) }
         }
     val smartAllowed = Policy.canUsePhrase(access, PhraseStyle.SMART, current)
+    // Birthdays from contacts never leave the phone.
+    val ai = premiumAi(a) && c.id != CONTACT_BIRTHDAYS
+    val pickPhrasing = pickAiPhrasing(a) { style = PhraseStyle.SMART }
     val invalid =
         (mode == Mode.PREFIX && !PrefixRule.valid(prefix)) ||
             (updated.phraseStyle == PhraseStyle.CUSTOM &&
@@ -195,13 +198,13 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                     else tr("At event time", "A la hora de la cita")
                 val rule =
                     if (current.task.canAskForText)
-                        current.task.label() + " · " + current.phraseStyle.label()
+                        current.task.label() + " · " + current.phraseStyle.label(ai)
                     else current.task.label()
                 Hint(rule + " · " + offset)
                 if (!expanded && current.allDayMinutes in 0..1439) Hint(current.allDayLabel(a))
             }
             SoftButton({ browse(c.id) }, Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.DateRange, null)
+                Illustration(Artwork.CALENDAR, Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(tr("View events", "Ver eventos"))
             }
@@ -316,7 +319,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                             )
                             val customAllowed = Policy.allows(access, Feature.PROFILE)
                             PhraseOptions(
-                                PhraseStyle.entries.filter {
+                                phraseStyles(ai) {
                                     current?.phraseStyle == it ||
                                         (it != PhraseStyle.CUSTOM || customAllowed) &&
                                             (it != PhraseStyle.SMART ||
@@ -324,34 +327,43 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                                 BuildConfig.PRO_PREVIEW)
                                 },
                                 style,
-                                { it.icon },
-                                { it.label() },
-                                { it.detail() },
+                                { it.art(ai) },
+                                { it.label(ai) },
+                                { it.detail(ai) },
+                                { it.premium },
                             ) {
-                                style = it
+                                if (ai && it == PhraseStyle.SMART) pickPhrasing() else style = it
                             }
                             if (style == PhraseStyle.CUSTOM && customAllowed)
                                 PhraseField(custom, tr("Your phrase", "Tu frase")) { custom = it }
-                            val example =
-                                impact?.times?.firstOrNull()?.event?.title
-                                    ?: if (impact == null)
-                                        v.alarms
-                                            .filter { it.source == c.id && it.active }
-                                            .minByOrNull { it.fire }
-                                            ?.title
-                                    else null
-                            if (style == PhraseStyle.SMART) {
-                                AiRingSwitch(a)
-                                SmartPreview(
-                                    a,
-                                    smartAllowed,
-                                    example?.let(updated::promptTitle),
-                                    CalendarPhrases.forAppointments(c.name),
-                                ) {
-                                    practicing = it
+                            val titles =
+                                remember(updated, impact, v.alarms) {
+                                    exampleTitles(updated, impact, v.alarms)
                                 }
-                            } else if (!invalid && task.canAskForText)
-                                CalendarPhrasePreview(updated, c.name, example) { practicing = it }
+                            val appointments = CalendarPhrases.forAppointments(c.name)
+                            when {
+                                style == PhraseStyle.SMART && ai ->
+                                    CalendarAiPhrasing(
+                                        a,
+                                        remember(titles, c.name) { titles.map { Wanted(it, c.name) } },
+                                        appointments,
+                                        pickPhrasing,
+                                    ) {
+                                        practicing = it
+                                    }
+                                style == PhraseStyle.SMART ->
+                                    SmartPreview(a, smartAllowed, titles.firstOrNull(), appointments) {
+                                        practicing = it
+                                    }
+                                !invalid ->
+                                    CalendarPhrasePreview(
+                                        updated,
+                                        c.name,
+                                        nextTitle(updated, impact, v.alarms),
+                                    ) {
+                                        practicing = it
+                                    }
+                            }
                         }
                     }
                     SoundChoice(a, sound) { sound = it }

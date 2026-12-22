@@ -33,8 +33,9 @@ internal fun segmentColumns(count: Int, width: Float, widest: Float, gap: Float)
     } ?: 1
 
 /**
- * One choice out of a few. Short words share a single track; with [art] each option is a tile with
- * its own picture. Both keep every option in view and grow with the person's text size.
+ * One choice out of a few. Short words share a single track. Longer ones ask for [tiles], and so do
+ * options with their own picture in [art]. Both keep every option in view and grow with the
+ * person's text size.
  */
 @Composable
 internal fun <T> Choices(
@@ -44,9 +45,10 @@ internal fun <T> Choices(
     modifier: Modifier = Modifier,
     art: ((T) -> Artwork)? = null,
     enabled: Boolean = true,
+    tiles: Boolean = art != null,
     onPick: (T) -> Unit,
 ) {
-    if (art == null)
+    if (!tiles)
         EqualCells(
             4.dp,
             wrapWords = false,
@@ -62,9 +64,13 @@ internal fun <T> Choices(
     else
         EqualCells(8.dp, wrapWords = true, modifier.fillMaxWidth().selectableGroup()) {
             for (value in values)
-                ChoiceTile(label(value), value == current, enabled, { onPick(value) }) {
-                    Illustration(art(value), Modifier.size(38.dp))
-                }
+                ChoiceTile(
+                    label(value),
+                    value == current,
+                    enabled,
+                    { onPick(value) },
+                    art?.let { { Illustration(it(value), Modifier.size(38.dp)) } },
+                )
         }
 }
 
@@ -96,14 +102,14 @@ private fun Segment(label: String, active: Boolean, enabled: Boolean, choose: ()
     }
 }
 
-/** A picture over its name. The selected one is outlined. */
+/** A name, under its picture when it has one. The selected one is outlined. */
 @Composable
 internal fun ChoiceTile(
     label: String,
     active: Boolean,
     enabled: Boolean = true,
     choose: () -> Unit,
-    picture: @Composable () -> Unit,
+    picture: (@Composable () -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(16.dp)
     val fill by
@@ -116,12 +122,12 @@ internal fun ChoiceTile(
             .background(fill)
             .then(if (active) Modifier.border(1.5.dp, colors.primary, shape) else Modifier)
             .selectable(active, enabled, Role.RadioButton, onClick = choose)
-            .heightIn(min = 76.dp)
+            .heightIn(min = if (picture == null) 52.dp else 76.dp)
             .padding(horizontal = 6.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
     ) {
-        picture()
+        picture?.invoke()
         Text(
             label,
             color =
@@ -178,6 +184,7 @@ internal fun PickRow(
     active: Boolean,
     detail: String? = null,
     enabled: Boolean = true,
+    badge: (@Composable () -> Unit)? = null,
     choose: () -> Unit,
     picture: @Composable () -> Unit = {},
 ) {
@@ -201,7 +208,14 @@ internal fun PickRow(
     ) {
         picture()
         Column(Modifier.weight(1f)) {
-            Text(title, color = ink, style = type.titleSmall, fontWeight = FontWeight.SemiBold)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, color = ink, style = type.titleSmall, fontWeight = FontWeight.SemiBold)
+                badge?.invoke()
+            }
             if (!detail.isNullOrBlank())
                 Text(detail, color = ink.copy(alpha = .78f), style = type.bodySmall)
         }

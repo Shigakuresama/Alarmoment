@@ -16,16 +16,6 @@ enum class PhraseStyle {
 
     val showsLiteralText
         get() = this == EVENT_TITLE || this == CALENDAR_NAME
-
-    fun label() =
-        when (this) {
-            EVENT_TITLE -> tr("Event title", "Título del evento")
-            CALENDAR_NAME -> tr("Calendar name", "Nombre del calendario")
-            CALENDAR -> tr("By topic", "Por tema")
-            PRIVATE -> tr("Private", "Privada")
-            SMART -> tr("Smart text · Premium", "Texto inteligente · Premium")
-            CUSTOM -> tr("My own", "Personal")
-        }
 }
 
 internal val Task.canAskForText

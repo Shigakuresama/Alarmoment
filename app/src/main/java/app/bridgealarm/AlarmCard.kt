@@ -455,37 +455,59 @@ private fun endRepeat(a: MainActivity, alarm: Alarm, now: Long): CardAction? {
 private fun AlarmPhrase(a: MainActivity, alarm: Alarm) {
     val view by a.engine().data.collectAsStateWithLifecycle()
     val rule = view.sources.firstOrNull { it.id == alarm.source }
-    val smart = alarm.phraseMode == ManualPhrase.SMART || rule?.phraseStyle == PhraseStyle.SMART
-    if (!smart) {
-        if (rule != null)
-            Hint(tr("Typing challenge", "Reto de escritura") + " · " + rule.phraseStyle.label())
-        Text(alarm.phrase, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-        if (rule?.phraseStyle == PhraseStyle.CALENDAR) UseEventTitles(a.engine(), rule, alarm.title)
-        return
-    }
-    val ai = aiPhrases(a, alarm, rule)
-    val next = ai?.next
-    val last = ai?.used?.lastOrNull()
+    val title = alarm.smartTitle(rule)
+    val premium = premiumAi(a) && title != null
+    val on = newPhrases(a) && title != null
+    val wanted =
+        remember(title, alarm.source, view.choices) {
+            val calendar = view.choices.firstOrNull { it.id == alarm.source }?.name.orEmpty()
+            title?.let { Wanted(it, calendar) }
+        }
+    val look = lookAt(a, if (on) listOfNotNull(wanted) else emptyList())
+    val pool = aiPhrases(a, alarm, rule)
+    val next = pool?.next
+    val last = pool?.used?.lastOrNull()
+    val writing = on && next == null && look.writing
+    val name =
+        when {
+            premium && !on -> tr("AI phrasing · off", "Frases con IA · desactivadas")
+            rule != null -> rule.phraseStyle.label(premium)
+            alarm.manual -> alarm.phraseMode.label(premium)
+            else -> tr("Typing challenge", "Reto de escritura")
+        }
+    val note =
+        when {
+            !on -> null
+            last != null -> tr("Last time: “$last”", "La última vez: «$last»")
+            next != null -> tr("A new one every time it rings.", "Una nueva cada vez que suena.")
+            writing -> null
+            look.issue.isNotEmpty() -> aiIssue(look.issue)
+            else -> wanted?.let(::ownPhraseNote)
+        }
     Surface(color = colors.secondaryContainer, shape = Shell) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             NoteLine(
-                Artwork.AI_PEN,
-                if (next == null) tr("Smart text", "Texto inteligente")
-                else tr("Next AI phrase", "Próxima frase de IA"),
+                when {
+                    rule != null -> rule.phraseStyle.art(premium)
+                    alarm.manual -> alarm.phraseMode.art(premium)
+                    else -> Artwork.WRITE
+                },
+                name,
                 colors.onSecondaryContainer,
             )
-            Text(next ?: alarm.phrase, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (next != null || last != null)
-                Text(
-                    last?.let { tr("Last time: “$it”", "La última vez: «$it»") }
-                        ?: tr("It changes every time it rings.", "Cambia cada vez que suena."),
-                    style = type.bodyMedium,
-                )
+            Text(
+                if (writing) tr("Writing…", "Escribiendo…") else next ?: alarm.phrase,
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = type.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (note != null) Text(note, style = type.bodyMedium)
         }
     }
+    if (rule?.phraseStyle == PhraseStyle.CALENDAR) UseEventTitles(a.engine(), rule, alarm.title)
     val shown = listOfNotNull(next, last)
     if (shown.isNotEmpty()) AiReport(a, "phrase", shown.joinToString("\n"))
 }

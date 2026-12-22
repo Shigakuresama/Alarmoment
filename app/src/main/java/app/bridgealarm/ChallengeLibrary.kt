@@ -4,24 +4,28 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 internal fun ChallengeLibrary(a: MainActivity, view: ViewData, practice: (Task) -> Unit) {
@@ -140,14 +144,12 @@ private fun ChallengeTile(
                         selected = active
                     },
                 ) {
-                    Icon(
-                        if (active) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        null,
-                        Modifier.graphicsLayer {
+                    DefaultStar(
+                        active,
+                        Modifier.size(30.dp).graphicsLayer {
                             scaleX = scale
                             scaleY = scale
                         },
-                        tint = if (active) colors.primary else colors.onSurfaceVariant,
                     )
                 }
             }
@@ -162,7 +164,7 @@ private fun ChallengeTile(
                     style = type.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                Icon(Icons.Outlined.PlayCircle, null, Modifier.size(22.dp), tint = colors.primary)
+                Illustration(Artwork.PRACTICE, Modifier.size(28.dp))
             }
             Text(
                 task.description(),
@@ -173,54 +175,72 @@ private fun ChallengeTile(
     }
 }
 
+/** A gold star on the default challenge. The others have only its outline. */
+@Composable
+private fun DefaultStar(active: Boolean, modifier: Modifier) {
+    val edge = if (active) Color(0xff4A3A8C) else colors.onSurfaceVariant
+    Canvas(modifier) {
+        val outer = size.minDimension * .46f
+        val star =
+            Path().apply {
+                for (corner in 0 until 10) {
+                    val radius = if (corner % 2 == 0) outer else outer * .52f
+                    val angle = PI * (corner / 5.0 - .5)
+                    val x = center.x + radius * cos(angle).toFloat()
+                    val y = center.y + radius * sin(angle).toFloat()
+                    if (corner == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+        if (active) drawPath(star, Color(0xffFFD66B))
+        drawPath(star, edge, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+    }
+}
+
+/** The phrase of each connected calendar, to practice it. Null while none is coming up. */
+private class CalendarPhrase(val calendar: String, val phrase: String?)
+
 @Composable
 private fun CalendarExamples(a: MainActivity, snapshot: ViewData) {
     var trying by rememberSaveable { mutableStateOf<String?>(null) }
     trying?.let { phrase -> ChallengePreview(a, phrase) { trying = null } }
+    val premium = premiumAi(a)
     val phrases =
         snapshot.choices.mapNotNull { calendar ->
-            snapshot.sources
-                .find { it.id == calendar.id && it.task.canAskForText }
-                ?.let { source ->
-                    val name = snapshot.labelFor(calendar).full
-                    if (
-                        source.phraseStyle == PhraseStyle.SMART ||
-                            source.phraseStyle == PhraseStyle.EVENT_TITLE
-                    ) {
-                        // An event override can leave a connected rule without a typing example.
-                        val example =
-                            snapshot.alarms
-                                .asSequence()
-                                .filter {
-                                    it.active &&
-                                        it.source == source.id &&
-                                        it.challenge() == Task.PHRASE
-                                }
-                                .minByOrNull { it.fire }
-                        (name + " · " + source.phraseStyle.label()) to
-                            example?.let { nextPhrase(a, it) }
-                    } else name to CalendarPhrases.text(source, calendar.name)
-                }
+            val source =
+                snapshot.sources.find { it.id == calendar.id && it.task.canAskForText }
+                    ?: return@mapNotNull null
+            val style = source.phraseStyle
+            val name = snapshot.labelFor(calendar).full
+            if (style != PhraseStyle.SMART && style != PhraseStyle.EVENT_TITLE)
+                return@mapNotNull CalendarPhrase(name, CalendarPhrases.text(source, calendar.name))
+            // An event override can leave a connected rule without a typing example.
+            val example =
+                snapshot.alarms
+                    .filter {
+                        it.active && it.source == source.id && it.challenge() == Task.PHRASE
+                    }
+                    .minByOrNull { it.fire }
+            CalendarPhrase(
+                name + " · " + style.label(premium && source.id != CONTACT_BIRTHDAYS),
+                example?.let { nextPhrase(a, it) },
+            )
         }
-    if (phrases.isNotEmpty())
-        Panel {
-            Text(tr("Calendar phrases", "Frases por calendario"), style = type.titleMedium)
-            phrases.forEach { (name, phrase) ->
-                HorizontalDivider()
-                Text(name, style = type.labelLarge, color = colors.primary)
-                if (phrase == null) {
+    if (phrases.isEmpty()) return
+    Panel {
+        Text(tr("Calendar phrases", "Frases por calendario"), style = type.titleMedium)
+        Hint(tr("Tap one to practice it.", "Toca una para practicarla."))
+        for (row in phrases)
+            if (row.phrase != null) PhraseRow(row.phrase, row.calendar) { trying = row.phrase }
+            else
+                Column(Modifier.padding(horizontal = 14.dp)) {
+                    Text(row.calendar, style = type.labelMedium, color = colors.onSurfaceVariant)
                     Hint(
                         tr(
                             "No upcoming typing challenges on this calendar.",
                             "No hay próximos retos de escritura en este calendario.",
                         ),
                     )
-                    return@forEach
                 }
-                Text(phrase, style = type.bodyLarge)
-                SoftButton({ trying = phrase }, Modifier.fillMaxWidth()) {
-                    Text(tr("Try this phrase", "Probar esta frase"))
-                }
-            }
-        }
+    }
 }

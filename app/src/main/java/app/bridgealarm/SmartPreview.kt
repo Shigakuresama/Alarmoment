@@ -1,8 +1,6 @@
 package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -10,8 +8,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 fun SmartPreview(
@@ -26,34 +22,15 @@ fun SmartPreview(
         if (appointmentCalendar)
             tr("Eye exam with Dr. Rivera", "Examen de la vista con Dra. Rivera")
         else tr("Flight to Rome", "Vuelo a Roma")
-    val spanish = BridgeLanguage.spanish
     var testing by rememberSaveable { mutableStateOf(false) }
     var example by rememberSaveable { mutableStateOf(sample) }
     val title = if (testing) example else appointment?.takeIf { allowed } ?: sample
-    // A slow prediction for the previous title must never be offered for practice.
-    val suggested by
-        key(title, spanish, appointmentCalendar) {
-            produceState<String?>(null) {
-                if (title.isNotBlank())
-                    value =
-                        withContext(Dispatchers.Default) {
-                            engine.smart.generate(title, spanish, appointmentCalendar)
-                                ?: tr("I am ready for today", "Estoy listo para hoy")
-                        }
-            }
-        }
-    val prediction = waitingPhrase(a, title).takeIf { !testing && allowed } ?: suggested
+    val prediction = phonePhrase(a, title, appointmentCalendar)
     Hint(
-        if (newPhrases(a))
-            tr(
-                "The AI writes a new phrase for every ring from the event title. Names and places may appear on the lock screen. Choose Private to hide them.",
-                "La IA escribe una frase nueva cada vez con el título del evento. Pueden aparecer nombres y lugares en el bloqueo. Elige Privada para ocultarlos.",
-            )
-        else
-            tr(
-                "On-device AI uses the event title. Names, specialties and places may appear on the lock screen. Choose Private to hide them.",
-                "La IA del teléfono usa el título del evento. Pueden aparecer nombres, especialidades y lugares en el bloqueo. Elige Privada para ocultarlos.",
-            ),
+        tr(
+            "This phone suggests a phrase from the event title. Names, specialties and places may appear on the lock screen. Choose Private to hide them.",
+            "El teléfono sugiere una frase según el título del evento. Pueden aparecer nombres, especialidades y lugares en el bloqueo. Elige Privada para ocultarlos.",
+        ),
     )
     Surface(shape = Shell, color = colors.secondaryContainer) {
         Column(
@@ -64,7 +41,7 @@ fun SmartPreview(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(19.dp))
+                Illustration(Artwork.TAG, Modifier.size(24.dp))
                 Text(
                     if (!testing && allowed && appointment != null)
                         tr("Upcoming event", "Próximo evento")
@@ -112,15 +89,15 @@ fun SmartPreview(
         if (BuildConfig.PRO_PREVIEW) {
             Action(
                 tr("Try Premium · no charge", "Probar Premium · sin coste"),
-                Icons.Outlined.StarOutline,
+                Artwork.CROWN,
             ) {
                 engine.preview(true)
             }
         } else
             Hint(
                 tr(
-                    "Smart text is unavailable for this rule.",
-                    "El texto inteligente no está disponible para esta regla.",
+                    "These phrases aren’t available for this calendar.",
+                    "Estas frases no están disponibles para este calendario.",
                 ),
             )
     }

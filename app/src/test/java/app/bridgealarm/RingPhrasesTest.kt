@@ -47,6 +47,12 @@ class RingPhrasesTest {
             pool,
         )
 
+    private fun seen(
+        vararg titles: Wanted,
+        tone: AiTone = AiTone.GENTLE,
+        pool: (String) -> PhrasePool = { PhrasePool() },
+    ) = PhraseNeeds.look(titles.toList(), tone, spanish = false, now, pool)
+
     private fun PhrasePool.rings(count: Int): List<String?> {
         var pool = this
         return List(count) { pool.next.also { pool = pool.take(now) } }
@@ -281,8 +287,65 @@ class RingPhrasesTest {
     @Test
     fun aDraftsOwnPhraseRingsFirst() {
         val pool = PhrasePool().add(listOf("One", "Two"), AiTone.GENTLE, now)
-        assertEquals(listOf("Draft", "One", "Two"), pool.lead("Draft", now).rings(3))
-        assertEquals(listOf("Two", "One"), pool.lead("Two", now).rings(2))
+        assertEquals(
+            listOf("Draft", "One", "Two"),
+            pool.lead("Draft", AiTone.GENTLE, now).rings(3),
+        )
+        assertEquals(listOf("Two", "One"), pool.lead("Two", AiTone.GENTLE, now).rings(2))
+    }
+
+    @Test
+    fun aDraftsOwnPhraseStaysFirstInEveryTone() {
+        for (tone in AiTone.entries) {
+            val draft = PhrasePool().lead("Draft", tone, now)
+            assertEquals(7, needs(personal("a", "Antibiotic"), tone = tone, pool = { draft }).single().count)
+            assertEquals(listOf("Draft", "One"), draft.add(listOf("One"), tone, now).rings(2))
+        }
+    }
+
+    /** Saved by 0.5.13, when the AI could still answer with a line that fits any title. */
+    @Test
+    fun phrasesFromEarlierInstructionsAreReplacedOnceNewOnesArrive() {
+        val old =
+            PhrasePool.read(
+                """{"waiting":["One","Two","Three","Four","Five"],"used":["Zero"],
+                "tone":"GENTLE","rest":${now + hour},"touched":$now}""",
+            )
+        assertEquals("One", old.next)
+        assertFalse(old.fits(AiTone.GENTLE))
+        assertEquals(8, needs(personal("a", "Antibiotic"), pool = { old }).single().count)
+        val new = old.add(listOf("The antibiotic goes first"), AiTone.GENTLE, now)
+        assertEquals(listOf("The antibiotic goes first"), new.waiting)
+        assertEquals(emptyList<String>(), new.used)
+        assertTrue(new.fits(AiTone.GENTLE))
+        assertEquals(new, PhrasePool.read(new.encode()))
+    }
+
+    @Test
+    fun titlesOnScreenGetTheirPhrasesDaysAhead() {
+        val found = seen(Wanted("Flight to Rome"), Wanted("Studio review"), Wanted("Flight to Rome"))
+        assertEquals(listOf("Flight to Rome", "Studio review"), found.map { it.topic })
+        assertEquals(listOf(3, 3), found.map { it.count })
+        assertEquals(PhraseNeeds.key("Flight to Rome", false), found.first().key)
+    }
+
+    @Test
+    fun titlesOnScreenAreNotAskedForTwice() {
+        fun asked(phrases: List<String>, ago: Long) = PhrasePool().add(phrases, AiTone.GENTLE, now - ago)
+        val flight = Wanted("Flight to Rome")
+        // One is enough to show.
+        assertTrue(seen(flight, pool = { asked(listOf("One"), 2 * hour) }).isEmpty())
+        assertTrue(seen(flight, pool = { asked(emptyList(), 23 * hour) }).isEmpty())
+        assertEquals(1, seen(flight, pool = { asked(emptyList(), 25 * hour) }).size)
+        val gentle = asked(listOf("One"), 0)
+        assertEquals(3, seen(flight, tone = AiTone.FUNNY, pool = { gentle }).single().count)
+    }
+
+    @Test
+    fun titlesOnScreenKeepTheSameSecrets() {
+        assertTrue(seen(Wanted("Door code ABCD"), Wanted("https://example.com/room"), Wanted(" ")).isEmpty())
+        assertEquals("Appointment", seen(Wanted("Follow up", "Doctor")).single().topic)
+        assertEquals("Start the day", seen(Wanted("Alarmoment")).single().topic)
     }
 
     @Test
@@ -308,6 +371,9 @@ class RingPhrasesTest {
         val tomorrow = (now / day + 1) * day
         assertFalse(limit.failed("ai_limit", now).allows(tomorrow - 1))
         assertTrue(limit.failed("ai_limit", now).allows(tomorrow))
+        // Someone who tried again and got an answer has shown the service works.
+        assertTrue(limit.failed("ai_unavailable", now).answered().allows(now))
+        assertEquals(limit, limit.failed("offline", now).answered())
     }
 
     @Test

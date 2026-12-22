@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.*
@@ -79,7 +78,7 @@ internal fun AlarmAssistant(
     fun clearProblem() = a.engine().clearBatchResult(onlyProblems = true)
     val premium = premiumAi(a)
     var aiOn by remember { mutableStateOf(a.aiOn) }
-    var tone by remember { mutableStateOf(a.aiTone) }
+    val tone = aiTone(a)
     var consent by rememberSaveable { mutableStateOf(false) }
     val ai = premium && aiOn
     // The request in flight. It is saved, so an answer still lands after the screen is rebuilt.
@@ -400,17 +399,12 @@ internal fun AlarmAssistant(
             AiSwitch(
                 a,
                 aiOn,
-                tone,
                 change = { on ->
                     if (on) consent = true
                     else {
                         aiOn = false
                         a.aiOn = false
                     }
-                },
-                pick = {
-                    tone = it
-                    a.aiTone = it
                 },
             )
         if (consent)
@@ -434,7 +428,7 @@ internal fun AlarmAssistant(
                     Modifier.fillMaxWidth().padding(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Outlined.AutoAwesome, null)
+                    Illustration(Artwork.ROBOT, Modifier.size(32.dp))
                     Text(
                         aiNote,
                         Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
@@ -707,7 +701,7 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(Icons.Outlined.AutoAwesome, null)
+                Illustration(Artwork.ROBOT, Modifier.size(42.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         tr("Describe it", "Descríbela"),

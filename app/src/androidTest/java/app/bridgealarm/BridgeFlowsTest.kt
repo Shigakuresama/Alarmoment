@@ -38,7 +38,18 @@ open class PhoneFlow {
             )
             .performClick()
 
-    fun choose(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
+    fun choose(text: String) {
+        bring(hasText(text))
+        ui.onNodeWithText(text).performScrollTo().performClick()
+    }
+
+    /** A page only holds the items near the screen, so scroll it to one that is further down. */
+    private fun bring(item: SemanticsMatcher) {
+        ui.waitForIdle()
+        if (ui.onAllNodes(item).fetchSemanticsNodes().isNotEmpty()) return
+        val pages = ui.onAllNodes(hasScrollToIndexAction())
+        if (pages.fetchSemanticsNodes().size == 1) pages.onFirst().performScrollToNode(item)
+    }
 
     /**
      * Picks an option and checks that it took. Just after typing, the screen can still be scrolling
@@ -54,8 +65,16 @@ open class PhoneFlow {
     }
 
     /** A card action shows a short label; its full wording is the description. */
-    fun act(description: String) =
+    fun act(description: String) {
+        bring(hasContentDescription(description))
         ui.onNodeWithContentDescription(description).performScrollTo().performClick()
+    }
+
+    fun readyToAct(description: String, timeout: Long = 10000) {
+        ui.waitUntil("Action $description", timeout) {
+            (countWhileResumed { ui.onAllNodesWithContentDescription(description) } ?: 0) > 0
+        }
+    }
 
     /** The advance picker's own Custom choice. The repeat pattern has one with the same name. */
     fun customAdvance() = ui.onNodeWithTag(ADVANCE_CUSTOM).performScrollTo().performClick()
@@ -251,7 +270,7 @@ class BridgeFlowsTest : PhoneFlow() {
         fill("Label", "Call Mom")
         choose("Phrase")
         viewFor(600)
-        choose("Smart phrase")
+        choose("From the name")
         ready("Time to call my mom")
         ui.onNodeWithText("Practice phrase").performScrollTo()
         shot("smart")
