@@ -5,16 +5,16 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.os.Build
+import android.os.SystemClock
+import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.RequiresApi
@@ -94,12 +94,9 @@ internal class BubbleWindow(
     private fun dp(value: Int) = (value * density).toInt()
 
     private var content: View? = null
-    private var animation: ValueAnimator? = null
     private var block: BubbleResult? = null
 
     override fun hide() {
-        animation?.cancel()
-        animation = null
         val view = content ?: return
         content = null
         view.visibility = View.INVISIBLE
@@ -119,12 +116,13 @@ internal class BubbleWindow(
     suspend fun show(rule: BubbleRule, allowed: () -> Boolean): BubbleResult {
         if (!allowed()) return BubbleResult.LOCKED
         val bounds = wm.currentWindowMetrics.bounds
+        val direction = rule.direction.pick(!ValueAnimator.areAnimatorsEnabled())
         val label =
             TextView(ui).apply {
                 text = rule.text
                 setTextColor(Color.WHITE)
                 textSize = rule.size.sp.toFloat()
-                setPadding(dp(18), dp(13), dp(18), dp(13))
+
                 if (rule.effect == BubbleEffect.GLOW) {
                     setTextColor(0xfffff3b5.toInt())
                     setShadowLayer(15f, 0f, 1f, 0xffff8c52.toInt())
@@ -139,8 +137,38 @@ internal class BubbleWindow(
                         },
                         Typeface.BOLD,
                     )
-                maxWidth = minOf(dp(340), bounds.width() - dp(36))
+                val shape = rule.shape
+                val outerWidth =
+                    minOf(dp(340), bounds.width() - dp(if (direction.diagonal) 84 else 36))
+                val outerHeight =
+                    (bounds.height() - dp(if (direction.diagonal) 240 else 128)).coerceAtLeast(
+                        bounds.height() / 2,
+                    )
+                val gapX = if (shape == BubbleShape.CARD) dp(18) else dp(8)
+                val gapY = if (shape == BubbleShape.CARD) dp(13) else dp(7)
+                val available = (outerWidth * (1 - 2 * shape.side)).toInt() - 2 * gapX
+                val limit = (outerHeight * (1 - shape.top - shape.bottom)).toInt() - 2 * gapY
+                // Fit all lines before attaching, even with large system type in landscape.
+                do {
+                    measure(
+                        View.MeasureSpec.makeMeasureSpec(available, View.MeasureSpec.AT_MOST),
+                        View.MeasureSpec.UNSPECIFIED,
+                    )
+                    if (measuredHeight <= limit || textSize <= density * 6) break
+                    setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize * .94f)
+                } while (true)
+                val w = (measuredWidth + 2 * gapX) / (1 - 2 * shape.side)
+                val h = (measuredHeight + 2 * gapY) / (1 - shape.top - shape.bottom)
+                val side = gapX + (w * shape.side).toInt()
+                setPadding(
+                    side,
+                    gapY + (h * shape.top).toInt(),
+                    side,
+                    gapY + (h * shape.bottom).toInt(),
+                )
+                maxWidth = outerWidth
             }
+        val surface = BubbleDrawable(rule.shape, dp(26).toFloat())
         val view =
             FrameLayout(ui).apply {
                 addView(
@@ -150,11 +178,7 @@ internal class BubbleWindow(
                         FrameLayout.LayoutParams.WRAP_CONTENT,
                     ),
                 )
-                background =
-                    GradientDrawable().apply {
-                        cornerRadius = dp(26).toFloat()
-                        setColor(rule.color.tint().toArgb())
-                    }
+                background = surface
                 isClickable = false
                 isFocusable = false
                 setOnApplyWindowInsetsListener { v, insets ->
@@ -207,19 +231,26 @@ internal class BubbleWindow(
             // Android limits the whole overlay. Apply the two independent fades inside that limit.
             params.alpha = minOf(ceiling, .8f)
             if (params.alpha <= 0f) return BubbleResult.UNAVAILABLE
-            label.alpha = (rule.textAlpha / params.alpha).coerceAtMost(1f)
-            val surfaceAlpha = (rule.opacity / 100f / params.alpha).coerceAtMost(1f)
-            (view.background as GradientDrawable).alpha = (surfaceAlpha * 255).toInt()
             view.alpha = 1f
             val dx = ((bounds.width() - view.width) / 2 - dp(18)).coerceAtLeast(0)
-            val dy = ((bounds.height() - view.height) / 2 - dp(96)).coerceAtLeast(0)
-            val direction = rule.direction.pick(!ValueAnimator.areAnimatorsEnabled())
+            val dy =
+                ((bounds.height() - view.height) / 2 - minOf(dp(96), bounds.height() / 6))
+                    .coerceAtLeast(0)
             val colorEvaluator = android.animation.ArgbEvaluator()
-            fun move(factor: Float) {
+            val (travelX, travelY) = direction.travel(dx.toFloat(), dy.toFloat())
+            val start = SystemClock.elapsedRealtime()
+            fun move() {
+                val elapsed = SystemClock.elapsedRealtime() - start
+                val animate = ValueAnimator.areAnimatorsEnabled()
+                val factor = 2f * (elapsed.toFloat() / rule.travelMillis).coerceAtMost(1f) - 1f
                 if (content !== view || !view.isAttachedToWindow) return
                 val phase = ((factor + 1f) * .5f * rule.travelMillis / rule.cycleMillis) % 1f
-                if (rule.color == BubbleColor.AURORA)
-                    (view.background as GradientDrawable).setColor(rule.color.tint(phase).toArgb())
+                val frame = rule.lit(elapsed, animate)
+                label.alpha = (frame.textAlpha / params.alpha).coerceAtMost(1f)
+                surface.fill(
+                    rule.color.tint(phase).toArgb(),
+                    (frame.opacity / 100f / params.alpha).coerceAtMost(1f),
+                )
                 if (rule.effect == BubbleEffect.PULSE) {
                     view.scaleX = pulseScale(phase)
                     view.scaleY = view.scaleX
@@ -229,34 +260,25 @@ internal class BubbleWindow(
                         colorEvaluator.evaluate(shine, Color.WHITE, 0xffffce81.toInt()) as Int,
                     )
                 }
-                when (direction) {
-                    BubbleDirection.RIGHT -> params.x = (dx * factor).toInt()
-                    BubbleDirection.LEFT -> params.x = (-dx * factor).toInt()
-                    BubbleDirection.DOWN -> params.y = (dy * factor).toInt()
-                    BubbleDirection.UP -> params.y = (-dy * factor).toInt()
-                    else -> Unit
-                }
+                params.x = (travelX * factor).toInt()
+                params.y = (travelY * factor).toInt()
                 runCatching { wm.updateViewLayout(view, params) }
                     .onFailure {
                         view.alpha = 0f
                         block = BubbleResult.UNAVAILABLE
                     }
+                if (
+                    animate &&
+                        block == null &&
+                        (direction != BubbleDirection.STILL ||
+                            rule.light != BubbleLight.OFF ||
+                            rule.color == BubbleColor.AURORA ||
+                            rule.effect == BubbleEffect.PULSE ||
+                            rule.effect == BubbleEffect.SHIMMER)
+                )
+                    view.postOnAnimation { move() }
             }
-            move(-1f)
-            if (
-                ValueAnimator.areAnimatorsEnabled() &&
-                    (direction != BubbleDirection.STILL ||
-                        rule.color == BubbleColor.AURORA ||
-                        rule.effect in listOf(BubbleEffect.PULSE, BubbleEffect.SHIMMER))
-            ) {
-                animation =
-                    ValueAnimator.ofFloat(-1f, 1f).apply {
-                        duration = rule.travelMillis.toLong()
-                        interpolator = LinearInterpolator()
-                        addUpdateListener { move(it.animatedValue as Float) }
-                        start()
-                    }
-            }
+            move()
             val until = android.os.SystemClock.elapsedRealtime() + rule.travelMillis + 500
             while (android.os.SystemClock.elapsedRealtime() < until && content === view) {
                 if (

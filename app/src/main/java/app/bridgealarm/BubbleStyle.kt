@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlin.math.PI
@@ -67,12 +68,31 @@ internal fun bubblePhase(rule: BubbleRule, animated: Boolean): Float {
         .value
 }
 
+/** The moving preview has a bounded viewport. Fit all lines before drawing its effects. */
+@Composable
+internal fun MovingText(rule: BubbleRule, phase: Float, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
+        val measure = rememberTextMeasurer()
+        val base =
+            type.bodyLarge.copy(fontFamily = rule.font.family(), fontWeight = FontWeight.Bold)
+        val size =
+            remember(measure, constraints, rule.size, base, rule.text) {
+                (rule.size.sp downTo 3).firstOrNull { sp ->
+                    val style = base.copy(fontSize = sp.sp, lineHeight = (sp + minOf(6, sp / 2)).sp)
+                    !measure.measure(rule.text, style, constraints = constraints).hasVisualOverflow
+                } ?: 3
+            }
+        BubbleText(rule, phase, fontSp = size)
+    }
+}
+
 @Composable
 internal fun BubbleText(
     rule: BubbleRule,
     phase: Float,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
+    fontSp: Int = rule.size.sp,
 ) {
     val glow = rule.effect == BubbleEffect.GLOW
     val shimmer = rule.effect == BubbleEffect.SHIMMER
@@ -89,8 +109,8 @@ internal fun BubbleText(
         type.bodyLarge.copy(
             fontFamily = rule.font.family(),
             fontWeight = FontWeight.Bold,
-            fontSize = rule.size.sp.sp,
-            lineHeight = (rule.size.sp + 6).sp,
+            fontSize = fontSp.sp,
+            lineHeight = (fontSp + minOf(6, fontSp / 2)).sp,
         )
     Box(
         modifier.graphicsLayer {
@@ -137,7 +157,26 @@ internal fun BubbleRule.surfaceTint(phase: Float) =
     color.tint(phase).copy(alpha = opacity.coerceIn(25, 100) / 100f)
 
 @Composable
-internal fun BubbleSwatch(rule: BubbleRule, animated: Boolean = false, compact: Boolean = false) {
+internal fun BubbleRule.lightFrame(animated: Boolean): BubbleRule {
+    if (!animated || light == BubbleLight.OFF || !ValueAnimator.areAnimatorsEnabled()) return this
+    var elapsed by remember(intervalMs, light) { mutableLongStateOf(0L) }
+    LaunchedEffect(intervalMs, light) {
+        val start = withFrameMillis { it }
+        while (ValueAnimator.areAnimatorsEnabled()) withInfiniteAnimationFrameMillis {
+            elapsed = it - start
+        }
+        elapsed = 0L
+    }
+    return lit(elapsed, true)
+}
+
+@Composable
+internal fun BubbleSwatch(
+    original: BubbleRule,
+    animated: Boolean = false,
+    compact: Boolean = false,
+) {
+    val rule = original.lightFrame(animated)
     val phase = bubblePhase(rule, animated)
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Ink),
@@ -158,13 +197,17 @@ internal fun BubbleSwatch(rule: BubbleRule, animated: Boolean = false, compact: 
                     vertical = if (animated && !compact) 20.dp else 10.dp,
                 ),
             color = rule.surfaceTint(phase),
-            shape = RoundedCornerShape(24.dp),
+            shape = BubbleOutline(rule.shape, 24f),
             border = BorderStroke(1.dp, Color.White.copy(alpha = .36f)),
         ) {
             BubbleText(
                 rule,
                 phase,
-                Modifier.padding(horizontal = 18.dp, vertical = if (compact) 8.dp else 12.dp),
+                Modifier.bubbleInsets(rule.shape)
+                    .padding(
+                        horizontal = if (rule.shape == BubbleShape.CARD) 18.dp else 6.dp,
+                        vertical = if (compact) 8.dp else 12.dp,
+                    ),
                 maxLines =
                     when {
                         !animated -> Int.MAX_VALUE

@@ -124,9 +124,13 @@ class BubbleStore(private val app: Context) {
     private val pausedKey = "paused.v1"
     private val pausedIds =
         MutableStateFlow(
-            saved.getStringSet(pausedKey, null).orEmpty().filterTo(hashSetOf()) { id ->
-                entries.value.any { it.id == id }
-            }.toSet(),
+            saved
+                .getStringSet(pausedKey, null)
+                .orEmpty()
+                .filterTo(hashSetOf()) { id ->
+                    entries.value.any { it.id == id }
+                }
+                .toSet(),
         )
     /** Reminders that Pause reminders turned off, so the Quick Settings tile can resume them. */
     internal val paused = pausedIds.asStateFlow()
@@ -161,8 +165,7 @@ class BubbleStore(private val app: Context) {
         if (id !in pins.value) savePins(pins.value + (id to null))
     }
 
-    @Synchronized
-    internal fun unpin(id: String) = savePins(pins.value - id)
+    @Synchronized internal fun unpin(id: String) = savePins(pins.value - id)
 
     @Synchronized
     internal fun moved(id: String, spot: DotSpot) {
@@ -312,8 +315,7 @@ class BubbleStore(private val app: Context) {
 
 internal fun Context.canDisplayBubble(barsVisible: Boolean = true, typing: Boolean = false) =
     BubbleScreen(
-            pauseFullScreen =
-                (applicationContext as BridgeApp).bubbles.pauseFullScreen.value,
+            pauseFullScreen = (applicationContext as BridgeApp).bubbles.pauseFullScreen.value,
             interactive = getSystemService(PowerManager::class.java).isInteractive,
             unlocked =
                 unlocked() && !getSystemService(KeyguardManager::class.java).isKeyguardLocked,
@@ -488,6 +490,7 @@ internal fun DriftingBubble(
     val motion = remember(rule) { rule.direction.pick(!ValueAnimator.areAnimatorsEnabled()) }
     val progress = remember(rule) { Animatable(0f) }
     val finish by rememberUpdatedState(done)
+    val frame = rule.lightFrame(true)
     val phase = bubblePhase(rule, true)
     LaunchedEffect(rule) {
         if (motion == BubbleDirection.STILL) delay(rule.travelMillis.toLong())
@@ -508,33 +511,29 @@ internal fun DriftingBubble(
         val h = with(LocalDensity.current) { maxHeight.toPx() }
         val w = with(LocalDensity.current) { maxWidth.toPx() }
         Surface(
-            color = rule.surfaceTint(phase),
+            color = frame.surfaceTint(phase),
             contentColor = Color.White,
-            shape = RoundedCornerShape(27.dp),
+            shape = BubbleOutline(rule.shape, 27f),
             border = BorderStroke(1.dp, Color.White.copy(alpha = .36f)),
             modifier =
-                Modifier.widthIn(max = 350.dp).graphicsLayer {
-                    val position = progress.value - .5f
-                    translationY =
-                        when (motion) {
-                            BubbleDirection.UP -> -position * (h - size.height).coerceAtLeast(0f)
-                            BubbleDirection.DOWN -> position * (h - size.height).coerceAtLeast(0f)
-                            else -> 0f
-                        }
-                    translationX =
-                        when (motion) {
-                            BubbleDirection.RIGHT -> position * maxOf(w - size.width, 0f)
-                            BubbleDirection.LEFT -> -position * maxOf(w - size.width, 0f)
-                            else -> 0f
-                        }
-                },
+                Modifier.widthIn(
+                        max = if (motion.diagonal) minOf(350.dp, maxWidth * .85f) else 350.dp,
+                    )
+                    .graphicsLayer {
+                        val position = progress.value - .5f
+                        val (dx, dy) =
+                            motion.travel(maxOf(w - size.width, 0f), maxOf(h - size.height, 0f))
+                        translationY = position * dy
+                        translationX = position * dx
+                    },
         ) {
             Row(
-                Modifier.padding(start = 16.dp, end = 5.dp, top = 7.dp, bottom = 7.dp),
+                Modifier.bubbleInsets(rule.shape)
+                    .padding(start = 16.dp, end = 5.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BubbleText(
-                    rule,
+                MovingText(
+                    frame,
                     phase,
                     Modifier.weight(1f, fill = false).semantics {
                         liveRegion = LiveRegionMode.Polite

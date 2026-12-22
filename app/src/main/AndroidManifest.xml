@@ -60,6 +60,13 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/alarm_widget"/>
         </receiver>
+        <receiver android:name=".BubbleWidgetProvider" android:exported="true" android:label="@string/bubble_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/bubble_widget"/>
+        </receiver>
         <service android:name=".GroupJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <receiver android:name=".HelperReceiver" android:directBootAware="true" android:exported="false"/>
         <service android:name=".FeedJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
