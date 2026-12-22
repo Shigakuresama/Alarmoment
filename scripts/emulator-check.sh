@@ -410,8 +410,9 @@ segment_studio_a1() {
   adb shell pm revoke "$app" android.permission.READ_CONTACTS
   run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate failuresKeepTheDraftListAndTheReportButton anAnswerStillArrivesAfterTheScreenIsRebuilt writeWithAiFillsAPhraseForANewAlarm planningTomorrowDraftsAWakeUpFromEvents
   screens ai-consent ai-drafts ai-phrases ai-plan
-  run_cases AiRingsTest aSmartAlarmHasItsNextPhraseReadyUntilTheSwitchIsOff repeatedCalendarEventsGetAnotherPhraseEachTime
-  screens ai-rings-consent ai-rings-editor ai-rings-next ai-rings-last ai-rings-calendar
+  run_cases AiRingsTest aSmartAlarmHasItsNextPhraseReadyUntilTheSwitchIsOff repeatedCalendarEventsGetAnotherPhraseEachTime \
+    aDraftsOwnPhraseCountsOnceItsAlarmIsSaved onlyCreatedDraftsBringTheirPhrases theLastPhraseCanBeReportedWhenNoneIsWaiting aRingsPhraseIsForgottenWhenItsAlarmIsDone
+  screens ai-rings-consent ai-rings-editor ai-rings-next ai-rings-last ai-rings-calendar ai-rings-reported
   adb shell settings put system font_scale 2.0
   run_cases AiAssistSpanishTest spanishAiScreensFitLargeText spanishNewPhrasesAndTheBadgeFitLargeText
   screens ai-es-switch ai-es-rings ai-es-drafts ai-es-report ai-es-rings-editor ai-es-rings-next account-premium-es

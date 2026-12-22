@@ -227,20 +227,24 @@ internal class RingPhrases(private val app: Context, device: Context) {
     /** Forgets every phrase except those on alarms that are ringing now. */
     @Synchronized
     fun clear() {
-        prefs.edit { prefs.all.keys.filter { it.length == KEY }.forEach(::remove) }
+        drop { it.length == KEY }
         revision.update { it + 1 }
     }
 
-    /** Drops what belonged to alarms that are gone. */
+    /** Forgets the phrases of rings that are over. Runs where [ring] does, so it can't miss a new one. */
     @Synchronized
-    private fun tidy(view: ViewData, now: Long) {
-        val ringing = view.ringing.map { RINGING + it.id }
-        val old =
-            prefs.all.keys.filter { key ->
-                if (key.length == KEY) now - pool(key).touched > 45 * DAY
-                else key.startsWith(RINGING) && key !in ringing
-            }
-        if (old.isNotEmpty()) prefs.edit { old.forEach(::remove) }
+    fun finish(ringing: List<Alarm>) {
+        val kept = ringing.map { RINGING + it.id }
+        drop { it.startsWith(RINGING) && it !in kept }
+    }
+
+    /** Drops the phrases of titles that no alarm has used for a while. */
+    @Synchronized
+    private fun tidy(now: Long) = drop { it.length == KEY && now - pool(it).touched > 45 * DAY }
+
+    private fun drop(old: (String) -> Boolean) {
+        val keys = prefs.all.keys.filter(old)
+        if (keys.isNotEmpty()) prefs.edit { keys.forEach(::remove) }
     }
 
     /** The switch, the tone or the account changed. */
@@ -277,7 +281,7 @@ internal class RingPhrases(private val app: Context, device: Context) {
         }
         val batch = if (apart) needs.take(1) else needs
         asking = true
-        tidy(view, now)
+        tidy(now)
         prefs.edit { putString(LIMIT, limit.sent(now).encode()) }
         app.groups().suggest(AiAssist.ringsRequest(batch, spanish, tone)) { reply, issue ->
             asking = false

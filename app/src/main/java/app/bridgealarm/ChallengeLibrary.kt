@@ -212,7 +212,7 @@ private fun CalendarExamples(a: MainActivity, snapshot: ViewData) {
                                 }
                                 .minByOrNull { it.fire }
                         (name + " · " + source.phraseStyle.label()) to
-                            example?.let(a.engine()::phraseFor)
+                            example?.let { nextPhrase(a, it) }
                     } else name to CalendarPhrases.text(source, calendar.name)
                 }
         }

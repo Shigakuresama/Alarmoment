@@ -298,6 +298,7 @@ class Engine internal constructor(private val app: Context) {
         if (app.unlocked()) PersonalScene.start(app)
         // The home-screen widget redraws only if what it shows changed.
         AlarmWidget.refresh(app)
+        ringPhrases.finish(data.value.ringing)
         ringPhrases.topUp()
     }
 
@@ -588,6 +589,7 @@ class Engine internal constructor(private val app: Context) {
         strictAccountability: Boolean = false,
         copiedPhrase: String = "",
         recurrence: RepeatOptions = RepeatOptions(),
+        opening: String? = null,
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -649,11 +651,18 @@ class Engine internal constructor(private val app: Context) {
                     strictAccountability = strictAccountability,
                 ),
             )
+            openWith(projected, opening)
             // Editing the alarm shows the person is up: a waiting check is withdrawn.
             dropAwakeCheck(updated.id)
             stored = true
             schedule(focus = updated.id)
         }
+    }
+
+    /** With a new phrase for every ring, the one written on a saved AI draft is the first. */
+    private fun openWith(alarm: Alarm, phrase: String?) {
+        val key = phraseKey(alarm, emptyList()) ?: return
+        if (phrase != null) ringPhrases.lead(key, phrase)
     }
 
     /** The one place a personal alarm from the editor or the assistant becomes a row. */
@@ -740,14 +749,15 @@ class Engine internal constructor(private val app: Context) {
                 return@work
             }
             val spanish = BridgeLanguage.spanish
+            val opening = mutableMapOf<String, String>()
             val rows =
                 drafts.map { idea ->
+                    val id = UUID.randomUUID().toString()
                     val usesPhrase = idea.task == Task.PHRASE || idea.task == Task.RANDOM
                     // An AI draft brings its own phrase, which the person saw before creating.
                     var written = if (usesPhrase) TypedPhrase.custom(idea.phrase) else null
                     if (written != null && newPhrases) {
-                        // Every ring gets a new one, starting with that.
-                        ringPhrases.lead(PhraseNeeds.key(idea.title, spanish), written)
+                        opening[id] = written
                         written = null
                     }
                     val mode =
@@ -759,7 +769,7 @@ class Engine internal constructor(private val app: Context) {
                                 mode.resolve(idea.title, phrase, null, smart, spanish)
                             else phrase
                     manualRow(
-                        UUID.randomUUID().toString(),
+                        id,
                         null,
                         idea.title,
                         idea.clock,
@@ -775,6 +785,8 @@ class Engine internal constructor(private val app: Context) {
                     ) ?: return@work
                 }
             db.runInTransaction { rows.forEach(::save) }
+            // The last to lead goes first, so the soonest alarm of a title asks for its own.
+            rows.sortedByDescending { it.fire }.forEach { openWith(it, opening[it.id]) }
             schedule()
             result = BatchSave.Created(rows.map { it.id })
         }

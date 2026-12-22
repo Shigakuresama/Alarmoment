@@ -498,6 +498,7 @@ internal fun Options(
                 if (smart) {
                     val ai = aiPhrases(a, alarm, rule)
                     val nextAi = ai?.next
+                    val lastAi = ai?.used?.lastOrNull()
                     Surface(color = colors.secondaryContainer, shape = Shell) {
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -519,9 +520,9 @@ internal fun Options(
                                 style = type.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
-                            if (nextAi != null)
+                            if (nextAi != null || lastAi != null)
                                 Text(
-                                    ai.used.lastOrNull()?.let {
+                                    lastAi?.let {
                                         tr("Last time: “$it”", "La última vez: «$it»")
                                     }
                                         ?: tr(
@@ -532,12 +533,8 @@ internal fun Options(
                                 )
                         }
                     }
-                    if (nextAi != null)
-                        AiReport(
-                            a,
-                            "phrase",
-                            listOfNotNull(nextAi, ai.used.lastOrNull()).joinToString("\n"),
-                        )
+                    val shown = listOfNotNull(nextAi, lastAi)
+                    if (shown.isNotEmpty()) AiReport(a, "phrase", shown.joinToString("\n"))
                 } else {
                     if (rule != null)
                         Hint(

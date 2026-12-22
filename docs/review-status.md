@@ -6,8 +6,8 @@ The [release notes](releases/0.5.13-alarmoment.md) and [Gradle](../app/build.gra
 
 | Area | Automated coverage | Separate verification |
 | --- | --- | --- |
-| GIFs that move | `MediaLibraryTest` and `SceneWebpTest` cover older still GIFs and animated WebP files. `GifSceneTest` samples the picture in Battery Saver, with Android’s animations off and after adding a file again. `LiveChallengesTest#liveGif` rings one. | Update an install that has a GIF from 0.5.11 on a physical phone. |
-| New AI phrase every ring | `RingPhrasesTest` covers order, repeats, limits and what a title may reveal. `AiRingsTest` covers the switch, its consent and a calendar series. `LiveChallengesTest#liveAiPhrases` rings two alarms and a calendar event with three phrases. The service answers in these tests are invented. | Use a premium account against the deployed service, across several days and offline. |
+| GIFs that move | `MediaLibraryTest` and `SceneWebpTest` cover older still GIFs and animated WebP files. `GifSceneTest` samples the picture in Battery Saver, with Android’s animations off and after adding a file again, and checks that the clock stays readable on a light GIF. `LiveChallengesTest#liveGif` rings one. | Update an install that has a GIF from 0.5.11 on a physical phone. |
+| New AI phrase every ring | `RingPhrasesTest` covers order, repeats, limits and what a title may reveal, including door and meeting codes. `AiRingsTest` covers the switch, its consent, a calendar series, assistant drafts, reports and forgetting the phrase of a finished ring. `LiveChallengesTest#liveAiPhrases` rings two alarms and a calendar event with three phrases. The service answers in these tests are invented. | Use a premium account against the deployed service, across several days and offline. |
 | Premium badge | `AccountProfileFlowTest#onlyPremiumAccountsShowTheBadge` and `AiAssistSpanishTest` cover premium and free accounts and large Spanish text. | Sign in with a premium account on a physical phone. |
 
 ## Android changes for 0.5.11

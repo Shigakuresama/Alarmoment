@@ -80,6 +80,11 @@ open class StandInAi : ToolFlow() {
 
     protected fun added(original: Set<String>) =
         engine.data.value.alarms.filter { it.id !in original }
+
+    protected fun request(words: String) {
+        fill("Describe an alarm", words)
+        ui.onNodeWithContentDescription("Send request").performClick()
+    }
 }
 
 class AiAssistFlowTest : StandInAi() {
@@ -130,11 +135,6 @@ class AiAssistFlowTest : StandInAi() {
                 waitFor { added(original).isEmpty() }
             }
         }
-    }
-
-    private fun request(words: String) {
-        fill("Describe an alarm", words)
-        ui.onNodeWithContentDescription("Send request").performClick()
     }
 
     @Test

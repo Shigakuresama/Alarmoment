@@ -450,7 +450,7 @@ internal fun PremiumBadge() {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(Icons.Outlined.WorkspacePremium, null, Modifier.size(16.dp))
-            Text("Premium", style = type.labelLarge)
+            Text(tr("Premium", "Premium"), style = type.labelLarge)
         }
     }
 }

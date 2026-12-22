@@ -176,6 +176,14 @@ internal fun aiPhrases(a: MainActivity, alarm: Alarm, rule: Source?): PhrasePool
     return remember(on, revision, alarm, rule) { a.engine().aiPhrases(alarm) }
 }
 
+/** What [alarm] asks a person to type the next time it rings, kept current on screen. */
+@Composable
+internal fun nextPhrase(a: MainActivity, alarm: Alarm): String {
+    val on = newPhrases(a)
+    val revision by a.engine().ringPhrases.revision.collectAsStateWithLifecycle()
+    return remember(on, revision, alarm) { a.engine().phraseFor(alarm) }
+}
+
 /** The AI phrase the next alarm called [title] asks for, or null while none is waiting. */
 @Composable
 internal fun waitingPhrase(a: MainActivity, title: String): String? {

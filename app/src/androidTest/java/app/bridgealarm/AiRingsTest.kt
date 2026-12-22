@@ -3,6 +3,7 @@ package app.bridgealarm
 import android.Manifest
 import androidx.compose.ui.test.*
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -33,7 +34,7 @@ class AiRingsTest : StandInAi() {
         ui.onNodeWithContentDescription("Add alarm").performClick()
         ready("Manual alarm")
         fill("Label", "Antibiotic")
-        choose("Daily")
+        pick("Daily")
         choose(switch)
         ready("New AI phrase every ring?")
         shot("ai-rings-consent")
@@ -131,6 +132,16 @@ class AiRingsTest : StandInAi() {
             val phrase = engine.phraseFor(first)
             ring(first)
             assertNotEquals(phrase, engine.phraseFor(second))
+
+            // The examples follow each new phrase while they are on screen.
+            openTool("Challenge library")
+            skipGuide()
+            choose("My phrases")
+            val shown = engine.phraseFor(first)
+            reveal(hasText(shown))
+            ring(first)
+            assertNotEquals(shown, engine.phraseFor(first))
+            ready(engine.phraseFor(first))
         } finally {
             engine.data.value.sources.firstOrNull { source ->
                 engine.data.value.choices.any { it.account == account && it.id == source.id }
@@ -140,6 +151,136 @@ class AiRingsTest : StandInAi() {
                     waitFor { engine.data.value.sources.none { it.id == source.id } }
                 }
             calendar.remove()
+        }
+    }
+
+    private fun ferns(phrase: String, after: Long, days: Int = 127, day: Long = 0) =
+        AlarmIdea(
+            "Fern care",
+            LocalTime.now().plusHours(after).withSecond(0).withNano(0).toString(),
+            days,
+            Task.PHRASE,
+            explicitTask = false,
+            scheduledDay = day,
+            phrase = phrase,
+        )
+
+    private val saved
+        get() = engine.ringPhrases.pool(PhraseNeeds.key("Fern care", spanish = false))
+
+    /** How many alarms [ideas] became. The open screen may take the result before a test sees it. */
+    private fun create(vararg ideas: AlarmIdea): Int {
+        val before = engine.data.value.alarms.size
+        engine.manualBatch(ideas.toList())
+        waitFor { engine.batchSave.value?.pending != true }
+        engine.clearBatchResult()
+        return engine.data.value.alarms.size - before
+    }
+
+    /** Runs [body], then removes the alarms and the phrases it left. */
+    private fun withoutTraces(body: (Set<String>) -> Unit) {
+        val original = engine.data.value.alarms.map { it.id }.toSet()
+        try {
+            ui.runOnUiThread { engine.aiRings = true }
+            body(original)
+        } finally {
+            engine.removeBatch(added(original).map { it.id })
+            waitFor { added(original).isEmpty() }
+            ui.runOnUiThread { engine.ringPhrases.clear() }
+        }
+    }
+
+    @Test
+    fun aDraftsOwnPhraseCountsOnceItsAlarmIsSaved() = withoutTraces { original ->
+        val own = "Water the ferns first"
+        ui.activity.groups().suggest = { asked, done ->
+            sent.add(asked)
+            done(
+                if (asked.getString("action") == "aiRings") standInRings(asked)
+                else
+                    JSONObject(
+                        """{"note":"","alarms":[{"title":"Fern care","time":"07:00",
+                        "days":[1,2,3,4,5,6,7],"date":"","task":"phrase","phrase":"$own"}]}""",
+                    ),
+                "",
+            )
+        }
+        ui.activity.aiOn = true
+        openTool("Alarm assistant")
+        skipGuide()
+        request("Fern care every day at 7 am")
+        val review = hasText("Review alarm") and hasClickAction()
+        waitFor { ui.onAllNodes(review).fetchSemanticsNodes().isNotEmpty() }
+        reveal(review)
+        ui.onNode(review).performClick()
+        ready("Manual alarm")
+        reveal(hasText(own))
+        assertEquals("Only opened", PhrasePool(), saved)
+        fill("Label", "Read a book")
+        waitFor { ui.onAllNodesWithText(own).fetchSemanticsNodes().isEmpty() }
+        fill("Label", "Fern care")
+        reveal(hasText(own))
+        tap("Cancel")
+        waitFor { ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().isEmpty() }
+        assertEquals("Cancelled", PhrasePool(), saved)
+        reveal(review)
+        ui.onNode(review).performClick()
+        ready("Manual alarm")
+        tap("Save")
+        waitFor { added(original).singleOrNull()?.state == State.ARMED }
+        assertEquals(own, engine.nextAiPhrase(added(original).single()))
+    }
+
+    @Test
+    fun onlyCreatedDraftsBringTheirPhrases() = withoutTraces { original ->
+        val yesterday = LocalDate.now().minusDays(1).toEpochDay()
+        assertEquals(
+            0,
+            create(ferns("Water the ferns first", 1), ferns("Too late now", 1, 0, yesterday)),
+        )
+        assertEquals(PhrasePool(), saved)
+        assertEquals(2, create(ferns("Later one", 2), ferns("Sooner one", 1)))
+        val (sooner, later) = added(original).sortedBy { it.fire }
+        assertEquals("Sooner one", engine.nextAiPhrase(sooner))
+        ring(sooner)
+        assertEquals("Later one", engine.nextAiPhrase(later))
+    }
+
+    @Test
+    fun theLastPhraseCanBeReportedWhenNoneIsWaiting() = withoutTraces { original ->
+        val only = "Two minutes and it is done"
+        ui.activity.groups().suggest = { asked, done ->
+            sent.add(asked)
+            done(JSONObject("""{"rings":[["$only"]]}"""), "")
+        }
+        assertEquals(1, create(ferns("", 2)))
+        val alarm = added(original).single()
+        waitFor { engine.nextAiPhrase(alarm) == only }
+        val row = hasText("Fern care", substring = true) and hasClickAction()
+        reveal(row)
+        ui.onNode(row).performClick()
+        reveal(hasText(only))
+        ring(alarm)
+        ready("Smart text")
+        assertNull(engine.nextAiPhrase(alarm))
+        reveal(hasText("Last time: “$only”"))
+        reveal(hasText("Report suggestion"))
+        shot("ai-rings-reported")
+    }
+
+    @Test
+    fun aRingsPhraseIsForgottenWhenItsAlarmIsDone() = withoutTraces { original ->
+        assertEquals(1, create(ferns("Water the ferns first", 2)))
+        val alarm = added(original).single()
+        for (on in listOf(true, false)) {
+            ui.runOnUiThread { engine.aiRings = true }
+            waitFor { engine.nextAiPhrase(alarm) != null }
+            ring(alarm)
+            ui.runOnUiThread { engine.aiRings = on }
+            assertNotNull(engine.ringPhrases.current(alarm))
+            // It isn't ringing, so the next change on this phone clears it.
+            engine.refresh()
+            waitFor { engine.ringPhrases.current(alarm) == null }
         }
     }
 }

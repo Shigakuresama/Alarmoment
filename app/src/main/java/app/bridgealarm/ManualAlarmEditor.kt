@@ -121,12 +121,6 @@ internal fun ManualAlarmEditor(
                 ?: if (written == null || newPhrases) ManualPhrase.SMART else ManualPhrase.FIXED,
         )
     }
-    // With a new phrase for every ring, the draft's own is only the first.
-    if (written != null && newPhrases)
-        LaunchedEffect(Unit) {
-            val key = PhraseNeeds.key(idea.title, BridgeLanguage.spanish)
-            a.engine().ringPhrases.lead(key, written)
-        }
     var fixed by rememberSaveable {
         mutableStateOf(seed?.phrase ?: written ?: a.engine().phrase)
     }
@@ -144,7 +138,10 @@ internal fun ManualAlarmEditor(
     val answer =
         if (usesPhrase) mode.editorAnswer(title, fixed, seed, a.engine().smart)
         else seed?.phrase ?: a.engine().phrase
-    val waiting = waitingPhrase(a, title).takeIf { mode == ManualPhrase.SMART }
+    val everyRing = newPhrases && mode == ManualPhrase.SMART
+    // With a new phrase for every ring, the draft's own is the first, unless it gets another title.
+    val opening = written?.takeIf { everyRing && title.trim() == idea.title.trim() }
+    val waiting = opening ?: waitingPhrase(a, title).takeIf { everyRing }
     trying?.let { text -> ChallengePreview(a, text, categoryId = categoryId) { trying = null } }
     val needsDays = repeat == Pattern.CUSTOM && days == 0
     val prefix =
@@ -211,6 +208,7 @@ internal fun ManualAlarmEditor(
                         lockEditsMinutes = lockMinutes,
                         strictAccountability = strict,
                         copiedPhrase = copy?.phrase.orEmpty(),
+                        opening = opening.takeIf { usesPhrase },
                     )
             },
         close = close,
