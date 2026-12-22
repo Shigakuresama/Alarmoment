@@ -178,6 +178,8 @@ class AssistantSeriesTest {
             )) assertNull(text, read(text, spanish))
         // What the alarm is for is not a stop, and "around" doesn't hide the hour.
         assertNotNull(read("Stretch every 4 hours from 9 am to loosen up"))
+        for (purpose in listOf("treat the infection", "prevent back pain", "improve my posture", "avoid headaches"))
+            assertNotNull(purpose, read("Stretch every 4 hours from 9 am to $purpose"))
         assertNotNull(read("Stretch every 8 hours from 7 am to take a walk"))
         assertNotNull(read("Estirar cada 8 horas de 7 a.m. a caminar", true))
         assertEquals(listOf("09:00", "13:00", "17:00"),
@@ -199,6 +201,24 @@ class AssistantSeriesTest {
             val batch = read(text, spanish)
             assertEquals(text, clocks, batch?.clocks()?.joinToString(" "))
             assertEquals(text, if (spanish) "Estirar" else "Stretch", batch?.drafts?.first()?.idea?.title)
+        }
+    }
+
+    @Test
+    fun anEarlyAlertAfterARangeIsNotReadAsMoreMinutes() {
+        for ((said, seconds) in
+            listOf(
+                "9 am to 5 pm ten minutes early" to 600,
+                "9 am to 5 pm thirty seconds early" to 30,
+                "9 am to 5 pm forty five minutes early" to 2700,
+                // Without AM or PM the start must not take the number as its own minutes.
+                "9 to 5 thirty minutes early" to 1800,
+                "9 to 5 fifteen minutes early" to 900,
+            )) {
+            val batch = read("Stretch every 4 hours from $said")
+            assertNotNull(said, batch)
+            assertEquals(said, listOf("09:00", "13:00", "17:00"), batch!!.clocks())
+            assertTrue(said, batch.drafts.all { it.idea.leadSeconds == seconds })
         }
     }
 }

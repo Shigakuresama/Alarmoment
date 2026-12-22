@@ -82,10 +82,13 @@ internal object AssistantSeries {
             """\b(from|starting(?:\s+at)?|desde|de)\s+(?:las?\s+)?$time\s+(to|al|a)\s+(\p{L}+)""",
             RegexOption.IGNORE_CASE,
         )
+    // Not "go", "work", "wake", "finish" or "leave": "9 to go to bed" names when to stop.
     private val actions =
-        ("apply be brush call change charge check clean do drink eat exercise feed get give have help keep log " +
-                "loosen make measure meditate move pray practice read refill relax remind rest review rinse see send " +
-                "sip stand stay stretch study swallow take test turn use walk wash water")
+        ("add apply avoid be boost breathe brush build call change charge check clean control cook do drink ease eat " +
+                "exercise feed fight focus get give have heal help hydrate ice improve inject keep log loosen lower " +
+                "maintain make manage massage measure meditate monitor move pray practice prevent protect read recover " +
+                "reduce refill relax relieve remind rest review rinse see send sip stand stay strengthen stretch study " +
+                "support swallow take test track treat turn update use walk wash water write")
             .split(' ')
     private val spanishAction = Regex("""\p{L}+(?:ar|er|ir)(?:me|te|se|nos|l[aeo]s?)?""")
     // Verbs that say until when, and nouns that look like verbs.
@@ -151,10 +154,14 @@ internal object AssistantSeries {
                     beside(words, it.range)
             }
         if (span == null && (unreadStop.containsMatchIn(words) || namesStop(words))) return null
-        if (span != null && leftoverMinutes.containsMatchIn(words.substring(span.range.last + 1))) return null
         if (span != null) {
+            // "Ten minutes early" after the range is an alert, not more of the stop time.
+            val after = words.substring(span.range.last + 1)
+            val alert = AssistantAdvance.startsClause(after)
+            if (!alert && leftoverMinutes.containsMatchIn(after)) return null
             val said = span.groupValues[2]
-            rest = rest.replaceRange(span.range, cue(said) + said)
+            // The break keeps "9 thirty minutes early" from reading as 9:30.
+            rest = rest.replaceRange(span.range, cue(said) + said + if (alert) ";" else "")
         }
         rest = startWords.replaceUnquoted(rest.replace(MARK, ' '), "at ")
         if (!AlarmInterpreter.statesDays(rest)) rest += " daily"
