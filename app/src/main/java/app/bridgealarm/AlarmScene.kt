@@ -270,8 +270,9 @@ internal fun AlarmScene(
         MatchSystemBars()
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-            val animated = face.landscape || (scene.playGif && LocalContext.current.unlocked())
-            val canMove = scene.motion && animated && !keyboardOpen && sceneCanMove()
+            val gif = scene.playGif && LocalContext.current.unlocked()
+            val canMove =
+                scene.motion && (face.landscape || gif) && !keyboardOpen && sceneCanMove(gif)
             var paused by pause
             val playback: @Composable () -> Unit = {
                 if (canMove) {

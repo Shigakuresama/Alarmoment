@@ -20,13 +20,17 @@ internal fun landscapePixels(): IntArray {
     }
 }
 
-internal fun ToolFlow.expectMovement() {
-    val first = landscapePixels()
-    waitFor(5200) {
-        val later = landscapePixels()
-        first.indices.count { first[it] != later[it] } > 28
+/** One change can be the picture loading or the screen opening. A moving scene keeps changing. */
+internal fun expectMovement(waitFor: (condition: () -> Boolean) -> Unit) =
+    repeat(3) {
+        val first = landscapePixels()
+        waitFor {
+            val later = landscapePixels()
+            first.indices.count { first[it] != later[it] } > 28
+        }
     }
-}
+
+internal fun ToolFlow.expectMovement() = expectMovement { waitFor(5200, it) }
 
 internal fun ToolFlow.expectStill() {
     ui.waitForIdle()

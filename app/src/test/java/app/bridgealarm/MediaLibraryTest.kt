@@ -174,6 +174,21 @@ class MediaLibraryTest {
     }
 
     @Test
+    fun clipsFromOlderVersionsPlayWithoutTouchingLaterChoices() {
+        val db = open()
+        val old = db.add(byteArrayOf(1), true)
+        val photo = db.add(byteArrayOf(2), false)
+        val released = old.createdAt + 1
+        durable = durable.map { if (it.mediaId == photo.mediaId) it.copy(createdAt = 1) else it }
+        val held = MediaItem("c".repeat(64), true, 1, released)
+        durable = durable + held
+        open().playOlderThan(released)
+        assertTrue(durable.single { it.mediaId == old.mediaId }.gifApproved)
+        assertFalse(durable.single { it.mediaId == photo.mediaId }.gifApproved)
+        assertFalse(durable.single { it.mediaId == held.mediaId }.gifApproved)
+    }
+
+    @Test
     fun oneCorruptLegacyFileDoesNotBlockGoodFilesOrClearLegacyConsent() {
         val good = File(root.root, "ring-scene.jpg").apply { writeText("good") }
         val corrupt =

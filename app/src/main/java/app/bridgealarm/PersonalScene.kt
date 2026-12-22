@@ -87,11 +87,8 @@ internal object PersonalScene {
 
     private fun encode(c: Context, uri: Uri): Import {
         val resolver = c.contentResolver
-        // Bound GIF work before passing the file to Android, even on older phones.
-        val clean =
-            if (resolver.getType(uri) == "image/gif")
-                checkNotNull(resolver.openInputStream(uri)).use { SceneGif(it).clean() }
-            else null
+        // Bound a clip's work before passing the file to Android, even on older phones.
+        val clean = checkNotNull(resolver.openInputStream(uri)).use(::cleanClip)
         val source =
             if (clean != null) ImageDecoder.createSource(ByteBuffer.wrap(clean))
             else ImageDecoder.createSource(resolver, uri)
@@ -124,8 +121,9 @@ internal object PersonalScene {
                 check(version == generation)
                 val db = SceneStore.open(c)
                 db.sweep()
-                // A newly added GIF plays. Adding the same file again keeps the saved choice.
+                // Adding a GIF is asking to see it move, even one that was held still before.
                 val entry = db.add(encoded.bytes, encoded.gif, approved = true)
+                if (encoded.gif && !entry.gifApproved) db.approve(entry.mediaId, true)
                 c.engine().options.linkMedia(mapOf(owner to entry.mediaId))
                 c.engine().options.syncApproval(db.items, clearLegacyKeys = db.migrationComplete)
                 generation++

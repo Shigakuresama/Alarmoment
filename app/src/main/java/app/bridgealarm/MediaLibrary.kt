@@ -3,8 +3,10 @@ package app.bridgealarm
 import android.content.Context
 import android.os.StatFs
 import android.util.AtomicFile
+import androidx.core.content.edit
 import java.io.*
 import java.security.MessageDigest
+import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -129,6 +131,14 @@ internal class MediaLibrary(
         commit(items.map { if (it.mediaId == id && it.isGif) it.copy(gifApproved = on) else it })
     }
 
+    /** GIFs saved before [time] were held still by default, not because anyone asked for it. */
+    fun playOlderThan(time: Long) {
+        if (items.any { it.isGif && !it.gifApproved && it.createdAt < time })
+            commit(
+                items.map { if (it.isGif && it.createdAt < time) it.copy(gifApproved = true) else it },
+            )
+    }
+
     fun delete(id: String, detach: () -> Unit) {
         if (items.none { it.mediaId == id }) return
         detach()
@@ -200,6 +210,12 @@ internal class MediaLibrary(
 }
 
 internal object SceneStore {
+    // The day of 0.5.13. Up to 0.5.11 every GIF was held still, and nothing tells those apart from one
+    // turned off in 0.5.12, which had been out for a day. A later one was turned off on purpose.
+    // Files from before the library all count as old.
+    private val PLAY_BY_DEFAULT = Instant.parse("2026-12-23T08:00:00Z").toEpochMilli()
+    private const val OLD_CLIPS_PLAY = "oldClipsPlay"
+
     val items = MutableStateFlow<List<MediaItem>>(emptyList())
     private var library: MediaLibrary? = null
 
@@ -281,6 +297,10 @@ internal object SceneStore {
                 e.options::approvedGif,
                 e.options::linkMedia,
             )
+        if (!e.prefs.getBoolean(OLD_CLIPS_PLAY, false)) {
+            db.playOlderThan(if (beforeMigrated) PLAY_BY_DEFAULT else Long.MAX_VALUE)
+            e.prefs.edit(commit = true) { putBoolean(OLD_CLIPS_PLAY, true) }
+        }
         e.options.syncApproval(db.items, clearLegacyKeys = complete)
         items.value = db.items
         if (db.items != beforeItems || (!beforeMigrated && complete)) PersonalScene.notifyChanged()

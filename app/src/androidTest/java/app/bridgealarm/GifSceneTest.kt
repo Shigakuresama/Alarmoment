@@ -1,11 +1,17 @@
 package app.bridgealarm
 
+import android.animation.ValueAnimator
 import android.content.ContentResolver
 import android.content.ContextWrapper
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
+import android.util.Base64
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.test.*
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import kotlin.math.PI
@@ -15,7 +21,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /** A gently changing, single-pixel sky. No photographer, storage permission or network. */
-private fun sky(frames: Int = 36): ByteArray {
+internal fun sky(frames: Int = 36): ByteArray {
     val out = ByteArrayOutputStream()
     fun bytes(vararg values: Int) = values.forEach(out::write)
     out.write("GIF89a".toByteArray())
@@ -36,7 +42,147 @@ private fun sky(frames: Int = 36): ByteArray {
     return out.toByteArray()
 }
 
+/** Twelve lossless frames of a plain sky, the kind of file many sites save as a "GIF". */
+internal val skyWebp: ByteArray =
+    Base64.decode(
+        "UklGRnwCAABXRUJQVlA4WAoAAAACAAAABwAABwAAQU5JTQYAAAD/////AABBTk1GKgAAAAAAAAAAAAcAAAcAAFAA" +
+        "AAJWUDhMEQAAAC8HwAEAB1DDctW3/4GI6H8AAEFOTUYqAAAAAAAAAAAABwAABwAAUAAAAFZQOEwRAAAALwfAAQAH" +
+        "ULnC1bf/gYjofwAAQU5NRioAAAAAAAAAAAAHAAAHAABQAAAAVlA4TBEAAAAvB8ABAAdQsQLWt/+BiOh/AABBTk1G" +
+        "KgAAAAAAAAAAAAcAAAcAAFAAAABWUDhMEQAAAC8HwAEAB1CuGta3/4GI6H8AAEFOTUYqAAAAAAAAAAAABwAABwAA" +
+        "UAAAAFZQOEwRAAAALwfAAQAHULEC1rf/gYjofwAAQU5NRioAAAAAAAAAAAAHAAAHAABQAAAAVlA4TBEAAAAvB8AB" +
+        "AAdQucLVt/+BiOh/AABBTk1GKgAAAAAAAAAAAAcAAAcAAFAAAABWUDhMEQAAAC8HwAEAB1DDctW3/4GI6H8AAEFO" +
+        "TUYqAAAAAAAAAAAABwAABwAAUAAAAFZQOEwRAAAALwfAAQAHUM0i1bf/gYjofwAAQU5NRioAAAAAAAAAAAAHAAAH" +
+        "AABQAAAAVlA4TBEAAAAvB8ABAAdQ1eLUt/+BiOh/AABBTk1GKgAAAAAAAAAAAAcAAAcAAFAAAABWUDhMEQAAAC8H" +
+        "wAEAB1DYytS3/4GI6H8AAEFOTUYqAAAAAAAAAAAABwAABwAAUAAAAFZQOEwRAAAALwfAAQAHUNXi1Lf/gYjofwAA" +
+        "QU5NRioAAAAAAAAAAAAHAAAHAABQAAAAVlA4TBEAAAAvB8ABAAfQzR7Vt/+BiOh/AAA=",
+        Base64.DEFAULT,
+    )
+
 class GifSceneTest : ToolFlow() {
+    private val category = Category("studio-sky", "Evening", 3, "personal")
+
+    private fun shell(command: String) =
+        ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation()
+                    .uiAutomation
+                    .executeShellCommand(command),
+            )
+            .bufferedReader()
+            .use { it.readText().trim() }
+
+    /** Saves [file] for a category of its own, opens the practice alarm and cleans up. */
+    @RequiresApi(29)
+    private fun withClip(file: ByteArray, format: String = "gif", body: (String) -> Unit) {
+        check(
+            shell("getprop ro.kernel.qemu") == "1" &&
+                shell("dumpsys account").contains("Accounts: 0") &&
+                ui.activity.packageName == "app.bridgealarm.dev",
+        )
+        val id = category.id
+        val context = ui.activity.applicationContext
+        val previous = engine.options.read()
+        val before = SceneStore.items.value.map { it.mediaId }
+        check(engine.data.value.categories.none { it.id == id })
+        try {
+            engine.options.save(previous.copy(face = AlarmFace.DAWN, backgroundMotion = true))
+            engine.saveCategory(category, emptySet())
+            waitFor { engine.data.value.categories.any { it.id == id } }
+            assertTrue(add(file, format))
+            engine.options.setFaceOverride(id, AlarmFace.PHOTO)
+            body(id)
+        } finally {
+            engine.options.save(previous)
+            engine.removeCategory(id)
+            waitFor { engine.data.value.categories.none { it.id == id } }
+            SceneStore.items.value
+                .filterNot { it.mediaId in before }
+                .forEach { PersonalScene.delete(context, it.mediaId) }
+        }
+    }
+
+    @RequiresApi(29)
+    private fun add(file: ByteArray, format: String = "gif") =
+        withSceneMedia(ui.activity.applicationContext, format, { it.write(file) }) {
+            runBlocking { PersonalScene.choose(ui.activity.applicationContext, it, category.id) }
+        }
+
+    private fun openPractice() {
+        openTool("Alarm screen")
+        skipGuide()
+        choose("Apply to")
+        tap(category.name)
+        choose("Preview full screen")
+        ready("Exit practice")
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun aClipKeepsPlayingInBatterySaver() =
+        withClip(sky()) {
+            try {
+                shell("cmd battery unplug")
+                shell("settings put global low_power 1")
+                val power = ui.activity.getSystemService(PowerManager::class.java)
+                waitFor { power.isPowerSaveMode }
+                openPractice()
+                expectMovement()
+                backgroundButton("Pause background")
+                expectStill()
+                choose("Exit practice")
+            } finally {
+                shell("settings put global low_power 0")
+                shell("cmd battery reset")
+            }
+        }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun aClipPlaysWithAndroidAnimationsOff() =
+        withClip(sky()) {
+            val before = shell("settings get global animator_duration_scale")
+            try {
+                shell("settings put global animator_duration_scale 0")
+                waitFor { !ValueAnimator.areAnimatorsEnabled() }
+                openPractice()
+                expectMovement()
+                backgroundButton("Pause background")
+                expectStill()
+                choose("Exit practice")
+            } finally {
+                shell("settings put global animator_duration_scale 1.0")
+                if (before == "null") shell("settings delete global animator_duration_scale")
+            }
+        }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun addingAStillClipAgainPlaysIt() =
+        withClip(sky()) { id ->
+            PersonalScene.approve(ui.activity, engine.options.mediaId(id), false)
+            assertFalse(engine.options.scene(id).playGif)
+            assertTrue(add(sky()))
+            assertTrue(engine.options.scene(id).playGif)
+        }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun anAnimatedWebpPlays() =
+        withClip(skyWebp, "webp") { id ->
+            assertEquals(true, engine.options.gifPlayback(id))
+            openPractice()
+            expectMovement()
+            choose("Exit practice")
+        }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun aClipWithTheWrongFileTypeStillPlays() =
+        withClip(sky(), "jpeg") { id ->
+            assertEquals(true, engine.options.gifPlayback(id))
+            assertTrue(add(skyWebp, "gif"))
+            assertEquals(true, engine.options.gifPlayback(id))
+        }
+
     @Test
     fun nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata() {
         val bytes = SceneGif(sky().inputStream()).clean()
@@ -127,9 +273,6 @@ class GifSceneTest : ToolFlow() {
             ui.onNode(play).performClick()
             waitFor { !settings.scene(id).playGif }
             ui.onNode(play).assertIsOff()
-            // Picking the same file again keeps the choice to hold it still.
-            assertTrue(save(sky()))
-            assertFalse(settings.scene(id).playGif)
             choose("Preview full screen")
             ready("Exit practice")
             ui.onNodeWithContentDescription("Pause background").assertDoesNotExist()

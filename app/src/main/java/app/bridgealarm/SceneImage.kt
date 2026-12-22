@@ -90,6 +90,14 @@ internal fun SceneImage(
     }
 }
 
+/** Plays a saved GIF over its still thumbnail, which stays visible until the clip has loaded. */
+@Composable
+internal fun BoxScope.SceneClip(scene: RingScene) {
+    val art = loadArt(scene, thumbnail = false)
+    if (art is SceneArt.Clip)
+        SceneClip(art.animation, sceneCanMove(chosen = true), Modifier.matchParentSize())
+}
+
 // Native playback keeps the animated pixels off the composition and alarm scheduling threads.
 @Composable
 private fun SceneClip(clip: AnimatedImageDrawable, moving: Boolean, modifier: Modifier) {

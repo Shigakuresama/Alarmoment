@@ -183,7 +183,13 @@ internal fun SceneGallery(
                         else if (entry.gifApproved) "GIF" else tr("GIF · Still", "GIF · Fijo")
                     FaceOption(
                         a,
-                        RingScene(AlarmFace.PHOTO, owner, mediaId = id),
+                        RingScene(
+                            AlarmFace.PHOTO,
+                            owner,
+                            settings.read().backgroundMotion,
+                            entry.gifApproved,
+                            id,
+                        ),
                         chosen == id,
                         !busy,
                         "$title $number",

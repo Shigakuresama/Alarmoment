@@ -18,13 +18,19 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
-/** Sleep, other apps and system dialogs must not keep a decorative animation running. */
+/**
+ * Sleep, other apps and system dialogs must not keep a decorative animation running. A GIF someone
+ * added is [chosen], so it also plays in Battery Saver and with Android's animations turned off.
+ * Its own switch and the pause button still hold it.
+ */
 @Composable
-internal fun sceneCanMove(): Boolean {
+internal fun sceneCanMove(chosen: Boolean = false): Boolean {
     val context = LocalContext.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var open by remember { mutableStateOf(false) }
     var enabled by remember { mutableStateOf(false) }
     LifecycleResumeEffect(context) {
+        open = true
         fun refresh() {
             enabled = ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode
         }
@@ -43,12 +49,13 @@ internal fun sceneCanMove(): Boolean {
             else context.watchLegacyScale(::refresh)
         refresh()
         onPauseOrDispose {
+            open = false
             enabled = false
             context.unregisterReceiver(receiver)
             stop()
         }
     }
-    return enabled && LocalWindowInfo.current.isWindowFocused
+    return open && (chosen || enabled) && LocalWindowInfo.current.isWindowFocused
 }
 
 @RequiresApi(33)
