@@ -7,7 +7,7 @@ Set an alarm, follow several calendars or wake up together. Try the challenge in
 <tr><td>Check the next alarm</td><td>Choose a tool</td><td>Practice a challenge</td></tr>
 </table>
 
-[Public Android preview 0.5.1](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.1-beta10-alarmoment.2) · [Build 14 guide](docs/releases/0.5.3-alarmoment.md) · [Build 13](docs/releases/0.5.2-alarmoment.md) · [Changes in 0.5.1](docs/releases/0.5.1-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
+[Android preview 0.5.12](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.12-preview.2301) · [Changes in 0.5.12](docs/releases/0.5.12-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
 
 These screens use fictional data. The preview can update the previous signed Alarmoment preview. It installs alongside Bridge Alarm and the Play app. Each app keeps separate alarms. Check the other installation before setting the same wake-up twice. To participate in closed testing, join and install through Google Play.
 
@@ -18,9 +18,19 @@ This test is for invited adults with a Google Play account in **Argentina, Colom
 1. [Join the test](https://play.google.com/apps/testing/com.alarmoment.myapp) in your browser with the invited account. If Play says you're a tester, go straight to step 2.
 2. [Install or update Alarmoment](https://play.google.com/store/apps/details?id=com.alarmoment.myapp) with the same account in Play Store. Check **Settings → About & privacy** for the installed version.
 
-Share the first link with invited testers. If a chat browser shows a network error, open it in Chrome and check the account in both Chrome and Play Store. The public preview linked above predates build 14.
+Share the first link with invited testers. If a chat browser shows a network error, open it in Chrome and check the account in both Chrome and Play Store.
 
 [Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
+
+### Android changes for 0.5.12
+
+See the [0.5.12 guide in English and Spanish](docs/releases/0.5.12-alarmoment.md) for full details.
+
+- **Birthday alarms from your contacts**, off until you turn them on under **Calendars → Birthday alarms**. Names and birthdays stay on the phone.
+- **Built-in assistant** keeps alarm titles, and "every 8 hours" drafts one daily alarm per time.
+- **Compact cards with icons**, the earlier toolbar icons, a full category color picker and more category icons.
+- **Fixes** for new GIFs on the full-screen alarm and for time-zone changes during a ringing repeat.
+- **AI suggestions** for premium accounts only. Premium can't be bought yet.
 
 ### Android changes for 0.5.11
 
@@ -28,13 +38,13 @@ See the [0.5.11 guide in English and Spanish](docs/releases/0.5.11-alarmoment.md
 
 - **Daily and hourly repeating alarms** for personal and calendar-linked alarms (count, end date, indefinite, or every day of a multi-day event), synced cleanly with calendar edits, plus optional **Quiet hours for hourly alarms** that leave regular, daily, and calendar alarms ringing.
 - **Simple dismiss** (hold to stop) selectable per alarm or calendar rule, excluded from Random, default, strict locks, and friend/group alarms.
-- **Shared on-device media library** for reusable photos, GIFs, and custom sounds with safer per-GIF approval, in-use delete warnings, and custom sections ordered below defaults.
+- **Shared on-device media library** for reusable photos, GIFs, and custom sounds with a per-GIF playback switch, in-use delete warnings, and custom sections ordered below defaults.
 - **Birthdays discovery** (**Can't find Birthdays?** help with counts-only diagnostics) and individual all-day picks beyond 45 days.
 - **UI stability and reliability updates**: fixed-position sound and snooze controls (**System / Sistema**, **Posponer**), unified **Ring early**, confirm-before-delete, duplicate-as-draft, dated receipts, Home sound-readiness checklist, private missed-alarm ledger, and Room schema 14 (additive from 13).
 
 ### Android changes for 0.5.10
 
-These features are in the Android source. The public preview above predates them. Check **Settings → About & privacy** for your installed version. See the [0.5.10 guide in English and Spanish](docs/releases/0.5.10-alarmoment.md).
+Check **Settings → About & privacy** for your installed version. See the [0.5.10 guide in English and Spanish](docs/releases/0.5.10-alarmoment.md).
 
 - **Prevent last-minute edits** locks a personal alarm against changes, pauses, skips and deletion. Strict accountability also hides snooze. A detected bypass shows a seven-day notice on Home.
 - **Strict friend check-ins** let two adults agree on a response schedule. Your partner can send a one-time code or confirm they’re still available. A missed response, partner cancellation or the 72-hour limit releases you without penalty.
@@ -69,7 +79,7 @@ Switch between cards and compact rows, group them by category and sort by next r
 
 On **Calendars**, connect each calendar synced to Android and give it a rule. Use **Manage calendars** to hide calendars from the list and Agenda. Hidden calendars keep ringing. **Hidden** lets you show them again. Disconnecting removes the rule and its alarms. Alarmoment never edits events. Adding an account to Android and signing in to Alarmoment are separate choices.
 
-Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorrow at 8 AM. In **Settings → Tutorials → Test a Gemini request** (an optional voice-assistant check), check the calendar, title and confirmed time. With a 15-minute warning, the alarm is at 7:45. If sync finishes between 7:45 and 8:00, the alarm can fall back to 8:00. The built-in alarm assistant works locally and needs no external AI key.
+Try asking Gemini to create “Focus Walk” in your Studio calendar for tomorrow at 8 AM. In **Settings → Tutorials → Test a Gemini request** (an optional voice-assistant check), check the calendar, title and confirmed time. With a 15-minute warning, the alarm is at 7:45. If sync finishes between 7:45 and 8:00, the alarm can fall back to 8:00. The built-in alarm assistant works locally and needs no external AI key. Premium accounts can also turn on [optional AI suggestions](server/README.md#premium-ai).
 
 ## Share an alarm or back up your settings
 
