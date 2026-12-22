@@ -1,14 +1,17 @@
 package app.bridgealarm
 
 import android.Manifest
+import android.app.job.JobScheduler
 import android.content.ContentProviderOperation
 import android.content.ContentUris
+import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Event
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.RawContacts
 import androidx.compose.ui.test.*
+import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.Instant
 import java.time.LocalDate
@@ -65,6 +68,78 @@ class BirthdayFlowTest : ToolFlow() {
     }
 
     private fun birthdays() = engine.data.value.alarms.filter { it.source == CONTACT_BIRTHDAYS }
+
+    @Test
+    fun allowingContactsLaterStartsWatchingThem() {
+        skipGuide()
+        assertTrue(ui.activity.has(Manifest.permission.READ_CALENDAR))
+        assertFalse(ui.activity.has(Manifest.permission.READ_CONTACTS))
+        val jobs = ui.activity.getSystemService(JobScheduler::class.java)
+        // What the waiting background job wakes up for.
+        fun watched() =
+            jobs.allPendingJobs.flatMap { it.triggerContentUris?.toList().orEmpty() }.map { it.uri }
+        engine.connect(birthdaySource())
+        try {
+            waitFor {
+                CalendarContract.CONTENT_URI in watched() &&
+                    ContactsContract.AUTHORITY_URI !in watched()
+            }
+            InstrumentationRegistry.getInstrumentation()
+                .uiAutomation
+                .grantRuntimePermission(ui.activity.packageName, Manifest.permission.READ_CONTACTS)
+            engine.refresh()
+            waitFor { ContactsContract.AUTHORITY_URI in watched() }
+        } finally {
+            engine.data.value.sources
+                .filter { it.id == CONTACT_BIRTHDAYS }
+                .forEach { engine.disconnect(it) }
+        }
+    }
+
+    @Test
+    fun hiddenBirthdaysStayHiddenWithoutCalendarAccess() {
+        skipGuide()
+        assertTrue(ui.activity.has(Manifest.permission.READ_CONTACTS))
+        assertFalse(ui.activity.has(Manifest.permission.READ_CALENDAR))
+        engine.connect(birthdaySource())
+        try {
+            waitFor { engine.data.value.choices.any { it.id == CONTACT_BIRTHDAYS } }
+            engine.prefs.edit(commit = true) {
+                putStringSet(HIDDEN_CALENDARS, setOf(CONTACT_BIRTHDAYS))
+            }
+            ui.activityRule.scenario.recreate()
+            tab("Calendars")
+            reveal(hasText("Hidden · 1"))
+            ui.onNodeWithText("Birthdays from contacts").assertDoesNotExist()
+            shot("birthdays-hidden")
+        } finally {
+            engine.prefs.edit(commit = true) { remove(HIDDEN_CALENDARS) }
+            engine.data.value.sources
+                .filter { it.id == CONTACT_BIRTHDAYS }
+                .forEach { engine.disconnect(it) }
+        }
+    }
+
+    @Test
+    fun birthdayAlarmsCanBeTurnedOffWithoutContactsAccess() {
+        skipGuide()
+        assertFalse(ui.activity.has(Manifest.permission.READ_CONTACTS))
+        engine.connect(birthdaySource())
+        try {
+            waitFor { engine.data.value.sources.any { it.id == CONTACT_BIRTHDAYS } }
+            tab("Calendars")
+            reveal(hasText("Turn off birthday alarms"))
+            shot("birthdays-turn-off")
+            tap("Turn off birthday alarms")
+            ready("Disconnect calendar?")
+            tap("Disconnect")
+            waitFor { engine.data.value.sources.none { it.id == CONTACT_BIRTHDAYS } }
+        } finally {
+            engine.data.value.sources
+                .filter { it.id == CONTACT_BIRTHDAYS }
+                .forEach { engine.disconnect(it) }
+        }
+    }
 
     @Test
     fun birthdaysFromContactsRingWithoutCalendarAccess() {

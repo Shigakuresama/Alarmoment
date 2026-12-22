@@ -20,6 +20,9 @@ internal data class AiEvent(val title: String, val start: Long)
 
 internal data class AiDrafts(val ideas: List<AlarmIdea>, val note: String)
 
+/** What the service said, or why there is nothing. */
+internal data class AiAnswer(val reply: JSONObject?, val issue: String)
+
 /**
  * Premium suggestions. The phone sends only what one request needs and turns the answer into
  * drafts. Nothing is saved until the person confirms it.
@@ -89,15 +92,26 @@ internal object AiAssist {
         reply: JSONObject,
         spanish: Boolean,
         current: List<AlarmIdea> = emptyList(),
+        lead: Int? = null,
     ): AiDrafts {
         val rows = reply.optJSONArray("alarms") ?: JSONArray()
         var ideas =
             (0 until minOf(rows.length(), AssistantBatch.LIMIT)).mapNotNull {
                 idea(rows.optJSONObject(it), spanish)
             }
-        // The service has no early alerts. A changed draft keeps the one it had.
-        if (current.size == 1 && ideas.size == 1)
-            ideas = listOf(ideas.single().copy(leadSeconds = current.single().leadSeconds))
+        // The service has no early alerts and may leave out a challenge the person chose. A changed
+        // draft keeps both, unless the words named an early alert ([lead]).
+        val shared = current.map { it.leadSeconds }.distinct().singleOrNull() ?: 0
+        val count = ideas.size
+        ideas =
+            ideas.mapIndexed { index, made ->
+                val before =
+                    current.firstOrNull { it.title.equals(made.title, ignoreCase = true) }
+                        ?: current.getOrNull(index).takeIf { current.size == count }
+                val changed = made.copy(leadSeconds = lead ?: before?.leadSeconds ?: shared)
+                if (made.explicitTask || before?.explicitTask != true) changed
+                else changed.copy(task = before.task, explicitTask = true)
+            }
         return AiDrafts(ideas, clean(reply.optString("note"), 200))
     }
 
@@ -117,6 +131,13 @@ internal object AiAssist {
         val task = AlarmInterpreter.usualTask(line, LocalTime.parse(clock))
         return AlarmIdea(line, clock, 0, task, false, date.toEpochDay())
     }
+
+    /** A wake-up time that has gone by would ring on another day instead. */
+    fun passed(idea: AlarmIdea, now: ZonedDateTime) =
+        !LocalDate.ofEpochDay(idea.scheduledDay)
+            .atTime(LocalTime.parse(idea.clock))
+            .atZone(now.zone)
+            .isAfter(now)
 
     /** The day a wake-up suggestion is for. In the small hours that is still today. */
     fun planDay(now: ZonedDateTime): LocalDate =

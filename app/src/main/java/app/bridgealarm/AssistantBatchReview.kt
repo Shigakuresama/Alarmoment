@@ -19,6 +19,20 @@ internal fun createdAlarmsLabel(count: Int) =
     if (count == 1) tr("Created 1 alarm", "Se creó 1 alarma")
     else tr("Created $count alarms", "Se crearon $count alarmas")
 
+/** A course length isn't set on a repeating alarm, so say what will happen instead. */
+internal fun courseNote(batch: AlarmBatch) =
+    // Only an everyday alarm can be given a last day.
+    if (batch.drafts.all { it.idea.days == 127 })
+        tr(
+            "These repeat every day until you turn them off, so “${batch.course}” isn’t set. To set a last day, edit each alarm after creating it.",
+            "Se repiten cada día hasta que las apagues, así que «${batch.course}» no se aplicó. Para fijar el último día, edita cada alarma después de crearla.",
+        )
+    else
+        tr(
+            "These repeat on the days shown until you turn them off, so “${batch.course}” isn’t set.",
+            "Se repiten los días indicados hasta que las apagues, así que «${batch.course}» no se aplicó.",
+        )
+
 /** An amber note that never blocks creating. */
 @Composable
 private fun BatchNote(text: String) {
@@ -65,13 +79,7 @@ internal fun AssistantBatchReview(
                 ),
             )
         }
-        if (batch.course.isNotEmpty())
-            BatchNote(
-                tr(
-                    "These repeat every day until you turn them off, so “${batch.course}” isn’t set. To set a last day, edit each alarm after creating it.",
-                    "Se repiten cada día hasta que las apagues, así que «${batch.course}» no se aplicó. Para fijar el último día, edita cada alarma después de crearla.",
-                ),
-            )
+        if (batch.course.isNotEmpty()) BatchNote(courseNote(batch))
         batch.unclear.forEach {
             BatchNote(
                 tr(
@@ -107,8 +115,7 @@ internal fun AssistantBatchReview(
                         style = type.titleMedium,
                     )
                     Text(idea.title + " · " + idea.task.label(), style = type.bodyLarge)
-                    if (idea.typedPhrase.isNotEmpty())
-                        Hint(tr("Type “${idea.typedPhrase}”", "Escribe «${idea.typedPhrase}»"))
+                    idea.phraseHint?.let { Hint(it) }
                 }
                 if (at <= a.wallTime)
                     Text(

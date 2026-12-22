@@ -232,7 +232,8 @@ internal object AlarmInterpreter {
     ): AlarmIdea? {
         val raw = input.trim()
         if (!validText(raw, 240)) return null
-        if (choices(raw) != null) return null
+        // "Every five h from 7" is several alarms or a question, never one alarm at 7.
+        if (choices(raw) != null || AssistantSeries.mentions(raw)) return null
         val wording = AssistantClock.expand(raw) ?: return null
         val request = AssistantAdvance.read(wording.command) ?: return null
         val content = request.text.trim().replace(Regex("""\s+"""), " ")

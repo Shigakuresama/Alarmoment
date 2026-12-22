@@ -165,13 +165,21 @@ internal object AssistantSubject {
     // "Set 3 alarms for …": the 3 counts alarms. It is not a clock.
     private val count =
         Regex(
-            """(?<![\d:.])(?<!(?:at|las|in|en) )(?:10|[2-9])(?=\s+(?:(?!(?:[ap]\.?m|o['’]?clock)""" +
+            // After a day or a start word the number is an hour: "from 8 medication reminders".
+            """(?<![\d:.])(?<!(?<![\p{L}])(?:at|las|in|en|from|desde|around|before|after|by|until|till|""" +
+                """hasta|day|days|daily|today|tonight|tomorrow|hoy|mañana|weekdays?|weekends?|""" +
+                """mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?|lunes|""" +
+                """martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?) )(?:10|[2-9])(?=\s+(?:(?!(?:[ap]\.?m|o['’]?clock)""" +
                 """(?![\p{L}]))\p{L}+\s+){0,2}(?:alarms|reminders|alarmas|recordatorios)""" +
                 """(?![\p{L}]))""",
             RegexOption.IGNORE_CASE,
         )
 
     /** Blank out a count of alarms, keeping every other character where it was. */
-    fun withoutCount(input: String): String =
-        count.replace(input) { " ".repeat(it.value.length) }
+    fun withoutCount(input: String): String {
+        // A number inside a quoted name belongs to the name.
+        val counts = count.findAll(AssistantClock.maskQuoted(input)).map { it.range }.toList()
+        if (counts.isEmpty()) return input
+        return String(CharArray(input.length) { i -> if (counts.any { i in it }) ' ' else input[i] })
+    }
 }

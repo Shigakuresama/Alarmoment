@@ -395,10 +395,18 @@ segment_studio_a1() {
   adb shell pm grant "$app" android.permission.READ_CONTACTS
   run_cases BirthdayFlowTest birthdaysFromContactsRingWithoutCalendarAccess
   screens birthdays-turn-on birthdays-on
+  run_cases BirthdayFlowTest hiddenBirthdaysStayHiddenWithoutCalendarAccess
+  screens birthdays-hidden
   adb shell pm revoke "$app" android.permission.READ_CONTACTS
+  # With Contacts access gone, the saved birthday calendar can still be turned off.
+  run_cases BirthdayFlowTest birthdayAlarmsCanBeTurnedOffWithoutContactsAccess
+  screens birthdays-turn-off
   # AI screens against a stand-in service. Calendar access lets it offer to plan a wake-up.
   adb shell pm grant "$app" android.permission.READ_CALENDAR
-  run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate writeWithAiFillsAPhraseForANewAlarm planningTomorrowDraftsAWakeUpFromEvents
+  # Allows Contacts itself partway through, so it is revoked again afterwards.
+  run_cases BirthdayFlowTest allowingContactsLaterStartsWatchingThem
+  adb shell pm revoke "$app" android.permission.READ_CONTACTS
+  run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate failuresKeepTheDraftListAndTheReportButton anAnswerStillArrivesAfterTheScreenIsRebuilt writeWithAiFillsAPhraseForANewAlarm planningTomorrowDraftsAWakeUpFromEvents
   screens ai-consent ai-drafts ai-phrases ai-plan
   adb shell settings put system font_scale 2.0
   run_cases AiAssistSpanishTest spanishAiScreensFitLargeText

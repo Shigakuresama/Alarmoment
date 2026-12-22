@@ -440,7 +440,9 @@ internal fun AlarmRow(
         if (alarm.active && alarm.leadSeconds > 0 && alarm.snoozes == 0) {
             Text(alarm.leadSummary(a), color = colors.primary, style = type.labelLarge)
         }
-        AnimatedVisibility(open) { Options(a, alarm, edit, rehearse, duplicate) }
+        AnimatedVisibility(open) {
+            Options(a, alarm, edit, rehearse, duplicate, rowEdits = true)
+        }
     }
 }
 
@@ -451,6 +453,8 @@ internal fun Options(
     edit: (Alarm?) -> Unit,
     rehearse: ((String) -> Unit)?,
     duplicate: (Alarm) -> Unit = { a.startDuplicate(it) },
+    // The card these open from already has a pencil.
+    rowEdits: Boolean = false,
 ) {
     val e = a.engine()
     var deleting by rememberSaveable(alarm.id) { mutableStateOf(false) }
@@ -584,7 +588,7 @@ internal fun Options(
                         "Edita la fecha para reactivar esta alarma.",
                     ),
                 )
-            if (!alarm.editableFor(null))
+            if (!rowEdits || !alarm.editableFor(null))
                 actions +=
                     CardAction(
                         Icons.Outlined.Edit,

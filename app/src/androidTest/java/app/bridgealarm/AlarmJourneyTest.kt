@@ -185,6 +185,8 @@ class AlarmJourneyTest : PhoneFlow() {
             ui.waitUntil(10000) {
                 countWhileResumed { ui.onAllNodesWithContentDescription("Pause alarm") } == 1
             }
+            // The panel has no pencil of its own, so editing is one of its actions.
+            ui.onNodeWithContentDescription("Edit alarm").assertExists()
             act("Pause alarm")
             waitFor {
                 engine.data.value.alarms.any { it.id == original.id && it.state == State.PAUSED }

@@ -131,17 +131,21 @@ internal fun AiSwitch(on: Boolean, tone: AiTone, change: (Boolean) -> Unit, pick
 internal fun AiReport(a: MainActivity, kind: String, content: String) {
     var open by rememberSaveable(content) { mutableStateOf(false) }
     var result by rememberSaveable(content) { mutableStateOf("") }
-    if (result.isEmpty())
+    // A report that did not arrive can be sent again.
+    var sent by rememberSaveable(content) { mutableStateOf(false) }
+    if (!sent)
         TextButton({ open = true }, Modifier.heightIn(min = 48.dp)) {
             Icon(Icons.Outlined.Flag, null)
             Spacer(Modifier.width(8.dp))
             Text(tr("Report suggestion", "Denunciar sugerencia"))
         }
-    else Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Hint(result) }
+    if (result.isNotEmpty())
+        Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Hint(result) }
     if (!open) return
     fun send(reason: String) {
         open = false
         a.groups().suggest(AiAssist.reportRequest(kind, reason, content)) { reply, issue ->
+            sent = reply != null
             result =
                 if (reply != null) tr("Reported. Thank you.", "Denunciada. Gracias.")
                 else aiIssue(issue)
@@ -179,6 +183,26 @@ internal fun AiReport(a: MainActivity, kind: String, content: String) {
     )
 }
 
+/**
+ * Hands the screen the answer to request [id] once, even if the screen was rebuilt while it waited.
+ * A null answer means the app restarted and there will be none. Returns whether it is still waiting.
+ */
+@Composable
+internal fun awaitAi(a: MainActivity, id: Long, done: (AiAnswer?) -> Unit): Boolean {
+    val answers by a.groups().answers.collectAsStateWithLifecycle()
+    LaunchedEffect(answers, id) {
+        if (id == 0L) return@LaunchedEffect
+        val all = a.groups().answers.value
+        if (id !in all) done(null)
+        else
+            all[id]?.let {
+                a.groups().forget(id)
+                done(it)
+            }
+    }
+    return id != 0L && answers[id] == null
+}
+
 /** "Write with AI" under a phrase challenge. A phrase is used only when the person taps it. */
 @Composable
 internal fun AiPhrases(a: MainActivity, title: String, use: (String) -> Unit) {
@@ -186,20 +210,22 @@ internal fun AiPhrases(a: MainActivity, title: String, use: (String) -> Unit) {
     var options by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     var issue by rememberSaveable { mutableStateOf("") }
     var consent by rememberSaveable { mutableStateOf(false) }
-    var asking by remember { mutableStateOf(false) }
+    var asked by rememberSaveable { mutableLongStateOf(0L) }
     var tone by remember { mutableStateOf(a.aiTone) }
     val focus = LocalFocusManager.current
+    val asking =
+        awaitAi(a, asked) { answer ->
+            asked = 0L
+            if (answer != null) {
+                options = ArrayList(answer.reply?.let(AiAssist::phrases).orEmpty())
+                if (options.isEmpty()) issue = aiIssue(answer.issue)
+            }
+        }
 
     fun ask() {
         focus.clearFocus()
-        asking = true
         issue = ""
-        a.groups()
-            .suggest(AiAssist.phrasesRequest(title, BridgeLanguage.spanish, tone)) { reply, code ->
-                asking = false
-                options = ArrayList(reply?.let(AiAssist::phrases).orEmpty())
-                if (options.isEmpty()) issue = aiIssue(code)
-            }
+        asked = a.groups().ask(AiAssist.phrasesRequest(title, BridgeLanguage.spanish, tone))
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

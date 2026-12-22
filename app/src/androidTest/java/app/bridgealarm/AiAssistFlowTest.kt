@@ -37,7 +37,7 @@ open class StandInAi : ToolFlow() {
         check(engine.prefs.edit().remove("aiOn").remove("aiTone").commit())
     }
 
-    private fun answer(action: String) =
+    protected fun answer(action: String) =
         when (action) {
             "aiAssist" ->
                 """{"note":"Three antibiotic reminders","alarms":[
@@ -101,6 +101,60 @@ class AiAssistFlowTest : StandInAi() {
                 waitFor { added(original).isEmpty() }
             }
         }
+    }
+
+    private fun request(words: String) {
+        fill("Describe an alarm", words)
+        ui.onNodeWithContentDescription("Send request").performClick()
+    }
+
+    @Test
+    fun failuresKeepTheDraftListAndTheReportButton() {
+        ui.activity.aiOn = true
+        openTool("Alarm assistant")
+        skipGuide()
+        request("Antibiotic every 8 hours from 7 am")
+        ready("Review alarms (3)")
+        ui.activity.groups().suggest = { asked, done ->
+            sent.add(asked)
+            done(null, if (asked.getString("action") == "aiAssist") "offline" else "unavailable")
+        }
+        // An early alert on its own is set on this phone for every draft.
+        request("45 seconds early")
+        waitFor {
+            ui.onAllNodesWithText("45 s early", substring = true).fetchSemanticsNodes().size == 3
+        }
+        assertEquals(1, sent.size)
+        request("Make them all use math")
+        ready("Couldn’t reach the AI service. Check your connection.")
+        assertEquals(3, sent.last().getJSONArray("current").length())
+        reveal(hasText("Review alarms (3)"))
+        reveal(hasSetTextAction() and hasText("Make them all use math"))
+        reveal(hasText("Report suggestion"))
+        tap("Report suggestion")
+        ready("Report this suggestion?")
+        tap("Wrong")
+        ready("AI suggestions aren’t available right now.")
+        reveal(hasText("Report suggestion"))
+    }
+
+    @Test
+    fun anAnswerStillArrivesAfterTheScreenIsRebuilt() {
+        ui.activity.aiOn = true
+        var deliver: ((JSONObject?, String) -> Unit)? = null
+        ui.activity.groups().suggest = { asked, done ->
+            sent.add(asked)
+            deliver = done
+        }
+        openTool("Alarm assistant")
+        skipGuide()
+        request("Antibiotic every 8 hours from 7 am")
+        ready("Asking the AI…")
+        ui.activityRule.scenario.recreate()
+        ready("Asking the AI…")
+        ui.runOnUiThread { checkNotNull(deliver)(JSONObject(answer("aiAssist")), "") }
+        ready("Review alarms (3)")
+        assertEquals(1, sent.size)
     }
 
     @Test

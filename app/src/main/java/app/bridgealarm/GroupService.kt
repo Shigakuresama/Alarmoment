@@ -409,6 +409,22 @@ class GroupService internal constructor(private val app: Context) {
      */
     internal var suggest: (JSONObject, (JSONObject?, String) -> Unit) -> Unit = ::askService
 
+    // Answers wait here, not in a screen: rotating or leaving must not lose one that was counted.
+    internal val answers = MutableStateFlow(emptyMap<Long, AiAnswer?>())
+    private var lastAsk = System.currentTimeMillis()
+
+    /** [suggest], with the answer kept under the returned number until [forget]. */
+    internal fun ask(request: JSONObject): Long {
+        val id = ++lastAsk
+        answers.update { it + (id to null) }
+        suggest(request) { reply, issue ->
+            answers.update { if (id in it) it + (id to AiAnswer(reply, issue)) else it }
+        }
+        return id
+    }
+
+    internal fun forget(id: Long) = answers.update { it - id }
+
     private fun askService(request: JSONObject, done: (JSONObject?, String) -> Unit) {
         fun finish(reply: JSONObject?, issue: String) {
             main.post { done(reply, issue) }
@@ -762,6 +778,7 @@ class GroupService internal constructor(private val app: Context) {
             } else lastReceipt = signature
             sentAt = now
             view = latest
+            app.engine().premium(view.premium)
         }
         val notifications =
             if (app.engine().data.value.ringing.isEmpty())

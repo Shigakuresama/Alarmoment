@@ -26,14 +26,28 @@ internal object AssistantSeries {
                 """(?:right\s+)?(?:now|ahora(?:\s+mismo)?)\b""",
             RegexOption.IGNORE_CASE,
         )
+    private const val spanishHours = "una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce"
+    private const val hourWords =
+        """(?<![\p{L}])(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|""" +
+            """$spanishHours)(?![\p{L}])"""
     private const val time =
-        """(?:\d{1,2}(?::\d{2})?(?:\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)(?![\p{L}]))?""" +
+        """(?:(?:\d{1,2}(?::\d{2})?|$hourWords)(?:\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)(?![\p{L}]))?""" +
             """(?:\s+(?:in the (?:morning|afternoon|evening)|at night|de la (?:mañana|tarde|noche|madrugada)|""" +
             """por la (?:mañana|tarde|noche)))?|noon|midnight|mediod[ií]a|medianoche)"""
     private val range =
         Regex(
-            """(?:\b(?:from|starting(?:\s+at)?|desde|de)\s+(?:las?\s+)?)?(?<![\d:])($time)""" +
-                """\s*(?:to|until|till|through|hasta|a|[-–—])\s*(?:las?\s+)?($time)(?![\d:])""",
+            """(\b(?:from|starting(?:\s+at)?|desde|de)\s+(?:las?\s+)?)?(?<![\d:])($time)""" +
+                """\s*(?:to|until|till|through|hasta|a|[-–—])\s*(?:las?\s+)?($time)(?![\d:])""" +
+                // "1 to 8 glasses" is an amount.
+                """(?!\s*(?:glass(?:es)?|cups?|pills?|tablets?|capsules?|drops?|puffs?|sets?|reps?|""" +
+                """pages?|times|minutes?|mins?|seconds?|ml|oz|vasos?|tazas?|pastillas?|tabletas?|""" +
+                """c[aá]psulas?|gotas?|series|p[aá]ginas?|veces|minutos?|segundos?)(?![\p{L}]))""",
+            RegexOption.IGNORE_CASE,
+        )
+    // Bare numbers are a range of hours only when the words or the times say so.
+    private val clockMarks =
+        Regex(
+            """\d:\d|[ap]\.?\s*m\.?|in the|at night|de la|por la|noon|midnight|mediod|medianoche""",
             RegexOption.IGNORE_CASE,
         )
     private val startWords =
@@ -43,20 +57,57 @@ internal object AssistantSeries {
             RegexOption.IGNORE_CASE,
         )
 
-    fun mentions(input: String) = interval.containsMatchIn(input)
+    // Holds the interval's place while the rest is read.
+    private const val MARK = '\u0001'
+
+    // A stop the range can't read. Running all day instead would be a guess.
+    private val unreadStop =
+        Regex(
+            """\b(?:until|till|through|hasta)\b|\bto\s+(?:half past|(?:a )?quarter (?:to|past))\b""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    fun mentions(input: String) = interval.containsMatchIn(AssistantClock.maskQuoted(input))
+
+    /** "Every 2 hours 9 to 5": hours right beside the interval need no "from". */
+    private fun beside(text: String, found: IntRange) =
+        text.substring(0, found.first).trimEnd(' ', ',', ';', ':').endsWith(MARK) ||
+            text.substring(found.last + 1).trimStart(' ', ',', ';', ':').startsWith(MARK)
+
+    // Replaces what the pattern finds outside quoted names.
+    private fun Regex.replaceUnquoted(text: String, replacement: String) =
+        findAll(AssistantClock.maskQuoted(text)).toList().asReversed().fold(text) { result, match ->
+            result.replaceRange(match.range, replacement)
+        }
+
+    /** The words that let the single-alarm reader understand a spoken hour. */
+    private fun cue(said: String) =
+        if (said.substringBefore(' ').lowercase() in spanishHours.split('|')) "a las " else "at "
 
     fun read(input: String, now: ZonedDateTime, spanish: Boolean, nextEvent: Long? = null): AlarmBatch? {
-        val every = interval.find(input) ?: return null
+        val every = interval.find(AssistantClock.maskQuoted(input)) ?: return null
         val hours = AssistantDuration.number(every.groupValues[1].lowercase()) ?: return null
         if (hours !in 1..12) return null
-        var rest = input.removeRange(every.range)
-        val length = course.find(rest)
+        var rest = input.replaceRange(every.range, MARK.toString())
+        val length = course.find(AssistantClock.maskQuoted(rest))
+        val courseWords = length?.let { rest.substring(it.range) }.orEmpty()
         if (length != null) rest = rest.removeRange(length.range)
-        if (fromNow.containsMatchIn(rest))
-            rest = fromNow.replace(rest, " ") + " at %02d:%02d".format(now.hour, now.minute)
-        val span = range.find(rest)
-        if (span != null) rest = rest.replaceRange(span.range, "at " + span.groupValues[1])
-        rest = startWords.replace(rest, "at ")
+        val sinceNow = fromNow.find(AssistantClock.maskQuoted(rest))
+        if (sinceNow != null)
+            rest = rest.replaceRange(sinceNow.range, " ") + " at %02d:%02d".format(now.hour, now.minute)
+        val words = AssistantClock.maskQuoted(rest)
+        val span =
+            range.findAll(words).firstOrNull {
+                it.groupValues[1].isNotEmpty() ||
+                    clockMarks.containsMatchIn(it.value) ||
+                    beside(words, it.range)
+            }
+        if (span == null && unreadStop.containsMatchIn(words)) return null
+        if (span != null) {
+            val said = span.groupValues[2]
+            rest = rest.replaceRange(span.range, cue(said) + said)
+        }
+        rest = startWords.replaceUnquoted(rest.replace(MARK, ' '), "at ")
         if (!AlarmInterpreter.statesDays(rest)) rest += " daily"
 
         var assumed = false
@@ -74,7 +125,7 @@ internal object AssistantSeries {
                 if (24 % hours != 0) return null
                 (0 until 24 / hours).map { it * hours * 60 }
             } else {
-                val end = stopTime(span.groupValues[2], start, now, spanish) ?: return null
+                val end = stopTime(span.groupValues[3], start, now, spanish) ?: return null
                 val minutes = (end.toSecondOfDay() - start.toSecondOfDay()).mod(86_400) / 60
                 (0..minutes step hours * 60).toList()
             }
@@ -85,17 +136,20 @@ internal object AssistantSeries {
                 val task =
                     if (first.explicitTask) first.task
                     else AlarmInterpreter.usualTask(first.title, at)
+                // A time past midnight belongs to the next day of a series limited to some days.
+                val late = (start.toSecondOfDay() / 60 + offset) / 1440
+                val days = ((first.days shl late) or (first.days shr (7 - late))) and 127
                 BatchDraft(
-                    first.copy(clock = at.toString(), task = task, scheduledDay = 0),
+                    first.copy(clock = at.toString(), days = days, task = task, scheduledDay = 0),
                     assumed && index == 0,
                 )
             }
-        return AlarmBatch(drafts, course = length?.value.orEmpty())
+        return AlarmBatch(drafts, course = courseWords)
     }
 
     /** "To 5" after a 9:00 start is 17:00: the first such time after the start. */
     private fun stopTime(said: String, after: LocalTime, now: ZonedDateTime, spanish: Boolean): LocalTime? {
-        val query = "at $said daily"
+        val query = cue(said) + said + " daily"
         val readings = AlarmInterpreter.choices(query)?.toList() ?: listOf(query)
         return readings
             .mapNotNull { AlarmInterpreter.parse(it, now, spanish) }

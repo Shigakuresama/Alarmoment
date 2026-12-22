@@ -4,6 +4,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -173,5 +175,73 @@ class AiAssistTest {
                 """{"phrases":["Good morning studio","   ","${"x".repeat(70)}","Good morning studio","One two"]}""",
             )
         assertEquals(listOf("Good morning studio", "One two"), AiAssist.phrases(reply))
+    }
+
+    @Test
+    fun changedListsKeepEarlyAlertsAndChosenChallenges() {
+        val before =
+            listOf(
+                AlarmIdea("Run", "06:30", 0, Task.MATH, true, leadSeconds = 45),
+                AlarmIdea("Stretch", "07:00", 0, Task.CODE, false, leadSeconds = 45),
+            )
+        val reply = drafts(draft("Run", "06:15", phrase = "Time to run"), draft("Stretch", "07:15"))
+        val changed = AiAssist.drafts(reply, false, before).ideas
+        assertEquals(listOf(45, 45), changed.map { it.leadSeconds })
+        assertEquals(Task.MATH, changed.first().task)
+        assertEquals(true, changed.first().explicitTask)
+    }
+
+    @Test
+    fun anEarlyAlertInTheWordsIsAppliedToEveryDraft() {
+        val reply = drafts(draft("Run", "06:30"), draft("Stretch", "07:00"))
+        assertEquals(listOf(600, 600), AiAssist.drafts(reply, false, lead = 600).ideas.map { it.leadSeconds })
+        val before = listOf(AlarmIdea("Run", "06:30", 0, Task.MEMORY, false, leadSeconds = 45))
+        val one = drafts(draft("Run", "06:30"))
+        assertEquals(0, AiAssist.drafts(one, false, before, lead = 0).ideas.single().leadSeconds)
+    }
+
+    @Test
+    fun contactBirthdaysAreNeverTheNextEvent() {
+        fun row(id: String, source: String, start: Long) = Alarm(id, id, start, Task.PHRASE, source)
+        fun choice(id: String) =
+            CalendarChoice(id, 1L, id, "This phone", sync = true, primary = false)
+        val view =
+            ViewData(
+                alarms = listOf(row("birthday", CONTACT_BIRTHDAYS, millis(22, 9)), row("meeting", "work", millis(22, 15))),
+                choices = listOf(choice(CONTACT_BIRTHDAYS), choice("work")),
+                calendarReady = true,
+            )
+        assertEquals(millis(22, 15), view.nextAssistantEvent(emptySet(), millis(21, 12)))
+    }
+
+    @Test
+    fun aWakeUpTimeAlreadyGoneIsRefused() {
+        val today = LocalDate.of(2026, 12, 21)
+        fun idea(clock: String) = AlarmIdea("Studio", clock, 0, Task.MATH, false, today.toEpochDay())
+        assertTrue(AiAssist.passed(idea("01:30"), at(21, 2)))
+        assertTrue(AiAssist.passed(idea("02:00"), at(21, 2)))
+        assertFalse(AiAssist.passed(idea("07:30"), at(21, 2)))
+    }
+
+    @Test
+    fun theCourseNoteMatchesTheDaysThatRepeat() {
+        fun batch(days: Int) =
+            AlarmBatch(
+                listOf(BatchDraft(AlarmIdea("Meds", "07:00", days, Task.MATH, false))),
+                course = "for 7 days",
+            )
+        assertTrue(courseNote(batch(127)).contains("every day"))
+        assertTrue(courseNote(batch(127)).contains("last day"))
+        assertFalse(courseNote(batch(31)).contains("every day"))
+        assertFalse(courseNote(batch(31)).contains("last day"))
+        assertTrue(courseNote(batch(31)).contains("for 7 days"))
+    }
+
+    @Test
+    fun aRandomChallengeOnlyMayAskForThePhrase() {
+        fun idea(task: Task) = AlarmIdea("Run", "07:00", 0, task, false, phrase = "Shoes on")
+        assertEquals("Type “Shoes on”", idea(Task.PHRASE).phraseHint)
+        assertEquals("If it asks for a phrase, type “Shoes on”", idea(Task.RANDOM).phraseHint)
+        assertNull(idea(Task.MATH).phraseHint)
     }
 }

@@ -85,4 +85,78 @@ class AssistantSeriesTest {
         assertTrue(AssistantSeries.mentions("cada 8 h desde las 7"))
         assertFalse(AssistantSeries.mentions("every other day at 7"))
     }
+
+    @Test
+    fun aDoseAfterMidnightRingsTheDayAfter() {
+        val batch = read("Antibiotic every 8 hours from 4 pm on weekdays")!!
+        assertEquals(listOf("16:00", "00:00", "08:00"), batch.clocks())
+        // Monday to Friday, then Tuesday to Saturday for the two doses past midnight.
+        assertEquals(listOf(31, 62, 62), batch.drafts.map { it.idea.days })
+        val night = read("Check the baby every 2 hours from 10 pm to 2 am on Sundays")!!
+        assertEquals(listOf("22:00", "00:00", "02:00"), night.clocks())
+        assertEquals(listOf(64, 1, 1), night.drafts.map { it.idea.days })
+    }
+
+    @Test
+    fun anAmountToDrinkIsNotReadAsHours() {
+        for ((text, spanish) in
+            listOf(
+                "Every 2 hours, drink 1 to 8 glasses" to false,
+                "Every 2 hours drink 1-2 glasses of water" to false,
+                "Cada 2 horas toma de 1 a 8 vasos" to true,
+            )) assertNull(text, read(text, spanish))
+        assertEquals(
+            listOf("09:00", "11:00", "13:00"),
+            read("Stretch every 2 hours 9am-1pm")!!.clocks(),
+        )
+    }
+
+    @Test
+    fun anIntervalIsNeverOneAlarm() {
+        // A short "h" must not slip through as a single alarm at 7.
+        for (text in listOf("Stretch every five h from 7", "Stretch every 5 h at 7 am"))
+            assertNull(text, AlarmInterpreter.parse(text, now, false))
+    }
+
+    @Test
+    fun aQuotedNameIsNotAnInterval() {
+        val text = "Set an alarm called \"Every 8 hours\" at 7 am"
+        assertFalse(AssistantSeries.mentions(text))
+        assertNull(read(text))
+        val idea = AlarmInterpreter.parse(text, now, false)!!
+        assertEquals("Every 8 hours", idea.title)
+        assertEquals("07:00", idea.clock)
+        // A real interval still reads, and the name keeps its own words.
+        val batch = read("\"Notes from work\" every 8 hours from 7 am")!!
+        assertEquals(listOf("07:00", "15:00", "23:00"), batch.clocks())
+        assertEquals("Notes from work", batch.drafts.first().idea.title)
+    }
+
+    @Test
+    fun aSpokenStopTimeEndsTheSeries() {
+        assertEquals(listOf("09:00", "13:00", "17:00"),
+            read("Drink water every 4 hours from 9 am to five pm")?.clocks())
+        assertEquals(listOf("09:00", "11:00", "13:00", "15:00", "17:00"),
+            read("Stretch every 2 hours from nine to five")?.clocks())
+        assertEquals(listOf("09:00", "11:00", "13:00", "15:00", "17:00"),
+            read("Estirar cada 2 horas de nueve a cinco", true)?.clocks())
+        // A stop that can't be read is asked again instead of running all day.
+        for (text in listOf(
+            "Stretch every 2 hours from 9 am until lunch",
+            "Stretch every 2 hours from 9 am to half past five",
+        )) assertNull(text, read(text))
+    }
+
+    @Test
+    fun hoursRightBesideTheIntervalNeedNoFrom() {
+        for (text in listOf(
+            "Stretch every 2 hours 9 to 5 on weekdays",
+            "Stretch 9 to 5 every 2 hours on weekdays",
+        )) {
+            val batch = read(text)
+            assertEquals(text, listOf("09:00", "11:00", "13:00", "15:00", "17:00"), batch?.clocks())
+            assertTrue(text, batch!!.drafts.all { it.idea.days == Pattern.WEEKDAYS.days })
+        }
+        assertNull(read("Every 2 hours, do reps 1 to 8"))
+    }
 }

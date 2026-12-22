@@ -70,4 +70,50 @@ class BirthdaysTest {
         val later = birthdayEvents(people, at(2026, 12, 25), zone)
         assertEquals(events.map { it.eventKey() }.toSet(), later.map { it.eventKey() }.toSet())
     }
+
+    @Test
+    fun aContactThatChangesOrGoesTakesItsAlarmWithIt() {
+        val now = at(2026, 12, 21)
+        val source = birthdaySource()
+        val calendar =
+            CalendarChoice(
+                CONTACT_BIRTHDAYS,
+                -1L,
+                "Birthdays from contacts",
+                "This phone",
+                sync = true,
+                primary = false,
+                deviceOnly = true,
+                accountTypeBucket = AccountTypeBucket.LOCAL,
+            )
+        fun sync(people: List<ContactBirthday>, saved: List<Alarm>, time: Long): List<Alarm> {
+            val scan = birthdayScan(people, time, saved, zone)
+            val changes = CalendarPlanner.changes(listOf(ReadCalendar(source, calendar, scan)), saved, time)
+            val rows = saved.associateBy { it.id }.toMutableMap()
+            for (change in changes) rows[change.next.id] = change.next
+            return rows.values.toList()
+        }
+        fun dates(rows: List<Alarm>) = rows.filter { it.active }.map { it.slot }.sorted()
+
+        val first =
+            sync(
+                listOf(person(MonthDay.of(12, 28), "a"), person(MonthDay.of(12, 30), "b")),
+                emptyList(),
+                now,
+            )
+        assertEquals(listOf(utcDay(2026, 12, 28), utcDay(2026, 12, 30)), dates(first))
+        // One birthday moves to the 29th and the other contact is deleted.
+        val later = listOf(person(MonthDay.of(12, 29), "a"))
+        val second = sync(later, first, now + 60_000)
+        val third = sync(later, second, now + 1_000_000)
+        assertEquals(listOf(utcDay(2026, 12, 29)), dates(third))
+    }
+
+    @Test
+    fun lostAccessNamesThePermissionThatKeepsItCurrent() {
+        fun source(id: String) = Source(id, Mode.TIMED, 0, Task.PHRASE)
+        assertTrue(permissionNote(listOf(source(CONTACT_BIRTHDAYS))).contains("contacts"))
+        assertTrue(permissionNote(listOf(source(CONTACT_BIRTHDAYS), source("work"))).contains("calendar"))
+        assertEquals("", permissionNote(emptyList()))
+    }
 }

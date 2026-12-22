@@ -89,4 +89,24 @@ class AssistantSubjectTest {
         for (change in listOf("no, 7 am", "make it 7:15 am", "change it to 8 am", "actually 9 am"))
             assertEquals(change, "Gym", AlarmInterpreter.parse(change, now, false, first)!!.title)
     }
+
+    @Test
+    fun anHourAfterADayOrStartWordIsNotACountOfAlarms() {
+        for (input in
+            listOf(
+                "Every day from 8 medication reminders",
+                "Monday 8 gym alarms",
+                "Tomorrow 7 exam alarms",
+                "Cada día desde las 8 recordatorios",
+                "El lunes 8 alarmas del gimnasio",
+            )) assertEquals(input, input, AssistantSubject.withoutCount(input))
+        for (input in listOf("Set 3 alarms for antibiotics", "I need 3 antibiotic alarms", "3 alarmas de antibióticos"))
+            assertFalse(input, AssistantSubject.withoutCount(input).contains('3'))
+    }
+
+    @Test
+    fun aNumberInsideAQuotedNameIsPartOfTheName() {
+        val idea = AlarmInterpreter.parse("Alarm called \"Stop 3 alarms\" at 7 am", now, false)!!
+        assertEquals("Stop 3 alarms", idea.title)
+    }
 }

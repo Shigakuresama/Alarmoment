@@ -133,12 +133,22 @@ internal class CalendarReader(
     fun noPermission(sources: List<Source>) =
         CalendarBatch(
             0,
-            error =
-                if (sources.isEmpty()) ""
-                else
-                    tr(
-                        "Allow calendar access to receive changes.",
-                        "Permite el acceso para recibir cambios.",
-                    ),
+            error = permissionNote(sources),
         )
 }
+
+/** What to allow so the connected sources stay current. */
+internal fun permissionNote(sources: List<Source>) =
+    when {
+        sources.isEmpty() -> ""
+        sources.all { it.id == CONTACT_BIRTHDAYS } ->
+            tr(
+                "Allow contacts to keep birthdays current. Existing alarms kept.",
+                "Permite los contactos para actualizar los cumpleaños. Se conservan las alarmas.",
+            )
+        else ->
+            tr(
+                "Allow calendar access to receive changes.",
+                "Permite el acceso para recibir cambios.",
+            )
+    }

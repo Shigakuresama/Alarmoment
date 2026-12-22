@@ -10,6 +10,9 @@ internal object AssistantClock {
     private fun hours(words: List<String>) = "(" + words.joinToString("|") + """|\d{1,2})"""
 
     private val quoted = Regex("""["“«]([^"”»]{1,70})["”»]""")
+
+    /** A quoted name is not part of the request. Spaces keep every other character where it was. */
+    fun maskQuoted(input: String) = quoted.replace(input) { " ".repeat(it.value.length) }
     private val spanishMinutes = es.take(9).joinToString("|")
     private val englishMinutes = en.take(9).joinToString("|")
 
@@ -36,7 +39,7 @@ internal object AssistantClock {
         val quarterToTwelve: Boolean = false,
     ) {
         val title = quoted.find(text)?.groupValues?.get(1)
-        val command = quoted.replace(text) { " ".repeat(it.value.length) }
+        val command = maskQuoted(text)
     }
 
     fun expand(typed: String): Wording? {

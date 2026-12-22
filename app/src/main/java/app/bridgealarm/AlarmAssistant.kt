@@ -35,7 +35,12 @@ internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? 
     return alarms
         .asSequence()
         .filter {
-            it.active && !it.shared && !it.manual && it.source in ids && it.start > now
+            it.active &&
+                !it.shared &&
+                !it.manual &&
+                it.source != CONTACT_BIRTHDAYS &&
+                it.source in ids &&
+                it.start > now
         }
         .minOfOrNull { it.start }
 }
@@ -78,9 +83,14 @@ internal fun AlarmAssistant(
     var tone by remember { mutableStateOf(a.aiTone) }
     var consent by rememberSaveable { mutableStateOf(false) }
     val ai = premium && aiOn
-    // A reply to a request the person has moved on from is ignored.
-    var asked by remember { mutableIntStateOf(0) }
-    var asking by remember { mutableStateOf(false) }
+    // The request in flight. It is saved, so an answer still lands after the screen is rebuilt.
+    var asked by rememberSaveable { mutableLongStateOf(0L) }
+    var askedKind by rememberSaveable { mutableStateOf("change") }
+    var askedText by rememberSaveable { mutableStateOf("") }
+    var askedDay by rememberSaveable { mutableLongStateOf(0L) }
+    var askedLead by rememberSaveable { mutableStateOf<Int?>(null) }
+    var earlierMessage by rememberSaveable { mutableStateOf("") }
+    var earlierReportable by rememberSaveable { mutableStateOf("") }
     var aiNote by rememberSaveable { mutableStateOf("") }
     // The AI words on screen, for Report. Empty for drafts made on this phone.
     var reportable by rememberSaveable { mutableStateOf("") }
@@ -144,52 +154,128 @@ internal fun AlarmAssistant(
         }
     }
 
-    fun ask(request: JSONObject, words: String, read: (JSONObject?, String) -> Unit) {
+    fun currentDrafts(fresh: Boolean) =
+        when {
+            fresh -> emptyList()
+            editing != null -> listOfNotNull(proposal)
+            else -> batch?.drafts?.map { it.idea } ?: listOfNotNull(proposal)
+        }
+
+    fun answered(answer: AiAnswer?) {
+        asked = 0L
+        if (answer == null) {
+            // The app restarted before the answer came.
+            message = earlierMessage
+            reportable = earlierReportable
+            if (askedKind != "day") input = askedText
+            return
+        }
+        val reply = answer.reply
+        when {
+            askedKind == "day" -> {
+                val idea = reply?.let { AiAssist.wake(it, LocalDate.ofEpochDay(askedDay)) }
+                if (idea == null) aiNote = aiIssue(answer.issue)
+                else if (AiAssist.passed(idea, ZonedDateTime.now()))
+                    aiNote =
+                        tr(
+                            "The suggested wake-up time has already passed.",
+                            "La hora sugerida para despertar ya pasó.",
+                        )
+                else {
+                    batch = null
+                    editing = null
+                    show(listOf(idea), "", "day")
+                }
+            }
+            reply != null -> {
+                val result =
+                    AiAssist.drafts(
+                        reply,
+                        BridgeLanguage.spanish,
+                        currentDrafts(askedKind == "new"),
+                        askedLead,
+                    )
+                show(result.ideas, result.note, "alarm")
+            }
+            // This phone can't change a list, and reading the words afresh would replace it.
+            askedKind == "change" && editing == null && batch != null -> {
+                message = earlierMessage
+                reportable = earlierReportable
+                input = askedText
+                aiNote = aiIssue(answer.issue)
+            }
+            else -> {
+                sendOnPhone(askedText)
+                aiNote =
+                    aiIssue(answer.issue) +
+                        if (clarification) ""
+                        else " " + tr("Drafted on this phone.", "Borrador hecho en este teléfono.")
+            }
+        }
+    }
+
+    val asking = awaitAi(a, asked, ::answered)
+
+    fun ask(request: JSONObject, words: String, kind: String) {
         focus.clearFocus()
+        earlierMessage = message
+        earlierReportable = reportable
         message = words
         input = ""
         aiNote = ""
         reportable = ""
         clarification = false
-        asking = true
-        val mine = ++asked
-        a.groups().suggest(request) { reply, issue ->
-            if (mine == asked) {
-                asking = false
-                read(reply, issue)
-            }
-        }
+        askedText = words
+        askedKind = kind
+        asked = a.groups().ask(request)
+    }
+
+    // The person moved on: a late answer to the earlier request is dropped.
+    fun moveOn() {
+        if (asked == 0L) return
+        a.groups().forget(asked)
+        asked = 0L
+        message = earlierMessage
+        reportable = earlierReportable
+        if (askedKind != "day") input = askedText
     }
 
     // [fresh] is a new request. Otherwise the drafts on screen go along, so words can change them.
     fun send(text: String, fresh: Boolean = false) {
         if (text.isBlank() || creating || asking) return
         if (!ai) return sendOnPhone(text)
-        val current =
-            when {
-                fresh -> emptyList()
-                editing != null -> listOfNotNull(proposal)
-                else -> batch?.drafts?.map { it.idea } ?: listOfNotNull(proposal)
-            }
+        // The service has no early alerts, so this phone reads them and sends the other words.
+        val advance = AssistantAdvance.read(text)?.takeIf { it.seconds != null }
+        val words = advance?.text?.replace(Regex("""\s+"""), " ")?.trim() ?: text
+        if (advance != null && words.none(Char::isLetterOrDigit)) {
+            val list = batch
+            val early = advance.seconds ?: 0
+            if (list == null || editing != null) return sendOnPhone(text)
+            focus.clearFocus()
+            batch =
+                list.copy(
+                    drafts =
+                        list.drafts.map { it.copy(idea = it.idea.copy(leadSeconds = early)) },
+                )
+            message = text
+            input = ""
+            aiNote = ""
+            clarification = false
+            clearProblem()
+            return
+        }
         val spanish = BridgeLanguage.spanish
         val now = ZonedDateTime.now()
         val events =
             if (a.has(Manifest.permission.READ_CALENDAR))
                 AiAssist.events(view.alarms, view.sources, hidden, now)
             else emptyList()
-        ask(AiAssist.draftRequest(text, spanish, tone, now, events, current), text) { reply, issue
-            ->
-            if (reply == null) {
-                sendOnPhone(text)
-                aiNote =
-                    aiIssue(issue) +
-                        if (clarification) ""
-                        else " " + tr("Drafted on this phone.", "Borrador hecho en este teléfono.")
-            } else {
-                val result = AiAssist.drafts(reply, spanish, current)
-                show(result.ideas, result.note, "alarm")
-            }
-        }
+        askedLead = advance?.seconds
+        ask(
+            AiAssist.draftRequest(words, spanish, tone, now, events, currentDrafts(fresh)),
+            text,
+            if (fresh) "new" else "change",
+        )
     }
 
     val planDate = AiAssist.planDay(ZonedDateTime.now())
@@ -211,19 +297,13 @@ internal fun AlarmAssistant(
                 planEvents,
                 ZoneId.systemDefault(),
             )
-        ask(request, planLabel) { reply, issue ->
-            val idea = reply?.let { AiAssist.wake(it, planDate) }
-            if (idea == null) aiNote = aiIssue(issue)
-            else {
-                batch = null
-                editing = null
-                show(listOf(idea), "", "day")
-            }
-        }
+        askedDay = planDate.toEpochDay()
+        ask(request, planLabel, "day")
     }
 
     fun startOver() {
         if (creating) return
+        moveOn()
         proposal = null
         batch = null
         editing = null
@@ -231,14 +311,13 @@ internal fun AlarmAssistant(
         message = ""
         input = ""
         clarification = false
-        asked++
-        asking = false
         aiNote = ""
         reportable = ""
     }
 
     fun closeEdit(edited: AlarmIdea?) {
         val index = editing ?: return
+        moveOn()
         val current = batch
         if (edited != null && current != null && index in current.drafts.indices)
             batch =
@@ -251,8 +330,6 @@ internal fun AlarmAssistant(
         clarification = false
         message = ""
         input = ""
-        asked++
-        asking = false
         aiNote = ""
         reportable = ""
         if (edited != null) clearProblem()
@@ -261,12 +338,14 @@ internal fun AlarmAssistant(
     fun create() {
         val drafts = batch?.drafts.orEmpty()
         if (drafts.isEmpty() || creating) return
+        moveOn()
         a.engine().manualBatch(drafts.map { it.idea })
     }
 
     // This screen leaves once a batch is created; drop its drafts if it is still shown.
     LaunchedEffect(progress?.result) {
         if (progress?.result is BatchSave.Created) {
+            moveOn()
             proposal = null
             batch = null
             editing = null
@@ -423,6 +502,7 @@ internal fun AlarmAssistant(
                     creating,
                     problem,
                     edit = { index ->
+                        moveOn()
                         clarification = false
                         editing = index
                         proposal = list.drafts[index].idea
@@ -430,6 +510,7 @@ internal fun AlarmAssistant(
                         input = ""
                     },
                     remove = { index ->
+                        moveOn()
                         clarification = false
                         clearProblem()
                         batch =

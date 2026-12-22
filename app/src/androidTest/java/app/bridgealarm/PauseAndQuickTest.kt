@@ -41,11 +41,15 @@ class PauseAndQuickTest : ToolFlow() {
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
         val ids = seeds.map { it.id }.toSet()
         val before = manager().nextAlarmClock?.triggerTime
+        var failure: Throwable? = null
         try {
             seeds.forEach { db.records().put(it) }
             engine.refresh()
             waitFor { ids.all { id -> rows().any { it.id == id && it.state == State.ARMED } } }
             action()
+        } catch (problem: Throwable) {
+            failure = problem
+            throw problem
         } finally {
             val created =
                 rows()
@@ -53,7 +57,13 @@ class PauseAndQuickTest : ToolFlow() {
                     .map { it.id }
                     .toSet()
             created.forEach { engine.modify(it, true) }
-            waitFor { rows().none { it.id in created } }
+            try {
+                waitFor { rows().none { it.id in created } }
+            } catch (timeout: Throwable) {
+                // Don't let cleanup hide the first failure, and name the rows that stayed.
+                val left = rows().filter { it.id in created }.map { "${it.title}=${it.state}" }
+                throw AssertionError("Not removed: $left", failure ?: timeout)
+            }
             db.close()
         }
         // Later classes share this device without clearing it. Leave no alarm armed with Android.

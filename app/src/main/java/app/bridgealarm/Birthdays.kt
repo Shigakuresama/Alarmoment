@@ -15,6 +15,8 @@ internal const val CONTACT_BIRTHDAYS = "contacts:birthdays"
 
 internal data class ContactBirthday(val key: String, val name: String, val day: MonthDay)
 
+private const val LOOKAHEAD_DAYS = 45L
+
 private val BIRTHDAY = Regex("""(?:\d{4}-?|--)(\d{2})-?(\d{2})""")
 
 /** Contacts store "1990-12-26", "--12-26" or the same without dashes. */
@@ -34,7 +36,7 @@ internal fun birthdayEvents(
     zone: ZoneId = ZoneId.systemDefault(),
 ): List<Occurrence> {
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val last = today.plusDays(45)
+    val last = today.plusDays(LOOKAHEAD_DAYS)
     return people
         .distinctBy { it.key to it.day }
         .flatMap { person ->
@@ -52,6 +54,31 @@ internal fun birthdayEvents(
                     )
                 }
         }
+}
+
+/**
+ * The upcoming birthdays, plus the saved alarms whose contact or date is gone, so the calendar
+ * rules retire them. Only the days this read covers can be gone.
+ */
+internal fun birthdayScan(
+    people: List<ContactBirthday>,
+    now: Long,
+    previous: List<Alarm>,
+    zone: ZoneId = ZoneId.systemDefault(),
+): CalendarScan {
+    val events = birthdayEvents(people, now, zone)
+    val found = events.mapTo(hashSetOf()) { it.eventKey() }
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
+    val gone =
+        previous
+            .filter {
+                it.source == CONTACT_BIRTHDAYS &&
+                    (it.active || it.state == State.SKIP) &&
+                    it.slot / 86_400_000 in today..today + LOOKAHEAD_DAYS &&
+                    it.eventKey() !in found
+            }
+            .map { Occurrence(it.event, it.slot, it.title, it.start, missing = true) }
+    return CalendarScan(events + gone)
 }
 
 /** Reads names and birthdays on this phone. Nothing is written or sent anywhere. */
@@ -115,7 +142,7 @@ internal class PhoneFeed(private val app: Context) : InventoryFeed {
 
     override fun read(calendar: CalendarChoice, now: Long, previous: List<Alarm>): CalendarScan =
         if (calendar.id != CONTACT_BIRTHDAYS) calendars.read(calendar, now, previous)
-        else CalendarScan(birthdayEvents(app.contentResolver.birthdays(), now))
+        else birthdayScan(app.contentResolver.birthdays(), now, previous)
 }
 
 /** 9:00 on the day, with a simple dismiss. Both can be changed on the calendar's row. */
