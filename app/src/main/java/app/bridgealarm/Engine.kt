@@ -590,6 +590,7 @@ class Engine internal constructor(private val app: Context) {
         copiedPhrase: String = "",
         recurrence: RepeatOptions = RepeatOptions(),
         opening: String? = null,
+        after: String? = null,
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -647,6 +648,7 @@ class Engine internal constructor(private val app: Context) {
             if (projected.state == State.DONE) return@work
             save(
                 projected.copy(
+                    after = after ?: existing?.after.orEmpty(),
                     lockEditsMinutes = lockEditsMinutes,
                     strictAccountability = strictAccountability,
                 ),
