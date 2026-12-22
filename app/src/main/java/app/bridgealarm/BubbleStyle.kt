@@ -158,7 +158,8 @@ internal fun BubbleRule.surfaceTint(phase: Float) =
 
 @Composable
 internal fun BubbleRule.lightFrame(animated: Boolean): BubbleRule {
-    if (!animated || light == BubbleLight.OFF || !ValueAnimator.areAnimatorsEnabled()) return this
+    if (light == BubbleLight.OFF) return this
+    if (!animated || !ValueAnimator.areAnimatorsEnabled()) return lit(0, false)
     var elapsed by remember(intervalMs, light) { mutableLongStateOf(0L) }
     LaunchedEffect(intervalMs, light) {
         val start = withFrameMillis { it }

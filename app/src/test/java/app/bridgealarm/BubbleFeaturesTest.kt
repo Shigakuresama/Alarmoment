@@ -57,7 +57,13 @@ class BubbleFeaturesTest {
         assertEquals(rule, rule.lit(0, true))
         assertEquals(80, rule.lit(400, true).textOpacity)
         assertEquals(30, rule.lit(400, true).opacity)
-        assertEquals(rule, rule.lit(400, false))
+        // Battery Saver can turn animations off. The lit part then stays lit instead of dim.
+        for (time in listOf(0L, 400L, 799L))
+            assertEquals(rule.copy(textOpacity = 80), rule.lit(time, false))
+        val still = rule.copy(light = BubbleLight.BACKGROUND, textOpacity = 95)
+        assertEquals(80, still.lit(0, false).opacity)
+        assertEquals(95, still.lit(0, false).textOpacity)
+        assertEquals(95, still.copy(light = BubbleLight.OFF).lit(0, false).textOpacity)
         assertEquals(rule, rule.lit(800, true))
         assertEquals(75, rule.lit(1000, true).textOpacity)
         val slow = rule.copy(light = BubbleLight.BOTH, intervalMs = 5000, textOpacity = 25)
@@ -66,6 +72,9 @@ class BubbleFeaturesTest {
         assertEquals(80, slow.lit(5600, true).opacity)
         for (time in listOf(1200L, 2500L, 4999L)) assertEquals(slow, slow.lit(time, true))
         assertEquals(.7f, slow.copy(light = BubbleLight.OFF).textAlpha, .001f)
+        // The circle that stays afterwards never pulses, so its letter stays readable.
+        assertEquals(.7f, slow.circleTextAlpha, .001f)
+        assertEquals(.95f, still.circleTextAlpha, .001f)
         assertFalse(rule.copy(text = "A", intervalMs = 399).valid)
     }
 

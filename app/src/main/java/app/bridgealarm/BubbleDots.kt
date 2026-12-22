@@ -395,7 +395,7 @@ internal class BubbleDots(context: Context, private val store: BubbleStore) {
             badgeShape.alpha = surface
             letter.text = bubbleLetter(rule.text)
             // Text opacity applies to the letters only; the circle uses the bubble opacity.
-            val ink = Color.argb((rule.textAlpha * 255).roundToInt().coerceIn(0, 255), 255, 255, 255)
+            val ink = Color.argb((rule.circleTextAlpha * 255).roundToInt().coerceIn(0, 255), 255, 255, 255)
             letter.setTextColor(ink)
             badge.setTextColor(ink)
             badge.text = "×$count"

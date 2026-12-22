@@ -684,7 +684,7 @@ private fun DockPicker(rule: BubbleRule, choose: (BubbleDock) -> Unit) {
                                 ) {
                                     Text(
                                         bubbleLetter(rule.text),
-                                        color = Color.White.copy(alpha = rule.textAlpha),
+                                        color = Color.White.copy(alpha = rule.circleTextAlpha),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 17.sp,
                                     )

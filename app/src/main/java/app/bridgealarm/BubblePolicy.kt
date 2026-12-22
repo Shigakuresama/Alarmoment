@@ -200,6 +200,10 @@ data class BubbleRule(
     val textAlpha
         get() = shownTextOpacity / 100f
 
+    /** The circle that stays on screen never lights up, so its letter keeps the reading floor. */
+    val circleTextAlpha
+        get() = textOpacity.coerceIn(editableTextOpacity) / 100f
+
     val validTiming
         get() =
             when (frequency) {

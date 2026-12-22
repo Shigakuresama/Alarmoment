@@ -43,11 +43,16 @@ enum class BubbleLight(val surface: Boolean, val letters: Boolean) {
 }
 
 internal fun BubbleRule.lit(elapsedMs: Long, animate: Boolean): BubbleRule {
-    if (!animate || light == BubbleLight.OFF) return this
+    if (light == BubbleLight.OFF) return this
     val time = elapsedMs % intervalMs
     val duration = minOf(intervalMs, 1200)
-    if (time >= duration) return this
-    val fraction = .5 - .5 * cos(2 * PI * time / duration)
+    val fraction =
+        when {
+            // Without animations the light stays on, so a faint reminder can still be read.
+            !animate -> 1.0
+            time >= duration -> return this
+            else -> .5 - .5 * cos(2 * PI * time / duration)
+        }
     fun rise(base: Int) = base + ((80 - base).coerceAtLeast(0) * fraction).roundToInt()
     return copy(
         opacity = if (light.surface) rise(opacity) else opacity,
