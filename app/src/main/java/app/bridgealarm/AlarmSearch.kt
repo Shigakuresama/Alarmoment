@@ -128,7 +128,7 @@ internal fun AlarmFilterDialog(
                         Illustration(Artwork.TAG, Modifier.size(30.dp))
                     }
                 }
-                TextButton(manage) {
+                PlainButton(manage) {
                     Illustration(Artwork.PENCIL, Modifier.size(22.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Manage categories", "Gestionar categorías"))
@@ -156,7 +156,7 @@ internal fun AlarmFilterDialog(
             }
         },
         dismissButton = {
-            TextButton({
+            PlainButton({
                 apply(current.clearFilter())
                 close()
             }) {

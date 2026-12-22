@@ -63,11 +63,11 @@ internal fun HelperContact(a: MainActivity, g: AlarmGroup, me: String, stored: S
                             ),
                         )
                     if (stored.isNotEmpty())
-                        TextButton({ value = "" }) { Text(tr("Clear number", "Quitar número")) }
+                        PlainButton({ value = "" }) { Text(tr("Clear number", "Quitar número")) }
                 }
             },
             confirmButton = {
-                TextButton(
+                PlainButton(
                     {
                         if (number != null) a.groups().setContact(g.id, number)
                         editing = false
@@ -80,10 +80,10 @@ internal fun HelperContact(a: MainActivity, g: AlarmGroup, me: String, stored: S
                     )
                 }
             },
-            dismissButton = { TextButton({ editing = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ editing = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
     }
-    TextButton({ editing = true }) {
+    PlainButton({ editing = true }) {
         Icon(Icons.Outlined.Phone, null)
         Spacer(Modifier.width(8.dp))
         Text(
@@ -117,7 +117,7 @@ internal fun FriendDialer(a: RingActivity, alarm: Alarm, number: String) {
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     review = false
                     if (
                         !a.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
@@ -146,10 +146,10 @@ internal fun FriendDialer(a: RingActivity, alarm: Alarm, number: String) {
                     Text(tr("Open Phone", "Abrir Teléfono"))
                 }
             },
-            dismissButton = { TextButton({ review = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ review = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
     }
-    TextButton({ review = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    PlainButton({ review = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Icon(Icons.Outlined.Phone, null)
         Spacer(Modifier.width(8.dp))
         Text(tr("Call my friend", "Llamar a mi amigo"))

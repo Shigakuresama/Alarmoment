@@ -35,7 +35,7 @@ fun SyncPaused(a: MainActivity) {
 
 @Composable
 fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: BackgroundAccess) {
-    TextButton({
+    PlainButton({
         val summary = a.engine().diagnostics.summary()
         a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Alarmoment", summary))
     }) { Text(tr("Copy diagnostic counts", "Copiar recuentos de diagnóstico")) }
@@ -105,11 +105,11 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
         }
         BatteryLink(a, background)
         CalendarLink(a)
-        TextButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }, Modifier.fillMaxWidth()) {
+        PlainButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }, Modifier.fillMaxWidth()) {
             Text(tr("Account sync settings", "Sincronización de la cuenta"))
         }
         HorizontalDivider()
-        TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
+        PlainButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
             Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
             Spacer(Modifier.width(8.dp))
             Text(tr("Connection details", "Detalles de conexión"))

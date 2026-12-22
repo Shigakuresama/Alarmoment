@@ -104,7 +104,7 @@ internal fun Attention(
                 style = type.bodyMedium,
             )
             FlowRow {
-                TextButton({
+                PlainButton({
                     if (permission) a.settings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
                     else a.engine().refresh()
                 }) {
@@ -113,7 +113,7 @@ internal fun Attention(
                         else tr("Check again", "Revisar de nuevo"),
                     )
                 }
-                TextButton(show) {
+                PlainButton(show) {
                     Text(tr("View pending", "Ver pendientes") + " · " + rows.size)
                 }
             }

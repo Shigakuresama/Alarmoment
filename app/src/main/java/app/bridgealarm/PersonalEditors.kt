@@ -80,7 +80,7 @@ fun ManualPhraseEditor(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    TextButton({ practice(answer) }) {
+                    PlainButton({ practice(answer) }) {
                         Illustration(Artwork.PRACTICE, Modifier.size(26.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Practice phrase", "Practicar frase"))
@@ -141,7 +141,7 @@ fun PrefixEditor(value: String?, change: (String?) -> Unit) {
             },
         )
         if (value != null)
-            TextButton({
+            PlainButton({
                 change(null)
                 sample = null
             }) {

@@ -197,14 +197,14 @@ fun ReviewCalendarRule(
             }
         },
         confirmButton = {
-            TextButton({ recheck() }, enabled = !checking) {
+            PlainButton({ recheck() }, enabled = !checking) {
                 Text(
                     if (proposal == null) tr("Retry", "Reintentar")
                     else tr("Confirm rule", "Confirmar regla"),
                 )
             }
         },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 
@@ -244,7 +244,7 @@ private fun RuleTimes(a: MainActivity, plan: RuleImpact) {
             )
     }
     if (total > 3)
-        TextButton({ expanded = !expanded }) {
+        PlainButton({ expanded = !expanded }) {
             Text(
                 when {
                     expanded -> tr("Show fewer", "Ver menos")
@@ -266,7 +266,7 @@ private fun RuleTimes(a: MainActivity, plan: RuleImpact) {
         )
     }
     if (plan.removals.size > 3 && total <= 3)
-        TextButton({ expanded = !expanded }) {
+        PlainButton({ expanded = !expanded }) {
             Text(
                 if (expanded) tr("Show fewer", "Ver menos")
                 else tr("Show all removals", "Ver todas las eliminaciones"),

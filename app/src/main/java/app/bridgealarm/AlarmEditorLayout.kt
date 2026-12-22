@@ -78,7 +78,7 @@ internal fun AlarmEditorLayout(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                TextButton(
+                                PlainButton(
                                     close,
                                     Modifier.heightIn(min = 52.dp),
                                     enabled = !saving,

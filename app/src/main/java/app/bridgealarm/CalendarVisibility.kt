@@ -111,7 +111,7 @@ internal fun CalendarVisibility(
                         }
                     }
                 if (hidden.isNotEmpty())
-                    TextButton({ update(emptySet()) }) {
+                    PlainButton({ update(emptySet()) }) {
                         Text(tr("Show all", "Mostrar todos"))
                     }
                 AddCalendarAccount(a)
@@ -123,6 +123,6 @@ internal fun CalendarVisibility(
                 }
             }
         },
-        confirmButton = { TextButton({ show = false }) { Text(tr("Done", "Listo")) } },
+        confirmButton = { PlainButton({ show = false }) { Text(tr("Done", "Listo")) } },
     )
 }

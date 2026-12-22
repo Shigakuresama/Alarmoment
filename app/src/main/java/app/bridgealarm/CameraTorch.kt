@@ -31,9 +31,9 @@ internal fun CameraTorch(camera: Camera) {
             if (on) camera.cameraControl.enableTorch(false)
         }
     }
-    TextButton(
+    PlainButton(
         {
-            if (!context.canCapture()) return@TextButton
+            if (!context.canCapture()) return@PlainButton
             pending = !on
             val result = camera.cameraControl.enableTorch(!on)
             result.addListener(

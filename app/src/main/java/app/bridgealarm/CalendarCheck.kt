@@ -59,7 +59,7 @@ internal fun CalendarCheck(a: MainActivity, view: ViewData, exact: Boolean) {
     val id = selected ?: view.sources.singleOrNull()?.id
     val calendar = choices.find { it.id == id }
     Panel {
-        TextButton(
+        PlainButton(
             { open = !open },
             Modifier.fillMaxWidth().semantics {
                 stateDescription =
@@ -145,7 +145,7 @@ private fun EventPicker(a: MainActivity, source: Source, view: ViewData, exact: 
             text = {
                 LazyColumn(Modifier.heightIn(max = 400.dp)) {
                     items(events) { item ->
-                        TextButton(
+                        PlainButton(
                             {
                                 eventId = item.event
                                 slot = item.slot
@@ -161,7 +161,7 @@ private fun EventPicker(a: MainActivity, source: Source, view: ViewData, exact: 
                     }
                 }
             },
-            confirmButton = { TextButton({ picker = false }) { Text(tr("Cancel", "Cancelar")) } },
+            confirmButton = { PlainButton({ picker = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
     if (event == null) {
         if (eventId != null || events.isEmpty())

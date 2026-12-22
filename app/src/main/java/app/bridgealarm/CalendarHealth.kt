@@ -72,7 +72,7 @@ fun CheckCalendars(a: MainActivity) {
 
 @Composable
 fun CalendarLink(a: MainActivity) {
-    TextButton({ a.googleCalendar() }, Modifier.fillMaxWidth()) {
+    PlainButton({ a.googleCalendar() }, Modifier.fillMaxWidth()) {
         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(tr("Open Google Calendar", "Abrir Google Calendar"))
@@ -210,7 +210,7 @@ fun EventsSheet(
                             }
                             CheckCalendars(a)
                             if (!status.needsHelp) {
-                                TextButton({ showHelp = !showHelp }, Modifier.fillMaxWidth()) {
+                                PlainButton({ showHelp = !showHelp }, Modifier.fillMaxWidth()) {
                                     Text(
                                         if (showHelp) tr("Hide help", "Ocultar ayuda")
                                         else tr("Missing an event?", "¿Falta alguna cita?"),

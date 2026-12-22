@@ -138,7 +138,7 @@ internal fun EventsMovedBanner(open: () -> Unit, dismiss: () -> Unit) {
                     style = type.bodyMedium,
                     color = colors.onSecondaryContainer,
                 )
-                TextButton(open, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                PlainButton(open, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(tr("Open Calendars", "Abrir Calendarios"))
                 }
             }
@@ -369,7 +369,7 @@ private fun ViewDialog(
                 Text(tr("Apply view", "Aplicar vista"))
             }
         },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 
@@ -409,6 +409,6 @@ private fun CategoryManager(a: MainActivity, view: ViewData, close: () -> Unit) 
                 SoftButton({ editing = "" }) { Text(tr("New category", "Nueva categoría")) }
             }
         },
-        confirmButton = { TextButton(close) { Text(tr("Done", "Listo")) } },
+        confirmButton = { PlainButton(close) { Text(tr("Done", "Listo")) } },
     )
 }

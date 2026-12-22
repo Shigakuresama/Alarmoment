@@ -185,7 +185,7 @@ internal fun RingRiskBanner(a: MainActivity, risk: RingRisk, device: DeviceStatu
                 )
             }
             Text(reason, style = type.bodyMedium)
-            TextButton({
+            PlainButton({
                 if (access != null) access.request(a) else a.openBatterySettings(device.background)
             }) {
                 Text(access?.action ?: device.background.batterySettingsLabel())

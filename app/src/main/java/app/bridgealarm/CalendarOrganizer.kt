@@ -56,14 +56,14 @@ internal fun CategorySheet(
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     engine.removeCategory(id)
                     close()
                 }) {
                     Text(tr("Remove", "Quitar"))
                 }
             },
-            dismissButton = { TextButton({ remove = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ remove = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
         return
     }
@@ -134,13 +134,13 @@ internal fun CategorySheet(
                     }
                 }
                 if (original != null)
-                    TextButton({ remove = true }) {
+                    PlainButton({ remove = true }) {
                         Text(tr("Remove category", "Quitar categoría"), color = colors.error)
                     }
             }
         },
         confirmButton = {
-            TextButton(
+            PlainButton(
                 {
                     engine.saveCategory(entry, sources.toSet())
                     onCreated?.invoke(entry)
@@ -151,7 +151,7 @@ internal fun CategorySheet(
                 Text(tr("Save category", "Guardar categoría"))
             }
         },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 
@@ -206,7 +206,7 @@ internal fun CalendarHeading(
 fun AddCategory(a: MainActivity, v: ViewData) {
     var adding by rememberSaveable { mutableStateOf(false) }
     if (adding) CategorySheet(a, v, null) { adding = false }
-    TextButton({ adding = true }) {
+    PlainButton({ adding = true }) {
         val label = tr("Add category", "Añadir categoría")
         Illustration(
             Artwork.PAINT,

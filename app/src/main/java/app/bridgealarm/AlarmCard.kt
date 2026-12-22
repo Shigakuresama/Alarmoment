@@ -436,7 +436,7 @@ private fun endRepeat(a: MainActivity, alarm: Alarm, now: Long): CardAction? {
                 Text(tr("All future rings will stop.", "Se cancelarán las próximas alarmas."))
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     confirm = false
                     a.engine().stopRepeating(alarm.id)
                 }) {
@@ -444,7 +444,7 @@ private fun endRepeat(a: MainActivity, alarm: Alarm, now: Long): CardAction? {
                 }
             },
             dismissButton = {
-                TextButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) }
+                PlainButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) }
             },
         )
     return CardAction(Artwork.END_REPEAT, tr("End repeat", "No repetir"), label) { confirm = true }

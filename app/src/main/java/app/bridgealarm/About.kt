@@ -174,7 +174,7 @@ private fun FontNotices(a: MainActivity) {
                     }
                 }
             },
-            confirmButton = { TextButton({ open = false }) { Text(tr("Close", "Cerrar")) } },
+            confirmButton = { PlainButton({ open = false }) { Text(tr("Close", "Cerrar")) } },
         )
     }
 }

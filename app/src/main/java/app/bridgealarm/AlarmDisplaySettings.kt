@@ -75,7 +75,7 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
         if (access != null) {
             SoftButton({ access.request(a) }) { Text(access.action) }
         } else {
-            TextButton({ a.openAlarmChannel() }) {
+            PlainButton({ a.openAlarmChannel() }) {
                 Text(tr("Review alarm alerts", "Revisar avisos"))
             }
         }
@@ -163,7 +163,7 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
             )
         },
         confirmButton = {
-            TextButton({
+            PlainButton({
                 confirm = false
                 if (!request()) cannotOpen = true
             }) {
@@ -172,7 +172,7 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
         },
         dismissButton = {
             // An explicit off survives a later grant, for example one made for bubbles.
-            TextButton({
+            PlainButton({
                 confirm = false
                 setEnabled(false)
             }) {
@@ -241,7 +241,7 @@ internal fun OverAppsPrompt(a: MainActivity) {
             }) {
                 Text(tr("Allow", "Permitir"))
             }
-            TextButton({
+            PlainButton({
                 a.engine().prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, false) }
                 a.tick++
             }) {

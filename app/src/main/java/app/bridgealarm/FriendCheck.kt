@@ -84,7 +84,7 @@ internal fun FriendCard(
                         ),
                 )
             }
-            TextButton({
+            PlainButton({
                 act(
                     "declineCheck",
                     tr("Decline", "Rechazar"),
@@ -137,7 +137,7 @@ internal fun FriendCard(
                 ),
             )
         else if (cancelable)
-            TextButton({
+            PlainButton({
                 act(
                     "cancelCheck",
                     tr("Cancel check-in", "Cancelar reto"),
@@ -335,7 +335,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     exitReview = false
                     if (!finished) {
                         finished = true
@@ -348,7 +348,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                 }
             },
             dismissButton = {
-                TextButton({ exitReview = false }) { Text(tr("Stay", "Quedarme")) }
+                PlainButton({ exitReview = false }) { Text(tr("Stay", "Quedarme")) }
             },
         )
     ask?.let { review ->
@@ -381,7 +381,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                     style = type.titleMedium,
                 )
                 if (!strict)
-                    TextButton({ exit("skipped") }, enabled = !finished) {
+                    PlainButton({ exit("skipped") }, enabled = !finished) {
                         Text(tr("Safety stop", "Parada segura"), color = colors.error)
                     }
             }
@@ -582,7 +582,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                         wrong = true
                     }
                 }
-                TextButton({
+                PlainButton({
                     backup = false
                     wrong = false
                 }) {

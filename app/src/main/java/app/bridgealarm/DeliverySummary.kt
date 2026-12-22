@@ -94,7 +94,7 @@ internal fun DeliverySummary(
             SoftButton(display, wide) {
                 Text(tr("Alarm display settings", "Ajustes de pantalla de alarma"))
             }
-        TextButton({ a.engine().dismissIncidents() }, wide) {
+        PlainButton({ a.engine().dismissIncidents() }, wide) {
             Text(tr("Dismiss", "Descartar"))
         }
     }

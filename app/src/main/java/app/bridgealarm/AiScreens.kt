@@ -122,8 +122,8 @@ internal fun AiConsent(agree: () -> Unit, close: () -> Unit) {
                 )
             }
         },
-        confirmButton = { TextButton(agree) { Text(tr("Turn on", "Activar")) } },
-        dismissButton = { TextButton(close) { Text(tr("Not now", "Ahora no")) } },
+        confirmButton = { PlainButton(agree) { Text(tr("Turn on", "Activar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Not now", "Ahora no")) } },
     )
 }
 
@@ -186,7 +186,7 @@ internal fun AiReport(a: MainActivity, kind: String, content: String) {
     // A report that did not arrive can be sent again.
     var sent by rememberSaveable(content) { mutableStateOf(false) }
     if (!sent)
-        TextButton({ open = true }, Modifier.heightIn(min = 48.dp)) {
+        PlainButton({ open = true }, Modifier.heightIn(min = 48.dp)) {
             Text(tr("Report suggestion", "Denunciar sugerencia"))
         }
     if (result.isNotEmpty())
@@ -229,7 +229,7 @@ internal fun AiReport(a: MainActivity, kind: String, content: String) {
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton({ open = false }) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton({ open = false }) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 

@@ -282,12 +282,12 @@ internal fun LazyListScope.groupDetails(
             )
                 FlowRow {
                     if (g.can(me, Rights.EDIT, r))
-                        TextButton({ open(GroupForm("alarm", g, r)) }) {
+                        PlainButton({ open(GroupForm("alarm", g, r)) }) {
                             Text(tr("Edit alarm", "Editar alarma"))
                         }
                     if (g.can(me, Rights.DELETE, r)) {
                         if (r.days != 0)
-                            TextButton({
+                            PlainButton({
                                 review(
                                     ReviewChange(
                                         tr("Cancel this date?", "¿Cancelar esta fecha?"),
@@ -307,7 +307,7 @@ internal fun LazyListScope.groupDetails(
                             }) {
                                 Text(tr("Skip this date", "Omitir esta fecha"))
                             }
-                        TextButton({
+                        PlainButton({
                             review(
                                 ReviewChange(
                                     if (g.team)
@@ -396,7 +396,7 @@ internal fun LazyListScope.groupDetails(
                     DeliverySummary(a, g, alert.event)
                 }
                 if (entries.size > 1)
-                    TextButton({ showAll = !showAll }) {
+                    PlainButton({ showAll = !showAll }) {
                         Text(
                             if (showAll) tr("Show less", "Ver menos")
                             else tr("All times", "Todas las horas"),
@@ -405,10 +405,10 @@ internal fun LazyListScope.groupDetails(
                 if (f.by == me || owner)
                     FlowRow {
                         if (f.by == me && g.can(me, Rights.CONNECT))
-                            TextButton({ open(GroupForm("calendar", g, feed = f)) }) {
+                            PlainButton({ open(GroupForm("calendar", g, feed = f)) }) {
                                 Text(tr("Review rule", "Revisar regla"))
                             }
-                        TextButton({
+                        PlainButton({
                             review(
                                 ReviewChange(
                                     tr("Stop sharing?", "¿Dejar de compartir?"),
@@ -458,7 +458,7 @@ internal fun LazyListScope.groupDetails(
             var show by rememberSaveable { mutableStateOf(false) }
             Panel {
                 val state = if (show) tr("Expanded", "Abierta") else tr("Collapsed", "Cerrada")
-                TextButton(
+                PlainButton(
                     { show = !show },
                     Modifier.fillMaxWidth().semantics { stateDescription = state },
                 ) {
@@ -511,7 +511,7 @@ internal fun LazyListScope.groupDetails(
                 !g.organizerView &&
                     !invite &&
                     g.checks.any { it.by == view.me && it.cancelLocked(a.wallTime) }
-            TextButton({
+            PlainButton({
                 val reason =
                     if (g.organizerView)
                         tr(
@@ -555,11 +555,11 @@ internal fun LazyListScope.groupDetails(
                     ),
                 )
             if (!g.organizerView)
-                TextButton({ review(reportChange(view, g)) }) {
+                PlainButton({ review(reportChange(view, g)) }) {
                     Text(tr("Report and block", "Denunciar y bloquear"), color = colors.error)
                 }
             if (!g.organizerView)
-                TextButton({ review(blockChange(view, g)) }) {
+                PlainButton({ review(blockChange(view, g)) }) {
                     Text(tr("Block @$other", "Bloquear a @$other"), color = colors.error)
                 }
         }

@@ -55,7 +55,7 @@ internal fun NextStrip(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (outside)
-                    TextButton(
+                    PlainButton(
                         clear,
                         colors = ButtonDefaults.textButtonColors(contentColor = ink.text),
                     ) {

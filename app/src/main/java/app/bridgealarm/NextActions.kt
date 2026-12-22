@@ -77,13 +77,13 @@ internal fun NextActions(
                 if (alarm.manual && locked)
                     Box(Modifier.align(Alignment.CenterVertically)) { LockMark(a, alarm) }
                 else if (alarm.manual)
-                    TextButton(edit, Modifier.align(Alignment.CenterVertically)) {
+                    PlainButton(edit, Modifier.align(Alignment.CenterVertically)) {
                         Illustration(Artwork.PENCIL, Modifier.size(26.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(tr("Edit", "Editar"))
                     }
                 else if (openSource != null)
-                    TextButton(openSource, Modifier.align(Alignment.CenterVertically)) {
+                    PlainButton(openSource, Modifier.align(Alignment.CenterVertically)) {
                         Text(tr("Events", "Citas"))
                         Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp))
                     }

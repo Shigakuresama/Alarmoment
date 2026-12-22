@@ -659,7 +659,7 @@ private fun RingStatus(count: Int, shared: Boolean) {
 private fun ChallengeFooter(count: Int, exit: () -> Unit, footer: @Composable () -> Unit) {
     footer()
     if (count == 0)
-        TextButton(exit, Modifier.fillMaxWidth()) {
+        PlainButton(exit, Modifier.fillMaxWidth()) {
             Text(tr("Exit practice", "Salir de la práctica"))
         }
 }

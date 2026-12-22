@@ -65,7 +65,7 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
         }
         if (!valid) {
             Hint(tr("Choose an available category.", "Elige una categoría disponible."))
-            TextButton({ owner = "" }) {
+            PlainButton({ owner = "" }) {
                 Text(tr("Back to default", "Volver al fondo general"))
             }
         } else {

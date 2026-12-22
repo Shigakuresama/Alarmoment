@@ -223,7 +223,7 @@ private fun SoundPicker(
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     player.stop()
                     if (choice == target.id) choice = DEFAULT_SOUND
                     e.forgetSound(target.id)
@@ -232,7 +232,7 @@ private fun SoundPicker(
                     Text(tr("Remove", "Eliminar"))
                 }
             },
-            dismissButton = { TextButton({ remove = null }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ remove = null }) { Text(tr("Cancel", "Cancelar")) } },
         )
     }
     Dialog(

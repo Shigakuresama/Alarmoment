@@ -108,7 +108,7 @@ internal fun DeleteAlarmDialog(a: MainActivity, id: String, close: () -> Unit) {
                 ) {
                     Text(tr("Delete alarm", "Eliminar alarma"), textAlign = TextAlign.Center)
                 }
-                TextButton(close, wide) {
+                PlainButton(close, wide) {
                     Text(tr("Keep alarm", "Conservar alarma"), textAlign = TextAlign.Center)
                 }
             }

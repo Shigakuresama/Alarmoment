@@ -78,7 +78,7 @@ internal fun CalendarPhrasePreview(
                 style = type.labelMedium,
             )
             Text(text, color = colors.onSecondaryContainer, style = type.titleMedium)
-            TextButton({ practice(text) }) {
+            PlainButton({ practice(text) }) {
                 Text(tr("Try this phrase", "Probar esta frase"))
             }
         }
@@ -96,7 +96,7 @@ private fun protectedPhraseNotice() =
 internal fun UseEventTitles(engine: Engine, source: Source, title: String) {
     var confirm by rememberSaveable(source.id) { mutableStateOf(false) }
     val button = tr("Use event titles", "Usar títulos de eventos")
-    TextButton({ confirm = true }) { Text(button) }
+    PlainButton({ confirm = true }) { Text(button) }
     if (!confirm) return
     val updated = source.copy(phraseStyle = PhraseStyle.EVENT_TITLE)
     AlertDialog(
@@ -116,7 +116,7 @@ internal fun UseEventTitles(engine: Engine, source: Source, title: String) {
             }
         },
         confirmButton = {
-            TextButton({
+            PlainButton({
                 confirm = false
                 engine.connect(updated, expected = source)
             }) {
@@ -124,7 +124,7 @@ internal fun UseEventTitles(engine: Engine, source: Source, title: String) {
             }
         },
         dismissButton = {
-            TextButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) }
+            PlainButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) }
         },
     )
 }

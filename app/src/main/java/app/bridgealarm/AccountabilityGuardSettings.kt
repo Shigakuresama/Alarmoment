@@ -80,7 +80,7 @@ internal fun AccountabilityGuardSettings(a: MainActivity) {
                 }
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     disclosure = false
                     AccountabilityGuardService.setOptIn(a, true)
                     optedIn = true
@@ -90,7 +90,7 @@ internal fun AccountabilityGuardSettings(a: MainActivity) {
                 }
             },
             dismissButton = {
-                TextButton({ disclosure = false }) { Text(tr("Not now", "Ahora no")) }
+                PlainButton({ disclosure = false }) { Text(tr("Not now", "Ahora no")) }
             },
         )
     Column(
@@ -166,7 +166,7 @@ private fun DeviceOwnerSection(a: MainActivity) {
         onPauseOrDispose {}
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
+        PlainButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
             Text(
                 if (owner)
                     tr("ADB Device-Owner Lock: Active", "Bloqueo Device-Owner (ADB): activo")
@@ -241,7 +241,7 @@ internal fun AdbReliabilityPanel(a: MainActivity) {
         Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
+        PlainButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
             Text(
                 tr("Advanced: ADB reliability commands", "Avanzado: comandos ADB de fiabilidad"),
                 Modifier.weight(1f),

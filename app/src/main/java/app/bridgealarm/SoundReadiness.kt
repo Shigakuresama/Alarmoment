@@ -176,7 +176,7 @@ internal fun SoundRiskBanner(count: Int, check: () -> Unit) {
                         style = type.titleSmall,
                     )
                 }
-                TextButton(check, Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp)) {
+                PlainButton(check, Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp)) {
                     Text(tr("Check sound", "Revisar sonido"))
                 }
             }

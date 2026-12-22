@@ -341,7 +341,7 @@ private fun GroupSummary(
                 )
             }
             FlowRow {
-                TextButton({
+                PlainButton({
                     review(
                         ReviewChange(
                             tr("Decline invitation?", "¿Rechazar invitación?"),
@@ -355,10 +355,10 @@ private fun GroupSummary(
                 }) {
                     Text(tr("Decline", "Rechazar"))
                 }
-                TextButton({ review(blockChange(view, g)) }) {
+                PlainButton({ review(blockChange(view, g)) }) {
                     Text(tr("Block", "Bloquear"), color = colors.error)
                 }
-                TextButton({ review(reportChange(view, g)) }) {
+                PlainButton({ review(reportChange(view, g)) }) {
                     Text(tr("Report and block", "Denunciar y bloquear"), color = colors.error)
                 }
             }

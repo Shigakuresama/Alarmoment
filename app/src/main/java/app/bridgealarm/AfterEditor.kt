@@ -350,7 +350,7 @@ private fun AfterAppPicker(a: MainActivity, selected: String, choose: (String) -
             }
         }
     if (!expanded)
-        TextButton({
+        PlainButton({
             expanded = true
             query = ""
         }) {

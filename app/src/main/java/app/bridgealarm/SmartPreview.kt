@@ -72,12 +72,12 @@ fun SmartPreview(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 if (allowed)
-                    TextButton({ practice(phrase) }) {
+                    PlainButton({ practice(phrase) }) {
                         Text(tr("Try this phrase", "Probar esta frase"))
                     }
             }
             if (allowed)
-                TextButton({ testing = !testing }) {
+                PlainButton({ testing = !testing }) {
                     Text(
                         if (testing) tr("End test", "Terminar prueba")
                         else tr("Test another title", "Probar otro título"),

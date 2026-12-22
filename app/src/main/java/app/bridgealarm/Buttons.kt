@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+/** Round ends would cut off the outer letters once words wrap at a large text size. */
 private val ButtonShape = RoundedCornerShape(16.dp)
 
 /** The main thing to do on a screen or in a dialog. */
@@ -41,3 +42,23 @@ internal fun SoftButton(
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) = MainButton(onClick, modifier, enabled, colors, contentPadding, content)
+
+/** A quieter action, such as Cancel. It has no fill of its own. */
+@Composable
+internal fun PlainButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.textButtonColors(),
+    contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
+    content: @Composable RowScope.() -> Unit,
+) =
+    TextButton(
+        onClick,
+        modifier,
+        enabled,
+        ButtonShape,
+        colors,
+        contentPadding = contentPadding,
+        content = content,
+    )

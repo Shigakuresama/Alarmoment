@@ -212,8 +212,8 @@ private fun AiPhrasingConsent(agree: () -> Unit, close: () -> Unit) {
                 )
             }
         },
-        confirmButton = { TextButton(agree) { Text(tr("Turn on", "Activar")) } },
-        dismissButton = { TextButton(close) { Text(tr("Not now", "Ahora no")) } },
+        confirmButton = { PlainButton(agree) { Text(tr("Turn on", "Activar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Not now", "Ahora no")) } },
     )
 }
 
@@ -376,7 +376,7 @@ private fun Afterwards(a: MainActivity, look: AiLook, shown: List<String>) {
     if (look.issue.isNotEmpty())
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             Hint(aiIssue(look.issue))
-            TextButton(look.again) { Text(tr("Try again", "Volver a intentar")) }
+            PlainButton(look.again) { Text(tr("Try again", "Volver a intentar")) }
         }
     if (shown.isNotEmpty()) AiReport(a, "phrase", shown.joinToString("\n"))
 }

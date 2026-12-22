@@ -392,7 +392,7 @@ internal fun PrivateTransferDialog(
                                     else tr("Copy", "Copiar"),
                                 )
                             }
-                            TextButton({
+                            PlainButton({
                                 PrivateTransfer.sharePrivateEnvelope(a, encoded, shareTitle)
                             }) {
                                 Text(tr("Share again", "Compartir otra vez"))
@@ -523,6 +523,6 @@ internal fun PrivateTransferDialog(
                 Hint(privateTransferNote())
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(tr("Close", "Cerrar")) } },
+        confirmButton = { PlainButton(onDismiss) { Text(tr("Close", "Cerrar")) } },
     )
 }

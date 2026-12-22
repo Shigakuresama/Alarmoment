@@ -101,7 +101,7 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
                     },
                 )
                 if (row.custom && !following)
-                    TextButton({ seconds = shared }, enabled = !busy) {
+                    PlainButton({ seconds = shared }, enabled = !busy) {
                         Text(
                             if (shared == 0) tr("Use group time", "Usar hora del grupo")
                             else tr("Use group reminder", "Usar aviso del grupo"),

@@ -311,7 +311,7 @@ internal fun ManualAlarmEditor(
                     selectDay = { selectedDay = it },
                 )
                 if (days == 127) RepeatEditor(a, options) { options = it }
-                else TextButton({
+                else PlainButton({
                     repeat = Pattern.EVERY_DAY
                     options = RepeatOptions(hours = 1)
                 }) { Text(tr("Repeat hourly", "Repetir por hora")) }

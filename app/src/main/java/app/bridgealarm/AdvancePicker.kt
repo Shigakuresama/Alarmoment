@@ -177,7 +177,7 @@ private fun AdvanceDialog(
                         )
                     }
                 if (value != 0)
-                    TextButton({
+                    PlainButton({
                         hours = ""
                         minutes = ""
                         seconds = ""
@@ -191,7 +191,7 @@ private fun AdvanceDialog(
                 Text(tr("Apply", "Aplicar"))
             }
         },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 

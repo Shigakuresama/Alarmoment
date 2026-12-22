@@ -103,7 +103,7 @@ fun BubbleSettings(a: MainActivity) {
                     WholeWords(tr("Test bubble", "Probar burbuja"))
                 }
                 if (!guide && seen)
-                    TextButton({ guide = true }, Modifier.fillMaxWidth()) {
+                    PlainButton({ guide = true }, Modifier.fillMaxWidth()) {
                         WholeWords(tr("Quick guide", "Guía rápida"))
                     }
             }
@@ -154,9 +154,9 @@ fun BubbleSettings(a: MainActivity) {
             onDismissRequest = { deleting = null },
             title = { Text(tr("Delete reminder?", "¿Eliminar recordatorio?")) },
             text = { Text(items.find { it.id == id }?.rule?.text.orEmpty()) },
-            dismissButton = { TextButton({ deleting = null }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ deleting = null }) { Text(tr("Cancel", "Cancelar")) } },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     store.delete(id)
                     deleting = null
                 }) {
@@ -218,7 +218,7 @@ private fun ReminderCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             SoftButton(edit) { WholeWords(tr("Edit reminder", "Editar recordatorio")) }
-            TextButton(test) { WholeWords(tr("Test bubble", "Probar burbuja")) }
+            PlainButton(test) { WholeWords(tr("Test bubble", "Probar burbuja")) }
             IconButton(remove) {
                 val label = tr("Remove ", "Eliminar ") + rule.text
                 Illustration(
@@ -361,7 +361,7 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                             )
                         }
                     else
-                        TextButton(startTest) {
+                        PlainButton(startTest) {
                             Illustration(Artwork.PLAY, Modifier.size(24.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(tr("Test", "Probar"))

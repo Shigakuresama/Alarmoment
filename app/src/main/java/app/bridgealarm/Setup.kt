@@ -345,7 +345,7 @@ internal fun GuideAction(label: String, click: () -> Unit) {
 
 @Composable
 internal fun GuideLink(label: String, click: () -> Unit) {
-    TextButton(click, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+    PlainButton(click, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
         Text(
             label,
             Modifier.fillMaxWidth(),
@@ -403,7 +403,7 @@ private fun SetupCheck(
             everything -> Action(tr("Back to settings", "Volver a ajustes")) { exit(null) }
             else -> {
                 if (!testRow) FirstAlarm(add, calendar)
-                TextButton({ exit(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
+                PlainButton({ exit(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
                     Text(tr("Go to alarms", "Ver alarmas"))
                 }
             }

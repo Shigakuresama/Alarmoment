@@ -87,7 +87,7 @@ internal fun LazyListScope.calendars(
                 item {
                     var remove by remember { mutableStateOf(false) }
                     if (remove) ConfirmDisconnect(s, e) { remove = false }
-                    TextButton({ remove = true }) {
+                    PlainButton({ remove = true }) {
                         Text(tr("Turn off birthday alarms", "Desactivar alarmas de cumpleaños"))
                     }
                 }
@@ -144,7 +144,7 @@ internal fun LazyListScope.calendars(
         items(v.sources.filter { s -> v.choices.none { it.id == s.id } }) { s ->
             var remove by remember { mutableStateOf(false) }
             if (remove) ConfirmDisconnect(s, e) { remove = false }
-            TextButton({ remove = true }) {
+            PlainButton({ remove = true }) {
                 Text(tr("Disconnect unavailable calendar", "Desconectar calendario no disponible"))
             }
         }
@@ -165,14 +165,14 @@ fun ConfirmDisconnect(s: Source, e: Engine, close: () -> Unit) {
             )
         },
         confirmButton = {
-            TextButton({
+            PlainButton({
                 e.disconnect(s)
                 close()
             }) {
                 Text(tr("Disconnect", "Desconectar"))
             }
         },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 
@@ -181,7 +181,7 @@ internal fun Privacy(
     a: MainActivity,
     terms: Boolean = false,
     link: @Composable (String, () -> Unit) -> Unit = { label, show ->
-        TextButton(show, Modifier.fillMaxWidth()) { Text(label) }
+        PlainButton(show, Modifier.fillMaxWidth()) { Text(label) }
     },
 ) {
     var open by remember { mutableStateOf(false) }
@@ -232,7 +232,7 @@ internal fun Privacy(
                     }
                 }
             },
-            confirmButton = { TextButton({ open = false }) { Text(tr("Close", "Cerrar")) } },
+            confirmButton = { PlainButton({ open = false }) { Text(tr("Close", "Cerrar")) } },
         )
     }
 }

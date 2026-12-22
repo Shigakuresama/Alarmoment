@@ -299,7 +299,7 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     if (google) a.google(server, name, false, register)
                     else
                         a.groups().signIn(server, name, password, false, true) {
@@ -312,7 +312,7 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
                 }
             },
             dismissButton = {
-                TextButton({
+                PlainButton({
                     move = false
                     google = false
                 }) {
@@ -500,7 +500,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     when {
                         link -> a.google(state.server, view.me, true)
                         invites ->
@@ -512,7 +512,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     Text(tr("Confirm", "Confirmar"))
                 }
             },
-            dismissButton = { TextButton({ request = "" }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ request = "" }) { Text(tr("Cancel", "Cancelar")) } },
         )
     } else
         AlertDialog(
@@ -591,11 +591,11 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     SoftButton({ request = "logout" }) { Text(tr("Sign out", "Cerrar sesión")) }
                     if (view.restored) WebDeletion()
                     else
-                        TextButton({ request = "delete" }) {
+                        PlainButton({ request = "delete" }) {
                             Text(tr("Delete account", "Eliminar cuenta"), color = colors.error)
                         }
                 }
             },
-            confirmButton = { TextButton(close) { Text(tr("Close", "Cerrar")) } },
+            confirmButton = { PlainButton(close) { Text(tr("Close", "Cerrar")) } },
         )
 }

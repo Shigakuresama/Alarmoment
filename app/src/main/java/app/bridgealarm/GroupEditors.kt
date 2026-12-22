@@ -112,7 +112,7 @@ internal fun FormSheet(
             )
         },
         confirmButton = { MainButton(accept, enabled = enabled) { Text(ok) } },
-        dismissButton = { TextButton(close, enabled = !locked) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close, enabled = !locked) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 

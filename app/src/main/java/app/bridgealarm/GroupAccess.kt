@@ -72,7 +72,7 @@ internal fun sharingConnection(
             }
         }
         if (showGroupGuide)
-            TextButton({ instructions = !instructions }) {
+            PlainButton({ instructions = !instructions }) {
                 Illustration(Artwork.QUESTION, Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(tr("How to connect", "Cómo conectarse"))
@@ -135,14 +135,14 @@ internal fun PreviousService(a: MainActivity) {
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     confirm = false
                     a.groups().signOut()
                 }) {
                     Text(tr("Sign out", "Cerrar sesión"))
                 }
             },
-            dismissButton = { TextButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
 }
 
@@ -201,7 +201,7 @@ internal fun WebDeletion(origin: String = BuildConfig.SHARING_ORIGIN) {
     val url = origin + tr("/delete-account", "/es/delete-account")
     val handler = androidx.compose.ui.platform.LocalUriHandler.current
     var showAddress by remember(url) { mutableStateOf(false) }
-    TextButton(
+    PlainButton(
         {
             showAddress = runCatching { handler.openUri(url) }.isFailure
         },

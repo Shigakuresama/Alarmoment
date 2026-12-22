@@ -242,7 +242,7 @@ internal fun ColorChoices(color: BubbleColor, pick: (BubbleColor) -> Unit) {
             }
         }
     }
-    TextButton({ pick(BubbleColor.AURORA) }) {
+    PlainButton({ pick(BubbleColor.AURORA) }) {
         Text(tr("Cycle through colors", "Alternar colores"))
     }
 }

@@ -199,7 +199,7 @@ internal fun SceneGallery(
                             apply(AlarmFace.PHOTO)
                         }
                     }
-                    TextButton({ deleting = entry }, enabled = !busy) {
+                    PlainButton({ deleting = entry }, enabled = !busy) {
                         Text(tr("Remove", "Eliminar") + " $number")
                     }
                     if (focus == id && chosen == id) {
@@ -217,7 +217,7 @@ internal fun SceneGallery(
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
-    if (limit < items.size) TextButton({ limit += 10 }) { Text(tr("Show more", "Mostrar más")) }
+    if (limit < items.size) PlainButton({ limit += 10 }) { Text(tr("Show more", "Mostrar más")) }
     deleting?.let { target ->
         val affected = settings.ownersUsing(target.mediaId, categories)
         val names = categories.filter { it.id in affected }.joinToString { it.name }
@@ -249,7 +249,7 @@ internal fun SceneGallery(
                 }
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     deleting = null
                     work {
                         withContext(Dispatchers.IO) { PersonalScene.delete(a, target.mediaId) }
@@ -259,7 +259,7 @@ internal fun SceneGallery(
                     Text(tr("Remove", "Eliminar"))
                 }
             },
-            dismissButton = { TextButton({ deleting = null }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ deleting = null }) { Text(tr("Cancel", "Cancelar")) } },
         )
     }
     Hint(

@@ -93,7 +93,7 @@ internal fun LazyListScope.calendarEvents(
                         "Las alarmas de tus eventos aparecen aquí, agrupadas por evento.",
                     ),
                 )
-                TextButton(categories) { Text(tr("Show calendars", "Ver calendarios")) }
+                PlainButton(categories) { Text(tr("Show calendars", "Ver calendarios")) }
             }
         }
         return

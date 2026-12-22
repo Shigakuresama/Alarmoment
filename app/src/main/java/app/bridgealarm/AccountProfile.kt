@@ -555,7 +555,7 @@ internal fun ProfileEditorDialog(
                         Text(tr("Pick photo", "Elegir foto"))
                     }
                     if (photo.isNotBlank())
-                        TextButton({ photo = "" }) { Text(tr("Remove photo", "Quitar foto")) }
+                        PlainButton({ photo = "" }) { Text(tr("Remove photo", "Quitar foto")) }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (failed)
@@ -610,7 +610,7 @@ internal fun ProfileEditorDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            PlainButton(
                 {
                     onSave(AccountProfile(sanitizeDisplayName(name), art, photo))
                     onDismiss()
@@ -620,7 +620,7 @@ internal fun ProfileEditorDialog(
                 Text(tr("Save", "Guardar"))
             }
         },
-        dismissButton = { TextButton(cancel) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(cancel) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 

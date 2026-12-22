@@ -168,7 +168,7 @@ internal fun AssistantBatchReview(
                     ) {
                         Text(tr("Edit", "Editar"))
                     }
-                    TextButton(
+                    PlainButton(
                         { remove(index) },
                         Modifier.heightIn(min = 48.dp).semantics {
                             contentDescription =

@@ -188,7 +188,7 @@ internal fun BubbleAccessSettings(a: MainActivity, rule: BubbleRule) {
         )
     }
     if (outside) {
-        TextButton({ store.setOutside(false) }) {
+        PlainButton({ store.setOutside(false) }) {
             Text(tr("Stop showing on my phone", "Dejar de mostrar en el teléfono"))
         }
     }

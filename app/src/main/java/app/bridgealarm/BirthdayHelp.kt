@@ -37,7 +37,7 @@ private fun LocalDate.previewLabel(): String =
 /** Opens the sheet. The screen keeps the sheet, so changes to the list don't close it. */
 @Composable
 internal fun BirthdayButton(open: () -> Unit) {
-    TextButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    PlainButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Illustration(Artwork.CAKE, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text(tr("Birthday alarms", "Alarmas de cumpleaños"))
@@ -214,7 +214,7 @@ private fun BirthdayFindingCard(
                     ),
                 )
                 CalendarLink(a)
-                TextButton(
+                PlainButton(
                     { a.settings(Settings.ACTION_SYNC_SETTINGS) },
                     Modifier.fillMaxWidth(),
                 ) {
@@ -233,7 +233,7 @@ private fun BirthdayFindingCard(
                         "Android muestra este calendario más de una vez y Alarmoment no sabe cuál es el actual. Sincroniza la cuenta o deja visible una sola copia en tu app de calendario.",
                     ),
                 )
-                TextButton(
+                PlainButton(
                     { a.settings(Settings.ACTION_SYNC_SETTINGS) },
                     Modifier.fillMaxWidth(),
                 ) {
@@ -398,7 +398,7 @@ private fun PreviewEntry(a: MainActivity, view: ViewData, calendar: CalendarChoi
             val saved = view.alarms.find { it.source == calendar.id && it.rowId == entry.event &&
                 it.slot == (if (entry.repeats) entry.begin else 0L) && it.active }
             if (saved != null) Hint(tr("Alarm set · ", "Alarma programada · ") + a.stamp(saved.fire))
-            TextButton({ a.pickMinute(minute) { minute = it } }) {
+            PlainButton({ a.pickMinute(minute) { minute = it } }) {
                 Text(tr("Local time · ", "Hora local · ") + minuteLabel(minute))
             }
             if (first > now) SoftButton({ a.engine().pickDate(calendar, entry, minute, false) }) {

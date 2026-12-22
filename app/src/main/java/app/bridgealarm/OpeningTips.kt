@@ -223,7 +223,7 @@ private fun SuggestionDialog(
                     SoftButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(tr("Not now", "Ahora no"))
                     }
-                    TextButton(onDisable, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    PlainButton(onDisable, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(tr("Turn off tips", "Desactivar consejos"))
                     }
                 }

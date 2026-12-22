@@ -616,7 +616,7 @@ internal fun AlarmAssistant(
         // While one draft of a list is open, Cancel changes is the way back; no button here
         // should silently discard the whole list.
         if ((message.isNotEmpty() || batch != null) && editing == null)
-            TextButton(::startOver, Modifier.heightIn(min = 48.dp), enabled = !creating) {
+            PlainButton(::startOver, Modifier.heightIn(min = 48.dp), enabled = !creating) {
                 Text(
                     if (batch != null && editing == null)
                         tr("Discard drafts", "Descartar borradores")

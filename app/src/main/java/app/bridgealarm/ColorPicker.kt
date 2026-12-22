@@ -164,13 +164,13 @@ internal fun ColorPickerDialog(start: Int, pick: (Int) -> Unit, close: () -> Uni
             }
         },
         confirmButton = {
-            TextButton(
+            PlainButton(
                 { pick(parseHexColor(code) ?: chosen.toArgb()) },
                 enabled = parseHexColor(code) != null,
             ) {
                 Text(tr("Use color", "Usar color"))
             }
         },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
 }

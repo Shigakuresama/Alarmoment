@@ -130,7 +130,7 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     content = { quick() },
                 )
-            TextButton(
+            PlainButton(
                 { engine.startSoundTest(SOUND_TEST_DEEP_MS) },
                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
@@ -144,7 +144,7 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
             )
         }
         if ((last == "missed" || failed) && !silent)
-            TextButton({ a.settings(android.provider.Settings.ACTION_SOUND_SETTINGS) }) {
+            PlainButton({ a.settings(android.provider.Settings.ACTION_SOUND_SETTINGS) }) {
                 Text(tr("Sound settings", "Ajustes de sonido"))
             }
     }

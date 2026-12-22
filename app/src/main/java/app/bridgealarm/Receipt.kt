@@ -90,6 +90,6 @@ internal fun ScheduleReceipt(
                 }
             }
         },
-        confirmButton = { TextButton(close) { Text(tr("Done", "Listo")) } },
+        confirmButton = { PlainButton(close) { Text(tr("Done", "Listo")) } },
     )
 }

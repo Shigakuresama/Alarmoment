@@ -124,7 +124,7 @@ internal fun PausedNote(a: MainActivity, alarm: Alarm) {
                 colors.onSecondaryContainer,
                 Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp),
             )
-            TextButton(
+            PlainButton(
                 { a.engine().resumeNow(alarm.id) },
                 Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp),
             ) {

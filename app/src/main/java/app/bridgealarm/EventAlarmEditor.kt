@@ -97,7 +97,7 @@ internal fun EventAlarmEditor(
                 ) {
                     Text(tr("Apply to this event", "Aplicar al evento"))
                 }
-                TextButton(close, Modifier.fillMaxWidth(), enabled = !saving) {
+                PlainButton(close, Modifier.fillMaxWidth(), enabled = !saving) {
                     Text(tr("Cancel changes", "Cancelar cambios"))
                 }
             }

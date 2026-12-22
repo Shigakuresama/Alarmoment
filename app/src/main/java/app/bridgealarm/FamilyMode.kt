@@ -80,7 +80,7 @@ internal fun FamilyMode(a: MainActivity, mode: SharingMode, toAlarms: () -> Unit
                             if (service.access.choose(true)) service.restoreOnLaunch()
                             else problem = true
                         }
-                        TextButton(toAlarms, Modifier.fillMaxWidth()) {
+                        PlainButton(toAlarms, Modifier.fillMaxWidth()) {
                             Text(tr("Use personal alarms", "Usar alarmas personales"))
                         }
                     }
@@ -246,7 +246,7 @@ internal fun FamilySetting(a: MainActivity) {
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     confirm = false
                     if (locked) {
                         @Suppress("DEPRECATION")
@@ -275,13 +275,13 @@ internal fun FamilySetting(a: MainActivity) {
                     )
                 }
             },
-            dismissButton = { TextButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
     if (problem.isNotBlank())
         AlertDialog(
             onDismissRequest = { problem = "" },
             title = { Text(label) },
             text = { Text(problem) },
-            confirmButton = { TextButton({ problem = "" }) { Text(tr("Close", "Cerrar")) } },
+            confirmButton = { PlainButton({ problem = "" }) { Text(tr("Close", "Cerrar")) } },
         )
 }

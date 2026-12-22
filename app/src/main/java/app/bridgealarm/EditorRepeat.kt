@@ -77,7 +77,7 @@ internal fun EditorRepeat(
                 )
             }
             if (selectedDay != 0L)
-                TextButton({ selectDay(0L) }) {
+                PlainButton({ selectDay(0L) }) {
                     Text(tr("Next occurrence", "Próxima vez"))
                 }
         }

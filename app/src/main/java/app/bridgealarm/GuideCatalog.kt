@@ -218,7 +218,7 @@ internal fun TutorialCatalog(
                 }
                 if (expanded) {
                     GuideCard(a, lesson) { playing = null }
-                    TextButton(
+                    PlainButton(
                         {
                             lesson.acknowledge(a)
                             playing = null

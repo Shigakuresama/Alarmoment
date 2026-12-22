@@ -52,7 +52,7 @@ internal fun CategoryControls(
                             color = colors.onSurfaceVariant,
                         )
                 }
-            TextButton(
+            PlainButton(
                 onClick = toggle,
                 modifier = Modifier.semantics { if (compact) stateDescription = summary },
             ) {

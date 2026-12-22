@@ -164,7 +164,7 @@ internal fun LazyListScope.home(
             checks.forEach { AwakeCheckCard(a, it) }
             if (fresh && test == null) {
                 FirstAlarm({ edit(null) }, calendar)
-                TextButton(practice, Modifier.fillMaxWidth()) {
+                PlainButton(practice, Modifier.fillMaxWidth()) {
                     Illustration(Artwork.PRACTICE, Modifier.size(26.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Practice silently", "Practicar en silencio"))
@@ -233,7 +233,7 @@ internal fun LazyListScope.home(
                     tr("No matching alarms", "No hay alarmas con estos filtros"),
                     style = type.titleMedium,
                 )
-                TextButton({ update(options.clearFilter()) }) {
+                PlainButton({ update(options.clearFilter()) }) {
                     Text(tr("Show all", "Ver todas"))
                 }
             }
@@ -263,14 +263,14 @@ internal fun LazyListScope.home(
                             "Sin alarmas próximas. Revisa los eventos del teléfono o las reglas de tus calendarios.",
                         ),
                     )
-                    TextButton(onClick = calendar) {
+                    PlainButton(onClick = calendar) {
                         Text(tr("Review calendars", "Revisar calendarios"))
                     }
                 }
             }
         if (model.hiddenDates > 0)
             item(key = "series-overview") {
-                TextButton(onClick = toggleRepeats) {
+                PlainButton(onClick = toggleRepeats) {
                     Text(
                         if (showRepeats) tr("Show next date only", "Ver solo la próxima fecha")
                         else tr("Show all repeat dates", "Ver todas las repeticiones"),

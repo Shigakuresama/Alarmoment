@@ -131,7 +131,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     confirmPrimary = false
                     review = true
                 }) {
@@ -142,7 +142,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 }
             },
             dismissButton = {
-                TextButton({ confirmPrimary = false }) { Text(tr("Go back", "Volver")) }
+                PlainButton({ confirmPrimary = false }) { Text(tr("Go back", "Volver")) }
             },
         )
     Panel {
@@ -209,7 +209,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 Text(tr("View events", "Ver eventos"))
             }
             if (!expanded)
-                TextButton({ expanded = true }, Modifier.fillMaxWidth()) {
+                PlainButton({ expanded = true }, Modifier.fillMaxWidth()) {
                     Text(tr("Edit rules", "Editar reglas"))
                 }
         }
@@ -379,7 +379,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         }
                 }
                 if (connected)
-                    TextButton({ remove = true }) { Text(tr("Disconnect", "Desconectar")) }
+                    PlainButton({ remove = true }) { Text(tr("Disconnect", "Desconectar")) }
             }
         }
     }

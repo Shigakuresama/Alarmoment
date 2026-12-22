@@ -82,7 +82,7 @@ internal fun BackupScreen(a: MainActivity, view: ViewData, open: (Destination) -
                         if (service.access.choose(true)) service.restoreOnLaunch()
                         else failed = true
                     }
-                    TextButton({ open(Destination.ALARMS) }) {
+                    PlainButton({ open(Destination.ALARMS) }) {
                         Text(tr("Use personal alarms", "Usar alarmas personales"))
                     }
                 } else
@@ -377,7 +377,7 @@ private fun BackupControls(
                             ) {
                                 Text(tr("Restore from account", "Restaurar desde la cuenta"))
                             }
-                            TextButton({ deleting = true }, enabled = !busy) {
+                            PlainButton({ deleting = true }, enabled = !busy) {
                                 Text(
                                     tr("Delete account backup", "Eliminar copia de la cuenta"),
                                     color = colors.error,
@@ -442,7 +442,7 @@ private fun BackupControls(
                         ),
                 )
             },
-            dismissButton = { TextButton({ review = null }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ review = null }) { Text(tr("Cancel", "Cancelar")) } },
             confirmButton = {
                 MainButton({ reviewRestore() }) { Text(tr("Restore paused", "Restaurar en pausa")) }
             },
@@ -460,9 +460,9 @@ private fun BackupControls(
                     ),
                 )
             },
-            dismissButton = { TextButton({ deleting = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ deleting = false }) { Text(tr("Cancel", "Cancelar")) } },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     deleting = false
                     runJob {
                         info = cloud.delete(checkNotNull(info))
@@ -533,7 +533,7 @@ private fun BackupPassword(
                     field(repeat, tr("Repeat passphrase", "Repite la contraseña")) { repeat = it }
             }
         },
-        dismissButton = { TextButton(cancel) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(cancel) { Text(tr("Cancel", "Cancelar")) } },
         confirmButton = {
             MainButton(
                 {
