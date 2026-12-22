@@ -93,6 +93,8 @@ Keep screenshots and videos out of the repo (use a temp folder). Only curated, f
 - `KEYCODE_ESCAPE` closes the alarm editor and loses the draft. Tap outside the field instead.
 - Two visible nodes with the same label break `onNodeWithText`. Rename one.
 - UiAutomation caches nodes: call `refresh()` before matching text that changes (ticking clocks).
+- **A test can wait for ever while Android restarts the screen** (another language, dark mode, Battery Saver). Reading Compose nodes at that moment hangs in ui-test 1.10 without failing. Make the change through `switchLocale` or `changeColors`, or wait with `awaitNewScreen`, before the next `ready` or `choose`. `scenario.recreate()` is safe.
+- **Battery Saver left on by a stopped test** keeps the phone dark, whatever `cmd uimode night no` says. Undo it with `settings put global low_power 0` and `cmd battery reset`.
 
 ## Flaky CI test triage
 

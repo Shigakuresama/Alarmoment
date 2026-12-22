@@ -163,14 +163,29 @@ adb shell settings put global hide_error_dialogs 1
 adb logcat -b events -b crash -v threadtime >"$out/logcat-$port.txt" 2>&1 &
 logcat=$!
 
+# What every thread of a stuck test is doing. The test itself runs on the "Instr" thread.
+save_threads() {
+  # The connection drops for a moment while it restarts with more access.
+  adb root >/dev/null && sleep 3 && adb wait-for-device
+  adb shell debuggerd -j "$(adb shell pidof "$app" | tr -d '\r')" > "$1" || true
+  awk -v RS= '/^"(main|Instr)/' "$1" >&2
+}
+# The slowest class needs five and a half minutes on GitHub. One that runs this long is stuck, and
+# would otherwise use up the whole job and end without saying where.
+case_seconds=720
 run_cases() {
-  local suite=$1 selector log
+  local suite=$1 selector log status=0
   shift
   selector="app.bridgealarm.$suite"
   if (( $# == 1 )); then selector="$selector#$1"; fi
   log="$out/$suite-$1.txt"
-  adb shell am instrument -w -r -e isolated yes -e class "$selector" \
-    "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$log"
+  timeout "$case_seconds" adb shell am instrument -w -r -e isolated yes -e class "$selector" \
+    "$app.test/androidx.test.runner.AndroidJUnitRunner" </dev/null > "$log" || status=$?
+  if (( status == 124 )); then
+    echo "$suite was still running after $case_seconds seconds. The test and the app were at:" >&2
+    save_threads "$out/$suite-$1-threads.txt"
+    exit 1
+  fi
   python3 scripts/verify-instrumentation.py "$log" "$suite" "$@" || { tail -55 "$log"; exit 1; }
 }
 screens() {

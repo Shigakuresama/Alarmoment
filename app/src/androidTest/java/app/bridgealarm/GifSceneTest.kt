@@ -122,11 +122,14 @@ class GifSceneTest : ToolFlow() {
     @SdkSuppress(minSdkVersion = 29)
     fun aClipKeepsPlayingInBatterySaver() =
         withClip(sky()) {
+            val dark = isDark()
+            fun saver(on: Boolean) = shell("settings put global low_power ${if (on) 1 else 0}")
             try {
                 shell("cmd battery unplug")
                 // Android refuses Battery Saver, for good, while it still counts the phone as charging.
                 waitFor { "mIsPowered=false" in shell("dumpsys power") }
-                shell("settings put global low_power 1")
+                // Battery Saver also makes the phone dark, and that restarts the screen.
+                changeColors(dark = true) { saver(on = true) }
                 val power = ui.activity.getSystemService(PowerManager::class.java)
                 waitFor { power.isPowerSaveMode }
                 openPractice()
@@ -134,8 +137,9 @@ class GifSceneTest : ToolFlow() {
                 backgroundButton("Pause background")
                 expectStill()
                 choose("Exit practice")
+                changeColors(dark) { saver(on = false) }
             } finally {
-                shell("settings put global low_power 0")
+                saver(on = false)
                 shell("cmd battery reset")
             }
         }

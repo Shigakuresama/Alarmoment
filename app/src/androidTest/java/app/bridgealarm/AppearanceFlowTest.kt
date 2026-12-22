@@ -1,7 +1,8 @@
 package app.bridgealarm
 
+import android.app.UiModeManager
 import android.content.Context
-import android.content.res.Configuration
+import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -26,19 +27,17 @@ class AppearanceFlowTest : ToolFlow() {
         tab("Settings")
         ready("Alarm setup")
         val original = Appearance.selected(ui.activity)
+        val phone = ui.activity.getSystemService(UiModeManager::class.java).nightMode
         try {
             for (choice in listOf(Appearance.DARK, Appearance.LIGHT, Appearance.PHONE)) {
                 val target = hasText(choice.label()) and isSelectable()
                 reveal(target)
-                ui.onNode(target).performClick()
-                ui.waitUntil(15000) {
-                    ui.runOnUiThread {
-                        val activity = ui.activity
-                        val night = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-                        activity.hasWindowFocus() && Appearance.selected(activity) == choice &&
-                            (choice == Appearance.PHONE || (night == Configuration.UI_MODE_NIGHT_YES) == (choice == Appearance.DARK))
-                    }
+                val dark = choice.dark(phone == UiModeManager.MODE_NIGHT_YES)
+                // Up to Android 11 the app restarts its screen even when the colors stay the same.
+                changeColors(dark, restarts = Build.VERSION.SDK_INT < 31 || dark != isDark()) {
+                    ui.onNode(target).performClick()
                 }
+                assertEquals(choice, Appearance.selected(ui.activity))
                 reveal(target)
                 ui.onNode(target).assertIsSelected()
             }
@@ -53,22 +52,18 @@ class AppearanceFlowTest : ToolFlow() {
     @Test
     fun aChoiceMadeBeforeAnAndroidUpdateStillApplies() {
         val original = Appearance.selected(ui.activity)
-        fun night() = ui.runOnUiThread {
-            val mode = ui.activity.resources.configuration.uiMode
-            mode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        }
         val saved = ui.activity.createDeviceProtectedStorageContext()
             .getSharedPreferences("wake", Context.MODE_PRIVATE)
-        val before = night()
+        val before = isDark()
         val chosen = if (before) Appearance.LIGHT else Appearance.DARK
         try {
             saved.edit(commit = true) { putString("appearance", chosen.name) }
-            assertEquals(before, night())
+            assertEquals(before, isDark())
             ui.runOnUiThread { ui.activity.application.onCreate() }
-            ui.waitUntil(15000) { night() != before }
+            ui.waitUntil(15000) { isDark() != before }
         } finally {
             ui.runOnUiThread { original.select(ui.activity) }
-            ui.waitUntil(15000) { night() == before }
+            ui.waitUntil(15000) { isDark() == before }
         }
     }
 }

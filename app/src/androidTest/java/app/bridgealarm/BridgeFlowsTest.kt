@@ -1,8 +1,11 @@
 package app.bridgealarm
 
+import android.content.res.Configuration
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.*
 import org.junit.Assert.*
@@ -134,13 +137,43 @@ open class PhoneFlow {
         }
     }
 
-    protected fun awaitMainWindow(activity: MainActivity) {
+    protected fun awaitMainWindow(activity: MainActivity) =
+        awaitWindow("Alarmoment activity is visible and focused") {
+            activity.hasWindowFocus() && activity.window.decorView.isShown
+        }
+
+    /**
+     * Waits for the screen that Android itself opens in place of the current one, for example in
+     * another language. Go through here before anything that reads Compose nodes, such as [ready],
+     * [choose] or waitForIdle. They ask the window for one more frame. If Android has just removed
+     * that window, ui-test 1.10 waits for the frame for ever (fixed in androidx commit b915218).
+     * This wait only asks the platform. scenario.recreate() does its own waiting.
+     */
+    fun awaitNewScreen(what: String, arrived: (MainActivity) -> Boolean) =
+        awaitWindow(what) {
+            ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<MainActivity>()
+                .any { it.hasWindowFocus() && it.window.decorView.isLaidOut && arrived(it) }
+        }
+
+    fun isDark(screen: MainActivity = ui.activity) =
+        screen.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    /** Makes a [change] that leaves the app [dark] or light, and waits for the screen it opens. */
+    fun changeColors(dark: Boolean, restarts: Boolean = dark != isDark(), change: () -> Unit) {
+        val before = ui.activity
+        change()
+        // Android opens another screen for new colors, and none when they stay the same.
+        awaitNewScreen(if (dark) "A dark screen" else "A light screen") {
+            isDark(it) == dark && (!restarts || it !== before)
+        }
+    }
+
+    private fun awaitWindow(what: String, arrived: () -> Boolean) {
         try {
-            ui.waitUntil("Alarmoment activity is visible and focused", 20000L) {
-                ui.runOnUiThread {
-                    activity.hasWindowFocus() && activity.window.decorView.isShown
-                }
-            }
+            ui.waitUntil(what, 20000L) { ui.runOnUiThread { arrived() } }
         } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
             // Same limit as before. Name the window in front so a CI failure says what took focus.
             throw AssertionError("${timeout.message}\n${focusedWindows()}", timeout)
