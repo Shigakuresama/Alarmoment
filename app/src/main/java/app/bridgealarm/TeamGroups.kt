@@ -229,7 +229,7 @@ internal fun InviteEditor(
             )
         }
         if (handles.size < max)
-            OutlinedButton(
+            SoftButton(
                 { handles = handles + "" },
                 Modifier.fillMaxWidth(),
             ) {
@@ -330,7 +330,7 @@ internal fun MembershipList(
 @Composable
 internal fun InviteMore(g: AlarmGroup, open: (GroupForm) -> Unit) {
     if (g.canExpand)
-        OutlinedButton(
+        SoftButton(
             { open(GroupForm("members", g)) },
             Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {

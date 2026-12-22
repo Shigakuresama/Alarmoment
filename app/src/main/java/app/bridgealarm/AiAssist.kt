@@ -109,11 +109,12 @@ internal object AiAssist {
         spanish: Boolean,
         current: List<AlarmIdea> = emptyList(),
         lead: Int? = null,
+        usual: Task = Task.SIMPLE,
     ): AiDrafts {
         val rows = reply.optJSONArray("alarms") ?: JSONArray()
         var ideas =
             (0 until minOf(rows.length(), AssistantBatch.LIMIT)).mapNotNull {
-                idea(rows.optJSONObject(it), spanish)
+                idea(rows.optJSONObject(it), spanish, usual)
             }
         // The service has no early alerts and may leave out a challenge the person chose. A changed
         // draft keeps both, unless the words named an early alert ([lead]).
@@ -158,11 +159,10 @@ internal object AiAssist {
             .distinct()
 
     /** The "your day" line becomes the alarm's title on [date]. */
-    fun wake(reply: JSONObject, date: LocalDate): AlarmIdea? {
+    fun wake(reply: JSONObject, date: LocalDate, usual: Task = Task.SIMPLE): AlarmIdea? {
         val clock = reply.optString("wake").takeIf(clockPattern::matches) ?: return null
         val line = clean(reply.optString("line"), 70).ifEmpty { return null }
-        val task = AlarmInterpreter.usualTask(line, LocalTime.parse(clock))
-        return AlarmIdea(line, clock, 0, task, false, date.toEpochDay())
+        return AlarmIdea(line, clock, 0, usual, false, date.toEpochDay())
     }
 
     /** A wake-up time that has gone by would ring on another day instead. */
@@ -227,7 +227,7 @@ internal object AiAssist {
             "phrase" to idea.phrase,
         )
 
-    private fun idea(row: JSONObject?, spanish: Boolean): AlarmIdea? {
+    private fun idea(row: JSONObject?, spanish: Boolean, usual: Task): AlarmIdea? {
         if (row == null) return null
         val clock = row.optString("time").takeIf(clockPattern::matches) ?: return null
         val title =
@@ -244,11 +244,7 @@ internal object AiAssist {
                 ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() } ?: 0L
         val phrase = phrase(row.optString("phrase"))
         val asked = Task.entries.firstOrNull { it.name == row.optString("task") }
-        val task =
-            asked
-                ?: if (phrase.isNotEmpty()) Task.PHRASE
-                else AlarmInterpreter.usualTask(title, LocalTime.parse(clock))
-        return AlarmIdea(title, clock, days, task, asked != null, date, phrase = phrase)
+        return AlarmIdea(title, clock, days, asked ?: usual, asked != null, date, phrase = phrase)
     }
 
     private fun phrase(value: String) = TypedPhrase.custom(value).orEmpty()

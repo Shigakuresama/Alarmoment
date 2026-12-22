@@ -86,7 +86,7 @@ internal fun DeleteAlarmDialog(a: MainActivity, id: String, close: () -> Unit) {
         confirmButton = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val wide = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                Button(
+                MainButton(
                     {
                         a.engine().modify(id, true) {
                             a.say(

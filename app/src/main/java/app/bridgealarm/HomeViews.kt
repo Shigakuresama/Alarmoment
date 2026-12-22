@@ -404,7 +404,7 @@ private fun ViewDialog(
             }
         },
         confirmButton = {
-            Button({
+            MainButton({
                 apply(current.copy(layout = layout, byName = byName, grouped = grouped))
                 close()
             }) {
@@ -448,7 +448,7 @@ private fun CategoryManager(a: MainActivity, view: ViewData, close: () -> Unit) 
                         Icon(Icons.Outlined.Edit, null)
                     }
                 }
-                OutlinedButton({ editing = "" }) { Text(tr("New category", "Nueva categoría")) }
+                SoftButton({ editing = "" }) { Text(tr("New category", "Nueva categoría")) }
             }
         },
         confirmButton = { TextButton(close) { Text(tr("Done", "Listo")) } },

@@ -68,7 +68,7 @@ internal fun sharingConnection(
                 CheckLine(tr("Connected to Alarmoment", "Conectado a Alarmoment"), true)
             else -> {
                 Hint(groupError(issue))
-                OutlinedButton({ attempt++ }, Modifier.fillMaxWidth()) {
+                SoftButton({ attempt++ }, Modifier.fillMaxWidth()) {
                     Text(tr("Check connection", "Comprobar conexión"))
                 }
             }
@@ -118,7 +118,7 @@ internal fun PreviousService(a: MainActivity) {
                 "Hay alarmas de un servicio anterior. No se ha enviado nada a otro servidor. Cierra la sesión para quitar las alarmas de esos grupos del teléfono.",
             ),
         )
-        OutlinedButton({ confirm = true }) {
+        SoftButton({ confirm = true }) {
             Text(tr("Sign out on this phone", "Cerrar sesión en este teléfono"))
         }
     }

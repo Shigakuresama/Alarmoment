@@ -44,8 +44,7 @@ internal fun HelpButton(
                 containerColor = colors.surfaceContainerHigh,
             ),
     ) {
-        // Temporary illustration until the new question-mark sticker from extra_atlas is wired in.
-        Illustration(Destination.TIPS.art, Modifier.size(30.dp))
+        Illustration(Artwork.QUESTION, Modifier.size(32.dp))
     }
     if (open) {
         PageHelpSheet(
@@ -166,7 +165,7 @@ private fun PageHelpSheet(
                 }
                 if (page != Destination.TIPS) {
                     item(key = "open-tips") {
-                        FilledTonalButton(
+                        SoftButton(
                             { navigate(Destination.TIPS) },
                             Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
@@ -209,7 +208,7 @@ private fun PageHelpSheet(
                 }
                 if (page != Destination.GUIDES) {
                     item(key = "open-guides") {
-                        FilledTonalButton(
+                        SoftButton(
                             { navigate(Destination.GUIDES) },
                             Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {

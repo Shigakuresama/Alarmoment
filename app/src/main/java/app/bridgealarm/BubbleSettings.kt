@@ -96,7 +96,7 @@ fun BubbleSettings(a: MainActivity) {
                 Action(tr("Create reminder", "Crear recordatorio"), Icons.Outlined.Add) {
                     editing = java.util.UUID.randomUUID().toString()
                 }
-                OutlinedButton(
+                SoftButton(
                     { preview = newBubbleRule().withSample() },
                     Modifier.fillMaxWidth(),
                 ) {
@@ -119,7 +119,7 @@ fun BubbleSettings(a: MainActivity) {
                     Modifier.align(Alignment.CenterVertically).padding(end = 10.dp),
                     style = type.titleMedium,
                 )
-                Button({ editing = java.util.UUID.randomUUID().toString() }) {
+                MainButton({ editing = java.util.UUID.randomUUID().toString() }) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     WholeWords(tr("Add reminder", "Añadir recordatorio"))
@@ -217,7 +217,7 @@ private fun ReminderCard(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            OutlinedButton(edit) { WholeWords(tr("Edit reminder", "Editar recordatorio")) }
+            SoftButton(edit) { WholeWords(tr("Edit reminder", "Editar recordatorio")) }
             TextButton(test) { WholeWords(tr("Test bubble", "Probar burbuja")) }
             IconButton(remove) {
                 Icon(Icons.Outlined.DeleteOutline, tr("Remove ", "Eliminar ") + rule.text)
@@ -535,10 +535,10 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                         }
                         if (!allDay) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton({ clock(from) { from = it } }) {
+                                SoftButton({ clock(from) { from = it } }) {
                                     Text(tr("From ", "Desde ") + a.readableMinute(from))
                                 }
-                                OutlinedButton({ clock(until) { until = it } }) {
+                                SoftButton({ clock(until) { until = it } }) {
                                     Text(tr("Until ", "Hasta ") + a.readableMinute(until))
                                 }
                             }
@@ -565,7 +565,7 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                             dock = it
                         }
                 }
-                Button(
+                MainButton(
                     {
                         val saved =
                             if (fixed) draft.copy(minimum = rule.minimum, maximum = rule.maximum)

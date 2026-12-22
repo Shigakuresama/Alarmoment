@@ -153,7 +153,7 @@ internal fun SceneGallery(
         }
     }
     Text(tr("Your images & GIFs", "Tus imágenes y GIF"), style = type.titleMedium)
-    OutlinedButton(
+    SoftButton(
         {
             runCatching {
                 picker.launch(

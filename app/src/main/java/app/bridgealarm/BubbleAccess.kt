@@ -149,7 +149,7 @@ internal fun BubbleAccessSettings(a: MainActivity, rule: BubbleRule) {
         Switch(pauseFullScreen, null)
     }
     if (!outside || !grants || (rule.enabled && !running)) {
-        OutlinedButton({ setup = true }, Modifier.fillMaxWidth()) {
+        SoftButton({ setup = true }, Modifier.fillMaxWidth()) {
             Text(
                 if (outside) tr("Check permissions", "Revisar permisos")
                 else tr("Show on my phone screen", "Mostrar en la pantalla del teléfono"),
@@ -176,7 +176,7 @@ internal fun BubbleAccessSettings(a: MainActivity, rule: BubbleRule) {
                 }
             }
         } else {
-            OutlinedButton({ BubbleAccess.start(a, store, test = true) }, Modifier.fillMaxWidth()) {
+            SoftButton({ BubbleAccess.start(a, store, test = true) }, Modifier.fillMaxWidth()) {
                 Text(tr("Test over other apps", "Probar sobre otras apps"))
             }
         }
@@ -259,5 +259,5 @@ private fun BubbleSetup(a: MainActivity, tick: Int, close: () -> Unit) {
 @Composable
 private fun PermissionStep(granted: Boolean, label: String, open: () -> Unit) {
     if (granted) Text("✓ $label", color = colors.primary)
-    else OutlinedButton(open, Modifier.fillMaxWidth()) { Text(label) }
+    else SoftButton(open, Modifier.fillMaxWidth()) { Text(label) }
 }

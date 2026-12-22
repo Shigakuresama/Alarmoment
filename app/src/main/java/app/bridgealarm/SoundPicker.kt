@@ -112,7 +112,7 @@ fun SoundPanel(a: MainActivity) {
             }
         }
         SoundError(player)
-        OutlinedButton(
+        SoftButton(
             {
                 player.stop()
                 open = true
@@ -134,7 +134,7 @@ fun SoundChoice(a: MainActivity, selection: String, onSelect: (String) -> Unit) 
             onSelect(it)
             open = false
         }
-    OutlinedButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    SoftButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Icon(Icons.Outlined.MusicNote, null, Modifier.size(19.dp))
         Spacer(Modifier.width(8.dp))
         Text(
@@ -305,7 +305,7 @@ private fun SoundPicker(
                             Text(tr("My sounds", "Mis sonidos"), style = type.titleMedium)
                         }
                         item("import") {
-                            OutlinedButton(
+                            SoftButton(
                                 {
                                     player.stop()
                                     status = ""
@@ -360,7 +360,7 @@ private fun SoundPicker(
                         }
                     }
                     SoundError(player)
-                    Button(
+                    MainButton(
                         {
                             player.stop()
                             pick(if (allowDefault && choice.isEmpty()) "" else current.id)

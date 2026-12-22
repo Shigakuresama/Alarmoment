@@ -87,7 +87,7 @@ internal fun TimeSettings(a: MainActivity, device: DeviceStatus) {
                 "Las alarmas manuales conservan la hora local. Los eventos siguen la zona de su calendario.",
             ),
         )
-        OutlinedButton({ a.settings(Settings.ACTION_DATE_SETTINGS) }, Modifier.fillMaxWidth()) {
+        SoftButton({ a.settings(Settings.ACTION_DATE_SETTINGS) }, Modifier.fillMaxWidth()) {
             Text(tr("Date and time", "Fecha y hora"))
         }
         BatteryLink(a, device.background)

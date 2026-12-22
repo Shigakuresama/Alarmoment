@@ -139,11 +139,11 @@ internal fun AccountabilityGuardSettings(a: MainActivity) {
             color = if (enabled) colors.primary else colors.onSurfaceVariant,
         )
         if (optedIn && !enabled)
-            OutlinedButton({ openAccessibility() }, Modifier.fillMaxWidth()) {
+            SoftButton({ openAccessibility() }, Modifier.fillMaxWidth()) {
                 Text(tr("Turn on in Android Settings", "Activar en Ajustes de Android"))
             }
         if (!optedIn && enabled)
-            OutlinedButton({ openAccessibility() }, Modifier.fillMaxWidth()) {
+            SoftButton({ openAccessibility() }, Modifier.fillMaxWidth()) {
                 Text(tr("Turn off in Android Settings", "Desactivar en Ajustes de Android"))
             }
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -190,11 +190,11 @@ private fun DeviceOwnerSection(a: MainActivity) {
                 color = colors.onSurfaceVariant,
             )
             val setup = DeviceOwnerLock.setupCommand(a.packageName)
-            OutlinedButton({ copyCommand(a, setup) }, Modifier.fillMaxWidth()) {
+            SoftButton({ copyCommand(a, setup) }, Modifier.fillMaxWidth()) {
                 Text(tr("Copy Device-Owner command", "Copiar comando Device-Owner"))
             }
             if (owner)
-                OutlinedButton(
+                SoftButton(
                     {
                         if (DeviceOwnerLock.clearDeviceOwner(a)) owner = false
                     },
@@ -229,7 +229,7 @@ private fun AdbCommandsSection(a: MainActivity) {
             style = type.bodySmall,
             color = colors.onSurfaceVariant,
         )
-        OutlinedButton({ copyCommand(a, all) }, Modifier.fillMaxWidth()) {
+        SoftButton({ copyCommand(a, all) }, Modifier.fillMaxWidth()) {
             Text(tr("Copy reliability commands", "Copiar comandos de fiabilidad"))
         }
     }

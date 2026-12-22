@@ -5,8 +5,6 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -201,52 +199,11 @@ internal fun Info(
 
 @Composable
 fun Action(title: String, icon: ImageVector? = null, action: () -> Unit) {
-    Button(
-        action,
-        Modifier.fillMaxWidth().heightIn(min = 54.dp),
-        shape = RoundedCornerShape(18.dp),
-    ) {
+    MainButton(action, Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
         if (icon != null) {
             Icon(icon, null)
             Spacer(Modifier.width(8.dp))
         }
         WholeWords(title, Modifier.weight(1f, fill = false), style = type.titleMedium)
     }
-}
-
-@Composable
-fun <T> Choices(values: List<T>, current: T, label: (T) -> String, onPick: (T) -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        for (v in values) OptionChip(v == current, label(v)) { onPick(v) }
-    }
-}
-
-@Composable
-fun OptionChip(
-    selected: Boolean,
-    label: String,
-    modifier: Modifier = Modifier,
-    leading: (@Composable () -> Unit)? = null,
-    action: () -> Unit,
-) {
-    FilterChip(
-        selected,
-        action,
-        label = {
-            Text(label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-        },
-        leadingIcon =
-            leading
-                ?: if (selected) ({ Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) })
-                else null,
-        trailingIcon =
-            if (selected && leading != null)
-                ({ Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) })
-            else null,
-        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-        shape = CircleShape,
-    )
 }

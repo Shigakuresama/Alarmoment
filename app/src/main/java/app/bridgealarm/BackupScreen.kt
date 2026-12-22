@@ -246,11 +246,11 @@ private fun BackupControls(
                 )
             restored?.let { saved ->
                 if (saved.alarms > 0)
-                    OutlinedButton({ open(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
+                    SoftButton({ open(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
                         Text(tr("Review paused alarms", "Ver alarmas en pausa"))
                     }
                 if (saved.reminders > 0)
-                    OutlinedButton({ open(Destination.BUBBLES) }, Modifier.fillMaxWidth()) {
+                    SoftButton({ open(Destination.BUBBLES) }, Modifier.fillMaxWidth()) {
                         Text(tr("Review paused reminders", "Ver recordatorios en pausa"))
                     }
             }
@@ -267,14 +267,14 @@ private fun BackupControls(
                     "Elige Google Drive si aparece en el selector de Android o guarda en este teléfono.",
                 ),
             )
-            Button(
+            MainButton(
                 { choice = BackupChoice.FILE },
                 Modifier.fillMaxWidth(),
                 enabled = !busy && hasData,
             ) {
                 Text(tr("Save encrypted file", "Guardar archivo cifrado"))
             }
-            OutlinedButton(
+            SoftButton(
                 {
                     runCatching { openFile.launch(arrayOf("*/*")) }
                         .onFailure {
@@ -305,7 +305,7 @@ private fun BackupControls(
                                 "Guarda una copia cifrada privada en Alarmoment. No tienes que unirte a ningún grupo.",
                             ),
                         )
-                        OutlinedButton(
+                        SoftButton(
                             { showAccount = !showAccount },
                             Modifier.fillMaxWidth(),
                             enabled = !busy && !session.saving,
@@ -327,7 +327,7 @@ private fun BackupControls(
                                 "Cierra la sesión en Grupos y vuelve a entrar para confirmar tu cuenta.",
                             ),
                         )
-                        OutlinedButton({ open(Destination.GROUPS) }, Modifier.fillMaxWidth()) {
+                        SoftButton({ open(Destination.GROUPS) }, Modifier.fillMaxWidth()) {
                             Text(tr("Open Groups", "Abrir Grupos"))
                         }
                     }
@@ -338,7 +338,7 @@ private fun BackupControls(
                                 "Sesión de ${account.me}. La copia es privada y no se comparte con grupos.",
                             ),
                         )
-                        OutlinedButton(
+                        SoftButton(
                             { runJob { info = cloud.status() } },
                             Modifier.fillMaxWidth(),
                             enabled = !busy && !session.saving,
@@ -355,7 +355,7 @@ private fun BackupControls(
                                     a.time(previous.saved)
                             else tr("No backup saved yet.", "Aún no hay una copia."),
                         )
-                        Button(
+                        MainButton(
                             { choice = BackupChoice.ACCOUNT },
                             Modifier.fillMaxWidth(),
                             enabled = !busy && hasData && !account.restricted,
@@ -367,7 +367,7 @@ private fun BackupControls(
                             )
                         }
                         if (previous.exists) {
-                            OutlinedButton(
+                            SoftButton(
                                 {
                                     runJob {
                                         bytes = cloud.read(previous)
@@ -446,7 +446,7 @@ private fun BackupControls(
             },
             dismissButton = { TextButton({ review = null }) { Text(tr("Cancel", "Cancelar")) } },
             confirmButton = {
-                Button({ reviewRestore() }) { Text(tr("Restore paused", "Restaurar en pausa")) }
+                MainButton({ reviewRestore() }) { Text(tr("Restore paused", "Restaurar en pausa")) }
             },
         )
     }
@@ -537,7 +537,7 @@ private fun BackupPassword(
         },
         dismissButton = { TextButton(cancel) { Text(tr("Cancel", "Cancelar")) } },
         confirmButton = {
-            Button(
+            MainButton(
                 {
                     submit(password.toCharArray())
                     password = ""

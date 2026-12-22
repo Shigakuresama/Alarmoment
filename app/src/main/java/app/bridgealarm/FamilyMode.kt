@@ -170,7 +170,7 @@ internal fun BirthDate(skip: () -> Unit, submit: (Boolean) -> Unit) {
             submit(adult)
         }
     }
-    OutlinedButton(skip, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+    SoftButton(skip, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
         Text(tr("Use personal alarms", "Usar alarmas personales"))
     }
 }

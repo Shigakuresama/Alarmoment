@@ -58,7 +58,7 @@ class AiAssistTest {
                     "Water the plants",
                     "09:15",
                     0,
-                    Task.PHRASE,
+                    Task.SIMPLE,
                     false,
                     scheduledDay = LocalDate.of(2026, 12, 23).toEpochDay(),
                     phrase = "Plants need water",
@@ -69,13 +69,30 @@ class AiAssistTest {
     }
 
     @Test
-    fun draftsWithoutAPhraseUseTheUsualChallengeAndBadTimesAreDropped() {
-        val result =
+    fun draftsWithoutAPhraseUseTheDefaultChallengeAndBadTimesAreDropped() {
+        fun read(usual: Task) =
             AiAssist.drafts(
-                drafts(draft("Study session", "14:00", "[1,3]"), draft("Broken", "25:00")),
-                spanish = false,
-            )
-        assertEquals(listOf(AlarmIdea("Study session", "14:00", 5, Task.MATH, false)), result.ideas)
+                    drafts(draft("Study session", "14:00", "[1,3]"), draft("Broken", "25:00")),
+                    spanish = false,
+                    usual = usual,
+                )
+                .ideas
+        for (usual in listOf(Task.SIMPLE, Task.MEMORY))
+            assertEquals(listOf(AlarmIdea("Study session", "14:00", 5, usual, false)), read(usual))
+    }
+
+    @Test
+    fun typingTheAiPhraseIsOneTapFromTheDefaultChallenge() {
+        val draft = AlarmIdea("Run", "07:00", 127, Task.SIMPLE, false, phrase = "Shoes on")
+        assertTrue(draft.offersTyping(Task.SIMPLE))
+        val typed = draft.typing(true, Task.SIMPLE)
+        assertEquals(draft.copy(task = Task.PHRASE, explicitTask = true), typed)
+        assertTrue(typed.offersTyping(Task.SIMPLE))
+        assertEquals(draft, typed.typing(false, Task.SIMPLE))
+        // Nothing to offer without a phrase, over a named challenge, or when typing is the default.
+        assertFalse(draft.copy(phrase = "").offersTyping(Task.SIMPLE))
+        assertFalse(draft.copy(task = Task.MATH, explicitTask = true).offersTyping(Task.SIMPLE))
+        assertFalse(draft.copy(task = Task.PHRASE).offersTyping(Task.PHRASE))
     }
 
     @Test
@@ -187,8 +204,12 @@ class AiAssistTest {
     fun aWakeUpSuggestionBecomesADatedAlarm() {
         val date = LocalDate.of(2026, 12, 22)
         assertEquals(
-            AlarmIdea("Studio review at 9", "07:30", 0, Task.MEMORY, false, date.toEpochDay()),
-            AiAssist.wake(JSONObject("""{"wake":"07:30","line":"Studio review at 9"}"""), date),
+            AlarmIdea("Studio review at 9", "07:30", 0, Task.QR, false, date.toEpochDay()),
+            AiAssist.wake(
+                JSONObject("""{"wake":"07:30","line":"Studio review at 9"}"""),
+                date,
+                usual = Task.QR,
+            ),
         )
         assertNull(AiAssist.wake(JSONObject("""{"wake":"soon","line":"Studio review"}"""), date))
     }

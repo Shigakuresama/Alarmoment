@@ -31,7 +31,7 @@ fun PersonalPhraseSetting(a: MainActivity) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        OutlinedButton(
+        SoftButton(
             {
                 focus.clearFocus()
                 practicing = text
@@ -40,7 +40,7 @@ fun PersonalPhraseSetting(a: MainActivity) {
         ) {
             Text(tr("Practice phrase", "Practicar frase"))
         }
-        Button(
+        MainButton(
             {
                 if (text != null) {
                     focus.clearFocus()

@@ -67,7 +67,7 @@ internal fun AlarmVolume(a: MainActivity, options: WakeOptions, update: (WakeOpt
                 )
             }
         }
-        OutlinedButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }, Modifier.fillMaxWidth()) {
+        SoftButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }, Modifier.fillMaxWidth()) {
             Text(tr("Adjust alarm volume", "Ajustar volumen de alarma"))
         }
     }

@@ -142,7 +142,7 @@ internal fun LiveCamera(task: Task, solved: () -> Unit, unavailable: () -> Unit)
     if (task == Task.QR)
         Hint(tr("Center a QR code inside the camera view.", "Centra un código QR en la imagen."))
     else
-        Button(
+        MainButton(
             onClick = {
                 if (!taking && live.get()) {
                     taking = true

@@ -165,20 +165,18 @@ class AssistantClockTest {
     }
 
     @Test
-    fun aNewPurposeUpdatesSuggestionsButNeverOverridesAnExplicitChallenge() {
+    fun aNewPurposeOrTimeKeepsTheDefaultUntilAChallengeIsNamed() {
         fun change(request: String, draft: AlarmIdea) =
             checkNotNull(AlarmInterpreter.parse(request, now, true, draft))
         val work = checkNotNull(parse("Mañana a las 7 am para trabajar"))
-        assertEquals(Task.MATH, work.task)
+        assertEquals(Task.SIMPLE, work.task)
         assertFalse(work.explicitTask)
         val gym = change("para el gimnasio", work)
-        assertEquals(Task.MEMORY, gym.task)
-        assertEquals(Task.PHRASE, change("para dormir", gym).task)
+        assertEquals(Task.SIMPLE, gym.task)
+        assertEquals(Task.SIMPLE, change("a las 10 pm", gym).task)
         val code = change("Usar código", gym)
         assertTrue(code.explicitTask)
         assertEquals(Task.CODE, change("para estudiar", code).task)
-        val start = checkNotNull(parse("Mañana a las 7 am"))
-        assertEquals(Task.PHRASE, change("a las 10 pm", start).task)
     }
 
     @Test

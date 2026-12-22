@@ -39,7 +39,7 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
                 "Ya pasó esa hora. Elige un aviso con menos anticipación.",
             )
         val next = CalendarTiming.alertAt(event.at, seconds, a.wallTime)
-        OutlinedButton(
+        SoftButton(
             {
                 expanded = !expanded
                 seconds = row.leadSeconds
@@ -108,7 +108,7 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
                             else tr("Use group reminder", "Usar aviso del grupo"),
                         )
                     }
-                Button(
+                MainButton(
                     {
                         busy = true
                         a.engine().editGroupReminder(row, seconds.takeUnless { following }) { ok ->

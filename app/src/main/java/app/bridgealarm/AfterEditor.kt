@@ -49,7 +49,7 @@ internal fun AfterRow(a: MainActivity, raw: String, title: String, change: (Stri
     val heading = tr("After the alarm", "Después de la alarma")
     val saved = remember(raw) { AfterActions.read(raw) }
     var open by rememberSaveable { mutableStateOf(false) }
-    OutlinedButton({ open = true }, Modifier.fillMaxWidth()) {
+    SoftButton({ open = true }, Modifier.fillMaxWidth()) {
         Illustration(Artwork.SUN, Modifier.size(36.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -141,7 +141,7 @@ internal fun AfterRow(a: MainActivity, raw: String, title: String, change: (Stri
             Hint(tr("1. Allow Alarmoment notifications.\n2. In Modes and Routines, Tasker or MacroDroid, choose a notification from Alarmoment containing this name.\n3. Choose what to do. Try it now sends a silent notification.",
                 "1. Permite las notificaciones de Alarmoment.\n2. En Modos y Rutinas, Tasker o MacroDroid, elige una notificación de Alarmoment con este nombre.\n3. Elige la acción. Al probar, se envía una notificación silenciosa."))
         }
-        OutlinedButton({ startAfter(a, draft, title) }, Modifier.fillMaxWidth(), enabled = valid && encoded.isNotEmpty()) {
+        SoftButton({ startAfter(a, draft, title) }, Modifier.fillMaxWidth(), enabled = valid && encoded.isNotEmpty()) {
             Text(tr("Try it now", "Probar ahora"))
         }
     }

@@ -271,7 +271,7 @@ internal fun AwakeCheckCard(a: MainActivity, row: Alarm) {
             },
         )
         if (row.awakeConfirmable)
-            FilledTonalButton(
+            SoftButton(
                 { a.engine().confirmAwake(row.id, row.detected) },
                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {

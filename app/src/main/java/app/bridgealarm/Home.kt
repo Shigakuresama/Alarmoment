@@ -109,7 +109,7 @@ internal fun LazyListScope.home(
                     modifier = Modifier.padding(23.dp),
                 )
                 if (view.error.isNotEmpty())
-                    FilledTonalButton(
+                    SoftButton(
                         { a.engine().refresh() },
                         Modifier.padding(horizontal = 20.dp),
                     ) {
@@ -354,7 +354,7 @@ private fun LazyListScope.recentAlarms(
                 day(alarm.fire) + " · " + a.time(alarm.fire) + " · " + alarm.statusText(a.engine().options.hourlyWindow()),
             )
             if (alarm.reusable)
-                FilledTonalButton({ edit(alarm) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                SoftButton({ edit(alarm) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Edit & reuse", "Editar y reutilizar"))
@@ -465,12 +465,12 @@ internal fun Options(
             Hint(tr("Detected on phone · ", "Detectada en el teléfono · ") + a.time(alarm.detected))
         }
         if (alarm.soundTest) {
-            OutlinedButton({ e.cancelSoundTest() }) { Text(tr("Cancel test", "Cancelar prueba")) }
+            SoftButton({ e.cancelSoundTest() }) { Text(tr("Cancel test", "Cancelar prueba")) }
             return@Column
         }
         if (alarm.awakeRecheck) {
             if (alarm.awakeConfirmable)
-                FilledTonalButton(
+                SoftButton(
                     { e.confirmAwake(alarm.id, alarm.detected) },
                     Modifier.fillMaxWidth(),
                 ) {

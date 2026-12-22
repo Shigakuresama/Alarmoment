@@ -50,7 +50,7 @@ internal fun EditorRepeat(
             if (selectedDay == 0L) LocalDate.ofEpochDay(nextTarget.localDay())
             else LocalDate.ofEpochDay(selectedDay)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({
+            SoftButton({
                 DatePickerDialog(
                         a,
                         { _, y, m, d ->
@@ -86,7 +86,7 @@ internal fun EditorRepeat(
 }
 
 @Composable
-private fun RepeatDays(selected: Int, change: (Int) -> Unit) {
+internal fun RepeatDays(selected: Int, change: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         val columns =

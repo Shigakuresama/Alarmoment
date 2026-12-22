@@ -89,7 +89,7 @@ internal fun CameraPuzzle(task: Task, interact: () -> Unit, solved: () -> Unit) 
     if (denied) return
     if (locked) {
         if (activity != null)
-            OutlinedButton(
+            SoftButton(
                 {
                     // Let Android ask for the normal unlock. Never open the lens automatically.
                     guard.requestDismissKeyguard(

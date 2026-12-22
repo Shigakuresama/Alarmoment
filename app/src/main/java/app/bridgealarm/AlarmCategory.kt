@@ -30,7 +30,7 @@ internal fun AlarmCategoryPicker(
     if (creating) CategorySheet(a, view, null, onCreated = { change(it.id) }) { creating = false }
 
     Box {
-        OutlinedButton(
+        SoftButton(
             onClick = {
                 focus.clearFocus()
                 expanded = true

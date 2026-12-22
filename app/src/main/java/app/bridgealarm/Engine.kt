@@ -217,10 +217,7 @@ class Engine internal constructor(private val app: Context) {
                 ?: tr("I am awake", "Estoy despierto")
 
     val defaultTask: Task
-        get() {
-            val saved = prefs.getString("task", null)
-            return Task.entries.firstOrNull { it.isChallenge && it.name == saved } ?: Task.PHRASE
-        }
+        get() = defaultTask(prefs.getString("task", null))
 
     internal val ledger = DeliveryLedger(device)
     /** Alarms taken off the schedule by the current change. A receipt may still name them. */

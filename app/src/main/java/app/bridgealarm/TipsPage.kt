@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -415,28 +416,17 @@ private fun TipsIntro(topics: List<TipTopic>, chosen: String?, choose: (String?)
                     )
                 }
             }
-        // Not a lazy row: the page keeps a single scrollable list, and every chip wraps into view.
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            TopicChip(tr("All", "Todas"), chosen == null) { choose(null) }
-            for (topic in topics) TopicChip(topic.title, chosen == topic.key) { choose(topic.key) }
+        // Not a lazy row: the page keeps a single scrollable list, and every topic stays in view.
+        EqualCells(8.dp, wrapWords = true, Modifier.fillMaxWidth().selectableGroup()) {
+            ChoiceCell(tr("All", "Todas"), chosen == null, choose = { choose(null) }) {
+                Illustration(Artwork.EVERYTHING, Modifier.size(28.dp))
+            }
+            for (topic in topics)
+                ChoiceCell(topic.title, chosen == topic.key, choose = { choose(topic.key) }) {
+                    Illustration(topic.art, Modifier.size(28.dp))
+                }
         }
     }
-}
-
-@Composable
-private fun TopicChip(label: String, selected: Boolean, select: () -> Unit) {
-    FilterChip(
-        selected,
-        select,
-        { Text(label) },
-        leadingIcon =
-            if (selected) {
-                { Icon(Icons.Outlined.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
-            } else null,
-    )
 }
 
 @Composable
@@ -506,7 +496,7 @@ private fun TipCard(tip: Tip, go: (TipJump) -> Unit) {
                 for (line in tip.bullets) Bullet(line)
             }
         tip.jump?.let { jump ->
-            FilledTonalButton({ go(jump) }, Modifier.heightIn(min = 48.dp)) {
+            SoftButton({ go(jump) }, Modifier.heightIn(min = 48.dp)) {
                 Text(jump.label)
                 Spacer(Modifier.width(8.dp))
                 Icon(

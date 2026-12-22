@@ -58,7 +58,7 @@ internal fun QuietHours(a: MainActivity) {
                 "Las alarmas tienen su propio volumen, incluso con el timbre en silencio. En No molestar o Descanso, permite las alarmas en los filtros de sonido. Prueba con ese modo activo.",
             ),
         )
-        OutlinedButton({ a.openQuietHours() }, Modifier.fillMaxWidth()) {
+        SoftButton({ a.openQuietHours() }, Modifier.fillMaxWidth()) {
             Text(tr("Open Do Not Disturb", "Abrir No molestar"))
         }
     }

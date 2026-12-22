@@ -197,7 +197,7 @@ class FindAlarmTest : ToolFlow() {
             val field = hasSetTextAction() and hasText("Alarm name")
             ui.onNode(field).performImeAction()
             choose("Completed today")
-            ui.onNodeWithText("Completed today").assertIsSelected()
+            ui.onNodeWithText("Completed today").assertIsOn()
             shot("find-name")
             tap("Apply filters")
             ready("Outside this filter · Show all")

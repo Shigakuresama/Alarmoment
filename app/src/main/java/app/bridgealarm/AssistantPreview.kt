@@ -31,27 +31,32 @@ internal val AlarmIdea.phraseHint: String?
         else tr("Type “$said”", "Escribe «$said»")
     }
 
+/** Typing the AI phrase is offered over the [usual] challenge, never over one the person named. */
+internal fun AlarmIdea.offersTyping(usual: Task) =
+    phrase.isNotEmpty() && usual != Task.PHRASE && (task == Task.PHRASE || !explicitTask)
+
+/** A tap is a choice, so later changes to the draft keep it. */
+internal fun AlarmIdea.typing(on: Boolean, usual: Task) =
+    if (on) copy(task = Task.PHRASE, explicitTask = true)
+    else copy(task = usual, explicitTask = false)
+
+/** The phrase the AI wrote for a draft, one tap from being its challenge. */
+@Composable
+internal fun TypeAiPhrase(a: MainActivity, idea: AlarmIdea, change: (AlarmIdea) -> Unit) {
+    val usual = a.engine().defaultTask
+    if (idea.offersTyping(usual))
+        SwitchCell(
+            tr("Turn it off by typing “${idea.phrase}”", "Apagarla escribiendo «${idea.phrase}»"),
+            idea.task == Task.PHRASE,
+            Artwork.AI_PEN,
+        ) {
+            change(idea.typing(it, usual))
+        }
+}
+
 private fun AlarmIdea.reason() =
-    when {
-        explicitTask -> tr("Your choice", "Tu elección")
-        task == Task.MEMORY ->
-            tr(
-                "A quick way to get moving without typing.",
-                "Para activarte sin tener que escribir.",
-            )
-        task == Task.MATH ->
-            tr(
-                "A short calculation to focus before you start.",
-                "Un cálculo corto para concentrarte antes de empezar.",
-            )
-        task == Task.PHRASE ->
-            tr("A quieter pace for your routine.", "Un ritmo más tranquilo para tu rutina.")
-        else ->
-            tr(
-                "A brief check that you’re paying attention.",
-                "Un ejercicio breve para activar tu atención.",
-            )
-    }
+    if (explicitTask) tr("Your choice", "Tu elección")
+    else tr("Your default challenge", "Tu reto predeterminado")
 
 @Composable
 internal fun AssistantPreview(
@@ -59,6 +64,7 @@ internal fun AssistantPreview(
     idea: AlarmIdea,
     alarms: List<Alarm>,
     action: String = tr("Review alarm", "Revisar alarma"),
+    change: (AlarmIdea) -> Unit,
     review: (AlarmIdea) -> Unit,
 ) {
     val at = idea.ringAt(a.wallTime)
@@ -110,9 +116,11 @@ internal fun AssistantPreview(
             Illustration(idea.task.art, Modifier.size(58.dp))
             Column(Modifier.weight(1f)) {
                 Text(idea.task.label(), style = type.titleMedium)
-                Hint(idea.phraseHint ?: idea.reason())
+                val switchSaysIt = idea.offersTyping(a.engine().defaultTask)
+                Hint(idea.phraseHint?.takeUnless { switchSaysIt } ?: idea.reason())
             }
         }
+        TypeAiPhrase(a, idea, change)
         Action(action, Icons.Outlined.EditCalendar) {
             review(idea)
         }

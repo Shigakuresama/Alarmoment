@@ -82,11 +82,10 @@ internal fun AlarmEditorLayout(
                                 ) {
                                     Text(tr("Cancel", "Cancelar"))
                                 }
-                                Button(
+                                MainButton(
                                     confirm,
                                     Modifier.weight(1f).heightIn(min = 52.dp),
                                     enabled = valid && !saving,
-                                    shape = Shell,
                                     contentPadding =
                                         PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                 ) {

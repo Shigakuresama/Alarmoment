@@ -188,7 +188,7 @@ private fun AdvanceDialog(
             }
         },
         confirmButton = {
-            Button({ value?.let(choose) }, enabled = value != null) {
+            MainButton({ value?.let(choose) }, enabled = value != null) {
                 Text(tr("Apply", "Aplicar"))
             }
         },

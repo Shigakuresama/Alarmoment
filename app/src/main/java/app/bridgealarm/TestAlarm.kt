@@ -89,20 +89,20 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                 engine.finishSoundTest(heard)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ response(true) }, Modifier.weight(1f)) { Text(tr("Yes", "Sí")) }
-                OutlinedButton({ response(false) }, Modifier.weight(1f)) { Text(tr("No", "No")) }
+                MainButton({ response(true) }, Modifier.weight(1f)) { Text(tr("Yes", "Sí")) }
+                SoftButton({ response(false) }, Modifier.weight(1f)) { Text(tr("No", "No")) }
             }
         } else if (pending) {
             if (access != null) {
-                Button({ access.request(a) }, Modifier.fillMaxWidth()) {
+                MainButton({ access.request(a) }, Modifier.fillMaxWidth()) {
                     Text(tr("Check screen access", "Revisar acceso de pantalla"))
                 }
             }
-            OutlinedButton({ engine.cancelSoundTest() }, Modifier.fillMaxWidth()) {
+            SoftButton({ engine.cancelSoundTest() }, Modifier.fillMaxWidth()) {
                 Text(tr("Cancel test", "Cancelar prueba"))
             }
         } else if (!device.exact) {
-            OutlinedButton(
+            SoftButton(
                 {
                     if (android.os.Build.VERSION.SDK_INT >= 31)
                         a.settings(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
@@ -116,19 +116,19 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                 Text(tr("Test in 15 seconds", "Probar en 15 segundos"))
             }
             if (silent) {
-                Button(
+                MainButton(
                     { a.settings(android.provider.Settings.ACTION_SOUND_SETTINGS) },
                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(tr("Adjust volume", "Ajustar volumen"))
                 }
-                OutlinedButton(
+                SoftButton(
                     { engine.startSoundTest(SOUND_TEST_QUICK_MS) },
                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     content = { quick() },
                 )
             } else
-                Button(
+                MainButton(
                     { engine.startSoundTest(SOUND_TEST_QUICK_MS) },
                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     content = { quick() },

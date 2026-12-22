@@ -333,7 +333,7 @@ private fun DeviceAccess(a: MainActivity, device: DeviceStatus, guide: (SetupSte
             if (device.calendar) a.settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             else guide(SetupStep.CALENDAR)
         }
-        OutlinedButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }, Modifier.fillMaxWidth()) {
+        SoftButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }, Modifier.fillMaxWidth()) {
             Text(tr("Sound settings", "Ajustes de sonido"))
         }
     }

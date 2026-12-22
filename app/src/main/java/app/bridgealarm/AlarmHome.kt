@@ -306,10 +306,9 @@ private fun Dawn() {
 internal fun FirstAlarm(add: () -> Unit, calendar: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Action(tr("Set a personal alarm", "Crear alarma personal"), Icons.Outlined.AddAlarm, add)
-        OutlinedButton(
+        SoftButton(
             calendar,
             Modifier.fillMaxWidth().heightIn(min = 54.dp),
-            shape = RoundedCornerShape(18.dp),
         ) {
             Icon(Icons.Outlined.CalendarMonth, null)
             Spacer(Modifier.width(8.dp))

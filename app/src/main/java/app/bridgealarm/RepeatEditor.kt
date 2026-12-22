@@ -41,7 +41,7 @@ internal fun HourlySettings(a: MainActivity) {
         }
         if (!valid) Hint(tr("Leave at least one hour awake.", "Deja al menos una hora activa."))
         if (dirty && valid) {
-            Button({ update(LocalMinuteWindow(draftFrom, draftUntil)) }) {
+            MainButton({ update(LocalMinuteWindow(draftFrom, draftUntil)) }) {
                 Text(tr("Apply", "Aplicar"))
             }
         }

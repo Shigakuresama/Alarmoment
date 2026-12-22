@@ -83,6 +83,12 @@ internal fun ManualAlarmEditor(
     var task by rememberSaveable {
         mutableStateOf(seed?.task ?: idea?.task ?: a.engine().defaultTask)
     }
+    // True while strict ringing, not the person, chose the phrase.
+    var swapped by rememberSaveable { mutableStateOf(false) }
+    fun choose(next: StrictSwap) {
+        task = next.task
+        swapped = next.swapped
+    }
     var awakeCheck by rememberSaveable { mutableStateOf(seed?.awakeCheck ?: false) }
     var lockMinutes by rememberSaveable { mutableIntStateOf(alarm?.lockEditsMinutes ?: 0) }
     var strict by rememberSaveable { mutableStateOf(alarm?.strictAccountability ?: false) }
@@ -264,7 +270,7 @@ internal fun ManualAlarmEditor(
                     custom = draft.days
                     selectedDay = draft.scheduledDay
                     leadSeconds = draft.leadSeconds
-                    if (draft.explicitTask) task = draft.task
+                    if (draft.explicitTask) choose(StrictSwap(draft.task))
                 }
             if (reuseFire != null)
                 Hint(
@@ -340,7 +346,7 @@ internal fun ManualAlarmEditor(
             }
             Panel {
                 EditorSection(tr("Challenge", "Reto"))
-                TaskPicker(task) { task = it }
+                TaskPicker(task) { choose(StrictSwap(it)) }
                 AnimatedVisibility(usesPhrase) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         ManualPhraseEditor(
@@ -414,7 +420,17 @@ internal fun ManualAlarmEditor(
                         ),
                 ) {
                     strict = it
+                    choose(StrictSwap(task, swapped).turn(it))
                 }
+                if (swapped)
+                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Hint(
+                            tr(
+                                "A strict alarm needs a challenge, so this one now asks for a phrase. You can pick another one above.",
+                                "Una alarma estricta necesita un reto, así que ahora pide una frase. Puedes elegir otro más arriba.",
+                            ),
+                        )
+                    }
             }
         }
     }

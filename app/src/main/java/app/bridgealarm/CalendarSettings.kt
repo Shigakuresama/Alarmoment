@@ -200,7 +200,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 Hint(rule + " · " + offset)
                 if (!expanded && current.allDayMinutes in 0..1439) Hint(current.allDayLabel(a))
             }
-            OutlinedButton({ browse(c.id) }, Modifier.fillMaxWidth()) {
+            SoftButton({ browse(c.id) }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.DateRange, null)
                 Spacer(Modifier.width(8.dp))
                 Text(tr("View events", "Ver eventos"))
@@ -220,7 +220,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         ),
                     )
                     CalendarLink(a)
-                    OutlinedButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }) {
+                    SoftButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }) {
                         Text(tr("Sync settings", "Sincronización"))
                     }
                 } else {
@@ -273,7 +273,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         allDayMinutes = if (enabled) 9 * 60 else -1
                     }
                     if (allDayMinutes in 0..1439) {
-                        OutlinedButton(
+                        SoftButton(
                             onClick = {
                                 TimePickerDialog(
                                         a,

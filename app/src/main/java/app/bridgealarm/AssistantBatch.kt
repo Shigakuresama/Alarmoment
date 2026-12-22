@@ -111,14 +111,17 @@ internal object AssistantBatch {
         now: ZonedDateTime,
         spanish: Boolean,
         nextEvent: Long? = null,
+        usual: Task = Task.SIMPLE,
     ): AlarmBatch? {
         val raw = input.trim()
         if (!validText(raw, 240)) return null
-        AssistantSeries.read(raw, now, spanish, nextEvent)?.let { return it }
+        AssistantSeries.read(raw, now, spanish, nextEvent, usual)?.let { return it }
         val all = clauses(raw)
         if (all.size < 2) return null
         val clauses = all.take(LIMIT).map(::Clause)
-        clauses.forEach { it.idea = AlarmInterpreter.parse(it.query, now, spanish, null, nextEvent) }
+        clauses.forEach {
+            it.idea = AlarmInterpreter.parse(it.query, now, spanish, null, nextEvent, usual)
+        }
         for ((index, clause) in clauses.withIndex()) {
             if (clause.idea != null) continue
             val (morning, evening) = AlarmInterpreter.choices(clause.query) ?: continue
@@ -131,6 +134,7 @@ internal object AssistantBatch {
                     spanish,
                     null,
                     nextEvent,
+                    usual,
                 )
             clause.assumed = source == null && clause.idea != null
         }

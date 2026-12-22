@@ -54,7 +54,7 @@ internal fun ChallengeLibrary(a: MainActivity, view: ViewData, practice: (Task) 
                 )
             }
             ChallengeGrid(default, practice) { task ->
-                if (task.isChallenge && task != default) {
+                if (task != default) {
                     engine.prefs.edit { putString("task", task.name) }
                     default = task
                 }
@@ -62,21 +62,6 @@ internal fun ChallengeLibrary(a: MainActivity, view: ViewData, practice: (Task) 
         }
     }
 }
-
-// Keep both characters and Memory in the first row even with many connected calendars.
-// A new default never moves a tile under the user's finger.
-private val practiceOrder =
-    listOf(
-        Task.PHRASE,
-        Task.MEMORY,
-        Task.MATH,
-        Task.CODE,
-        Task.PHOTO,
-        Task.QR,
-        Task.RANDOM,
-        Task.COMBO,
-        Task.SIMPLE,
-    )
 
 @Composable
 private fun ChallengeGrid(default: Task, practice: (Task) -> Unit, makeDefault: (Task) -> Unit) {
@@ -89,7 +74,8 @@ private fun ChallengeGrid(default: Task, practice: (Task) -> Unit, makeDefault: 
                 else -> 1
             }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (row in practiceOrder.chunked(columns)) {
+            // A new default never moves a tile under the finger.
+            for (row in challengeOrder.chunked(columns)) {
                 Row(
                     Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -146,7 +132,7 @@ private fun ChallengeTile(
                         spring(.53f, 440f),
                         label = "Default star",
                     )
-                if (task.isChallenge) IconButton(
+                IconButton(
                     makeDefault,
                     Modifier.semantics {
                         contentDescription =
@@ -232,7 +218,7 @@ private fun CalendarExamples(a: MainActivity, snapshot: ViewData) {
                     return@forEach
                 }
                 Text(phrase, style = type.bodyLarge)
-                OutlinedButton({ trying = phrase }, Modifier.fillMaxWidth()) {
+                SoftButton({ trying = phrase }, Modifier.fillMaxWidth()) {
                     Text(tr("Try this phrase", "Probar esta frase"))
                 }
             }

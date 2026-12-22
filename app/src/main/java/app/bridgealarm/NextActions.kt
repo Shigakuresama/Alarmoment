@@ -120,20 +120,20 @@ internal fun NextActions(
             ) {
                 val action = Modifier.weight(1f).heightIn(min = 48.dp)
                 val space = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                FilledTonalButton(practice, action, contentPadding = space) {
+                SoftButton(practice, action, contentPadding = space) {
                     Icon(Icons.Outlined.PlayArrow, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(tr("Practice", "Practicar"))
                 }
                 if (!alarm.manual) {
-                    OutlinedButton({ why = !why }, action, contentPadding = space) {
+                    SoftButton({ why = !why }, action, contentPadding = space) {
                         Text(
                             if (why) tr("Hide details", "Ocultar detalles")
                             else tr("Why this time?", "¿Por qué a esta hora?"),
                         )
                     }
                 } else if (canSkip)
-                    OutlinedButton(
+                    SoftButton(
                         { a.engine().skipNext(alarm.id) },
                         action,
                         contentPadding = space,

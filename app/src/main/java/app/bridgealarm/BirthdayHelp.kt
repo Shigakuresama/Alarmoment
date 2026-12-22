@@ -114,12 +114,13 @@ internal fun BirthdaySheet(
                     }
                 }
                 items(readable, key = { "choice:" + it.id }) { choice ->
-                    FilterChip(
+                    PickRow(
+                        view.labelFor(choice).title,
                         choice.id == chosen,
-                        { chosen = choice.id },
-                        { Text(view.labelFor(choice).title) },
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    )
+                        choose = { chosen = choice.id },
+                    ) {
+                        CalendarMark(choice, view.category(choice.id))
+                    }
                 }
             }
             if (calendar != null) previewItems(a, view, calendar, result, browse)
@@ -158,7 +159,7 @@ private fun ContactBirthdays(a: MainActivity, view: ViewData) {
                     "Una alarma a las 9:00 en cada cumpleaños, incluidos los de Google Contactos. Los nombres y fechas se leen en este teléfono y nunca se suben.",
                 ),
             )
-            Button(
+            MainButton(
                 {
                     asked = true
                     if (!allowed) a.ask(Manifest.permission.READ_CONTACTS)
@@ -192,7 +193,7 @@ private fun BirthdayFindingCard(
                 )
                 for (calendar in finding.calendars) {
                     Text(view.labelFor(calendar).title, style = type.titleSmall)
-                    OutlinedButton(
+                    SoftButton(
                         { show(calendar.id) },
                         Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
@@ -341,7 +342,7 @@ private fun PreviewRange(
                             "Las alarmas de todo el día están desactivadas. Elige fechas individuales abajo.",
                         ),
                     )
-                    OutlinedButton({ browse(source.id) }, Modifier.fillMaxWidth()) {
+                    SoftButton({ browse(source.id) }, Modifier.fillMaxWidth()) {
                         Text(tr("Open this calendar", "Abrir este calendario"))
                     }
                 }
@@ -400,12 +401,12 @@ private fun PreviewEntry(a: MainActivity, view: ViewData, calendar: CalendarChoi
             TextButton({ a.pickMinute(minute) { minute = it } }) {
                 Text(tr("Local time · ", "Hora local · ") + minuteLabel(minute))
             }
-            if (first > now) OutlinedButton({ a.engine().pickDate(calendar, entry, minute, false) }) {
+            if (first > now) SoftButton({ a.engine().pickDate(calendar, entry, minute, false) }) {
                 Text(tr("Set only this date · ", "Solo esta fecha · ") + a.stamp(first))
             }
             if (entry.spanEnd > entry.date.toEpochDay() && !entry.repeats) {
                 val next = RepeatRule(first, endDay = entry.spanEnd).next(now, zone)
-                if (next != null) OutlinedButton({ a.engine().pickDate(calendar, entry, minute, true) }) {
+                if (next != null) SoftButton({ a.engine().pickDate(calendar, entry, minute, true) }) {
                     Text(tr("Every day of this event", "Cada día de este evento") +
                         " (${entry.date} – ${LocalDate.ofEpochDay(entry.spanEnd)}) · " + a.stamp(next))
                 }

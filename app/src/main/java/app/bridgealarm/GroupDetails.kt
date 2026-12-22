@@ -219,7 +219,7 @@ internal fun LazyListScope.groupDetails(
                     open(GroupForm("alarm", g))
                 }
                 if (!invite)
-                    OutlinedButton(
+                    SoftButton(
                         {
                             val at = System.currentTimeMillis() + 60000L
                             val label = tr("One-minute test", "Prueba de un minuto")
@@ -339,7 +339,7 @@ internal fun LazyListScope.groupDetails(
         item {
             Section(tr("Shared calendars", "Calendarios compartidos"))
             if (g.can(me, Rights.CONNECT))
-                OutlinedButton(
+                SoftButton(
                     { open(GroupForm("calendar", g)) },
                     Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp),
                 ) {
@@ -441,7 +441,7 @@ internal fun LazyListScope.groupDetails(
                     ),
                 )
                 HelperContact(a, g, me, state.contacts[g.id].orEmpty())
-                OutlinedButton(
+                SoftButton(
                     { open(GroupForm("friend", g)) },
                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
@@ -495,7 +495,7 @@ internal fun LazyListScope.groupDetails(
             if (g.organizerView) MembershipList(a, view, g, review)
             else Info(Icons.Outlined.Group, "@$other", rightsText(g.grants))
             if (owner && !g.team)
-                OutlinedButton({ open(GroupForm("rights", g)) }) {
+                SoftButton({ open(GroupForm("rights", g)) }) {
                     Text(tr("Member permissions", "Permisos del miembro"))
                 }
             val exitTitle =

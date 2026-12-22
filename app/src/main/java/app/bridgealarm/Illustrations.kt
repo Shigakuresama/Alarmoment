@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.IntSize
 import java.lang.ref.SoftReference
 import kotlin.math.roundToInt
 
+/** Three even cells of 320 pixels. */
+private val NINE = intArrayOf(0, 320, 640, 960)
+
 // Each edge sits in a transparent gutter. The artwork isn't evenly spaced on every sheet.
 internal enum class ArtSheet(
     val resource: Int,
@@ -29,7 +32,13 @@ internal enum class ArtSheet(
         x = intArrayOf(0, 316, 632, 928, 1254),
         y = intArrayOf(24, 350, 624, 930, 1236),
         sample = 2,
-    );
+    ),
+    // Shown small, so half the pixels are enough.
+    ACTIONS(R.drawable.action_atlas, NINE, NINE, sample = 2),
+    PHRASES(R.drawable.phrase_atlas, NINE, NINE, sample = 2),
+    SETTINGS(R.drawable.setting_atlas, NINE, NINE, sample = 2),
+    EXTRAS(R.drawable.extra_atlas, NINE, NINE),
+    ALARMS(R.drawable.alarm_atlas, NINE, NINE);
 
     fun origin(cell: Int) =
         IntOffset(x[cell % x.lastIndex] / sample, y[cell / x.lastIndex] / sample)
@@ -42,7 +51,6 @@ internal enum class ArtSheet(
 }
 
 internal enum class Artwork(val cell: Int, val sheet: ArtSheet = ArtSheet.TOOLS) {
-    DISMISS(0),
     CLOCK(0),
     CALENDAR(1),
     PEOPLE(2),
@@ -76,7 +84,52 @@ internal enum class Artwork(val cell: Int, val sheet: ArtSheet = ArtSheet.TOOLS)
     CAR(12, ArtSheet.CATEGORIES),
     GAME(13, ArtSheet.CATEGORIES),
     WATER(14, ArtSheet.CATEGORIES),
-    GIFT(15, ArtSheet.CATEGORIES);
+    GIFT(15, ArtSheet.CATEGORIES),
+    PRACTICE(0, ArtSheet.ACTIONS),
+    EXCLUDE(1, ArtSheet.ACTIONS),
+    SKIP(2, ArtSheet.ACTIONS),
+    PAUSE(3, ArtSheet.ACTIONS),
+    PLAY(4, ArtSheet.ACTIONS),
+    PAUSE_UNTIL(5, ArtSheet.ACTIONS),
+    COPY(6, ArtSheet.ACTIONS),
+    TRASH(7, ArtSheet.ACTIONS),
+    PENCIL(8, ArtSheet.ACTIONS),
+    TICKET(0, ArtSheet.PHRASES),
+    NAME_TAG(1, ArtSheet.PHRASES),
+    SHAPES(2, ArtSheet.PHRASES),
+    PADLOCK(3, ArtSheet.PHRASES),
+    AI_PEN(4, ArtSheet.PHRASES),
+    NOTEBOOK(5, ArtSheet.PHRASES),
+    GENTLE(6, ArtSheet.PHRASES),
+    FUNNY(7, ArtSheet.PHRASES),
+    WHISTLE(8, ArtSheet.PHRASES),
+    SPEAKER(0, ArtSheet.SETTINGS),
+    ROUTINE(1, ArtSheet.SETTINGS),
+    PHONE_THEME(2, ArtSheet.SETTINGS),
+    SEARCH(3, ArtSheet.SETTINGS),
+    DONE(4, ArtSheet.SETTINGS),
+    EVERYTHING(5, ArtSheet.SETTINGS),
+    TAG(6, ArtSheet.SETTINGS),
+    END_REPEAT(7, ArtSheet.SETTINGS),
+    UNDO(8, ArtSheet.SETTINGS),
+    CROWN(0, ArtSheet.EXTRAS),
+    QUESTION(1, ArtSheet.EXTRAS),
+    TROPHY(2, ArtSheet.EXTRAS),
+    ROBOT(3, ArtSheet.EXTRAS),
+    HEADPHONES(4, ArtSheet.EXTRAS),
+    APP(5, ArtSheet.EXTRAS),
+    GLOBE(6, ArtSheet.EXTRAS),
+    FLASHLIGHT(7, ArtSheet.EXTRAS),
+    MEGAPHONE(8, ArtSheet.EXTRAS),
+    DISMISS(0, ArtSheet.ALARMS),
+    REPEAT(1, ArtSheet.ALARMS),
+    EVENT(2, ArtSheet.ALARMS),
+    HOURGLASS(3, ArtSheet.ALARMS),
+    WHY(4, ArtSheet.ALARMS),
+    CAKE(5, ArtSheet.ALARMS),
+    HIGH_FIVE(6, ArtSheet.ALARMS),
+    SNOOZED(7, ArtSheet.ALARMS),
+    RECENT(8, ArtSheet.ALARMS);
 
     val origin = sheet.origin(cell)
     val size = sheet.size(cell)
@@ -100,18 +153,6 @@ private object Sheets {
 /** Draw just one cell of a shared illustration sheet. No decoded bitmaps per menu row. */
 @Composable
 internal fun Illustration(art: Artwork, modifier: Modifier) {
-    if (art == Artwork.DISMISS) {
-        val color = androidx.compose.material3.MaterialTheme.colorScheme.primary
-        Canvas(modifier) {
-            val radius = size.minDimension * .39f
-            drawCircle(color.copy(alpha = .14f), radius)
-            drawCircle(color, radius, style = androidx.compose.ui.graphics.drawscope.Stroke(radius * .09f))
-            val side = radius * .85f
-            drawRoundRect(color, center - androidx.compose.ui.geometry.Offset(side / 2, side / 2),
-                androidx.compose.ui.geometry.Size(side, side), androidx.compose.ui.geometry.CornerRadius(side / 5))
-        }
-        return
-    }
     val resources = LocalResources.current
     val sheet = remember(art.sheet, resources) { Sheets.get(resources, art.sheet) }
     val cell = art.size
@@ -140,9 +181,9 @@ internal val Destination.art: Artwork
             Destination.SETTINGS -> Artwork.GEAR
             Destination.SOUNDS -> Artwork.NOTES
             Destination.FACE -> Artwork.SCENE
-            Destination.CHALLENGES -> Artwork.PAIRS
+            Destination.CHALLENGES -> Artwork.TROPHY
             Destination.BUBBLES -> Artwork.BUBBLES
-            Destination.ASSISTANT -> Artwork.STARS
+            Destination.ASSISTANT -> Artwork.ROBOT
             Destination.BACKUP -> Artwork.CLOUD
             Destination.GUIDES -> Artwork.WRITE
             Destination.TIPS -> Artwork.SUN

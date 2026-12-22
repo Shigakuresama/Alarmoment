@@ -419,7 +419,7 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
         )
         GroupProblem(a, s)
         if (s.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Button(
+        MainButton(
             {
                 if (register)
                     a.groups().signIn(server, name, password, true) { if (it) password = "" }
@@ -432,25 +432,6 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
                 if (register) tr("Create Alarmoment account", "Crear cuenta de Alarmoment")
                 else tr("Sign in to Alarmoment", "Entrar en Alarmoment"),
             )
-        }
-    }
-}
-
-/** Marks an account that has Premium. */
-@Composable
-internal fun PremiumBadge() {
-    Surface(
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
-        shape = RoundedCornerShape(50),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(Icons.Outlined.WorkspacePremium, null, Modifier.size(16.dp))
-            Text(tr("Premium", "Premium"), style = type.labelLarge)
         }
     }
 }
@@ -541,7 +522,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ProfileAvatar(profile, view.me, 44.dp)
+                    ProfileAvatar(profile, view.me, 48.dp, premium = view.premium)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(profile.displayName.ifBlank { "@" + view.me })
                         if (profile.displayName.isNotBlank()) Hint("@" + view.me)
@@ -561,7 +542,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                                 "Premium incluye el asistente de IA, las frases de IA, la ayuda para planear cuándo despertar y las frases inteligentes del calendario.",
                             ),
                         )
-                    OutlinedButton({ editing = true }) {
+                    SoftButton({ editing = true }) {
                         Icon(Icons.Outlined.Face, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Edit name & picture", "Editar nombre e imagen"))
@@ -593,7 +574,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                         ),
                     )
                     if (!view.restricted)
-                        OutlinedButton({ request = "invites" }) {
+                        SoftButton({ request = "invites" }) {
                             Text(
                                 if (view.muted)
                                     tr("Allow new invitations", "Permitir nuevas invitaciones")
@@ -607,7 +588,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                                 "Vuelve a conectarte antes de cerrar la sesión o el otro teléfono podría seguir viendo el grupo.",
                             ),
                         )
-                    OutlinedButton({ request = "logout" }) { Text(tr("Sign out", "Cerrar sesión")) }
+                    SoftButton({ request = "logout" }) { Text(tr("Sign out", "Cerrar sesión")) }
                     if (view.restored) WebDeletion()
                     else
                         TextButton({ request = "delete" }) {

@@ -64,12 +64,8 @@ class ChallengeLibraryTest : ToolFlow() {
             ui.onNode(play).assertIsDisplayed().assertHasClickAction()
             fits(title, 3)
             val star = hasContentDescription("Reto predeterminado, " + title)
-            if (task.isChallenge) {
-                reveal(star)
-                ui.onNode(star).assertIsDisplayed().assertHasClickAction()
-            } else {
-                ui.onNode(star).assertDoesNotExist()
-            }
+            reveal(star)
+            ui.onNode(star).assertIsDisplayed().assertHasClickAction()
             if (task == Task.MEMORY) shot("library-spanish")
         }
         assertEquals(before, engine.defaultTask)
@@ -93,10 +89,14 @@ class ChallengeLibraryTest : ToolFlow() {
         openTool("Challenge library")
         skipGuide()
         ready("Silent practice")
-        ui.onNodeWithContentDescription("Practice Memory").assertIsDisplayed()
+        // Dismiss leads the page and is the default until another challenge is starred.
+        assertEquals(Task.SIMPLE, original)
+        ui.onNodeWithContentDescription("Practice Simple dismiss").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Default challenge, Simple dismiss").assertIsSelected()
         ui.onNodeWithContentDescription("Practice Phrase").assertIsDisplayed()
         ui.onNodeWithText("River@example.invalid", substring = true).assertDoesNotExist()
         shot("challenge-library")
+        reveal(hasContentDescription("Practice Memory"))
         ui.onNodeWithContentDescription("Practice Memory").performClick()
         ready("Exit practice")
         skipGuide()

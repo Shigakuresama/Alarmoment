@@ -467,12 +467,12 @@ internal fun BubblePreview(rule: BubbleRule, close: () -> Unit) {
                 key(run) { DriftingBubble(rule, sample = true, pause = {}, done = close) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton({ run++ }, Modifier.weight(1f).heightIn(min = 50.dp)) {
+                SoftButton({ run++ }, Modifier.weight(1f).heightIn(min = 50.dp)) {
                     Icon(Icons.Outlined.Replay, null, Modifier.size(19.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(tr("Replay", "Repetir"))
                 }
-                Button(close, Modifier.weight(1f).heightIn(min = 50.dp)) {
+                MainButton(close, Modifier.weight(1f).heightIn(min = 50.dp)) {
                     Text(tr("Done", "Listo"))
                 }
             }

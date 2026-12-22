@@ -551,7 +551,7 @@ internal fun ProfileEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    OutlinedButton({ picker.launch("image/*") }, enabled = !busy) {
+                    SoftButton({ picker.launch("image/*") }, enabled = !busy) {
                         Icon(Icons.Outlined.Image, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(tr("Pick photo", "Elegir foto"))

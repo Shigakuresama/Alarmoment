@@ -70,6 +70,14 @@ internal fun AiTone.label() =
         AiTone.STRICT -> tr("Strict", "Firme")
     }
 
+internal val AiTone.art
+    get() =
+        when (this) {
+            AiTone.GENTLE -> Artwork.GENTLE
+            AiTone.FUNNY -> Artwork.FUNNY
+            AiTone.STRICT -> Artwork.WHISTLE
+        }
+
 internal fun aiIssue(code: String) =
     when (code) {
         "offline" ->
@@ -210,7 +218,7 @@ internal fun AiRingSwitch(a: MainActivity, tones: Boolean = true) {
     }
     if (on && tones) {
         var tone by remember { mutableStateOf(a.aiTone) }
-        Choices(AiTone.entries, tone, { it.label() }) {
+        Choices(AiTone.entries, tone, { it.label() }, art = { it.art }) {
             tone = it
             a.aiTone = it
         }
@@ -260,7 +268,7 @@ internal fun AiSwitch(
             change,
         )
         AiRingSwitch(a, tones = false)
-        if (on || newPhrases(a)) Choices(AiTone.entries, tone, { it.label() }, pick)
+        if (on || newPhrases(a)) Choices(AiTone.entries, tone, { it.label() }, art = { it.art }, onPick = pick)
     }
 }
 
@@ -308,7 +316,7 @@ internal fun AiReport(a: MainActivity, kind: String, content: String) {
                         "offensive" to tr("Offensive", "Ofensiva"),
                         "wrong" to tr("Wrong", "Incorrecta"),
                         "other" to tr("Something else", "Otro motivo"),
-                    )) OutlinedButton(
+                    )) SoftButton(
                     { send(reason) },
                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
@@ -367,11 +375,11 @@ internal fun AiPhrases(a: MainActivity, title: String, use: (String) -> Unit) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Choices(AiTone.entries, tone, { it.label() }) {
+        Choices(AiTone.entries, tone, { it.label() }, art = { it.art }) {
             tone = it
             a.aiTone = it
         }
-        OutlinedButton(
+        SoftButton(
             { if (a.aiOn) ask() else consent = true },
             Modifier.fillMaxWidth().heightIn(min = 48.dp),
             enabled = title.isNotBlank() && !asking,

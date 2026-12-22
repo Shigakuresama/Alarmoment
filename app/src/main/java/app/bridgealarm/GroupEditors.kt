@@ -113,7 +113,7 @@ internal fun FormSheet(
                 content = body,
             )
         },
-        confirmButton = { Button(accept, enabled = enabled) { Text(ok) } },
+        confirmButton = { MainButton(accept, enabled = enabled) { Text(ok) } },
         dismissButton = { TextButton(close, enabled = !locked) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
@@ -415,18 +415,10 @@ internal fun SharedAlarmEditor(
                 date = null
             }
             if (custom.value)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (d in DayOfWeek.entries) OptionChip(
-                        repeat and d.bit() != 0,
-                        d.shortName(),
-                        Modifier,
-                    ) {
-                        repeat = repeat xor d.bit()
-                    }
-                }
+                RepeatDays(repeat) { repeat = it }
         }
         if (repeat == 0 && !custom.value)
-            OutlinedButton(
+            SoftButton(
                 {
                     val initial = Instant.ofEpochMilli(at).atZone(zone)
                     DatePickerDialog(

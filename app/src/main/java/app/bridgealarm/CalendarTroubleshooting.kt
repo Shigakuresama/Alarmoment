@@ -27,7 +27,7 @@ fun SyncPaused(a: MainActivity) {
             ),
             true,
         )
-        OutlinedButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }, Modifier.fillMaxWidth()) {
+        SoftButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }, Modifier.fillMaxWidth()) {
             Text(tr("Review account sync", "Revisar sincronización"))
         }
     }
@@ -96,7 +96,7 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
     Panel {
         Info(Icons.Outlined.Sync, title, details, status.needsHelp)
         if (status.errors > 0 && Build.VERSION.SDK_INT >= 31 && !a.exact()) {
-            OutlinedButton(
+            SoftButton(
                 { a.settings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM) },
                 Modifier.fillMaxWidth(),
             ) {
@@ -127,7 +127,7 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
                         "Solo cifras y ajustes. Sin correos, nombres de calendarios, títulos ni horarios. No se envía nada.",
                     ),
                 )
-                OutlinedButton(
+                SoftButton(
                     {
                         a.getSystemService(ClipboardManager::class.java)
                             .setPrimaryClip(

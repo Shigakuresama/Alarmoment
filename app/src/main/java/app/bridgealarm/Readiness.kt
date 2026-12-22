@@ -119,7 +119,7 @@ fun VolumeWarning(a: MainActivity, device: DeviceStatus) {
                 tr("Raise it so you can hear your alarm.", "Súbelo para escuchar la alarma."),
                 true,
             )
-            OutlinedButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }) {
+            SoftButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }) {
                 Text(tr("Adjust volume", "Ajustar volumen"))
             }
         }

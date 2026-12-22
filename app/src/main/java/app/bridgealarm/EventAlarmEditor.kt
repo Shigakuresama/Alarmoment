@@ -22,7 +22,7 @@ internal fun EventAlarmEditor(a: MainActivity, alarm: Alarm) {
         var task by rememberSaveable { mutableStateOf(alarm.task) }
         var recurrence by rememberSaveable { mutableStateOf(alarm.repeatOptions()) }
         var early by rememberSaveable { mutableIntStateOf(alarm.leadSeconds) }
-        OutlinedButton(
+        SoftButton(
             {
                 expanded = !expanded
                 result = null
@@ -70,7 +70,7 @@ internal fun EventAlarmEditor(a: MainActivity, alarm: Alarm) {
                         ),
                     )
                 }
-                Button(
+                MainButton(
                     {
                         saving = true
                         a.engine().editEvent(alarm, early, task, recurrence) {

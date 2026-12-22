@@ -200,7 +200,7 @@ internal fun SoundRiskItem(a: MainActivity, risk: SoundRisk, state: SoundState) 
                     ),
                     true,
                 )
-                OutlinedButton({ a.openQuietHours() }, Modifier.fillMaxWidth()) {
+                SoftButton({ a.openQuietHours() }, Modifier.fillMaxWidth()) {
                     Text(tr("Open Do Not Disturb", "Abrir No molestar"))
                 }
             }
@@ -218,7 +218,7 @@ internal fun SoundRiskItem(a: MainActivity, risk: SoundRisk, state: SoundState) 
                         tr("Raise it so you can hear your alarm.", "Súbelo para escuchar la alarma."),
                     true,
                 )
-                OutlinedButton(
+                SoftButton(
                     { a.settings(Settings.ACTION_SOUND_SETTINGS) },
                     Modifier.fillMaxWidth(),
                 ) {
@@ -232,7 +232,7 @@ internal fun SoundRiskItem(a: MainActivity, risk: SoundRisk, state: SoundState) 
                     AlarmAudioOutput.BLUETOOTH.statusText(true, false),
                     true,
                 )
-                OutlinedButton(
+                SoftButton(
                     { a.settings(Settings.ACTION_SOUND_SETTINGS) },
                     Modifier.fillMaxWidth(),
                 ) {
@@ -246,7 +246,7 @@ internal fun SoundRiskItem(a: MainActivity, risk: SoundRisk, state: SoundState) 
                     AlarmAudioOutput.BLUETOOTH.statusText(false, true),
                     true,
                 )
-                OutlinedButton({ a.openBluetooth() }, Modifier.fillMaxWidth()) {
+                SoftButton({ a.openBluetooth() }, Modifier.fillMaxWidth()) {
                     Text(tr("Open Bluetooth settings", "Abrir ajustes de Bluetooth"))
                 }
             }

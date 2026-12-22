@@ -30,7 +30,7 @@ internal fun LazyListScope.localGroupAccess(a: MainActivity, device: DeviceStatu
                 access.explanation,
                 warm = true,
             )
-            OutlinedButton({ access.request(a) }, Modifier.fillMaxWidth()) {
+            SoftButton({ access.request(a) }, Modifier.fillMaxWidth()) {
                 Text(access.action)
             }
         }
@@ -385,7 +385,7 @@ private fun GroupSummary(
                 SharedTimeLabel(a, next)
                 if (g.joined) DeliverySummary(a, g, next.event)
             }
-            OutlinedButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            SoftButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(tr("Open group", "Abrir grupo"))
             }
         }
@@ -478,11 +478,11 @@ private fun PrivateTools(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            OutlinedButton({ transfer = true }) {
+            SoftButton({ transfer = true }) {
                 Text(tr("Private message / profile", "Mensaje o perfil privado"))
             }
             if (other.isNotBlank())
-                OutlinedButton({ nickname = true }) {
+                SoftButton({ nickname = true }) {
                     Text(tr("Friend nickname & picture", "Apodo e imagen del amigo"))
                 }
         }

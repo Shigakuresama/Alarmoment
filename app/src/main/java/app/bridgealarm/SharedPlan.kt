@@ -161,7 +161,7 @@ data class SharedPlan(
                                 id = id,
                                 title = name,
                                 start = e.at,
-                                task = if (check) Task.PHRASE else (personal?.task ?: task).takeIf { it.isChallenge } ?: Task.PHRASE,
+                                task = if (check) Task.PHRASE else personal?.task ?: task,
                                 source = source,
                                 event = e.id,
                                 slot = e.revision,

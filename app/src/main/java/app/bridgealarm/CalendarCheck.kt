@@ -81,16 +81,14 @@ internal fun CalendarCheck(a: MainActivity, view: ViewData, exact: Boolean) {
                         ),
                     )
                     choices.forEach { choice ->
-                        FilterChip(
+                        PickRow(
+                            view.labelFor(choice).title,
                             choice.id == selected,
-                            { selected = choice.id },
-                            label = {
-                                Column(Modifier.padding(vertical = 6.dp)) {
-                                    Text(view.labelFor(choice).title)
-                                    Text(choice.account, style = type.bodySmall)
-                                }
-                            },
-                        )
+                            choice.account,
+                            choose = { selected = choice.id },
+                        ) {
+                            CalendarMark(choice, view.category(choice.id))
+                        }
                     }
                 }
                 if (calendar == null) {
@@ -133,7 +131,7 @@ private fun EventPicker(a: MainActivity, source: Source, view: ViewData, exact: 
             ),
         )
     if (events.isNotEmpty()) {
-        OutlinedButton({ picker = true }, Modifier.fillMaxWidth()) {
+        SoftButton({ picker = true }, Modifier.fillMaxWidth()) {
             Text(
                 if (event == null) tr("Choose the test event", "Elegir la cita de prueba")
                 else tr("Check another event", "Comprobar otra cita"),

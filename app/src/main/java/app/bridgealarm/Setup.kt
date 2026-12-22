@@ -326,11 +326,10 @@ private fun PermissionPage(
 
 @Composable
 internal fun GuideAction(label: String, click: () -> Unit) {
-    Button(
+    MainButton(
         click,
         Modifier.fillMaxWidth().heightIn(min = 58.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Peach, contentColor = Ink),
-        shape = RoundedCornerShape(19.dp),
     ) {
         Text(
             label,
@@ -411,7 +410,7 @@ private fun SetupCheck(
         }
         if (!everything) {
             val state = if (reviewing) tr("Expanded", "Abierta") else tr("Collapsed", "Cerrada")
-            OutlinedButton(
+            SoftButton(
                 { reviewing = !reviewing },
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
                     stateDescription = state
@@ -455,7 +454,7 @@ private fun AccessChecks(status: DeviceStatus, missing: List<SetupStep>, review:
                         "Algunos avisos podrían no estar disponibles.",
                     ),
             )
-            OutlinedButton(review, Modifier.fillMaxWidth()) {
+            SoftButton(review, Modifier.fillMaxWidth()) {
                 Text(tr("Review skipped steps", "Revisar pasos omitidos"))
             }
         }

@@ -42,7 +42,7 @@ fun CheckCalendars(a: MainActivity) {
     val view by e.data.collectAsStateWithLifecycle()
     var attempted by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(
+        SoftButton(
             {
                 attempted = true
                 e.inspect()
@@ -249,14 +249,16 @@ fun EventsSheet(
                                     }
                                 },
                         )
-                        FlowRow(
+                        Choices(
+                            listOf(false, true),
+                            unarmed,
+                            {
+                                if (it) tr("Not scheduled", "Sin programar")
+                                else tr("All events", "Todos")
+                            },
                             Modifier.padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OptionChip(!unarmed, tr("All events", "Todos")) { unarmed = false }
-                            OptionChip(unarmed, tr("Not scheduled", "Sin programar")) {
-                                unarmed = true
-                            }
+                            unarmed = it
                         }
                     }
                     if (visible.isEmpty())
@@ -337,7 +339,7 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
             val fire =
                 CalendarTiming.alertAt(item.start, source.leadSeconds, System.currentTimeMillis())
             val whenText = if (fire <= System.currentTimeMillis()) time else a.time(fire)
-            OutlinedButton({ e.include(source.id, item) }, Modifier.fillMaxWidth()) {
+            SoftButton({ e.include(source.id, item) }, Modifier.fillMaxWidth()) {
                 Text(tr("Set alarm for $whenText", "Activar alarma a las $whenText"))
             }
         } else if (scheduled) {

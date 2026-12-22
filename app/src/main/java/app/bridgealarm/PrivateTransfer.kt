@@ -327,7 +327,7 @@ internal fun PrivateTransferDialog(
                         !busy &&
                             PrivateTransfer.passphraseOk(secret) &&
                             (includes || PrivateTransfer.normalizeMessage(note).isNotEmpty())
-                    Button(
+                    MainButton(
                         {
                             busy = true
                             failed = false
@@ -381,7 +381,7 @@ internal fun PrivateTransferDialog(
                             color = colors.onSurfaceVariant,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton({
+                            SoftButton({
                                 copyText(a, encoded)
                                 copied = true
                             }) {
@@ -419,7 +419,7 @@ internal fun PrivateTransferDialog(
                         opened = null
                         failed = false
                     }
-                    Button(
+                    MainButton(
                         {
                             busy = true
                             failed = false
@@ -503,7 +503,7 @@ internal fun PrivateTransferDialog(
                                     color = colors.primary,
                                 )
                             else
-                                OutlinedButton(
+                                SoftButton(
                                     {
                                         onImportPeerProfile(e.senderHandle, card)
                                         saved = true

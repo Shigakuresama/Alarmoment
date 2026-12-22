@@ -210,7 +210,7 @@ private fun PartnerCheckin(a: MainActivity, g: AlarmGroup, c: SharedCheck) {
                     color = colors.onSecondaryContainer,
                 )
             val dueNow = now >= c.at
-            Button(
+            MainButton(
                 { service.confirmPartner(g, c.id) },
                 Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 enabled = !state.saving && dueNow,
@@ -393,7 +393,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                         "Responsabilidad estricta · Solo el código de tu amigo lo termina. Si tu amigo deja de responder, se desbloquea sin penalización.",
                     ),
                 )
-                OutlinedButton(
+                SoftButton(
                     { exitReview = true },
                     Modifier.fillMaxWidth(),
                     enabled = !finished,
@@ -412,7 +412,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                 )
             if (!backup) {
                 if (!unlocked)
-                    OutlinedButton({ guard.requestDismissKeyguard(a, null) }) {
+                    SoftButton({ guard.requestDismissKeyguard(a, null) }) {
                         Text(
                             tr(
                                 "Unlock to reach your friend",
@@ -454,7 +454,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                             ),
                         )
                     } else if (ready) {
-                        OutlinedButton(
+                        SoftButton(
                             {
                                 ask =
                                     ReviewChange(
@@ -515,7 +515,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                     )
                 if (state.issue.isNotEmpty() && state.issue != "offline")
                     Hint(groupError(state.issue))
-                Button(
+                MainButton(
                     {
                         if (item != null) {
                             val previous = item.remaining
@@ -545,7 +545,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                 else if (seconds > 0)
                     Hint(tr("Backup phrase in $seconds s", "Frase alternativa en $seconds s"))
                 else
-                    OutlinedButton(
+                    SoftButton(
                         {
                             backup = true
                             wrong = false

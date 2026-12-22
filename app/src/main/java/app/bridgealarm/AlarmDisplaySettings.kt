@@ -75,7 +75,7 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
         if (chosenOn)
             recorded.let { AlarmDisplay.last(a) }?.let { (at, outcome) -> LastOverApps(at, outcome) }
         if (access != null) {
-            OutlinedButton({ access.request(a) }) { Text(access.action) }
+            SoftButton({ access.request(a) }) { Text(access.action) }
         } else {
             TextButton({ a.openAlarmChannel() }) {
                 Text(tr("Review alarm alerts", "Revisar avisos"))
@@ -235,7 +235,7 @@ internal fun OverAppsPrompt(a: MainActivity) {
                 ),
             )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({
+            MainButton({
                 if (AlarmDisplay.granted(a)) {
                     AlarmDisplay.choose(a, true)
                     a.tick++

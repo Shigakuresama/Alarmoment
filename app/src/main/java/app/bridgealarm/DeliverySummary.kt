@@ -91,9 +91,9 @@ internal fun DeliverySummary(
         val more = recent.size - SHOWN_INCIDENTS
         if (more > 0) Hint(tr("+$more more", "+$more más"))
         val wide = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        OutlinedButton(checkSound, wide) { Text(tr("Check sound", "Revisar sonido")) }
+        SoftButton(checkSound, wide) { Text(tr("Check sound", "Revisar sonido")) }
         if (recent.any { it.displayOutcome == AlarmDisplay.Outcome.BLOCKED.name })
-            OutlinedButton(display, wide) {
+            SoftButton(display, wide) {
                 Text(tr("Alarm display settings", "Ajustes de pantalla de alarma"))
             }
         TextButton({ a.engine().dismissIncidents() }, wide) {

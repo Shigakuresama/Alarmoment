@@ -32,6 +32,15 @@ class AssistantSeriesTest {
     }
 
     @Test
+    fun everyAlarmOfASeriesUsesTheDefaultChallengeUnlessOneIsNamed() {
+        fun tasks(text: String) =
+            AssistantBatch.read(text, now, false, usual = Task.CODE)!!.drafts.map { it.idea.task }
+        assertEquals(List(3) { Task.CODE }, tasks("Antibiotic every 8 hours from 7 am"))
+        assertEquals(List(3) { Task.MATH }, tasks("Antibiotic every 8 hours from 7 am with math"))
+        assertEquals(List(2) { Task.CODE }, tasks("Tomorrow at 7 am and at 9 pm"))
+    }
+
+    @Test
     fun aStartWithoutAmOrPmIsMorningAndSaysSoOnThatAlarm() {
         val batch = read("Take my medicine every 6 hours starting at 8")!!
         assertEquals(listOf("08:00", "14:00", "20:00", "02:00"), batch.clocks())

@@ -70,16 +70,14 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
             }
         } else {
             if (custom) {
-                FilterChip(
-                    selected = chosen == null,
-                    onClick = { select(null) },
+                PickRow(
+                    tr("Use default", "Usar fondo general") + " · " + defaultName,
+                    chosen == null,
                     enabled = !busy,
-                    leadingIcon =
-                        if (chosen == null) ({ Icon(Icons.Outlined.Check, null) }) else null,
-                    label = {
-                        Text(tr("Use default", "Usar fondo general") + " · " + defaultName)
-                    },
-                )
+                    choose = { select(null) },
+                ) {
+                    Illustration(Artwork.SCENE, Modifier.size(34.dp))
+                }
             }
             Text(
                 chosenName + " · " + scope.face.description(),

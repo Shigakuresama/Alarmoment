@@ -212,7 +212,7 @@ private fun SuggestionDialog(
                     Hint(tip.description)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Button(onOpen, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    MainButton(onOpen, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(tip.page.label, Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(8.dp))
                         Icon(
@@ -221,7 +221,7 @@ private fun SuggestionDialog(
                             Modifier.size(ButtonDefaults.IconSize),
                         )
                     }
-                    OutlinedButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    SoftButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(tr("Not now", "Ahora no"))
                     }
                     TextButton(onDisable, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
