@@ -25,4 +25,6 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:fontFamily">sans</item>
     </style>
+    <string name="bubble_widget_name">Bubbles today</string>
+    <string name="bubble_widget_description">See today’s bubble reminders and how many times each appeared.</string>
 </resources>

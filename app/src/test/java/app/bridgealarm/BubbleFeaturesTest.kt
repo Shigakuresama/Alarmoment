@@ -1,0 +1,53 @@
+package app.bridgealarm
+
+import kotlin.random.Random
+import org.junit.Assert.*
+import org.junit.Test
+
+class BubbleFeaturesTest {
+    @Test fun mixCoversEightPathsAndNeverStops() {
+        val random = Random(8)
+        val paths = List(500) { BubbleDirection.MIX.pick(false, random) }.toSet()
+        assertFalse(BubbleDirection.STILL in paths)
+        assertEquals(8, paths.size)
+    }
+
+    @Test fun newLooksSurviveAndKeepLegacyDirections() {
+        for (shape in BubbleShape.entries) {
+            val rule = BubbleRule(text = "Agua", direction = BubbleDirection.UP_LEFT,
+                shape = shape, light = BubbleLight.BOTH, intervalMs = 800, peak = 78)
+            val json = BubbleCodec.encode(rule)
+            assertEquals("UP", json.getString("direction"))
+            assertEquals(rule, BubbleCodec.decode(json))
+            for (key in listOf("diagonal", "shape", "light", "intervalMs", "peak")) json.remove(key)
+            assertEquals(BubbleRule(text = "Agua", direction = BubbleDirection.UP), BubbleCodec.decode(json))
+            assertTrue(shape.side < .25f && shape.top + shape.bottom < .5f)
+        }
+    }
+
+    @Test fun diagonalsKeepTheLongAxisSpeed() {
+        for (direction in BubbleDirection.entries.filter { it.diagonal }) {
+            val (x, y) = direction.travel(300f, 400f)
+            assertEquals(400f, kotlin.math.hypot(x, y), .01f)
+            assertTrue(x * direction.x > 0 && y * direction.y > 0)
+        }
+    }
+
+    @Test fun lightPeaksOncePerIntervalAndRespectsReducedMotion() {
+        val rule = BubbleRule(light = BubbleLight.TEXT, intervalMs = 800, peak = 80,
+            opacity = 30, textOpacity = 70)
+        assertEquals(rule, rule.lit(0, true))
+        assertEquals(80, rule.lit(400, true).textOpacity)
+        assertEquals(30, rule.lit(400, true).opacity)
+        assertEquals(rule, rule.lit(400, false))
+        assertEquals(rule, rule.lit(800, true))
+        assertEquals(75, rule.lit(1000, true).textOpacity)
+        assertFalse(rule.copy(text = "A", intervalMs = 399).valid)
+    }
+
+    @Test fun widgetReservesSpaceForOverflow() {
+        assertEquals(WidgetFit(false, 1, 6), bubbleWidgetFit(110f, 40f, 7))
+        assertEquals(WidgetFit(true, 2, 5), bubbleWidgetFit(240f, 144f, 7))
+        assertEquals(WidgetFit(true, 3, 0), bubbleWidgetFit(240f, 144f, 3))
+    }
+}
