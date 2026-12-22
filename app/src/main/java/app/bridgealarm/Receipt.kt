@@ -82,7 +82,7 @@ internal fun ScheduleReceipt(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(row.title, style = type.titleMedium)
                         Text(
-                            a.stamp(row.fire) + " · " + row.statusText(),
+                            a.stamp(row.fire) + " · " + row.statusText(a.engine().options.hourlyWindow()),
                             color = if (row.state == State.ERROR) colors.error else colors.primary,
                         )
                         if (row.leadSeconds > 0 && row.snoozes == 0) Hint(row.leadSummary(a))

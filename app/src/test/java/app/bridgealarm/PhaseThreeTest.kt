@@ -408,6 +408,91 @@ class PhaseThreeTest {
         assertTrue(unchanged)
     }
 
+    @Test fun ringingAlarmRecoversOnBootEvenWhenZoneChangedAndSnoozedRepeatsRearm() {
+        val east = ZoneId.of("America/New_York")
+        val laAnchor = LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(west).toInstant().toEpochMilli()
+        val now = LocalDate.of(2026, 12, 9).atTime(21, 0).atZone(east).toInstant().toEpochMilli()
+
+        // M1: Manual one-off/weekly and anchored repeating alarms in RINGING must recover on reset + zoneMoved.
+        val weeklyRinging = row.copy(
+            clock = "23:00",
+            hours = 0,
+            daily = true,
+            days = 127,
+            anchor = 0L,
+            state = State.RINGING,
+        )
+        val weeklyUpdate = weeklyRinging.reconciledForRefresh(
+            reset = true, zoneMoved = true, firstRun = true, previousZone = west, currentZone = east, now = now,
+        )!!
+        assertEquals(State.DETECTED, weeklyUpdate.row.state)
+        assertEquals(now + RING_RECOVERY_MS, weeklyUpdate.row.fire)
+        assertFalse(weeklyUpdate.save)
+
+        val anchoredRinging = weeklyRinging.copy(anchor = laAnchor, ticks = 3)
+        val anchoredUpdate = anchoredRinging.reconciledForRefresh(
+            reset = true, zoneMoved = true, firstRun = true, previousZone = west, currentZone = east, now = now,
+        )!!
+        assertEquals(State.DETECTED, anchoredUpdate.row.state)
+        assertEquals(now + RING_RECOVERY_MS, anchoredUpdate.row.fire)
+        assertFalse(anchoredUpdate.save)
+
+        // Without reset, a zone move must never touch a live ringing alarm.
+        assertNull(anchoredRinging.reconciledForRefresh(
+            reset = false, zoneMoved = true, firstRun = false, previousZone = west, currentZone = east, now = now,
+        ))
+
+        // Minor 3: First refresh after force stop with zone change re-arms snoozed anchored repeats.
+        val snoozedArmed = row.copy(
+            clock = "23:00",
+            hours = 0,
+            daily = true,
+            days = 127,
+            anchor = laAnchor,
+            start = laAnchor,
+            fire = laAnchor,
+            ticks = 3,
+            snoozes = 1,
+            state = State.ARMED,
+        )
+        val snoozedUpdate = snoozedArmed.reconciledForRefresh(
+            reset = false, zoneMoved = true, firstRun = true, previousZone = west, currentZone = east, now = now,
+        )!!
+        assertEquals(State.DETECTED, snoozedUpdate.row.state)
+        assertEquals(LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(east).toInstant().toEpochMilli(), snoozedUpdate.row.anchor)
+        assertEquals(1, snoozedUpdate.row.snoozes)
+        assertTrue(snoozedUpdate.save)
+    }
+
+    @Test fun calendarLeadEditClearsSkipAndStatusTextExplainsQuietHours() {
+        val anchor = Instant.parse("2026-12-09T12:00:00Z").toEpochMilli()
+        val stored = row.copy(
+            source = "cal",
+            event = "ev",
+            anchor = anchor,
+            start = anchor + 2 * hour,
+            fire = anchor + 2 * hour,
+            leadSeconds = 0,
+            hours = 1,
+            daily = true,
+            days = 127,
+            skipFire = anchor + hour,
+            state = State.ARMED,
+        )
+        val change = stored.editEventRule(stored, 7200, Task.SIMPLE, anchor + 10 * 60000L)!!
+        val base = change.copy(daily = false, hours = 0, ticks = 0, endDay = 0, followSpan = false,
+            anchor = 0, bypassQuiet = false, skipFire = 0)
+        val updated = RepeatOptions(hours = 1).apply(base, anchor, anchor + 10 * 60000L, null, previous = stored)
+        assertEquals(0L, updated.skipFire)
+
+        val zone = ZoneId.systemDefault()
+        val quietStart = LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(zone).toInstant().toEpochMilli()
+        val quietNight = LocalMinuteWindow(22 * 60, 7 * 60)
+        val held = row.copy(start = quietStart, fire = quietStart, hours = 1, state = State.QUEUED)
+        assertEquals("Held by quiet hours", held.statusText(quietNight))
+        assertEquals("Waiting for a local slot", held.statusText(null))
+    }
+
     @Test fun simpleIsPersonalAndBackupIsAdditive() {
         assertFalse(Task.SIMPLE.eligibleForRandom)
         assertFalse(Task.SIMPLE.isChallenge)

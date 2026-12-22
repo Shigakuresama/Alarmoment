@@ -285,26 +285,12 @@ class Engine internal constructor(private val app: Context) {
             // Before anything below re-arms, moves or expires an alarm that should have rung.
             ledger.captureOverdue(dao.alarms(), clockMoved)
             if (zoneMoved || clockMoved) reprojectHourly(now)
-            if (reset || zoneMoved || !reconciled) {
+            val firstRun = !reconciled
+            if (reset || zoneMoved || firstRun) {
                 reconciled = true
                 for (a in dao.alarms()) {
-                    if (zoneMoved && a.manual && !a.isHourly && !a.soundTest && a.clock.isNotEmpty()) {
-                        if (a.anchor != 0L && (a.active || a.state == State.PAUSED)) {
-                            val next = a.reanchoredForZone(previousZone, currentZone, now)
-                            val changed = next.fire != a.fire || next.anchor != a.anchor ||
-                                next.skipFire != a.skipFire || next.state == State.DONE ||
-                                (next.state == State.QUEUED) != (a.state == State.QUEUED)
-                            if (changed) {
-                                val finalRow = if (reset && next.state == State.ARMED) next.copy(state = State.DETECTED) else next
-                                save(finalRow)
-                            } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
-                        } else if (a.snoozes == 0 && a.active) {
-                            save(a.refreshedLocally(now))
-                        } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
-                    } else if (a.state == State.ARMED) dao.put(a.copy(state = State.DETECTED))
-                    else if (reset && a.state == State.RINGING) {
-                        // Re-enter via an exact alarm, never start media playback directly at boot.
-                        dao.put(a.recoveredRing(now))
+                    a.reconciledForRefresh(reset, zoneMoved, firstRun, previousZone, currentZone, now)?.let { update ->
+                        if (update.save) save(update.row) else dao.put(update.row)
                     }
                     // A restart clears notifications. A check between its prompt and its ring
                     // asks again, so I'm up stays available.
@@ -897,9 +883,9 @@ class Engine internal constructor(private val app: Context) {
     fun editEvent(expected: Alarm, leadSeconds: Int, task: Task, recurrence: RepeatOptions = expected.repeatOptions(), finished: (Boolean) -> Unit) {
         var saved = false
         work(done = { Handler(Looper.getMainLooper()).post { finished(saved) } }) {
+            val stored = dao.get(expected.id) ?: return@work
             val change =
-                dao.get(expected.id)
-                    ?.editEventRule(expected, leadSeconds, task, System.currentTimeMillis())
+                stored.editEventRule(expected, leadSeconds, task, System.currentTimeMillis())
                     ?: return@work
             if (!recurrence.valid || change.strictAccountability && !task.allowedWithStrictLock ||
                 recurrence.hours > 0 && !allowedHourly(change.id) || change.editsLocked(System.currentTimeMillis())) return@work
@@ -910,7 +896,7 @@ class Engine internal constructor(private val app: Context) {
                 change.anchor.takeIf { it != 0L } ?: change.start,
                 System.currentTimeMillis(),
                 options.hourlyWindow(),
-                previous = change,
+                previous = stored,
             )
             if (!updated.active) return@work
             if (expected.repeats && !updated.repeats) return@work

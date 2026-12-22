@@ -235,7 +235,7 @@ fun LazyListScope.calendarAgenda(a: MainActivity, v: ViewData, browse: (String) 
                 Info(
                     Icons.Outlined.Event,
                     a.time(alarm.fire) + " · " + alarm.title,
-                    source + " · " + alarm.statusText(),
+                    source + " · " + alarm.statusText(a.engine().options.hourlyWindow()),
                     category = category,
                 )
                 if (alarm.leadSeconds > 0) Hint(alarm.leadSummary(a))

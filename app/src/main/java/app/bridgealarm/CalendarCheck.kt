@@ -209,7 +209,7 @@ private fun EventPicker(a: MainActivity, source: Source, view: ViewData, exact: 
                         a.time(check.confirmed)
                 row?.state == State.ARMED ->
                     tr("Waiting for confirmation", "Esperando confirmación")
-                row != null && !check.canInclude -> row.statusText()
+                row != null && !check.canInclude -> row.statusText(a.engine().options.hourlyWindow())
                 else -> tr("No alarm scheduled", "Sin alarma programada")
             }
         CheckLine(result, check.confirmed != null)

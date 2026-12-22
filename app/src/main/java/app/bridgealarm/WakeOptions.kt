@@ -326,8 +326,13 @@ fun Alarm.challenge(): Task =
     if (task != Task.RANDOM) task
     else Task.basics[digest("$id:$start").take(8).toLong(16).rem(3).toInt()]
 
-fun Alarm.statusText() =
-    if (state == State.ARMED && snoozes > 0) tr("Snoozed", "Pospuesta") else state.label()
+fun Alarm.statusText(quiet: LocalMinuteWindow? = null) =
+    when {
+        state == State.ARMED && snoozes > 0 -> tr("Snoozed", "Pospuesta")
+        state == State.QUEUED && suppressed(quiet) ->
+            tr("Held by quiet hours", "En pausa por horas de silencio")
+        else -> state.label()
+    }
 
 internal fun mediaOwners(
     id: String,

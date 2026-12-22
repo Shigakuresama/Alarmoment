@@ -311,7 +311,7 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
             source.mode == Mode.SELECT && unscheduled ->
                 tr("Waiting for your selection", "Pendiente de tu selección")
             alarm == null || alarm.state == State.CANCELLED -> tr("No alarm set", "Sin alarma")
-            else -> alarm.statusText()
+            else -> alarm.statusText(a.engine().options.hourlyWindow())
         }
     Panel {
         Text(item.title, style = type.titleMedium, fontWeight = FontWeight.SemiBold)

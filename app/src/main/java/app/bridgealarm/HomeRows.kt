@@ -197,7 +197,7 @@ internal fun CompactAlarm(
     val status =
         when {
             isNext -> tr("Next", "Próxima")
-            alarm.state != State.ARMED -> alarm.statusText()
+            alarm.state != State.ARMED -> alarm.statusText(a.engine().options.hourlyWindow())
             alarm.snoozes > 0 -> tr("Snoozed", "Pospuesta")
             alarm.manual -> alarm.repeatLabel()
             alarm.shared -> tr("Shared", "Compartida")

@@ -128,6 +128,38 @@ internal fun Alarm.reanchoredForZone(previousZone: ZoneId, newZone: ZoneId, now:
     return if (active && snoozes == 0) updated.project(now, null, newZone) else updated
 }
 
+internal data class RefreshUpdate(val row: Alarm, val save: Boolean)
+
+internal fun Alarm.reconciledForRefresh(
+    reset: Boolean,
+    zoneMoved: Boolean,
+    firstRun: Boolean,
+    previousZone: ZoneId,
+    currentZone: ZoneId,
+    now: Long,
+): RefreshUpdate? = when {
+    reset && state == State.RINGING -> RefreshUpdate(recoveredRing(now), save = false)
+    zoneMoved && manual && !isHourly && !soundTest && clock.isNotEmpty() && (active || state == State.PAUSED) ->
+        if (anchor != 0L) {
+            val next = reanchoredForZone(previousZone, currentZone, now)
+            val changed = next.fire != fire || next.anchor != anchor ||
+                next.skipFire != skipFire || next.state == State.DONE ||
+                (next.state == State.QUEUED) != (state == State.QUEUED)
+            when {
+                changed -> RefreshUpdate(
+                    if ((reset || firstRun) && next.state == State.ARMED) next.copy(state = State.DETECTED) else next,
+                    save = true,
+                )
+                state == State.ARMED -> RefreshUpdate(copy(state = State.DETECTED), save = false)
+                else -> null
+            }
+        } else if (snoozes == 0 && active) RefreshUpdate(refreshedLocally(now), save = true)
+        else if (state == State.ARMED) RefreshUpdate(copy(state = State.DETECTED), save = false)
+        else null
+    state == State.ARMED -> RefreshUpdate(copy(state = State.DETECTED), save = false)
+    else -> null
+}
+
 fun List<Alarm>.hourlyRoom(id: String) =
     count { it.id != id && it.isHourly && (it.active || it.state == State.RINGING) } < 10
 

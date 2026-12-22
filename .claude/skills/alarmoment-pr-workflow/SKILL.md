@@ -44,7 +44,7 @@ The PR body covers what changes (user-visible), how it works, and test evidence 
 - `scripts/verify-play.py`: the REQUIRED permission and service lists, when the manifest changes.
 - `app/build.gradle.kts`: `versionCode` + `versionName` once per release, not per PR.
 
-## 0.5.10 review checklist
+## 0.5.11 review checklist
 
 Gradle and the 0.5.11 (22) release notes are aligned at 0.5.11 (22) (demo preview 2201). Verify the actual package version and distribution before reporting a release. (See also `docs/releases/0.5.11-alarmoment.md` and `docs/releases/0.5.10-alarmoment.md`.)
 
