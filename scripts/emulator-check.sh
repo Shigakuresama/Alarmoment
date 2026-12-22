@@ -260,6 +260,7 @@ segment_journeys_a() {
   run_cases AlarmJourneyTest silentPracticeKeepsTypoAtFirstDifference
   run_cases AlarmJourneyTest groupsExplainConnectionBeforeRegistration
   run_cases AlarmJourneyTest writeFailureKeepsDraftAndRetryCreatesOneAlarm
+  run_cases AlarmJourneyTest withNoSourceAndNoAccessNothingKeepsWatching
   run_cases AlarmJourneyTest nextAlarmActionsKeepTheSkippedDayAcrossRenameAndPractice
   screens next-personal skipped
   screens setup-summary calendar-consent first-launch settings test-active typo offline-groups draft-retry
@@ -369,9 +370,9 @@ segment_studio_a1() {
   run_cases StudioTest firstGuideCanBeSkippedCompletedAndReplayed eachCalendarsTutorialOpensTheViewItTeaches searchForAChallengeAndStartSilentPractice deviceDefaultSpanishOverrideAndReturn setupOpensSystemSoundControlsAndPreservesMode
   screens toolbox tool-tip tool-replay tutorial-calendars tutorial-search spanish-alarmoment spanish-utilities do-not-disturb system-sounds
   run_cases PolishFlowsTest quickSoundTestRingsInFifteenSecondsAndCanBeCancelled ringWarningStaysHiddenOnAHealthyPhoneAndNamesMissingLockScreenAccess describeItFillsANewAlarmWithoutSavingIt duplicateCreatesASecondEditableRow deletingAPersonalAlarmAsksFirst
-  screens sound-test-quick ring-warning describe-filled duplicate-editor duplicate-rows delete-confirm
-  run_cases MultiAlarmAssistantTest threeDraftsRemoveOneCreateTwoThenUndo
-  screens multi-review multi-created
+  screens sound-test-quick ring-warning describe-filled duplicate-editor duplicate-rows card-actions delete-confirm
+  run_cases MultiAlarmAssistantTest aRequestAboutAntibioticsNamesAllThreeAlarms anEightHourSeriesBecomesThreeTitledDailyAlarms threeDraftsRemoveOneCreateTwoThenUndo
+  screens multi-antibiotics multi-series multi-review multi-created
   run_cases InterfaceTest spanishLayoutKeepsTheContactAndControlsReachable
   screens spa-home spa-more spa-author
   run_cases InterfaceTest developerAddressCanBeCopiedAndPoliciesOpenOffline
@@ -390,6 +391,29 @@ segment_studio_a1() {
   screens category-choices category-photo category-alarm
   run_cases FinishedAlarmTest aCompletedDailyAlarmStaysEditableAtItsNextTime aFinishedOneTimeAlarmCanBeEditedWithoutRearmingItOnCancel
   screens daily-again recent-reuse
+  # Birthdays come from Contacts alone; no calendar access is granted here.
+  adb shell pm revoke "$app" android.permission.READ_CALENDAR
+  adb shell pm grant "$app" android.permission.READ_CONTACTS
+  run_cases BirthdayFlowTest birthdaysFromContactsRingWithoutCalendarAccess
+  screens birthdays-turn-on birthdays-on
+  run_cases BirthdayFlowTest hiddenBirthdaysStayHiddenWithoutCalendarAccess
+  screens birthdays-hidden
+  adb shell pm revoke "$app" android.permission.READ_CONTACTS
+  # With Contacts access gone, the saved birthday calendar can still be turned off.
+  run_cases BirthdayFlowTest birthdayAlarmsCanBeTurnedOffWithoutContactsAccess
+  screens birthdays-turn-off
+  # AI screens against a stand-in service. Calendar access lets it offer to plan a wake-up.
+  adb shell pm grant "$app" android.permission.READ_CALENDAR
+  # Allows Contacts itself partway through, so it is revoked again afterwards.
+  run_cases BirthdayFlowTest allowingContactsLaterStartsWatchingThem
+  adb shell pm revoke "$app" android.permission.READ_CONTACTS
+  run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate failuresKeepTheDraftListAndTheReportButton anAnswerStillArrivesAfterTheScreenIsRebuilt writeWithAiFillsAPhraseForANewAlarm planningTomorrowDraftsAWakeUpFromEvents
+  screens ai-consent ai-drafts ai-phrases ai-plan
+  adb shell settings put system font_scale 2.0
+  run_cases AiAssistSpanishTest spanishAiScreensFitLargeText
+  screens ai-es-switch ai-es-drafts ai-es-report
+  adb shell settings put system font_scale 1.0
+  adb shell pm revoke "$app" android.permission.READ_CALENDAR
 }
 
 segment_studio_a2() {
@@ -423,7 +447,7 @@ segment_studio_a2() {
   run_cases AudioOutputSettingsTest outputSurvivesRecreationInEnglishAndSpanish
   screens audio-output-en audio-output-es
   run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation anOldByEventViewMovesToCalendarsWithANoticeShownOnce
-  screens category-icons personal-category home-compact home-categories home-filter home-filtered home-cards-categories events-moved-notice calendars-by-event
+  screens color-picker category-icons personal-category home-compact home-categories home-filter home-filtered home-cards-categories events-moved-notice calendars-by-event
 }
 
 segment_studio_b1a() {
@@ -458,7 +482,7 @@ segment_studio_b1b() {
   run_cases ScenePauseTest shortWindowsAlwaysOfferPause switchingToMathKeepsAnExplicitPause completingTheCodeKeepsAnExplicitPause \
     resumingSoundKeepsTheAnswerFieldInPlace resumingSoundKeepsTheMemoryCardsInPlace \
     aWrappedSoundStatusPreservesTheAnswerFieldAtDoubleTextSize shortLandscapeKeepsThePromptAndSoundBesideTheAnswer
-  run_cases GifSceneTest nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata newClipsStartStillAndPlaybackFollowsTheCategory thumbnailRecoveryKeepsAnImportButRemovalCancelsIt
+  run_cases GifSceneTest nativeDecoderAcceptsTheCleanedClipWithoutItsMetadata newClipsPlayAndTheSwitchHoldsThemStill thumbnailRecoveryKeepsAnImportButRemovalCancelsIt
   screens gif-settings gif-live
   run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterCorrectingOneCharacter \
     solveVisibleCalculation randomPicksOneKeyboardChallenge combinationKeepsItsSecondStepAcrossRecreation \

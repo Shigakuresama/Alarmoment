@@ -23,6 +23,7 @@ internal fun LazyListScope.calendars(
     hidden: Set<String>,
     setHidden: (Set<String>) -> Unit,
     openTips: () -> Unit,
+    birthdayAlarms: () -> Unit,
     select: (CalendarView) -> Unit,
 ) {
     val e = a.engine()
@@ -67,7 +68,33 @@ internal fun LazyListScope.calendars(
                 Action(access.action) { access.request(a) }
             }
         }
-        if (v.categories.isNotEmpty()) groupedCalendars(a, v.copy(choices = emptyList()), browse)
+        // Contact birthdays work without calendar access.
+        val birthdays =
+            v.choices.filter { c ->
+                c.id == CONTACT_BIRTHDAYS && v.sources.any { it.id == c.id }
+            }
+        // Hidden ones stay hidden here too, with the same way to show them again.
+        if (birthdays.any { it.id in hidden })
+            item(key = "calendar-visibility") {
+                val only = v.sources.filter { it.id == CONTACT_BIRTHDAYS }
+                CalendarVisibility(a, v.copy(choices = birthdays, sources = only), hidden, setHidden)
+            }
+        val shown = birthdays.filterNot { it.id in hidden }
+        if (v.categories.isNotEmpty() || shown.isNotEmpty())
+            groupedCalendars(a, visible.copy(choices = shown), browse)
+        // Without Contacts access the birthday calendar has no row, so this is its off switch.
+        v.sources
+            .find { s -> s.id == CONTACT_BIRTHDAYS && v.choices.none { it.id == s.id } }
+            ?.let { s ->
+                item {
+                    var remove by remember { mutableStateOf(false) }
+                    if (remove) ConfirmDisconnect(s, e) { remove = false }
+                    TextButton({ remove = true }) {
+                        Text(tr("Turn off birthday alarms", "Desactivar alarmas de cumpleaños"))
+                    }
+                }
+            }
+        item(key = "calendar-birthdays") { BirthdayButton(birthdayAlarms) }
         item(key = "calendar-tip") { CalendarTipLink(openTips) }
     } else if (!v.calendarReady)
         item {
@@ -105,9 +132,7 @@ internal fun LazyListScope.calendars(
                 )
             }
         groupedCalendars(a, visible, browse)
-        item(key = "calendar-birthdays") {
-            BirthdayHelp(a, v, hidden, { id -> setHidden(hidden - id) }, browse)
-        }
+        item(key = "calendar-birthdays") { BirthdayButton(birthdayAlarms) }
         item(key = "calendar-category") { AddCategory(a, visible) }
         item(key = "calendar-tip") { CalendarTipLink(openTips) }
         if (v.sources.isNotEmpty())

@@ -17,9 +17,10 @@ internal class GifFrame(private val minimum: Int, private val colors: Int, pixel
     private var bits = 0
     private var pending = 0
 
-    fun feed(block: ByteArray, size: Int) {
+    /** Returns how many leading bytes of this block belong to the image, up to its end code. */
+    fun feed(block: ByteArray, size: Int): Int {
         for (index in 0 until size) {
-            require(!finished)
+            if (finished) return index
             pending = pending or ((block[index].toInt() and 255) shl bits)
             bits += 8
             while (bits >= width && !finished) {
@@ -37,6 +38,7 @@ internal class GifFrame(private val minimum: Int, private val colors: Int, pixel
                 }
             }
         }
+        return size
     }
 
     private fun count(code: Int) {

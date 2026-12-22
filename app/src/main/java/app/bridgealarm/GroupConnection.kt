@@ -48,7 +48,17 @@ internal fun clockAgrees(server: Long, phone: Long) = server in (phone - 120000L
 
 internal class RemoteError(val kind: String) : IOException()
 
-internal class GroupConnection(private val server: String, private val access: SharingAccess) {
+/** A server error is retried later. The AI features also say why they can't answer. */
+internal fun serviceFailure(body: String): IOException {
+    val kind = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
+    return if (kind.startsWith("ai_")) RemoteError(kind) else IOException()
+}
+
+internal class GroupConnection(
+    private val server: String,
+    private val access: SharingAccess,
+    private val wait: Int = 15000,
+) {
     fun check() = ServiceHealth.read(exchange("/health", null, null))
 
     fun send(body: JSONObject, token: String? = null) = exchange("/v1", body, token)
@@ -60,7 +70,7 @@ internal class GroupConnection(private val server: String, private val access: S
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 4500
-            connection.readTimeout = 15000
+            connection.readTimeout = wait
             connection.useCaches = false
             connection.setRequestProperty("Accept", "application/json")
             if (body != null) {
@@ -73,7 +83,11 @@ internal class GroupConnection(private val server: String, private val access: S
                 connection.outputStream.use { it.write(bytes) }
             }
             val status = connection.responseCode
-            if (status >= 500) throw IOException()
+            if (status >= 500)
+                throw serviceFailure(
+                    runCatching { connection.errorStream.bufferedReader().readText() }
+                        .getOrDefault(""),
+                )
             if (status in 300..399) throw RemoteError("redirect")
             val stream =
                 (if (status == 200) connection.inputStream else connection.errorStream)

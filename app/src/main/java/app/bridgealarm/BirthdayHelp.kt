@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import android.Manifest
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -33,39 +34,20 @@ private fun LocalDate.previewLabel(): String =
         ),
     )
 
-/** [view] has every calendar, including the ones hidden from the list. */
+/** Opens the sheet. The screen keeps the sheet, so changes to the list don't close it. */
 @Composable
-internal fun BirthdayHelp(
-    a: MainActivity,
-    view: ViewData,
-    hidden: Set<String>,
-    show: (String) -> Unit,
-    browse: (String) -> Unit,
-) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    TextButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+internal fun BirthdayButton(open: () -> Unit) {
+    TextButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Icon(Icons.Outlined.Cake, null, Modifier.size(19.dp))
         Spacer(Modifier.width(8.dp))
-        Text(tr("Can’t find Birthdays?", "¿No encuentras Cumpleaños?"))
+        Text(tr("Birthday alarms", "Alarmas de cumpleaños"))
     }
-    if (open)
-        BirthdaySheet(
-            a,
-            view,
-            hidden,
-            show,
-            browse = {
-                open = false
-                browse(it)
-            },
-        ) {
-            open = false
-        }
 }
 
+/** [view] has every calendar, including the ones hidden from the list. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BirthdaySheet(
+internal fun BirthdaySheet(
     a: MainActivity,
     view: ViewData,
     hidden: Set<String>,
@@ -102,7 +84,7 @@ private fun BirthdaySheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                tr("Find Birthdays", "Buscar Cumpleaños"),
+                tr("Birthdays", "Cumpleaños"),
                 Modifier.weight(1f).semantics { heading() },
                 style = type.titleLarge,
             )
@@ -112,10 +94,13 @@ private fun BirthdaySheet(
             contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(birthdayFindings(view.choices, hidden), key = { it.state.name }) { finding ->
-                BirthdayFindingCard(a, view, finding, show)
-            }
-            val readable = view.choices.filter { it.sync }
+            item(key = "contacts") { ContactBirthdays(a, view) }
+            val calendars = view.choices.filter { it.id != CONTACT_BIRTHDAYS }
+            if (calendars.isNotEmpty())
+                items(birthdayFindings(calendars, hidden), key = { it.state.name }) { finding ->
+                    BirthdayFindingCard(a, view, finding, show)
+                }
+            val readable = calendars.filter { it.sync }
             if (readable.isNotEmpty()) {
                 item(key = "preview-heading") {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -138,6 +123,50 @@ private fun BirthdaySheet(
                 }
             }
             if (calendar != null) previewItems(a, view, calendar, result, browse)
+        }
+    }
+}
+
+/** One switch: birthdays in the phone's contacts, including Google Contacts, ring at 9:00. */
+@Composable
+private fun ContactBirthdays(a: MainActivity, view: ViewData) {
+    val allowed = remember(a.tick) { a.has(Manifest.permission.READ_CONTACTS) }
+    val connected = view.sources.any { it.id == CONTACT_BIRTHDAYS }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(asked, allowed, connected) {
+        if (asked && allowed) {
+            if (!connected) a.engine().connect(birthdaySource())
+            asked = false
+        }
+    }
+    Panel {
+        if (connected && allowed)
+            Info(
+                Icons.Outlined.CheckCircle,
+                tr("Birthday alarms are on", "Alarmas de cumpleaños activadas"),
+                tr(
+                    "Each birthday in your contacts gets an alarm. Change the time or turn it off under Birthdays from contacts.",
+                    "Cada cumpleaños de tus contactos tiene su alarma. Cambia la hora o desactívala en Cumpleaños de contactos.",
+                ),
+            )
+        else {
+            Info(
+                Icons.Outlined.Cake,
+                tr("From your contacts", "De tus contactos"),
+                tr(
+                    "An alarm at 9:00 on each birthday, Google Contacts included. Names and dates are read on this phone and never uploaded.",
+                    "Una alarma a las 9:00 en cada cumpleaños, incluidos los de Google Contactos. Los nombres y fechas se leen en este teléfono y nunca se suben.",
+                ),
+            )
+            Button(
+                {
+                    asked = true
+                    if (!allowed) a.ask(Manifest.permission.READ_CONTACTS)
+                },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(tr("Turn on birthday alarms", "Activar alarmas de cumpleaños"))
+            }
         }
     }
 }

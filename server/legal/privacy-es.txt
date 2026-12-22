@@ -1,5 +1,5 @@
 Política de privacidad de Alarmoment
-Actualizada el 16 de diciembre de 2026
+Actualizada el 21 de diciembre de 2026
 
 Tú eliges qué usar
 Alarmoment está diseñada para adolescentes y adultos a partir de los 13 años. Para crear una alarma o practicar no necesitas una cuenta ni dar tu fecha de nacimiento. No hay anuncios ni rastreadores publicitarios. No vendemos datos.
@@ -17,12 +17,14 @@ El responsable de Alarmoment es Sergio Correa Martinengo. Para pedir ayuda, revi
 Usamos tu correo y mensaje para atender la consulta. Si tienes derechos de acceso, portabilidad, oposición, limitación o retirada del consentimiento, puedes ejercerlos por ese mismo medio. También puedes acudir a la autoridad de protección de datos que te corresponda.
 
 Qué se queda en el teléfono
-El teléfono guarda las alarmas, reglas de calendario, identificadores, frases, historial, idioma y recordatorios. Algunos datos están disponibles antes de desbloquearlo tras reiniciar para que las alarmas puedan sonar. El asistente interpreta tus peticiones en el teléfono y solo propone alarmas. Puede usar la hora de una alarma de calendario visible. No enviamos las peticiones ni tus citas a un servicio de inteligencia artificial.
+El teléfono guarda las alarmas, reglas de calendario, identificadores, frases, historial, idioma y recordatorios. Algunos datos están disponibles antes de desbloquearlo tras reiniciar para que las alarmas puedan sonar. El asistente integrado interpreta tus peticiones en el teléfono y solo propone alarmas. Puede usar la hora de una alarma de calendario visible. Salvo que actives las funciones opcionales de IA descritas más abajo, no enviamos las peticiones ni tus citas a un servicio de inteligencia artificial.
 
 El calendario es opcional
 Con tu permiso, la app enumera los calendarios y las cuentas del dispositivo. Lee títulos, horarios, repeticiones, estado e identificadores de citas de los calendarios que elijas para mantener las alarmas al día, incluso con la app cerrada. No edita las citas ni graba tu voz. Android y tus proveedores gestionan la sincronización y las solicitudes de voz. Con las herramientas de cuenta activas, la app puede pedir a Android que actualice los calendarios conectados.
 
 Revocar el permiso detiene la lectura. Ocultar un calendario no detiene sus alarmas. Desconectarlo de Calendarios retira sus próximas alarmas personales. Si ya lo compartiste, quitar el permiso o desconectarlo aquí solo pausa los envíos. El grupo conserva los horarios enviados y la regla puede reanudarse al reconectar. Para retirarla, entra al grupo y elige Calendarios compartidos → Desconectar calendario.
+
+Los cumpleaños de tus contactos son opcionales. Si los activas y permites el acceso a Contactos, la app lee nombres y cumpleaños en este teléfono para crear alarmas de cumpleaños. No los sube, no los comparte con grupos ni los envía a un servicio de inteligencia artificial. Al revocar el acceso deja de leerlos.
 
 Cámara, pantalla y sonido
 La cámara es opcional. Los retos de foto y QR procesan y descartan las imágenes en el teléfono. No abren enlaces ni suben las imágenes. Puedes elegir cálculo. Una foto elegida como fondo se guarda por separado, reducida y sin los metadatos originales. Puedes quitarla en Pantalla de alarma. Los sonidos importados se copian con su nombre, duración y huella. Puedes borrar la copia en los ajustes de sonido. Se conservan los originales.
@@ -52,6 +54,9 @@ Copias opcionales para adultos
 Cada copia es manual. Incluye todas las alarmas personales compatibles, sus nombres, horarios, repeticiones, retos y frases, además del texto, los horarios y estilos de los recordatorios válidos, incluso los pausados. Se excluyen calendarios, grupos, contactos, datos de acceso, fotos, sonidos importados e historial. Se cifra en el teléfono. No podemos recuperar tu contraseña de copia. Las alarmas y recordatorios restaurados empiezan en pausa.
 
 Si eliges tu cuenta, Neon guarda una copia cifrada con versión y fecha. Nadie del grupo la recibe. La conservamos hasta que la reemplaces, la borres en Herramientas → Copia en la nube o elimines tu cuenta. Si eliges una carpeta o Google Drive, el archivo queda en el destino que selecciones. Se aplican las condiciones del proveedor. Tendrás que borrarlo allí.
+
+Funciones opcionales de IA para cuentas premium
+Las cuentas premium pueden activar sugerencias de IA. No se envía nada hasta que las actives, y puedes desactivarlas cuando quieras en Ajustes → Asistente de alarmas. Cada vez que pides una sugerencia, la app envía a nuestro servicio solo lo necesario: tu petición, las próximas citas del calendario y los borradores que estés cambiando para el asistente, el nombre de la alarma para las frases, o los títulos y horas de las citas de un día para proponer a qué hora despertar. Las peticiones al asistente y para despertar incluyen también la hora actual. Lo pasamos a Anthropic, la empresa que crea Claude. Según sus condiciones comerciales, Anthropic no entrena sus modelos con este contenido. Normalmente lo borra en un plazo de 30 días y puede conservarlo más tiempo si sus sistemas de seguridad lo marcan o la ley lo exige. Nuestro servicio no guarda lo que enviaste ni lo que recibiste. Conserva durante 31 días el número de peticiones de cada día y su tamaño. Los cumpleaños de tus contactos nunca se envían. Revisa cada sugerencia antes de guardarla. Si usas Denunciar en una sugerencia, guardamos las palabras denunciadas y tu motivo durante 30 días.
 
 Servicio y conservación
 Neon aloja el servicio y la base de datos en Estados Unidos. El sitio y el servicio procesan direcciones de red y datos técnicos para responder y limitar abusos. Los proveedores pueden conservar registros operativos y copias según sus plazos. No seguimos tu actividad entre sitios. Las señales del navegador de no rastrear no cambian ese comportamiento.

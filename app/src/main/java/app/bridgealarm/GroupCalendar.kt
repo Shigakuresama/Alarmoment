@@ -26,6 +26,8 @@ internal fun ConnectCalendarEditor(
     val replace = form.feed
     val available =
         data.sources.filter { s ->
+            // Contact names stay on this phone.
+            if (s.id == CONTACT_BIRTHDAYS) return@filter false
             val source = sharedSource(g.id, s.id)
             if (replace == null) g.feeds.none { it.source == source } else replace.source == source
         }

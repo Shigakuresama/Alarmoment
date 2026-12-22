@@ -83,6 +83,16 @@ class SceneGifTest {
     }
 
     @Test
+    fun paddingAfterTheEndMarkerIsDroppedRatherThanRefused() {
+        // ffmpeg can leave a byte after the end code. Android plays such a file normally.
+        val clip = gif(notes = false, frames = 1)
+        val sameBlock = clip.copyOf(clip.size - 5) + byteArrayOf(3, 0x44, 1, 0, 0, 0x3b)
+        val laterBlock = clip.copyOf(clip.size - 2) + byteArrayOf(2, 7, 7, 0, 0x3b)
+        assertArrayEquals(clip, clean(sameBlock))
+        assertArrayEquals(clip, clean(laterBlock))
+    }
+
+    @Test
     fun codesCanCrossDataSubBlocks() {
         val clip = gif(notes = false)
         val split = clip.copyOf(clip.size - 5) + byteArrayOf(1, 0x4c, 1, 1, 0, 0x3b)

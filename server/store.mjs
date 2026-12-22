@@ -106,5 +106,7 @@ export async function prune(tx, now) {
   await tx.run('DELETE FROM notices WHERE at < $1', now - 7 * day)
   await tx.run('DELETE FROM operations WHERE at < $1', now - 7 * day)
   await tx.run('DELETE FROM receipts WHERE seen < $1', now - 7 * day)
+  await tx.run('DELETE FROM ai_usage WHERE day <= $1', Math.floor(now / day) - 31)
+  await tx.run('DELETE FROM ai_reports WHERE at <= $1', now - 30 * day)
   return true
 }

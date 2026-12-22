@@ -437,8 +437,8 @@ class PhaseThreeTest {
         assertEquals(now + RING_RECOVERY_MS, anchoredUpdate.row.fire)
         assertFalse(anchoredUpdate.save)
 
-        // Without reset, a zone move must never touch a live ringing alarm.
-        assertNull(anchoredRinging.reconciledForRefresh(
+        // Without reset, a zone move never touches a live ringing alarm's state or time.
+        assertNull(weeklyRinging.reconciledForRefresh(
             reset = false, zoneMoved = true, firstRun = false, previousZone = west, currentZone = east, now = now,
         ))
 
@@ -462,6 +462,45 @@ class PhaseThreeTest {
         assertEquals(LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(east).toInstant().toEpochMilli(), snoozedUpdate.row.anchor)
         assertEquals(1, snoozedUpdate.row.snoozes)
         assertTrue(snoozedUpdate.save)
+    }
+
+    @Test fun aZoneChangeWhileRingingMovesOnlyTheRepeatAnchor() {
+        val east = ZoneId.of("America/New_York")
+        val laAnchor = LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(west).toInstant().toEpochMilli()
+        val nyAnchor = LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(east).toInstant().toEpochMilli()
+        val ringing = row.copy(clock = "23:00", hours = 0, daily = true, days = 127, ticks = 3,
+            anchor = laAnchor, start = laAnchor, fire = laAnchor, state = State.RINGING)
+        val live = ringing.reconciledForRefresh(
+            reset = false, zoneMoved = true, firstRun = false, previousZone = west, currentZone = east, now = laAnchor,
+        )!!
+        assertEquals(State.RINGING, live.row.state)
+        assertEquals(laAnchor, live.row.fire)
+        assertEquals(nyAnchor, live.row.anchor)
+        assertFalse(live.save)
+        val booted = ringing.reconciledForRefresh(
+            reset = true, zoneMoved = true, firstRun = true, previousZone = west, currentZone = east, now = laAnchor,
+        )!!
+        assertEquals(nyAnchor, booted.row.anchor)
+        assertEquals(laAnchor + RING_RECOVERY_MS, booted.row.fire)
+    }
+
+    @Test fun aZoneOrClockChangeDuringRecoveryStillRingsAgain() {
+        val east = ZoneId.of("America/New_York")
+        val rang = LocalDate.of(2026, 12, 9).atTime(23, 0).atZone(west).toInstant().toEpochMilli()
+        val now = rang + 60_000L
+        val clockOnly = row.copy(clock = "23:00", hours = 0, daily = true, days = 127, anchor = 0L,
+            start = rang, fire = rang, state = State.RINGING)
+        val anchored = clockOnly.copy(anchor = rang, ticks = 3)
+        for (ringing in listOf(clockOnly, anchored)) {
+            // Armed again for its recovered ring when the broadcast arrives.
+            val waiting = ringing.recoveredRing(now).copy(state = State.ARMED)
+            for (zone in listOf(east, west)) {
+                val update = waiting.reconciledForRefresh(
+                    reset = false, zoneMoved = true, firstRun = false, previousZone = west, currentZone = zone, now = now + 1000,
+                )
+                assertEquals(waiting.fire, update?.row?.fire ?: waiting.fire)
+            }
+        }
     }
 
     @Test fun calendarLeadEditClearsSkipAndStatusTextExplainsQuietHours() {

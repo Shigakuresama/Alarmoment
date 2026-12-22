@@ -11,7 +11,7 @@ The Android client starts with Groups disconnected. It checks a date locally and
 ## Connect a hosted environment
 
 1. Select the intended project, branch, database and role in Neon. Give staging its own data. In an **empty** database, run [001-init.sql](migrations/001-init.sql) once. The transaction creates the schema and the private value used for friend codes. Never replay it in an initialized database or on cold start.
-   Apply [002-cloud-backups.sql](migrations/002-cloud-backups.sql) for account-owned encrypted backups and [003-accountability.sql](migrations/003-accountability.sql) for the account’s `cheated_until` timestamp before deploying this version. Existing databases need only the outstanding migrations in order. Never re-run the bootstrap on existing accounts.
+   Apply [002-cloud-backups.sql](migrations/002-cloud-backups.sql) for account-owned encrypted backups, [003-accountability.sql](migrations/003-accountability.sql) for the account’s `cheated_until` timestamp and [004-premium-ai.sql](migrations/004-premium-ai.sql) for premium AI before deploying this version. Existing databases need only the outstanding migrations in order. Never re-run the bootstrap on existing accounts.
 2. Use Node.js 24 from this directory. Set `ALARMOMENT_SUPPORT` to the public support address. Leave `GOOGLE_CLIENT_ID` unset for password-only access. The bundle contains the public pages and function code. It excludes the database connection, operator tool and tests.
 
    ```sh
@@ -29,6 +29,7 @@ The Android client starts with Groups disconnected. It checks a date locally and
 | `DATABASE_URL` | Neon runtime only | Private PostgreSQL connection supplied by Neon. The function validates the TLS certificate. |
 | `ALARMOMENT_SUPPORT` | Function build and Android build | The same public address in both languages. |
 | `GOOGLE_CLIENT_ID` | Optional function build and runtime | The public Web OAuth client ID. Leave unset to disable Google. |
+| `ANTHROPIC_API_KEY` | Optional function runtime only | Private Claude API key for premium AI. Without it the AI actions answer that they are off. Give it its own workspace with a spend limit. |
 | `ALARMOMENT_ORIGIN` | Android build | Exact public HTTPS origin, lowercase with no path, port or trailing slash. Leave blank for a personal preview. |
 
 Android also accepts `-PalarmomentOrigin` and `-PalarmomentSupport`. Keep database credentials, signing keys and OAuth secrets out of Android and public assets.
@@ -57,6 +58,12 @@ An organizer can invite up to nine other adults by username. Each person uses a 
 - **Standard friend check-in.** Only the requesting phone rings. The helper accepts ahead of time and can send the six-digit code when due. The code expires after use or 30 minutes. Five verification attempts are allowed. The backup challenge opens after two minutes and the safety exit remains available.
 - **Strict friend check-in (protocol 1).** A two-person group can opt in with `strict: true`, `checkinIntervalMs`, `responseWindowMs` and optional `lockEditsBeforeMs` on `requestCheck`. The partner can reset the interval with `confirmPartner`, share the code or cancel. A missed response window releases the requester without penalty. The check lasts at most 72 hours. The standard backup and skip actions are unavailable. A requester’s `reportCheat` shares the reason with the partner and sets the requester's own `cheatedUntil` to at least seven days after the report. Account snapshots include this epoch timestamp in milliseconds, initially zero.
 - **Delivery.** Open Groups on both phones to refresh invitations, times and status. The foreground checks frequently during a due check-in and slows down to about once a minute on an idle screen. The app also requests periodic background refresh subject to Android power and network conditions. There is no remote push provider. Do not rely on instant delivery, particularly for last-minute changes.
+
+## Premium AI
+
+An account with a premium grant can ask for alarm drafts (`aiAssist`), typeable phrases (`aiPhrases`) and a wake-up suggestion (`aiDay`), and report a result (`aiReport`). The function sends the request to Claude ([model.mjs](model.mjs)) outside any database transaction and stores only a daily request count, with a limit of 60 per account. Sync replies carry `premium: true` for granted accounts.
+
+Grants are operator data. On the operator machine, `node operator.mjs grant NAME --apply` and `revoke NAME --apply` change them, and `ai-reports` lists reported results without account names for 30 days.
 
 ## Encrypted backups
 

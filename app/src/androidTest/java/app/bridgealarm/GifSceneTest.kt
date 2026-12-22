@@ -78,7 +78,7 @@ class GifSceneTest : ToolFlow() {
                     },
                 )
                 assertEquals(original, settings.gifId(id))
-                assertEquals(false, settings.gifPlayback(id))
+                assertEquals(true, settings.gifPlayback(id))
                 assertFalse(importWhile { PersonalScene.delete(context, settings.mediaId(id)) })
                 assertFalse(PersonalScene.exists(context, id))
                 assertNull(settings.gifPlayback(id))
@@ -90,7 +90,7 @@ class GifSceneTest : ToolFlow() {
 
     @Test
     @SdkSuppress(minSdkVersion = 29)
-    fun newClipsStartStillAndPlaybackFollowsTheCategory() {
+    fun newClipsPlayAndTheSwitchHoldsThemStill() {
         val settings = engine.options
         val previous = settings.read()
         val category = Category("studio-sky", "Evening", 3, "personal")
@@ -111,17 +111,25 @@ class GifSceneTest : ToolFlow() {
             assertNull(settings.gifPlayback(id))
             assertNotNull(runBlocking { PersonalScene.read(context, id) })
             assertTrue(save(sky()))
-            assertEquals(false, settings.gifPlayback(id))
+            assertEquals(true, settings.gifPlayback(id))
             assertNotNull(runBlocking { PersonalScene.read(context, id, true) })
             openTool("Alarm screen")
             skipGuide()
             choose("Apply to")
             tap(category.name)
-            choose("GIF · Still 2")
+            choose("GIF 2")
             waitFor { settings.faceOverride(id) == AlarmFace.PHOTO }
+            assertFalse(settings.scene().playGif)
+            assertTrue(settings.scene(id).playGif)
             val play = hasText("Play this GIF") and isToggleable()
             reveal(play)
+            ui.onNode(play).assertIsOn()
+            ui.onNode(play).performClick()
+            waitFor { !settings.scene(id).playGif }
             ui.onNode(play).assertIsOff()
+            // Picking the same file again keeps the choice to hold it still.
+            assertTrue(save(sky()))
+            assertFalse(settings.scene(id).playGif)
             choose("Preview full screen")
             ready("Exit practice")
             ui.onNodeWithContentDescription("Pause background").assertDoesNotExist()
@@ -132,7 +140,6 @@ class GifSceneTest : ToolFlow() {
             waitFor { settings.scene(id).playGif }
             ui.onNode(play).assertIsOn()
             shot("gif-settings")
-            assertFalse(settings.scene().playGif)
             assertTrue(settings.scene(id).playGif)
             val originalId = checkNotNull(settings.gifId(id))
             assertFalse(save(sky(181)))
@@ -156,8 +163,8 @@ class GifSceneTest : ToolFlow() {
             assertTrue(settings.scene(id).playGif)
             assertTrue(save(sky(35)))
             assertNotEquals(originalId, settings.gifId(id))
-            assertNull(runBlocking { PersonalScene.animation(context, id) })
-            assertFalse(settings.scene(id).playGif)
+            assertNotNull(runBlocking { PersonalScene.animation(context, id) })
+            assertTrue(settings.scene(id).playGif)
             choose("Remove 3")
             tap("Remove")
             waitFor { !PersonalScene.exists(context, id) }

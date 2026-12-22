@@ -13,6 +13,7 @@
     "bundle": "node bundle.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0",
     "@js-temporal/polyfill": "0.5.1",
     "pg": "8.23.1"
   },

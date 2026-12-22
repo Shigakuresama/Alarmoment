@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { termsVersion as terms } from '../auth.mjs'
+import { bridge } from '../bridge.mjs'
+import { day } from '../clock.mjs'
+import { anthropicModel } from '../model.mjs'
+import { aiReports, grantPremium, revokePremium } from '../premium.mjs'
+import { prune } from '../store.mjs'
+import { testDatabase } from '../testing/database.mjs'
+
+const usage = { input: 40, output: 12 }
+const reply = data => ({ data, usage })
+
+// A scripted model stands in for Claude. Each call takes the next reply.
+async function setup(t, { replies = [], ...options } = {}) {
+  const { store } = await testDatabase(t)
+  const clock = { now: Date.UTC(2026, 11, 21, 18) }
+  const calls = []
+  const model = async request => {
+    calls.push(request)
+    const next = replies.shift() ?? reply({ phrases: ['Time for the practice'] })
+    if (next instanceof Error) throw next
+    return next
+  }
+  const service = bridge({ store, cost: 1024, clock: () => clock.now, model, ...options })
+  const token = (await service.request({ action: 'register', terms, name: 'studio',
+    password: 'fictional ai fixture' })).token
+  const send = input => service.request(input, token)
+  const premium = () => grantPremium(store, 'Studio', clock.now)
+  return { store, clock, calls, replies, send, premium, service }
+}
+
+const phrases = { action: 'aiPhrases', title: 'Practice piano', lang: 'en', tone: 'gentle' }
+
+test('AI features need a premium grant and sync says who has one', async t => {
+  const { send, premium, store, calls, clock } = await setup(t)
+  assert.equal('premium' in await send({ action: 'sync' }), false)
+  await assert.rejects(send(phrases), { message: 'premium', status: 403 })
+  assert.equal(calls.length, 0)
+  await premium()
+  assert.equal((await send({ action: 'sync' })).premium, true)
+  assert.deepEqual(await send(phrases), { phrases: ['Time for the practice'] })
+  await revokePremium(store, 'studio')
+  await assert.rejects(send(phrases), /premium/)
+  await grantPremium(store, 'studio', clock.now, clock.now + day)
+  assert.equal((await send({ action: 'sync' })).premium, true)
+  clock.now += day
+  assert.equal('premium' in await send({ action: 'sync' }), false)
+  await assert.rejects(grantPremium(store, 'nobody_here', clock.now), /closed/)
+})
+
+test('phrases keep only words that can be typed exactly', async t => {
+  const { send, premium, calls } = await setup(t, { replies: [reply({ phrases: [
+    'Take your medicine now!', 'Let’s take the pill', '¡Arriba, campeón!', 'Go', '“Water first”', 'Water first' ] })] })
+  await premium()
+  const result = await send({ ...phrases, title: 'Antibiotic', lang: 'es', tone: 'strict' })
+  assert.deepEqual(result.phrases, ['Take your medicine now', 'Arriba campeón', 'Water first'])
+  assert.match(calls[0].system, /Spanish/)
+  assert.match(calls[0].system, /firm/)
+  assert.match(calls[0].content, /Antibiotic/)
+})
+
+test('assistant drafts are checked before the phone sees them', async t => {
+  const { send, premium, calls } = await setup(t, { replies: [reply({ note: 'Three reminders drafted', alarms: [
+    { title: 'Antibiotic morning', time: '08:00', days: [1, 2, 3, 4, 5, 6, 7], date: '2026-12-22', task: 'MATH', phrase: 'Take the antibiotic.' },
+    { title: 'Antibiotic noon', time: '10:00', days: [], date: '2026-12-21', task: '', phrase: 'Don’t skip' },
+    { title: '  ', time: '25:00', days: [], date: '', task: '', phrase: '' },
+    { title: 'x'.repeat(90), time: '22:00', days: [8, 3, 3], date: '2024-01-01', task: 'DANCE', phrase: '' }
+  ] })] })
+  await premium()
+  const result = await send({ action: 'aiAssist', text: 'Three antibiotic alarms at 8, 10 and 22',
+    lang: 'en', tone: 'gentle', now: '2026-12-21T12:00',
+    next: [{ title: 'Studio review', start: '2026-12-22T09:00' }] })
+  assert.equal(result.note, 'Three reminders drafted')
+  assert.deepEqual(result.alarms, [
+    { title: 'Antibiotic morning', time: '08:00', days: [1, 2, 3, 4, 5, 6, 7], date: '', task: 'MATH', phrase: 'Take the antibiotic' },
+    // Already past today, so the phone schedules the next time that comes.
+    { title: 'Antibiotic noon', time: '10:00', days: [], date: '', task: '', phrase: '' },
+    { title: 'x'.repeat(70), time: '22:00', days: [3], date: '', task: '', phrase: '' }
+  ])
+  assert.match(calls[0].system, /Monday/)
+  assert.match(calls[0].content, /Studio review/)
+  await assert.rejects(send({ action: 'aiAssist', text: ' ', lang: 'en', tone: 'gentle', now: '2026-12-21T12:00' }))
+  await assert.rejects(send({ action: 'aiAssist', text: 'wake me', lang: 'fr', tone: 'gentle', now: '2026-12-21T12:00' }))
+})
+
+test('a change request carries the drafts on screen', async t => {
+  const { send, premium, calls } = await setup(t, { replies: [reply({ note: '', alarms: [
+    { title: 'Antibiotic', time: '07:45', days: [], date: '', task: 'MATH', phrase: 'Take it early' }
+  ] })] })
+  await premium()
+  const draft = { title: 'Antibiotic', time: '08:00', days: [1, 2], date: '', task: 'MATH', phrase: 'Take it now' }
+  const request = { action: 'aiAssist', text: '15 minutes earlier', lang: 'en', tone: 'gentle',
+    now: '2026-12-21T12:00', current: [draft] }
+  assert.equal((await send(request)).alarms[0].time, '07:45')
+  assert.deepEqual(JSON.parse(calls[0].content).currentDrafts, [draft])
+  assert.match(calls[0].system, /currentDrafts/)
+  await assert.rejects(send({ ...request, current: Array(11).fill(draft) }))
+  await assert.rejects(send({ ...request, current: [{ ...draft, time: 'noon' }] }))
+  assert.equal(calls.length, 1)
+})
+
+test('the wake-up suggestion stays before the first event', async t => {
+  const events = [{ title: 'Studio review', time: '09:00' }, { title: 'Lunch', time: '12:30' }]
+  const request = { action: 'aiDay', lang: 'en', tone: 'funny', date: '2026-12-22', events }
+  const { send, premium } = await setup(t, { replies: [
+    reply({ wake: '07:30', line: 'Studio review at 9, coffee first' }),
+    reply({ wake: '11:00', line: 'word '.repeat(30) })
+  ] })
+  await premium()
+  assert.deepEqual(await send(request), { wake: '07:30', line: 'Studio review at 9, coffee first' })
+  const late = await send(request)
+  assert.equal(late.wake, '08:00')
+  assert.ok(late.line.length <= 70 && late.line.endsWith('word'))
+  await assert.rejects(send({ ...request, events: [] }))
+})
+
+test('a draft dated more than a year ahead is dropped, not rung next', async t => {
+  const { send, premium } = await setup(t, { replies: [reply({ note: 'Drafted', alarms: [
+    { title: 'Far off', time: '08:00', days: [], date: '2028-06-01', task: '', phrase: '' },
+    { title: 'Soon', time: '08:00', days: [], date: '2026-12-23', task: '', phrase: '' }
+  ] })] })
+  await premium()
+  const result = await send({ action: 'aiAssist', text: 'two alarms', lang: 'en', tone: 'gentle', now: '2026-12-21T12:00' })
+  assert.deepEqual(result.alarms.map(it => it.title), ['Soon'])
+})
+
+test('a first event at midnight has no earlier wake-up to suggest', async t => {
+  const { send, premium } = await setup(t, { replies: [reply({ wake: '00:00', line: 'Red-eye day' })] })
+  await premium()
+  await assert.rejects(send({ action: 'aiDay', lang: 'en', tone: 'gentle', date: '2026-12-22',
+    events: [{ title: 'Red-eye flight', time: '00:00' }] }), /ai_unavailable/)
+})
+
+test('a same-day wake-up request tells the model the current time', async t => {
+  const events = [{ title: 'Studio review', time: '09:00' }]
+  const day = { action: 'aiDay', lang: 'en', tone: 'gentle', date: '2026-12-22', events }
+  const answer = reply({ wake: '07:30', line: 'Studio review at 9' })
+  const { send, premium, calls } = await setup(t, { replies: [answer, answer] })
+  await premium()
+  await send({ ...day, now: '2026-12-22T02:05' })
+  assert.equal(JSON.parse(calls[0].content).currentTime, '02:05')
+  assert.match(calls[0].system, /later than currentTime/)
+  // The evening before, every time of that day is still ahead.
+  await send({ ...day, now: '2026-12-21T22:00' })
+  assert.equal('currentTime' in JSON.parse(calls[1].content), false)
+})
+
+test('request counts are kept for 31 days and no longer', async t => {
+  const { store, clock, send, premium } = await setup(t)
+  await premium()
+  const today = Math.floor(clock.now / day)
+  for (const ago of [31, 30])
+    await store.run('INSERT INTO ai_usage(name, day, requests) VALUES($1,$2,1)', 'studio', today - ago)
+  // Cleanup runs at most every 15 minutes.
+  assert.equal(await store.transaction(tx => prune(tx, clock.now + 16 * 60_000)), true)
+  assert.deepEqual((await store.all('SELECT day FROM ai_usage ORDER BY day')).map(it => Number(it.day)),
+    [today - 30])
+})
+
+test('a daily limit counts answers, not service failures', async t => {
+  const failure = Object.assign(new Error('overloaded'), { status: 529 })
+  const { send, premium, clock, replies } = await setup(t, { aiDailyLimit: 3 })
+  await premium()
+  replies.push(failure, { refused: true, usage }, reply({ phrases: ['!!'] }))
+  await assert.rejects(send(phrases), { message: 'ai_unavailable', status: 503 })
+  await assert.rejects(send(phrases), { message: 'ai_declined', status: 422 })
+  await assert.rejects(send(phrases), /ai_unavailable/)
+  await send(phrases)
+  await send(phrases)
+  await assert.rejects(send(phrases), { message: 'ai_limit', status: 429 })
+  clock.now += day
+  await send(phrases)
+})
+
+test('only one of two calls can take the last request of the day', async t => {
+  const { send, premium } = await setup(t, { aiDailyLimit: 1 })
+  await premium()
+  const results = await Promise.allSettled([send(phrases), send(phrases)])
+  assert.deepEqual(results.map(it => it.status).sort(), ['fulfilled', 'rejected'])
+})
+
+test('reports carry no names, expire and leave with the account', async t => {
+  const { send, premium, store, clock } = await setup(t)
+  await premium()
+  await send(phrases)
+  const report = { action: 'aiReport', kind: 'phrase', reason: 'offensive', content: 'Time for the practice' }
+  assert.deepEqual(await send(report), { reported: true })
+  await assert.rejects(send({ ...report, kind: 'other-thing' }))
+  const [queued] = await aiReports(store, clock.now)
+  assert.deepEqual(Object.keys(queued).sort(), ['at', 'content', 'id', 'kind', 'reason'])
+  assert.equal((await aiReports(store, clock.now + 31 * day)).length, 0)
+  await send({ action: 'closeAccount', confirm: true })
+  for (const table of ['premium', 'ai_usage', 'ai_reports'])
+    assert.equal((await store.one(`SELECT count(*) AS n FROM ${table}`)).n, 0, table)
+})
+
+test('without a configured model the AI answers that it is off', async t => {
+  const { send, premium } = await setup(t, { model: undefined })
+  await premium()
+  await assert.rejects(send(phrases), { message: 'ai_off', status: 503 })
+})
+
+test('the model call uses the current small model and reads the answer after thinking', async () => {
+  const sent = []
+  let stop = 'end_turn'
+  const fetch = async (url, options) => {
+    sent.push(JSON.parse(options.body))
+    return new Response(JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant',
+      model: 'claude-haiku-5-5', stop_reason: stop, stop_sequence: null,
+      usage: { input_tokens: 5, output_tokens: 7 },
+      content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: '{"ok":true}' }] }),
+    { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  const ask = anthropicModel('not-a-real-key', { fetch })
+  const schema = { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false }
+  assert.deepEqual(await ask({ system: 'rules', content: 'data', schema }),
+    { data: { ok: true }, usage: { input: 5, output: 7 } })
+  assert.equal(sent[0].model, 'claude-haiku-5-5')
+  assert.deepEqual(sent[0].output_config, { effort: 'low', format: { type: 'json_schema', schema } })
+  assert.equal(sent[0].temperature, undefined)
+  stop = 'refusal'
+  assert.equal((await ask({ system: 'rules', content: 'data', schema })).refused, true)
+  stop = 'max_tokens'
+  await assert.rejects(ask({ system: 'rules', content: 'data', schema }))
+})

@@ -51,9 +51,9 @@ class AccountabilityFlowTest : ToolFlow() {
             ui.onNode(listed).performClick()
             reveal(hasText(note))
             shot("edit-lock")
-            ui.onNodeWithText("Delete alarm").assertDoesNotExist()
-            ui.onNodeWithText("Pause alarm").assertDoesNotExist()
-            ui.onNodeWithText("Edit alarm").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Delete alarm").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Pause alarm").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Edit alarm").assertDoesNotExist()
             // The engine refuses every change too, even from a stale screen.
             engine.modify(row.id, true)
             engine.enabled(row.id, false)

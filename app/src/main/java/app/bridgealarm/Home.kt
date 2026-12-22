@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -147,16 +148,18 @@ internal fun LazyListScope.home(
             next != null &&
                 !next.shared &&
                 !next.manual &&
-                device.calendar &&
+                (device.calendar || next.source == CONTACT_BIRTHDAYS) &&
                 view.calendarReady &&
                 nextSource != null &&
                 view.sources.any { it.id == next.source }
         )
             ({ browse(next.source) })
         else null
+    val calendarsLinked = view.sources.any { it.id != CONTACT_BIRTHDAYS }
     val checkSync =
         view.sources.isNotEmpty() &&
-            (!device.calendar || view.error.isNotBlank() || view.automaticSync == false)
+            (view.error.isNotBlank() ||
+                (calendarsLinked && (!device.calendar || view.automaticSync == false)))
     val hasTools = fresh || test != null || checkSync || checks.isNotEmpty()
     val tools: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -402,6 +405,7 @@ internal fun AlarmRow(
                 alarm.friend -> Icons.Outlined.Handshake
                 alarm.shared -> Icons.Outlined.Group
                 alarm.manual -> Icons.Outlined.Alarm
+                alarm.source == CONTACT_BIRTHDAYS -> Icons.Outlined.Cake
                 else -> Icons.Outlined.DateRange
             },
             a.time(alarm.fire) + " · " + alarm.title,
@@ -436,7 +440,9 @@ internal fun AlarmRow(
         if (alarm.active && alarm.leadSeconds > 0 && alarm.snoozes == 0) {
             Text(alarm.leadSummary(a), color = colors.primary, style = type.labelLarge)
         }
-        AnimatedVisibility(open) { Options(a, alarm, edit, rehearse, duplicate) }
+        AnimatedVisibility(open) {
+            Options(a, alarm, edit, rehearse, duplicate, rowEdits = true)
+        }
     }
 }
 
@@ -447,6 +453,8 @@ internal fun Options(
     edit: (Alarm?) -> Unit,
     rehearse: ((String) -> Unit)?,
     duplicate: (Alarm) -> Unit = { a.startDuplicate(it) },
+    // The card these open from already has a pencil.
+    rowEdits: Boolean = false,
 ) {
     val e = a.engine()
     var deleting by rememberSaveable(alarm.id) { mutableStateOf(false) }
@@ -479,17 +487,8 @@ internal fun Options(
             )
             return@Column
         }
-        if (alarm.active) {
-            var why by rememberSaveable { mutableStateOf(false) }
-            TextButton({ why = !why }) {
-                Icon(Icons.Outlined.Info, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(tr("Why this time?", "¿Por qué a esta hora?"))
-            }
-            AnimatedVisibility(why) {
-                TimeReason(a, alarm)
-            }
-        }
+        if (alarm.manual || alarm.active) CardFacts(a, alarm)
+        val actions = mutableListOf<CardAction>()
         if (rehearse != null && alarm.active) {
             if (alarm.challenge() == Task.PHRASE) {
                 val view by e.data.collectAsStateWithLifecycle()
@@ -531,13 +530,17 @@ internal fun Options(
                         UseEventTitles(e, rule, alarm.title)
                 }
             }
-            OutlinedButton({ rehearse(alarm.id) }, Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Extension, null)
-                Spacer(Modifier.width(8.dp))
-                Text(tr("Practice saved challenge", "Practicar reto guardado"))
-            }
+            actions +=
+                CardAction(
+                    Icons.Outlined.Extension,
+                    tr("Practice", "Practicar"),
+                    tr("Practice saved challenge", "Practicar reto guardado"),
+                ) {
+                    rehearse(alarm.id)
+                }
         }
         if (alarm.shared) {
+            CardActions(actions)
             GroupReminderEditor(a, alarm)
             Hint(
                 tr(
@@ -548,12 +551,16 @@ internal fun Options(
             return@Column
         }
         val lockNow = LocalLockNow.current
+        var ending: CardAction? = null
         if (alarm.repeats) {
             if (!alarm.manual) Hint(tr("Alarmoment repeat · Calendar unchanged", "Repetición en Alarmoment · No cambia tu calendario"))
             if (alarm.canStopSeriesEarly(lockNow)) {
                 var confirm by rememberSaveable(alarm.id) { mutableStateOf(false) }
                 val label = tr("Stop repeating", "Detener repetición")
-                TextButton({ confirm = true }) { Text(label) }
+                ending =
+                    CardAction(Icons.Outlined.SyncDisabled, tr("End repeat", "No repetir"), label) {
+                        confirm = true
+                    }
                 if (confirm) AlertDialog(onDismissRequest = { confirm = false },
                     title = { Text("$label?") },
                     text = { Text(tr("All future rings will stop.", "Se cancelarán las próximas alarmas.")) },
@@ -561,15 +568,18 @@ internal fun Options(
                     dismissButton = { TextButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } })
             }
             if (!alarm.manual && alarm.canSkipSingleRing(lockNow))
-                TextButton({ e.skipNext(alarm.id) }) { Text(alarm.skipLabel(a)) }
+                actions +=
+                    CardAction(Icons.Outlined.SkipNext, tr("Skip", "Omitir"), alarm.skipLabel(a)) {
+                        e.skipNext(alarm.id)
+                    }
         }
         if (alarm.manual && alarm.editsLocked(lockNow)) {
-            Hint(alarm.repeatLabel())
             Hint(alarm.lockNote(lockNow))
+            ending?.let { actions += it }
+            CardActions(actions)
             return@Column
         }
         if (alarm.manual) {
-            Hint(alarm.repeatLabel())
             val expired = alarm.state == State.PAUSED && alarm.expiredDate(a.wallTime)
             if (expired)
                 Hint(
@@ -578,70 +588,117 @@ internal fun Options(
                         "Edita la fecha para reactivar esta alarma.",
                     ),
                 )
-            OutlinedButton(
-                { e.enabled(alarm.id, alarm.state == State.PAUSED) },
-                Modifier.fillMaxWidth(),
-                enabled = !expired,
-            ) {
-                Text(
-                    if (alarm.state == State.PAUSED) tr("Resume alarm", "Reactivar alarma")
-                    else tr("Pause alarm", "Pausar alarma"),
-                )
-            }
+            if (!rowEdits || !alarm.editableFor(null))
+                actions +=
+                    CardAction(
+                        Icons.Outlined.Edit,
+                        tr("Edit", "Editar"),
+                        tr("Edit alarm", "Editar alarma"),
+                    ) {
+                        edit(alarm)
+                    }
             val paused = alarm.pausedOn(a.wallTime)
-            if (alarm.pausable && alarm.active && alarm.snoozes == 0)
-                OutlinedButton(
-                    { a.choosePauseDate(alarm) },
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Outlined.EventBusy, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (paused) tr("Change pause date", "Cambiar fecha de pausa")
-                        else tr("Pause until…", "Pausar hasta…"),
-                    )
-                }
             if (alarm.repeats && alarm.active && alarm.snoozes == 0 && !paused) {
                 val undo = alarm.canUndoSkip(a.wallTime)
-                OutlinedButton({ e.skipNext(alarm.id) }, Modifier.fillMaxWidth()) {
-                    Icon(if (undo) Icons.Outlined.Restore else Icons.Outlined.SkipNext, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (undo) tr("Undo skip", "Deshacer omisión")
-                        else alarm.skipLabel(a),
-                    )
+                actions +=
+                    CardAction(
+                        if (undo) Icons.Outlined.Restore else Icons.Outlined.SkipNext,
+                        if (undo) tr("Undo skip", "Deshacer") else tr("Skip", "Omitir"),
+                        if (undo) tr("Undo skip", "Deshacer omisión") else alarm.skipLabel(a),
+                    ) {
+                        e.skipNext(alarm.id)
+                    }
+            }
+            val resume = alarm.state == State.PAUSED
+            actions +=
+                CardAction(
+                    if (resume) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                    if (resume) tr("Resume", "Reactivar") else tr("Pause", "Pausar"),
+                    if (resume) tr("Resume alarm", "Reactivar alarma")
+                    else tr("Pause alarm", "Pausar alarma"),
+                    enabled = !expired,
+                ) {
+                    e.enabled(alarm.id, resume)
                 }
-            }
-            OutlinedButton({ edit(alarm) }, Modifier.fillMaxWidth()) {
-                Text(tr("Edit alarm", "Editar alarma"))
-            }
-            if (alarm.duplicable) {
-                // Opens an unsaved draft. Nothing is stored until Save copy.
-                OutlinedButton({ duplicate(alarm) }, Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(tr("Duplicate", "Duplicar"))
+            if (alarm.pausable && alarm.active && alarm.snoozes == 0)
+                actions +=
+                    CardAction(
+                        Icons.Outlined.EventBusy,
+                        if (paused) tr("Change date", "Cambiar fecha")
+                        else tr("Until…", "Hasta…"),
+                        if (paused) tr("Change pause date", "Cambiar fecha de pausa")
+                        else tr("Pause until…", "Pausar hasta…"),
+                    ) {
+                        a.choosePauseDate(alarm)
+                    }
+            // Opens an unsaved draft. Nothing is stored until Save copy.
+            if (alarm.duplicable)
+                actions +=
+                    CardAction(
+                        Icons.Outlined.ContentCopy,
+                        tr("Copy", "Duplicar"),
+                        tr("Duplicate", "Duplicar"),
+                    ) {
+                        duplicate(alarm)
+                    }
+            ending?.let { actions += it }
+            actions +=
+                CardAction(
+                    Icons.Outlined.Delete,
+                    tr("Delete", "Eliminar"),
+                    tr("Delete alarm", "Eliminar alarma"),
+                    destructive = true,
+                ) {
+                    deleting = true
                 }
-            }
         } else {
+            ending?.let { actions += it }
             if (!alarm.active || alarm.leadSeconds == 0 || alarm.snoozes > 0)
                 Hint(alarm.leadSummary(a))
-            EventAlarmEditor(a, alarm)
+            val skipped = alarm.state == State.SKIP
+            actions +=
+                CardAction(
+                    if (skipped) Icons.Outlined.CheckCircle else Icons.Outlined.Block,
+                    if (skipped) tr("Enable", "Activar") else tr("Exclude", "Excluir"),
+                    if (skipped) tr("Enable alarm", "Activar alarma")
+                    else tr("Exclude this event", "Excluir este evento"),
+                ) {
+                    e.modify(alarm.id, !skipped)
+                }
         }
-        TextButton(
-            {
-                if (alarm.manual) deleting = true
-                else e.modify(alarm.id, alarm.state != State.SKIP)
-            },
-            Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                if (alarm.manual) tr("Delete alarm", "Eliminar alarma")
-                else if (alarm.state == State.SKIP) tr("Enable alarm", "Activar alarma")
-                else tr("Exclude this event", "Excluir este evento"),
-            )
-        }
+        CardActions(actions)
+        if (!alarm.manual) EventAlarmEditor(a, alarm)
     }
+}
+
+/** How often it repeats and why it rings then, on one line. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CardFacts(a: MainActivity, alarm: Alarm) {
+    var why by rememberSaveable(alarm.id) { mutableStateOf(false) }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (alarm.manual)
+            Surface(color = colors.secondaryContainer, shape = CircleShape) {
+                Row(
+                    Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Outlined.Repeat, null, Modifier.size(16.dp))
+                    Text(alarm.repeatLabel(), style = type.labelLarge)
+                }
+            }
+        if (alarm.active)
+            TextButton({ why = !why }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Icon(Icons.Outlined.Info, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Why this time?", "¿Por qué a esta hora?"))
+            }
+    }
+    AnimatedVisibility(why && alarm.active) { TimeReason(a, alarm) }
 }
 
 /** Shown in place of the edit button while an alarm's edits are locked. */

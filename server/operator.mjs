@@ -4,6 +4,7 @@ import { day, requireThat } from './clock.mjs'
 import { pairs } from './pair.mjs'
 import { hostedOptions } from './host.mjs'
 import { database } from './store.mjs'
+import { aiReports, grantPremium, revokePremium } from './premium.mjs'
 
 const retention = 30 * day
 
@@ -42,11 +43,16 @@ export async function liftRestriction(store, account, since) {
 }
 
 async function run([command, id, value, confirm, ...extra]) {
-  const usage = 'Use list, inspect CASE_ID, review CASE_ID dismiss|restrict --apply, or restore ACCOUNT_ID SINCE --apply'
-  if (extra.length || !['list', 'inspect', 'review', 'restore'].includes(command)) throw new Error(usage)
+  const usage = 'Use list, inspect CASE_ID, review CASE_ID dismiss|restrict --apply, restore ACCOUNT_ID SINCE --apply, ' +
+    'grant NAME --apply, revoke NAME --apply or ai-reports'
+  if (extra.length || !['list', 'inspect', 'review', 'restore', 'grant', 'revoke', 'ai-reports'].includes(command))
+    throw new Error(usage)
   const store = database(hostedOptions(process.env).connection)
   try {
     if (command === 'list' && !id) return await listReports(store)
+    if (command === 'ai-reports' && !id) return await aiReports(store)
+    if (command === 'grant' && value === '--apply' && !confirm) return await grantPremium(store, id, Date.now())
+    if (command === 'revoke' && value === '--apply' && !confirm) return await revokePremium(store, id)
     if (command === 'inspect' && id && !value) {
       const detail = await store.one(`SELECT r.case_id, r.other AS reported, r.reason, r.at,
         a.uid, a.restricted_since, r.decision, r.reviewed

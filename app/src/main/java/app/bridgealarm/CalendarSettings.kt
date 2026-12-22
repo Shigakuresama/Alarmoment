@@ -72,7 +72,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 value =
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         readRuleReport(
-                            CalendarFeed(a.contentResolver),
+                            PhoneFeed(a),
                             c.id,
                             emptyList(),
                             System.currentTimeMillis(),
@@ -160,6 +160,8 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                 "Sync off or calendar unavailable",
                                 "Sin sincronización o no disponible",
                             )
+                        c.id == CONTACT_BIRTHDAYS && current != null ->
+                            tr("Connected", "Conectado")
                         current != null ->
                             tr("Connected", "Conectado") +
                                 " · " +
@@ -311,7 +313,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                 fontWeight = FontWeight.Medium,
                             )
                             val customAllowed = Policy.allows(access, Feature.PROFILE)
-                            Choices(
+                            PhraseOptions(
                                 PhraseStyle.entries.filter {
                                     current?.phraseStyle == it ||
                                         (it != PhraseStyle.CUSTOM || customAllowed) &&
@@ -320,7 +322,9 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                                 BuildConfig.PRO_PREVIEW)
                                 },
                                 style,
+                                { it.icon },
                                 { it.label() },
+                                { it.detail() },
                             ) {
                                 style = it
                             }

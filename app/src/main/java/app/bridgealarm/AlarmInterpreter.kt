@@ -15,6 +15,8 @@ data class AlarmIdea(
     val scheduledDay: Long = 0,
     val fromEvent: Boolean = false,
     val leadSeconds: Int = 0,
+    // An AI-written phrase to type, when there is one. The offline assistant leaves it empty.
+    val phrase: String = "",
 ) : java.io.Serializable {
     internal fun ringAt(now: Long, zone: ZoneId = ZoneId.systemDefault()) =
         manualTiming(null, clock, days, now, zone, scheduledDay, leadSeconds).at
@@ -95,7 +97,8 @@ internal object AlarmInterpreter {
 
     /** A lone 8 needs context. 08:00, 20:00 and 8 in the morning are explicit. */
     fun choices(input: String): Pair<String, String>? {
-        if (input.length > 240) return null
+        // "Every two hours from 7" holds an interval, not a time of day to ask about.
+        if (input.length > 240 || AssistantSeries.mentions(input)) return null
         val wording = AssistantClock.expand(input) ?: return null
         val request = AssistantAdvance.read(wording.command) ?: return null
         val text = normalize(request.text)
@@ -176,7 +179,7 @@ internal object AlarmInterpreter {
         val purpose = Regex("""(?i)\b(?:for|para|called|named|llamada?|etiqueta)\s+""")
         val end =
             Regex(
-                """(?i)\s+(?:with|con|using|at|every|on|daily|tomorrow|each|weekdays?|weekends?|a las?|cada|mañana|los|el|de lunes|todos|for|para)\b""",
+                """(?i)\s+(?:with|con|using|at|every|on|daily|tomorrow|each|weekdays?|weekends?|a las?|cada|mañana|los|el|de lunes|todos|for|para)\b|\s*[,;:]\s*(?=\d{1,2}(?:[:.h]\d{2})?(?!\d))""",
             )
         val calendarWords =
             Regex(
@@ -217,6 +220,9 @@ internal object AlarmInterpreter {
             else -> Task.CODE
         }
 
+    /** The challenge the assistant picks when the words name none. */
+    fun usualTask(title: String, time: LocalTime) = suggestion(normalize(title), time)
+
     fun parse(
         input: String,
         now: ZonedDateTime,
@@ -226,7 +232,8 @@ internal object AlarmInterpreter {
     ): AlarmIdea? {
         val raw = input.trim()
         if (!validText(raw, 240)) return null
-        if (choices(raw) != null) return null
+        // "Every five h from 7" is several alarms or a question, never one alarm at 7.
+        if (choices(raw) != null || AssistantSeries.mentions(raw)) return null
         val wording = AssistantClock.expand(raw) ?: return null
         val request = AssistantAdvance.read(wording.command) ?: return null
         val content = request.text.trim().replace(Regex("""\s+"""), " ")
@@ -255,7 +262,9 @@ internal object AlarmInterpreter {
                 }
         if (tasks.size > 1) return null
         val chosen = tasks.singleOrNull()
-        val role = title(content, wording.title)
+        val role =
+            title(content, wording.title)
+                ?: if (previous == null) AssistantSubject.read(content) else null
         val today = now.toLocalDate()
         val event = beforeEvent.find(text)
         val shift = if (event == null) adjustment.find(text) else null
@@ -463,7 +472,9 @@ internal object AlarmInterpreter {
         )
 
     private fun clue(input: String) =
-        normalize(quotedLabel.replace(input) { " ".repeat(it.value.length) })
+        normalize(
+            quotedLabel.replace(AssistantSubject.withoutCount(input)) { " ".repeat(it.value.length) },
+        )
 
     /** Whether one clause names a clock, a named time or an "in 20 minutes" delay. */
     fun mentionsTime(input: String): Boolean {

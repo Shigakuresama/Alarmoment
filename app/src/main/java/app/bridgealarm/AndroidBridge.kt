@@ -6,6 +6,7 @@ import android.app.job.*
 import android.content.*
 import android.os.*
 import android.provider.CalendarContract
+import android.provider.ContactsContract
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
@@ -24,6 +25,15 @@ class FeedJob : JobService() {
                 listOf(WATCH, NEXT, BACKUP, VERIFY).forEach { jobs.cancel(it) }
                 return
             }
+            // A waiting job keeps the triggers it was made with. Contacts access may differ now.
+            if (running == 0) {
+                val contacts = c.has(android.Manifest.permission.READ_CONTACTS)
+                for (id in listOf(WATCH, NEXT)) {
+                    val uris = jobs.getPendingJob(id)?.triggerContentUris ?: continue
+                    if (uris.any { it.uri == ContactsContract.AUTHORITY_URI } != contacts)
+                        jobs.cancel(id)
+                }
+            }
             if (
                 running != 0 ||
                     (jobs.getPendingJob(WATCH) == null && jobs.getPendingJob(NEXT) == null)
@@ -36,6 +46,15 @@ class FeedJob : JobService() {
                                 JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS,
                             ),
                         )
+                        .apply {
+                            if (c.has(android.Manifest.permission.READ_CONTACTS))
+                                addTriggerContentUri(
+                                    JobInfo.TriggerContentUri(
+                                        ContactsContract.AUTHORITY_URI,
+                                        JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS,
+                                    ),
+                                )
+                        }
                         .setTriggerContentUpdateDelay(600)
                         .setTriggerContentMaxDelay(1500)
                         .build()

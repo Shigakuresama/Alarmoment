@@ -24,7 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
+import org.json.JSONObject
 
 internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? {
     if (!calendarReady) return null
@@ -32,7 +35,12 @@ internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? 
     return alarms
         .asSequence()
         .filter {
-            it.active && !it.shared && !it.manual && it.source in ids && it.start > now
+            it.active &&
+                !it.shared &&
+                !it.manual &&
+                it.source != CONTACT_BIRTHDAYS &&
+                it.source in ids &&
+                it.start > now
         }
         .minOfOrNull { it.start }
 }
@@ -70,17 +78,41 @@ internal fun AlarmAssistant(
             else -> ""
         }
     fun clearProblem() = a.engine().clearBatchResult(onlyProblems = true)
+    val premium = premiumAi(a)
+    var aiOn by remember { mutableStateOf(a.aiOn) }
+    var tone by remember { mutableStateOf(a.aiTone) }
+    var consent by rememberSaveable { mutableStateOf(false) }
+    val ai = premium && aiOn
+    // The request in flight. It is saved, so an answer still lands after the screen is rebuilt.
+    var asked by rememberSaveable { mutableLongStateOf(0L) }
+    var askedKind by rememberSaveable { mutableStateOf("change") }
+    var askedText by rememberSaveable { mutableStateOf("") }
+    var askedDay by rememberSaveable { mutableLongStateOf(0L) }
+    var askedLead by rememberSaveable { mutableStateOf<Int?>(null) }
+    var earlierMessage by rememberSaveable { mutableStateOf("") }
+    var earlierReportable by rememberSaveable { mutableStateOf("") }
+    var aiNote by rememberSaveable { mutableStateOf("") }
+    // The AI words on screen, for Report. Empty for drafts made on this phone.
+    var reportable by rememberSaveable { mutableStateOf("") }
+    var reportKind by rememberSaveable { mutableStateOf("alarm") }
     val focus = LocalFocusManager.current
     val hidden = a.engine().prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty()
     val next =
         if (a.has(Manifest.permission.READ_CALENDAR)) view.nextAssistantEvent(hidden, a.wallTime)
         else null
 
-    fun send(text: String) {
+    fun sendOnPhone(text: String) {
         if (text.isBlank() || creating) return
         focus.clearFocus()
+        aiNote = ""
+        reportable = ""
         val now = ZonedDateTime.now()
-        val draft = AlarmInterpreter.parse(text, now, BridgeLanguage.spanish, proposal, next)
+        val before = proposal
+        // Changing a draft keeps its AI phrase while it is still about the same thing.
+        val draft =
+            AlarmInterpreter.parse(text, now, BridgeLanguage.spanish, before, next)?.let {
+                if (it.title == before?.title) it.copy(phrase = before.phrase) else it
+            }
         val ambiguous = draft == null && AlarmInterpreter.choices(text) != null
         val several =
             if (draft == null && !ambiguous && editing == null)
@@ -100,8 +132,178 @@ internal fun AlarmAssistant(
         input = if (clarification && !ambiguous) text else ""
     }
 
+    fun show(ideas: List<AlarmIdea>, note: String, kind: String) {
+        aiNote = note
+        reportKind = kind
+        reportable =
+            ideas
+                .flatMap { listOf(it.title, it.phrase) }
+                .plus(note)
+                .filter { it.isNotEmpty() }
+                .joinToString("\n")
+        clarification = false
+        input = if (ideas.isEmpty()) message else ""
+        if (ideas.isEmpty()) return
+        if (editing != null || ideas.size == 1) {
+            proposal = ideas.first()
+            if (editing == null) batch = null
+        } else {
+            batch = AlarmBatch(ideas.map { BatchDraft(it) })
+            proposal = null
+            clearProblem()
+        }
+    }
+
+    fun currentDrafts(fresh: Boolean) =
+        when {
+            fresh -> emptyList()
+            editing != null -> listOfNotNull(proposal)
+            else -> batch?.drafts?.map { it.idea } ?: listOfNotNull(proposal)
+        }
+
+    fun answered(answer: AiAnswer?) {
+        asked = 0L
+        if (answer == null) {
+            // The app restarted before the answer came.
+            message = earlierMessage
+            reportable = earlierReportable
+            if (askedKind != "day") input = askedText
+            return
+        }
+        val reply = answer.reply
+        when {
+            askedKind == "day" -> {
+                val idea = reply?.let { AiAssist.wake(it, LocalDate.ofEpochDay(askedDay)) }
+                if (idea == null) aiNote = aiIssue(answer.issue)
+                else if (AiAssist.passed(idea, ZonedDateTime.now()))
+                    aiNote =
+                        tr(
+                            "The suggested wake-up time has already passed.",
+                            "La hora sugerida para despertar ya pasó.",
+                        )
+                else {
+                    batch = null
+                    editing = null
+                    show(listOf(idea), "", "day")
+                }
+            }
+            reply != null -> {
+                val result =
+                    AiAssist.drafts(
+                        reply,
+                        BridgeLanguage.spanish,
+                        currentDrafts(askedKind == "new"),
+                        askedLead,
+                    )
+                show(result.ideas, result.note, "alarm")
+            }
+            // This phone can't change a list, and reading the words afresh would replace it.
+            askedKind == "change" && editing == null && batch != null -> {
+                message = earlierMessage
+                reportable = earlierReportable
+                input = askedText
+                aiNote = aiIssue(answer.issue)
+            }
+            else -> {
+                sendOnPhone(askedText)
+                aiNote =
+                    aiIssue(answer.issue) +
+                        if (clarification) ""
+                        else " " + tr("Drafted on this phone.", "Borrador hecho en este teléfono.")
+            }
+        }
+    }
+
+    val asking = awaitAi(a, asked, ::answered)
+
+    fun ask(request: JSONObject, words: String, kind: String) {
+        focus.clearFocus()
+        earlierMessage = message
+        earlierReportable = reportable
+        message = words
+        input = ""
+        aiNote = ""
+        reportable = ""
+        clarification = false
+        askedText = words
+        askedKind = kind
+        asked = a.groups().ask(request)
+    }
+
+    // The person moved on: a late answer to the earlier request is dropped.
+    fun moveOn() {
+        if (asked == 0L) return
+        a.groups().forget(asked)
+        asked = 0L
+        message = earlierMessage
+        reportable = earlierReportable
+        if (askedKind != "day") input = askedText
+    }
+
+    // [fresh] is a new request. Otherwise the drafts on screen go along, so words can change them.
+    fun send(text: String, fresh: Boolean = false) {
+        if (text.isBlank() || creating || asking) return
+        if (!ai) return sendOnPhone(text)
+        // The service has no early alerts, so this phone reads them and sends the other words.
+        val advance = AssistantAdvance.read(text)?.takeIf { it.seconds != null }
+        val words = advance?.text?.replace(Regex("""\s+"""), " ")?.trim() ?: text
+        if (advance != null && words.none(Char::isLetterOrDigit)) {
+            val list = batch
+            val early = advance.seconds ?: 0
+            if (list == null || editing != null) return sendOnPhone(text)
+            focus.clearFocus()
+            batch =
+                list.copy(
+                    drafts =
+                        list.drafts.map { it.copy(idea = it.idea.copy(leadSeconds = early)) },
+                )
+            message = text
+            input = ""
+            aiNote = ""
+            clarification = false
+            clearProblem()
+            return
+        }
+        val spanish = BridgeLanguage.spanish
+        val now = ZonedDateTime.now()
+        val events =
+            if (a.has(Manifest.permission.READ_CALENDAR))
+                AiAssist.events(view.alarms, view.sources, hidden, now)
+            else emptyList()
+        askedLead = advance?.seconds
+        ask(
+            AiAssist.draftRequest(words, spanish, tone, now, events, currentDrafts(fresh)),
+            text,
+            if (fresh) "new" else "change",
+        )
+    }
+
+    val planDate = AiAssist.planDay(ZonedDateTime.now())
+    val planEvents =
+        if (ai && a.has(Manifest.permission.READ_CALENDAR))
+            AiAssist.events(view.alarms, view.sources, hidden, ZonedDateTime.now(), planDate)
+        else emptyList()
+    val planLabel =
+        if (planDate == LocalDate.now()) tr("Plan my wake-up today", "¿A qué hora me levanto hoy?")
+        else tr("Plan my wake-up tomorrow", "¿A qué hora me levanto mañana?")
+
+    fun planDay() {
+        if (creating || asking || planEvents.isEmpty()) return
+        val request =
+            AiAssist.dayRequest(
+                BridgeLanguage.spanish,
+                tone,
+                planDate,
+                planEvents,
+                ZonedDateTime.now(),
+            )
+        askedDay = planDate.toEpochDay()
+        ask(request, planLabel, "day")
+    }
+
     fun startOver() {
         if (creating) return
+        moveOn()
         proposal = null
         batch = null
         editing = null
@@ -109,10 +311,13 @@ internal fun AlarmAssistant(
         message = ""
         input = ""
         clarification = false
+        aiNote = ""
+        reportable = ""
     }
 
     fun closeEdit(edited: AlarmIdea?) {
         val index = editing ?: return
+        moveOn()
         val current = batch
         if (edited != null && current != null && index in current.drafts.indices)
             batch =
@@ -125,24 +330,30 @@ internal fun AlarmAssistant(
         clarification = false
         message = ""
         input = ""
+        aiNote = ""
+        reportable = ""
         if (edited != null) clearProblem()
     }
 
     fun create() {
         val drafts = batch?.drafts.orEmpty()
         if (drafts.isEmpty() || creating) return
+        moveOn()
         a.engine().manualBatch(drafts.map { it.idea })
     }
 
     // This screen leaves once a batch is created; drop its drafts if it is still shown.
     LaunchedEffect(progress?.result) {
         if (progress?.result is BatchSave.Created) {
+            moveOn()
             proposal = null
             batch = null
             editing = null
             message = ""
             input = ""
             clarification = false
+            aiNote = ""
+            reportable = ""
         }
     }
 
@@ -166,10 +377,12 @@ internal fun AlarmAssistant(
                         fontWeight = FontWeight.Bold,
                     )
                     Hint(
-                        tr(
-                            "On this phone · English or Spanish",
-                            "En este teléfono · Español o inglés",
-                        ),
+                        if (ai) tr("With AI · English or Spanish", "Con IA · Español o inglés")
+                        else
+                            tr(
+                                "On this phone · English or Spanish",
+                                "En este teléfono · Español o inglés",
+                            ),
                     )
                 }
             }
@@ -180,6 +393,50 @@ internal fun AlarmAssistant(
                 shape = RoundedCornerShape(22.dp, 22.dp, 5.dp, 22.dp),
             ) {
                 Text(message, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+        if (premium && message.isEmpty() && batch == null)
+            AiSwitch(
+                aiOn,
+                tone,
+                change = { on ->
+                    if (on) consent = true
+                    else {
+                        aiOn = false
+                        a.aiOn = false
+                    }
+                },
+                pick = {
+                    tone = it
+                    a.aiTone = it
+                },
+            )
+        if (consent)
+            AiConsent(
+                {
+                    consent = false
+                    aiOn = true
+                    a.aiOn = true
+                },
+                { consent = false },
+            )
+        if (asking) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                Hint(tr("Asking the AI…", "Consultando a la IA…"))
+            }
+        }
+        if (aiNote.isNotEmpty())
+            Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(19.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Outlined.AutoAwesome, null)
+                    Text(
+                        aiNote,
+                        Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
         if (clarification)
             Panel {
@@ -193,6 +450,17 @@ internal fun AlarmAssistant(
                         OutlinedButton({ send(choices.first) }) { Text("AM") }
                         OutlinedButton({ send(choices.second) }) { Text("PM") }
                     }
+                } else if (AssistantSeries.mentions(message)) {
+                    Text(
+                        tr("Say when it starts and stops.", "Di cuándo empieza y termina."),
+                        style = type.titleMedium,
+                    )
+                    Hint(
+                        tr(
+                            "For example “every 8 hours from 7 am” or “every 2 hours from 9 to 5”.",
+                            "Por ejemplo «cada 8 horas desde las 7» o «cada 2 horas de 9 a 17».",
+                        ),
+                    )
                 } else {
                     Text(
                         tr("I need one clear time.", "Necesito una hora concreta."),
@@ -234,6 +502,7 @@ internal fun AlarmAssistant(
                     creating,
                     problem,
                     edit = { index ->
+                        moveOn()
                         clarification = false
                         editing = index
                         proposal = list.drafts[index].idea
@@ -241,6 +510,7 @@ internal fun AlarmAssistant(
                         input = ""
                     },
                     remove = { index ->
+                        moveOn()
                         clarification = false
                         clearProblem()
                         batch =
@@ -253,11 +523,12 @@ internal fun AlarmAssistant(
             !clarification ->
                 proposal?.let { AssistantPreview(a, it, view.alarms, review = review) }
         }
+        if (reportable.isNotEmpty()) AiReport(a, reportKind, reportable)
         OutlinedTextField(
             value = input,
             onValueChange = { input = it.take(240) },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !creating,
+            enabled = !creating && !asking,
             label = {
                 Text(
                     if (proposal == null || (clarification && editing == null))
@@ -267,7 +538,7 @@ internal fun AlarmAssistant(
             },
             placeholder = { Text(tr("Tomorrow at 7 am", "Mañana a las 7:00")) },
             trailingIcon = {
-                IconButton({ send(input) }, enabled = input.isNotBlank() && !creating) {
+                IconButton({ send(input) }, enabled = input.isNotBlank() && !creating && !asking) {
                     Icon(Icons.AutoMirrored.Outlined.Send, tr("Send request", "Enviar solicitud"))
                 }
             },
@@ -275,8 +546,9 @@ internal fun AlarmAssistant(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { send(input) }),
         )
+        val adjusting = proposal != null && !clarification
         val examples =
-            if (proposal != null && !clarification)
+            if (adjusting)
                 listOf(
                     tr("15 minutes earlier", "15 minutos antes"),
                     if (proposal?.leadSeconds == 0) tr("45 seconds early", "45 segundos antes")
@@ -284,6 +556,18 @@ internal fun AlarmAssistant(
                     tr("Use memory", "Usar memoria"),
                     tr("Use math", "Usar cálculo"),
                     tr("Use code + math", "Usar código y cálculo"),
+                )
+            else if (ai)
+                listOf(
+                    tr(
+                        "Antibiotic every 8 hours from 7 am",
+                        "Antibiótico cada 8 horas desde las 7 de la mañana",
+                    ),
+                    tr(
+                        "Wake me for a 9 am exam tomorrow",
+                        "Despiértame mañana para un examen a las 9",
+                    ),
+                    tr("Weekdays 6:30 for the gym", "De lunes a viernes 6:30 para el gimnasio"),
                 )
             else
                 listOfNotNull(
@@ -305,8 +589,20 @@ internal fun AlarmAssistant(
                     else null,
                 )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (!adjusting && planEvents.isNotEmpty())
+                SuggestionChip(
+                    ::planDay,
+                    { Text(planLabel) },
+                    enabled = !creating && !asking,
+                    icon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)) },
+                )
             examples.forEach { example ->
-                SuggestionChip({ send(example) }, { Text(example) }, enabled = !creating)
+                // The one-tap changes are exact, so they stay on this phone.
+                SuggestionChip(
+                    { if (adjusting) sendOnPhone(example) else send(example, fresh = true) },
+                    { Text(example) },
+                    enabled = !creating && !asking,
+                )
             }
         }
         // While one draft of a list is open, Cancel changes is the way back; no button here
@@ -320,10 +616,16 @@ internal fun AlarmAssistant(
                 )
             }
         Hint(
-            tr(
-                "This offline assistant recognizes common requests. It only creates drafts. Check the date, time and challenge before saving.",
-                "Este asistente sin conexión reconoce peticiones comunes. Solo crea borradores. Revisa la fecha, la hora y el reto antes de guardar.",
-            ),
+            if (ai)
+                tr(
+                    "AI can be wrong. Everything stays a draft until you save it. Check the date, time and challenge.",
+                    "La IA puede equivocarse. Todo es borrador hasta que lo guardes. Revisa la fecha, la hora y el reto.",
+                )
+            else
+                tr(
+                    "This offline assistant recognizes common requests. It only creates drafts. Check the date, time and challenge before saving.",
+                    "Este asistente sin conexión reconoce peticiones comunes. Solo crea borradores. Revisa la fecha, la hora y el reto antes de guardar.",
+                ),
         )
     }
 }

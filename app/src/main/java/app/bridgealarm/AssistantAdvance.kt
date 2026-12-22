@@ -37,15 +37,17 @@ internal object AssistantAdvance {
     data class Request(val text: String, val seconds: Int?)
 
     fun read(input: String): Request? {
-        val pieces = clause.findAll(input).toList()
-        val reset = clear.find(input)
+        // A quoted name keeps its words: "45 seconds early" inside it asks for nothing.
+        val command = AssistantClock.maskQuoted(input)
+        val pieces = clause.findAll(command).toList()
+        val reset = clear.find(command)
         if (reset != null) {
             if (pieces.isNotEmpty()) return null
             return Request(input.mask(reset), 0)
         }
         if (pieces.isEmpty()) return Request(input, null)
         val match = pieces.singleOrNull() ?: return null
-        if (AssistantDuration.hasAmountPrefix(input.substring(0, match.range.first))) return null
+        if (AssistantDuration.hasAmountPrefix(command.substring(0, match.range.first))) return null
         val rest = input.mask(match)
         val amount =
             match.groupValues[1]
@@ -71,7 +73,7 @@ internal object AssistantAdvance {
         if (
             match.groupValues[2].equals("antes", true) &&
                 previous > 1 &&
-                !target.containsMatchIn(rest)
+                !target.containsMatchIn(command.mask(match))
         )
             return Request(input, null)
         if (parts.isEmpty() || total !in 1..MAX_ADVANCE_SECONDS) return null

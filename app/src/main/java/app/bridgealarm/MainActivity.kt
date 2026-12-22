@@ -116,6 +116,8 @@ class MainActivity : ComponentActivity() {
     private val permission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             tick++
+            // Watch whatever was just allowed, too.
+            changes.detach()
             changes.attach()
             engine().refresh(askAdapter = true)
         }
@@ -269,6 +271,7 @@ fun App(a: MainActivity) {
             presentHome(view, options, showRepeats, a.wallTime, BridgeLanguage.locale)
         }
     val folds = rememberCategoryFolds(e.prefs, view, home.options)
+    var birthdays by rememberSaveable { mutableStateOf(false) }
     var hiddenCalendars by remember {
         mutableStateOf(e.prefs.getStringSet(HIDDEN_CALENDARS, emptySet()).orEmpty().toSet())
     }
@@ -498,11 +501,27 @@ fun App(a: MainActivity) {
     if (a.receipt.isNotEmpty() && view.ready)
         ScheduleReceipt(a, a.receipt, view) { a.receipt = emptyList() }
     val browse: (String) -> Unit = { eventSource = it }
+    if (birthdays && view.ready)
+        BirthdaySheet(
+            a,
+            view,
+            hiddenCalendars,
+            show = { id ->
+                hiddenCalendars = hiddenCalendars - id
+                e.prefs.edit { putStringSet(HIDDEN_CALENDARS, hiddenCalendars) }
+            },
+            browse = {
+                birthdays = false
+                browse(it)
+            },
+        ) {
+            birthdays = false
+        }
     if (view.ready && view.calendarReady) {
         eventSource?.let { id ->
             val source = view.sources.find { it.id == id }
             val calendar = view.choices.find { it.id == id }
-            if (device.calendar && source != null && calendar != null) {
+            if ((device.calendar || id == CONTACT_BIRTHDAYS) && source != null && calendar != null) {
                 EventsSheet(a, view, calendar, source, device.background) { eventSource = null }
             } else {
                 LaunchedEffect(id) { eventSource = null }
@@ -614,6 +633,7 @@ fun App(a: MainActivity) {
                             e.prefs.edit { putStringSet(HIDDEN_CALENDARS, hidden) }
                         },
                         { navigate(Destination.TIPS) },
+                        { birthdays = true },
                     ) {
                         calendarView = it
                     }

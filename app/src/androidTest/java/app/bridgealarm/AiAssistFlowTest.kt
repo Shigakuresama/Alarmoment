@@ -1,0 +1,253 @@
+package app.bridgealarm
+
+import android.Manifest
+import androidx.compose.ui.test.*
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The premium AI screens against a stand-in service, so nothing leaves the phone. The server's own
+ * tests cover the real requests.
+ */
+open class StandInAi : ToolFlow() {
+    protected val sent = mutableListOf<JSONObject>()
+    private var real: ((JSONObject, (JSONObject?, String) -> Unit) -> Unit)? = null
+
+    @Before
+    fun standIn() {
+        val groups = ui.activity.groups()
+        real = groups.suggest
+        groups.suggest = { request, done ->
+            sent.add(request)
+            done(JSONObject(answer(request.getString("action"))), "")
+        }
+        engine.premium(true)
+    }
+
+    @After
+    fun restore() {
+        real?.let { ui.activity.groups().suggest = it }
+        engine.premium(false)
+        check(engine.prefs.edit().remove("aiOn").remove("aiTone").commit())
+    }
+
+    protected fun answer(action: String) =
+        when (action) {
+            "aiAssist" ->
+                """{"note":"Three antibiotic reminders","alarms":[
+                {"title":"Morning antibiotic","time":"07:00","days":[1,2,3,4,5,6,7],"date":"","task":"","phrase":"Take the morning antibiotic"},
+                {"title":"Afternoon antibiotic","time":"15:00","days":[1,2,3,4,5,6,7],"date":"","task":"","phrase":"Antibiotic time again"},
+                {"title":"Night antibiotic","time":"23:00","days":[1,2,3,4,5,6,7],"date":"","task":"","phrase":"One last dose tonight"}]}"""
+            "aiPhrases" -> """{"phrases":["Scales first, then one song","Open the lid and play"]}"""
+            "aiDay" -> """{"wake":"07:30","line":"Studio review at 9"}"""
+            else -> """{"reported":true}"""
+        }
+
+    protected fun added(original: Set<String>) =
+        engine.data.value.alarms.filter { it.id !in original }
+}
+
+class AiAssistFlowTest : StandInAi() {
+    @Test
+    fun consentThenTitledDraftsWithPhrasesToCreate() {
+        val original = engine.data.value.alarms.map { it.id }.toSet()
+        openTool("Alarm assistant")
+        skipGuide()
+        reveal(hasText("AI suggestions"))
+        tap("AI suggestions")
+        ready("Turn on AI suggestions?")
+        shot("ai-consent")
+        tap("Turn on")
+        ready("With AI · English or Spanish")
+        assertTrue("Nothing is sent before a request", sent.isEmpty())
+        fill("Describe an alarm", "Antibiotic every 8 hours from 7 am")
+        ui.onNodeWithContentDescription("Send request").performClick()
+        ready("Review alarms (3)")
+        val request = sent.single()
+        assertEquals("aiAssist", request.getString("action"))
+        assertEquals("Antibiotic every 8 hours from 7 am", request.getString("text"))
+        assertFalse(request.has("current"))
+        reveal(hasText("Three antibiotic reminders"))
+        reveal(hasText("Type “Take the morning antibiotic”"))
+        shot("ai-drafts")
+        reveal(hasText("Report suggestion"))
+        tap("Report suggestion")
+        ready("Report this suggestion?")
+        tap("Wrong")
+        ready("Reported. Thank you.")
+        assertEquals("aiReport", sent.last().getString("action"))
+        assertEquals("wrong", sent.last().getString("reason"))
+        try {
+            reveal(hasText("Create 3 alarms"))
+            tap("Create 3 alarms")
+            waitFor(20000) {
+                added(original).size == 3 && added(original).all { it.state == State.ARMED }
+            }
+            val rows = added(original).sortedBy { it.clock }
+            assertEquals(listOf("07:00", "15:00", "23:00"), rows.map { it.clock })
+            assertEquals("Morning antibiotic", rows.first().title)
+            assertEquals(ManualPhrase.FIXED, rows.first().phraseMode)
+            assertEquals("Take the morning antibiotic", rows.first().phrase)
+        } finally {
+            val left = added(original).map { it.id }
+            if (left.isNotEmpty()) {
+                engine.removeBatch(left)
+                waitFor { added(original).isEmpty() }
+            }
+        }
+    }
+
+    private fun request(words: String) {
+        fill("Describe an alarm", words)
+        ui.onNodeWithContentDescription("Send request").performClick()
+    }
+
+    @Test
+    fun failuresKeepTheDraftListAndTheReportButton() {
+        ui.activity.aiOn = true
+        openTool("Alarm assistant")
+        skipGuide()
+        request("Antibiotic every 8 hours from 7 am")
+        ready("Review alarms (3)")
+        ui.activity.groups().suggest = { asked, done ->
+            sent.add(asked)
+            done(null, if (asked.getString("action") == "aiAssist") "offline" else "unavailable")
+        }
+        // An early alert on its own is set on this phone for every draft.
+        request("45 seconds early")
+        waitFor {
+            ui.onAllNodesWithText("45 s early", substring = true).fetchSemanticsNodes().size == 3
+        }
+        assertEquals(1, sent.size)
+        request("Make them all use math")
+        ready("Couldn’t reach the AI service. Check your connection.")
+        assertEquals(3, sent.last().getJSONArray("current").length())
+        reveal(hasText("Review alarms (3)"))
+        reveal(hasSetTextAction() and hasText("Make them all use math"))
+        reveal(hasText("Report suggestion"))
+        tap("Report suggestion")
+        ready("Report this suggestion?")
+        tap("Wrong")
+        ready("AI suggestions aren’t available right now.")
+        reveal(hasText("Report suggestion"))
+    }
+
+    @Test
+    fun anAnswerStillArrivesAfterTheScreenIsRebuilt() {
+        ui.activity.aiOn = true
+        var deliver: ((JSONObject?, String) -> Unit)? = null
+        ui.activity.groups().suggest = { asked, done ->
+            sent.add(asked)
+            deliver = done
+        }
+        openTool("Alarm assistant")
+        skipGuide()
+        request("Antibiotic every 8 hours from 7 am")
+        ready("Asking the AI…")
+        ui.activityRule.scenario.recreate()
+        ready("Asking the AI…")
+        ui.runOnUiThread { checkNotNull(deliver)(JSONObject(answer("aiAssist")), "") }
+        ready("Review alarms (3)")
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun writeWithAiFillsAPhraseForANewAlarm() {
+        ui.activity.aiOn = true
+        val before = engine.data.value.alarms
+        ui.onNodeWithContentDescription("Add alarm").performClick()
+        ready("Manual alarm")
+        fill("Label", "Practice piano")
+        choose("Write phrases with AI")
+        ready("Scales first, then one song")
+        shot("ai-phrases")
+        choose("Scales first, then one song")
+        ui.onNode(hasSetTextAction() and hasText("Your exact phrase"))
+            .assertTextContains("Scales first, then one song")
+        assertEquals("aiPhrases", sent.single().getString("action"))
+        assertEquals("Practice piano", sent.single().getString("title"))
+        tap("Cancel")
+        assertEquals(before, engine.data.value.alarms)
+    }
+
+    @Test
+    fun planningTomorrowDraftsAWakeUpFromEvents() {
+        assertTrue(ui.activity.has(Manifest.permission.READ_CALENDAR))
+        ui.activity.aiOn = true
+        val date = AiAssist.planDay(ZonedDateTime.now())
+        val start = date.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val row = Alarm("test-ai-event", "Studio review", start, Task.PHRASE, "test-studio")
+        val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
+        try {
+            db.records().put(row)
+            engine.refresh()
+            waitFor { engine.data.value.alarms.any { it.id == row.id && it.state == State.ARMED } }
+            openTool("Alarm assistant")
+            skipGuide()
+            val chip =
+                if (date == LocalDate.now()) "Plan my wake-up today"
+                else "Plan my wake-up tomorrow"
+            reveal(hasText(chip))
+            tap(chip)
+            ready("Studio review at 9")
+            shot("ai-plan")
+            val request = sent.single()
+            assertEquals("aiDay", request.getString("action"))
+            assertEquals(date.toString(), request.getString("date"))
+            assertEquals("09:00", request.getJSONArray("events").getJSONObject(0).getString("time"))
+        } finally {
+            engine.modify(row.id, true)
+            waitFor {
+                engine.data.value.alarms.none { it.id == row.id && it.state == State.ARMED }
+            }
+            db.records().remove(row)
+            engine.refresh()
+            db.close()
+        }
+    }
+}
+
+/** Run with a 200% font: the longest AI screens in Spanish. */
+class AiAssistSpanishTest : StandInAi() {
+    @Test
+    fun spanishAiScreensFitLargeText() {
+        val locale = AppLocale.selected(ui.activity)
+        try {
+            switchLocale("es")
+            ui.activity.aiOn = true
+            ui.activity.groups().suggest = { request, done ->
+                sent.add(request)
+                done(
+                    JSONObject(
+                        """{"note":"Dos avisos para tu antibiótico","alarms":[
+                        {"title":"Antibiótico de la mañana","time":"07:00","days":[1,2,3,4,5,6,7],"date":"","task":"","phrase":"Toma el antibiótico ahora"},
+                        {"title":"Antibiótico de la noche","time":"23:00","days":[1,2,3,4,5,6,7],"date":"","task":"","phrase":"Última dosis de hoy"}]}""",
+                    ),
+                    "",
+                )
+            }
+            tab("Ajustes")
+            reveal(hasText("Asistente de alarmas"))
+            tap("Asistente de alarmas")
+            ready("¿Cuándo te despierto?")
+            if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
+            reveal(hasText("Sugerencias de IA"))
+            shot("ai-es-switch")
+            fill("Describe una alarma", "Antibiótico a las 7 y a las 23")
+            ui.onNodeWithContentDescription("Enviar solicitud").performClick()
+            ready("Revisar alarmas (2)")
+            reveal(hasText("Escribe «Toma el antibiótico ahora»"))
+            shot("ai-es-drafts")
+            reveal(hasText("Denunciar sugerencia"))
+            shot("ai-es-report")
+        } finally {
+            switchLocale(locale)
+        }
+    }
+}

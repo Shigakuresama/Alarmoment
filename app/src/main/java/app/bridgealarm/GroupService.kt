@@ -100,6 +100,8 @@ class GroupService internal constructor(private val app: Context) {
     val state = MutableStateFlow(GroupState(ready = !pinned(BuildConfig.SHARING_ORIGIN)))
     internal val pending = MutableStateFlow<PendingReview?>(null)
     private val serial = Executors.newSingleThreadExecutor()
+    // Suggestions run beside sync, so a slow answer never delays a group or an alarm.
+    private val suggestions = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val refreshQueue = GroupRefreshQueue(serial, ::syncNow)
     private val saving = AtomicBoolean()
@@ -117,6 +119,7 @@ class GroupService internal constructor(private val app: Context) {
         if (loaded) return
         val session = vault.load()?.let(Login::read)
         val cached = session?.snapshot?.let(SharedView::parse)?.excluding(session.exits.keys)
+        app.engine().premium(cached?.premium == true)
         if (cached != null && session.exits.isNotEmpty()) {
             app.engine().useGroups(cached).get(20, TimeUnit.SECONDS)
             GroupNotices.sync(app, cached)
@@ -190,6 +193,7 @@ class GroupService internal constructor(private val app: Context) {
 
     private fun clear(issue: String = "") {
         app.engine().useGroups(null).get(20, TimeUnit.SECONDS)
+        app.engine().premium(false)
         GroupNotices.sync(app, null)
         runCatching { GroupJob.watch(app, false) }
         restore.clear()
@@ -398,6 +402,57 @@ class GroupService internal constructor(private val app: Context) {
             if (delete && deletedUid.isNotEmpty()) AccountProfileStore(app).clearOwn(deletedUid)
             if (disable) check(access.disable())
         }
+
+    /**
+     * Asks for a premium suggestion for the signed-in adult. The callback runs on the main thread
+     * with the reply, or with the reason there is none. Instrumented tests replace the service.
+     */
+    internal var suggest: (JSONObject, (JSONObject?, String) -> Unit) -> Unit = ::askService
+
+    // Answers wait here, not in a screen: rotating or leaving must not lose one that was counted.
+    internal val answers = MutableStateFlow(emptyMap<Long, AiAnswer?>())
+    private var lastAsk = System.currentTimeMillis()
+
+    /** [suggest], with the answer kept under the returned number until [forget]. */
+    internal fun ask(request: JSONObject): Long {
+        val id = ++lastAsk
+        answers.update { it + (id to null) }
+        suggest(request) { reply, issue ->
+            answers.update { if (id in it) it + (id to AiAnswer(reply, issue)) else it }
+        }
+        return id
+    }
+
+    internal fun forget(id: Long) = answers.update { it - id }
+
+    private fun askService(request: JSONObject, done: (JSONObject?, String) -> Unit) {
+        fun finish(reply: JSONObject?, issue: String) {
+            main.post { done(reply, issue) }
+        }
+        if (!access.allowed || !app.unlocked()) return finish(null, "session")
+        serial.execute {
+            val session = runCatching { load(); login }.getOrNull()
+            when {
+                session == null -> finish(null, "session")
+                !pinned(session.server) -> finish(null, "previous_server")
+                else ->
+                    suggestions.execute {
+                        try {
+                            val connection = GroupConnection(session.server, access, 30000)
+                            finish(connection.send(request, session.token), "")
+                        } catch (error: RemoteError) {
+                            // The grant or the session changed. Sync updates what the app shows.
+                            if (error.kind == "premium" || error.kind == "session") refresh()
+                            finish(null, error.kind)
+                        } catch (_: IOException) {
+                            finish(null, "offline")
+                        } catch (_: Exception) {
+                            finish(null, "local")
+                        }
+                    }
+            }
+        }
+    }
 
     // Short-lived check-in codes never enter the saved draft.
     fun mutate(body: JSONObject, done: (Boolean) -> Unit = {}) {
@@ -703,6 +758,7 @@ class GroupService internal constructor(private val app: Context) {
             published[f.rule] = checked
         }
         var view = read()
+        app.engine().premium(view.premium)
         // The banner outlives a reinstall: the service remembers it for this account.
         AccountabilityLock.rememberServer(app, view.cheatedUntil)
         val receipts = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
@@ -722,6 +778,7 @@ class GroupService internal constructor(private val app: Context) {
             } else lastReceipt = signature
             sentAt = now
             view = latest
+            app.engine().premium(view.premium)
         }
         val notifications =
             if (app.engine().data.value.ringing.isEmpty())
@@ -748,6 +805,7 @@ class GroupService internal constructor(private val app: Context) {
                 notifications.isNotEmpty() ||
                 view.linked != state.value.view?.linked ||
                 view.muted != state.value.view?.muted ||
+                view.premium != state.value.view?.premium ||
                 now - (session.snapshot?.optLong("now") ?: 0L) > 300000
         ) {
             // Store the last verified schedule for offline viewing, excluding short-lived codes and

@@ -41,11 +41,15 @@ class PauseAndQuickTest : ToolFlow() {
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
         val ids = seeds.map { it.id }.toSet()
         val before = manager().nextAlarmClock?.triggerTime
+        var failure: Throwable? = null
         try {
             seeds.forEach { db.records().put(it) }
             engine.refresh()
             waitFor { ids.all { id -> rows().any { it.id == id && it.state == State.ARMED } } }
             action()
+        } catch (problem: Throwable) {
+            failure = problem
+            throw problem
         } finally {
             val created =
                 rows()
@@ -53,7 +57,13 @@ class PauseAndQuickTest : ToolFlow() {
                     .map { it.id }
                     .toSet()
             created.forEach { engine.modify(it, true) }
-            waitFor { rows().none { it.id in created } }
+            try {
+                waitFor { rows().none { it.id in created } }
+            } catch (timeout: Throwable) {
+                // Don't let cleanup hide the first failure, and name the rows that stayed.
+                val left = rows().filter { it.id in created }.map { "${it.title}=${it.state}" }
+                throw AssertionError("Not removed: $left", failure ?: timeout)
+            }
             db.close()
         }
         // Later classes share this device without clearing it. Leave no alarm armed with Android.
@@ -105,8 +115,8 @@ class PauseAndQuickTest : ToolFlow() {
             val row = hasText("Bring the water", substring = true) and hasClickAction()
             reveal(row)
             ui.onNode(row).performClick()
-            reveal(hasText("Pause until…"))
-            tap("Pause until…")
+            reveal(hasContentDescription("Pause until…"))
+            act("Pause until…")
             // Android's date picker opens a week ahead. Accept that date.
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
             val day = LocalDate.now().plusDays(DEFAULT_PAUSE_DAYS).toEpochDay()
@@ -119,8 +129,8 @@ class PauseAndQuickTest : ToolFlow() {
             assertEquals(day, paused.fire.localDay())
             assertEquals(armed.clock, paused.clock)
             reveal(hasText("Paused until " + pauseDateLabel(day)))
-            ui.onNodeWithText("Skip next alarm").assertDoesNotExist()
-            reveal(hasText("Change pause date"))
+            ui.onNodeWithContentDescription("Skip next alarm").assertDoesNotExist()
+            reveal(hasContentDescription("Change pause date"))
             shot("pause-until")
             reveal(hasText("Resume now"))
             tap("Resume now")
@@ -132,7 +142,7 @@ class PauseAndQuickTest : ToolFlow() {
             assertEquals(armed.fire, rows().single { it.id == water.id }.fire)
             ui.waitForIdle()
             ui.onNodeWithText("Paused until", substring = true).assertDoesNotExist()
-            reveal(hasText("Pause until…"))
+            reveal(hasContentDescription("Pause until…"))
         }
     }
 

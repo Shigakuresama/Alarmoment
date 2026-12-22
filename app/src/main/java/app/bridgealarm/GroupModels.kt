@@ -189,6 +189,8 @@ data class SharedView(
     val restored: Boolean = false,
     // Epoch ms until which this account shows the cheat banner. Kept by the service.
     val cheatedUntil: Long = 0L,
+    // The service says whether this account may use the premium features.
+    val premium: Boolean = false,
 ) {
     fun excluding(exits: Set<String>) =
         if (exits.isEmpty()) this
@@ -383,6 +385,7 @@ data class SharedView(
                 root.optBoolean("restricted"),
                 root.optBoolean("restored"),
                 root.optLong("cheatedUntil", 0L),
+                root.optBoolean("premium"),
             )
         }
     }

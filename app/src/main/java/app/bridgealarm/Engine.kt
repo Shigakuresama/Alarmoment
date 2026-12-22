@@ -161,22 +161,31 @@ class Engine internal constructor(private val app: Context) {
     internal val delivery = BackupAlert(app)
     private val db by lazy { Store.open(device) }
     private val dao by lazy { db.records() }
-    private val reader = CalendarReader(app, CalendarFeed(app.contentResolver), prefs, smart)
+    private val reader = CalendarReader(app, PhoneFeed(app), prefs, smart)
     private val calendarIO = Executors.newSingleThreadExecutor()
     private val inbox = CalendarInbox()
     private val executor = Executors.newSingleThreadScheduledExecutor()
     private val clock = app.getSystemService(AlarmManager::class.java)
     val data = MutableStateFlow(ViewData())
-    val access =
-        MutableStateFlow(
-            if (BuildConfig.PRO_PREVIEW && prefs.getBoolean("betaPro", false)) Access.TEST
-            else Access.FREE,
-        )
+    val access = MutableStateFlow(savedAccess())
+
+    private fun savedAccess() =
+        when {
+            prefs.getBoolean("premium", false) -> Access.VERIFIED
+            BuildConfig.PRO_PREVIEW && prefs.getBoolean("betaPro", false) -> Access.TEST
+            else -> Access.FREE
+        }
 
     fun preview(on: Boolean) {
         if (!BuildConfig.PRO_PREVIEW) return
         prefs.edit { putBoolean("betaPro", on) }
-        access.value = if (on) Access.TEST else Access.FREE
+        access.value = savedAccess()
+    }
+
+    /** The account's premium grant, kept so premium calendar phrases still work offline. */
+    fun premium(on: Boolean) {
+        if (prefs.getBoolean("premium", false) != on) prefs.edit { putBoolean("premium", on) }
+        access.value = savedAccess()
     }
 
     val phrase
@@ -375,8 +384,7 @@ class Engine internal constructor(private val app: Context) {
                     return@work
                 }
                 applyBatch(
-                    if (app.has(Manifest.permission.READ_CALENDAR)) batch
-                    else reader.noPermission(sources),
+                    if (app.canReadFeeds()) batch else reader.noPermission(sources),
                 )
             }
         }
@@ -711,10 +719,16 @@ class Engine internal constructor(private val app: Context) {
             val rows =
                 drafts.map { idea ->
                     val usesPhrase = idea.task == Task.PHRASE || idea.task == Task.RANDOM
-                    val mode = if (usesPhrase) ManualPhrase.SMART else ManualPhrase.FIXED
+                    // An AI draft brings its own phrase, which the person saw before creating.
+                    val written = if (usesPhrase) TypedPhrase.custom(idea.phrase) else null
+                    val mode =
+                        if (usesPhrase && written == null) ManualPhrase.SMART
+                        else ManualPhrase.FIXED
                     val answer =
-                        if (usesPhrase) mode.resolve(idea.title, phrase, null, smart, spanish)
-                        else phrase
+                        written
+                            ?: if (usesPhrase)
+                                mode.resolve(idea.title, phrase, null, smart, spanish)
+                            else phrase
                     manualRow(
                         UUID.randomUUID().toString(),
                         null,
