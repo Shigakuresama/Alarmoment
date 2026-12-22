@@ -76,7 +76,7 @@ internal fun AlarmFilterDialog(
                     for (entry in view.categories) OptionChip(
                         category == entry.id,
                         entry.name,
-                        leading = { Illustration(entry.icon.art, Modifier.size(26.dp)) },
+                        leading = { CategoryMark(entry, Modifier.size(26.dp)) },
                     ) {
                         category = entry.id
                     }
