@@ -141,10 +141,7 @@ class AssistantSeriesTest {
         assertEquals(listOf("09:00", "11:00", "13:00", "15:00", "17:00"),
             read("Estirar cada 2 horas de nueve a cinco", true)?.clocks())
         // A stop that can't be read is asked again instead of running all day.
-        for (text in listOf(
-            "Stretch every 2 hours from 9 am until lunch",
-            "Stretch every 2 hours from 9 am to half past five",
-        )) assertNull(text, read(text))
+        assertNull(read("Stretch every 2 hours from 9 am until lunch"))
     }
 
     @Test
@@ -158,5 +155,39 @@ class AssistantSeriesTest {
             assertTrue(text, batch!!.drafts.all { it.idea.days == Pattern.WEEKDAYS.days })
         }
         assertNull(read("Every 2 hours, do reps 1 to 8"))
+    }
+
+    @Test
+    fun aStopNamedAfterAMealOrPartOfTheDayIsAskedAbout() {
+        for ((text, spanish) in
+            listOf(
+                "Stretch every 4 hours from 9 am to lunch" to false,
+                "Stretch every 4 hours from 9 to bedtime" to false,
+                "Estirar cada 4 horas de 9 a la cena" to true,
+                "Stretch every 4 hours from 9 am to my lunch break" to false,
+                "Stretch every 4 hours from 9 am to when I leave" to false,
+                "Stretch every 4 hours from 9 am to end of day" to false,
+            )) assertNull(text, read(text, spanish))
+        // What the alarm is for is not a stop, and "around" doesn't hide the hour.
+        assertNotNull(read("Stretch every 4 hours from 9 am to loosen up"))
+        assertEquals(listOf("09:00", "13:00", "17:00"),
+            read("Stretch every 4 hours from 9 am to around 5 pm")?.clocks())
+    }
+
+    @Test
+    fun spokenMinutesAndNoonKeepTheirTimeInARange() {
+        for ((text, spanish, clocks) in
+            listOf(
+                Triple("Stretch every 4 hours from half past 9 to 5 pm", false, "09:30 13:30"),
+                Triple("Stretch every 4 hours from 9 to five thirty pm", false, "09:00 13:00 17:00"),
+                Triple("Stretch every 2 hours from 9 am to half past one", false, "09:00 11:00 13:00"),
+                Triple("Stretch every 4 hours from 9 o'clock to 5 o'clock", false, "09:00 13:00 17:00"),
+                Triple("Estirar cada 4 horas de 9 y media a 5 de la tarde", true, "09:30 13:30"),
+                Triple("Estirar cada 2 horas de 9 al mediodía", true, "09:00 11:00"),
+            )) {
+            val batch = read(text, spanish)
+            assertEquals(text, clocks, batch?.clocks()?.joinToString(" "))
+            assertEquals(text, if (spanish) "Estirar" else "Stretch", batch?.drafts?.first()?.idea?.title)
+        }
     }
 }
