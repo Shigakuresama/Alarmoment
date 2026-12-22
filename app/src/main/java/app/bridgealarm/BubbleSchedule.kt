@@ -114,7 +114,6 @@ internal object BubbleCodec {
             .put("shape", r.shape.name)
             .put("light", r.light.name)
             .put("intervalMs", r.intervalMs)
-            .put("peak", r.peak)
             .put("frequency", r.frequency.name)
             .put("every", r.every)
             .put("minimum", r.minimum)
@@ -144,7 +143,6 @@ internal object BubbleCodec {
                     BubbleLight.entries.find { it.name == o.optString("light") } ?: BubbleLight.OFF,
                 intervalMs =
                     o.optInt("intervalMs").takeIf { it in BubbleRule.intervalRange } ?: 2000,
-                peak = o.optInt("peak").takeIf { it in BubbleRule.peakRange } ?: 80,
                 direction =
                     BubbleDirection.entries.find {
                         it.diagonal && it.name == o.optString("diagonal")

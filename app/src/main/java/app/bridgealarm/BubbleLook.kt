@@ -12,7 +12,7 @@ enum class BubbleShape(val side: Float, val top: Float, val bottom: Float = top)
     LEAF(.20f, .16f),
     TICKET(.10f, .04f),
     HEXAGON(.14f, .04f),
-    BURST(.12f, .15f);
+    BURST(.14f, .14f);
 
     fun label() =
         when (this) {
@@ -23,7 +23,7 @@ enum class BubbleShape(val side: Float, val top: Float, val bottom: Float = top)
             LEAF -> tr("Leaf", "Hoja")
             TICKET -> tr("Ticket", "Entrada")
             HEXAGON -> tr("Hexagon", "Hexágono")
-            BURST -> tr("Starburst", "Estrella")
+            BURST -> tr("Starburst", "Estallido")
         }
 }
 
@@ -44,8 +44,11 @@ enum class BubbleLight(val surface: Boolean, val letters: Boolean) {
 
 internal fun BubbleRule.lit(elapsedMs: Long, animate: Boolean): BubbleRule {
     if (!animate || light == BubbleLight.OFF) return this
-    val fraction = .5 - .5 * cos(2 * PI * (elapsedMs % intervalMs) / intervalMs)
-    fun rise(base: Int) = base + ((peak - base).coerceAtLeast(0) * fraction).roundToInt()
+    val time = elapsedMs % intervalMs
+    val duration = minOf(intervalMs, 1200)
+    if (time >= duration) return this
+    val fraction = .5 - .5 * cos(2 * PI * time / duration)
+    fun rise(base: Int) = base + ((80 - base).coerceAtLeast(0) * fraction).roundToInt()
     return copy(
         opacity = if (light.surface) rise(opacity) else opacity,
         textOpacity = if (light.letters) rise(shownTextOpacity) else textOpacity,

@@ -33,7 +33,6 @@ internal fun BubbleControls(
     direction: (BubbleDirection) -> Unit,
     lighting: (BubbleLight) -> Unit,
     interval: (Int) -> Unit,
-    brighter: (Int) -> Unit,
 ) {
     val text = tr("Text opacity", "Opacidad del texto")
     val motion = tr("Animation speed", "Velocidad de animación")
@@ -52,8 +51,8 @@ internal fun BubbleControls(
             text,
             text,
             draft.shownTextOpacity,
-            if (draft.light.letters) 70..74 else BubbleRule.editableTextOpacity,
-            if (draft.light.letters) 1 else 5,
+            if (draft.light.letters) 25..70 else BubbleRule.editableTextOpacity,
+            5,
             "${draft.shownTextOpacity}%",
             letters,
         )
@@ -63,7 +62,6 @@ internal fun BubbleControls(
         }
         if (draft.light != BubbleLight.OFF) {
             val every = tr("Interval", "Intervalo")
-            val high = tr("Peak opacity", "Opacidad máxima")
             val ms = draft.intervalMs
             BubbleSlider(
                 every,
@@ -73,15 +71,6 @@ internal fun BubbleControls(
                 100,
                 if (ms < 1000) "$ms ms" else (ms / 1000f).displayNumber() + " s",
                 interval,
-            )
-            BubbleSlider(
-                high,
-                high,
-                draft.peak,
-                BubbleRule.peakRange,
-                1,
-                "${draft.peak}%",
-                brighter,
             )
         }
         if (BubbleAccess.supported && (draft.opacity > 80 || draft.shownTextOpacity > 80)) {

@@ -263,9 +263,10 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
     var shape by rememberSaveable { mutableStateOf(rule.shape) }
     var light by rememberSaveable { mutableStateOf(rule.light) }
     var intervalMs by rememberSaveable { mutableIntStateOf(rule.intervalMs) }
-    var peak by rememberSaveable { mutableIntStateOf(rule.peak) }
     var effect by rememberSaveable { mutableStateOf(rule.effect) }
     var opacity by rememberSaveable { mutableIntStateOf(rule.opacity) }
+    var previousSurface by rememberSaveable { mutableIntStateOf(rule.opacity) }
+    var previousText by rememberSaveable { mutableIntStateOf(rule.textOpacity) }
     var textOpacity by rememberSaveable { mutableIntStateOf(rule.textOpacity) }
     var speedPercent by rememberSaveable { mutableIntStateOf(rule.speedPercent) }
     var direction by rememberSaveable { mutableStateOf(rule.direction) }
@@ -290,7 +291,6 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
             shape = shape,
             light = light,
             intervalMs = intervalMs,
-            peak = peak,
             effect = effect,
             opacity = opacity,
             textOpacity = textOpacity,
@@ -447,13 +447,17 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                             speed = { speedPercent = it },
                             direction = { direction = it },
                             lighting = {
+                                if (it.surface && !light.surface) {
+                                    previousSurface = opacity
+                                    opacity = minOf(opacity, 40)
+                                } else if (!it.surface && light.surface) opacity = previousSurface
+                                if (it.letters && !light.letters) {
+                                    previousText = textOpacity
+                                    textOpacity = textOpacity.coerceIn(25, 40)
+                                } else if (!it.letters && light.letters) textOpacity = previousText
                                 light = it
-                                // Leave headroom below Android’s tap-through limit.
-                                if (it.surface && opacity > 70) opacity = 50
-                                if (it.letters && textOpacity > 74) textOpacity = 70
                             },
                             interval = { intervalMs = it },
-                            brighter = { peak = it },
                         )
                     }
                     Panel {

@@ -36,10 +36,10 @@ enum class BubbleDirection(val x: Int = 0, val y: Int = 0) {
             UP -> tr("Up", "Arriba")
             RIGHT -> tr("Right", "Derecha")
             LEFT -> tr("Left", "Izquierda")
-            UP_LEFT -> BubbleDock.TOP_LEFT.label()
-            UP_RIGHT -> BubbleDock.TOP_RIGHT.label()
-            DOWN_LEFT -> BubbleDock.BOTTOM_LEFT.label()
-            DOWN_RIGHT -> BubbleDock.BOTTOM_RIGHT.label()
+            UP_LEFT -> tr("Up and left", "Arriba a la izquierda")
+            UP_RIGHT -> tr("Up and right", "Arriba a la derecha")
+            DOWN_LEFT -> tr("Down and left", "Abajo a la izquierda")
+            DOWN_RIGHT -> tr("Down and right", "Abajo a la derecha")
             STILL -> tr("Still", "Fijo")
         }
 
@@ -168,18 +168,16 @@ data class BubbleRule(
     val shape: BubbleShape = BubbleShape.CARD,
     val light: BubbleLight = BubbleLight.OFF,
     val intervalMs: Int = 2000,
-    val peak: Int = 80,
     val dock: BubbleDock = BubbleDock.BOTTOM_RIGHT,
 ) {
     companion object {
         /** Every value a saved reminder may hold. Older versions allowed text down to 20 %. */
         val textOpacityRange = 20..100
-        /** Text is never drawn fainter than this, and the slider starts here. */
+        /** Reading floor unless the letters are part of a light pulse. */
         const val TEXT_OPACITY_FLOOR = 70
         val editableTextOpacity = TEXT_OPACITY_FLOOR..100
         // More than three flashes per second can trigger photosensitive epilepsy.
         val intervalRange = 400..10_000
-        val peakRange = 75..80
         val speedRange = 50..200
     }
 
@@ -195,7 +193,9 @@ data class BubbleRule(
      * (nothing is rewritten on update) but is shown at the floor so it stays readable.
      */
     val shownTextOpacity
-        get() = textOpacity.coerceIn(editableTextOpacity)
+        get() =
+            if (light.letters) textOpacity.coerceIn(25, 80)
+            else textOpacity.coerceIn(editableTextOpacity)
 
     val textAlpha
         get() = shownTextOpacity / 100f
@@ -215,7 +215,6 @@ data class BubbleRule(
                 opacity in 25..100 &&
                 textOpacity in textOpacityRange &&
                 intervalMs in intervalRange &&
-                peak in peakRange &&
                 speedPercent in speedRange &&
                 validTiming
 

@@ -23,12 +23,11 @@ class BubbleFeaturesTest {
                     shape = shape,
                     light = BubbleLight.BOTH,
                     intervalMs = 800,
-                    peak = 78,
                 )
             val json = BubbleCodec.encode(rule)
             assertEquals("UP", json.getString("direction"))
             assertEquals(rule, BubbleCodec.decode(json))
-            for (key in listOf("diagonal", "shape", "light", "intervalMs", "peak")) json.remove(key)
+            for (key in listOf("diagonal", "shape", "light", "intervalMs")) json.remove(key)
             assertEquals(
                 BubbleRule(text = "Agua", direction = BubbleDirection.UP),
                 BubbleCodec.decode(json),
@@ -52,7 +51,6 @@ class BubbleFeaturesTest {
             BubbleRule(
                 light = BubbleLight.TEXT,
                 intervalMs = 800,
-                peak = 80,
                 opacity = 30,
                 textOpacity = 70,
             )
@@ -62,6 +60,12 @@ class BubbleFeaturesTest {
         assertEquals(rule, rule.lit(400, false))
         assertEquals(rule, rule.lit(800, true))
         assertEquals(75, rule.lit(1000, true).textOpacity)
+        val slow = rule.copy(light = BubbleLight.BOTH, intervalMs = 5000, textOpacity = 25)
+        assertEquals(.25f, slow.textAlpha, .001f)
+        assertEquals(.8f, slow.lit(600, true).textAlpha, .001f)
+        assertEquals(80, slow.lit(5600, true).opacity)
+        for (time in listOf(1200L, 2500L, 4999L)) assertEquals(slow, slow.lit(time, true))
+        assertEquals(.7f, slow.copy(light = BubbleLight.OFF).textAlpha, .001f)
         assertFalse(rule.copy(text = "A", intervalMs = 399).valid)
     }
 
