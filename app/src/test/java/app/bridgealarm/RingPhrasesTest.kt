@@ -55,7 +55,7 @@ class RingPhrasesTest {
 
     private fun PhrasePool.rings(count: Int): List<String?> {
         var pool = this
-        return List(count) { pool.next.also { pool = pool.take(now) } }
+        return List(count) { pool.next(tone).also { pool = pool.take(tone, now) } }
     }
 
     @Test
@@ -69,15 +69,18 @@ class RingPhrasesTest {
 
     @Test
     fun aPhraseIsNeverRepeatedOnTheVeryNextRing() {
-        val single = PhrasePool().add(listOf("One"), AiTone.GENTLE, now).take(now)
-        assertNull(single.next)
-        assertEquals(single, single.take(now))
+        val single = PhrasePool().add(listOf("One"), AiTone.GENTLE, now).take(AiTone.GENTLE, now)
+        assertNull(single.next(AiTone.GENTLE))
+        assertEquals(single, single.take(AiTone.GENTLE, now))
         assertEquals(listOf("Two", "One", "Two"), single.add(listOf("Two"), AiTone.GENTLE, now).rings(3))
     }
 
     @Test
     fun newPhrasesSkipTheOnesAlreadySeen() {
-        val pool = PhrasePool().add(listOf("Take it now", "Water first"), AiTone.GENTLE, now).take(now)
+        val pool =
+            PhrasePool()
+                .add(listOf("Take it now", "Water first"), AiTone.GENTLE, now)
+                .take(AiTone.GENTLE, now)
         val filled = pool.add(listOf("take IT now", "WATER first", "Half way there"), AiTone.GENTLE, now)
         assertEquals(listOf("Water first", "Half way there"), filled.waiting)
         assertEquals(listOf("Take it now"), filled.used)
@@ -86,7 +89,10 @@ class RingPhrasesTest {
     @Test
     fun anotherToneReplacesWhatIsWaitingWhenItArrives() {
         val gentle = PhrasePool().add(listOf("One", "Two"), AiTone.GENTLE, now)
-        assertEquals("One", gentle.next)
+        // Until then neither the screen nor the alarm uses the ones in the earlier tone.
+        assertNull(gentle.next(AiTone.STRICT))
+        assertEquals(gentle, gentle.take(AiTone.STRICT, now))
+        assertEquals("One", gentle.next(AiTone.GENTLE))
         val need = needs(personal("a", "Antibiotic"), tone = AiTone.STRICT, pool = { gentle }).single()
         assertEquals(8, need.count)
         assertEquals(listOf("Up", "Now"), gentle.add(listOf("Up", "Now"), AiTone.STRICT, now).waiting)
@@ -94,12 +100,17 @@ class RingPhrasesTest {
 
     @Test
     fun aPoolSurvivesBeingSaved() {
-        val pool = PhrasePool().add(listOf("Señal", "Dos \"tres\""), AiTone.FUNNY, now).take(now + 5)
+        val pool =
+            PhrasePool()
+                .add(listOf("Señal", "Dos \"tres\""), AiTone.FUNNY, now)
+                .take(AiTone.FUNNY, now + 5)
         assertEquals(pool, PhrasePool.read(pool.encode()))
         assertEquals(PhrasePool(), PhrasePool.read("not json"))
         assertEquals(PhrasePool(), PhrasePool.read(null))
         var long = PhrasePool()
-        repeat(60) { long = long.add(listOf("Phrase $it"), AiTone.FUNNY, now).take(now) }
+        repeat(60) {
+            long = long.add(listOf("Phrase $it"), AiTone.FUNNY, now).take(AiTone.FUNNY, now)
+        }
         assertEquals(24, long.used.size)
         assertEquals("Phrase 59", long.used.last())
     }
@@ -198,6 +209,15 @@ class RingPhrasesTest {
                 "Cabin, wifi: falcon",
                 "Zoom ID falcon",
                 "Passwd falcon",
+                "OTP 12AB34",
+                "2FA A1B2C3",
+                "MFA for the bank falcon",
+                "Bank token falcon",
+                "Card CVV 771",
+                "Licence key falcon",
+                "Recovery keys falcon",
+                "Seed phrase falcon river",
+                "Frase de recuperación halcón",
                 // The secret can come first.
                 "KEYS is the door code",
                 "Bluebird wifi password",
@@ -210,6 +230,28 @@ class RingPhrasesTest {
                 "CONTRASEÑA HALCÓN",
             )
             .forEach { assertNull(it, topic(it)) }
+    }
+
+    /** Nothing names them, but few other words look like this. */
+    @Test
+    fun aMixOfLettersAndDigitsIsLeftOut() {
+        fun topic(title: String) = PhraseNeeds.topic(title, "Studio", spanish = false)
+        assertEquals("Check in", topic("Check in XK7T9Q"))
+        assertEquals("Locker by the pool", topic("Locker 12ab34 by the pool"))
+        assertNull(topic("A1B2C3"))
+        for (everyday in
+            listOf(
+                "Vitamin B12",
+                "Run 1h30min",
+                "Row 10x100m",
+                "Squats 3x12reps",
+                "CS101 homework",
+                "Gate B12B",
+                "Buy a PS5",
+                "Yoga 6:30pm",
+                "Take 500mg",
+                "1on1 with Dana",
+            )) assertEquals(everyday, topic(everyday))
     }
 
     @Test
@@ -253,10 +295,10 @@ class RingPhrasesTest {
         var pool = PhrasePool().add(List(8) { "Phrase $it" }, AiTone.GENTLE, now - 2 * hour)
         repeat(4) {
             assertTrue(needs(daily, pool = { pool }).isEmpty())
-            pool = pool.take(now)
+            pool = pool.take(AiTone.GENTLE, now)
         }
         assertTrue(needs(daily, pool = { pool }).isEmpty())
-        pool = pool.take(now)
+        pool = pool.take(AiTone.GENTLE, now)
         val next = needs(daily, pool = { pool }).single()
         assertEquals(5, next.count)
         assertEquals(8, next.avoid.size)
@@ -311,13 +353,12 @@ class RingPhrasesTest {
                 """{"waiting":["One","Two","Three","Four","Five"],"used":["Zero"],
                 "tone":"GENTLE","rest":${now + hour},"touched":$now}""",
             )
-        assertEquals("One", old.next)
-        assertFalse(old.fits(AiTone.GENTLE))
+        assertNull("They could fit any alarm", old.next(AiTone.GENTLE))
         assertEquals(8, needs(personal("a", "Antibiotic"), pool = { old }).single().count)
         val new = old.add(listOf("The antibiotic goes first"), AiTone.GENTLE, now)
         assertEquals(listOf("The antibiotic goes first"), new.waiting)
         assertEquals(emptyList<String>(), new.used)
-        assertTrue(new.fits(AiTone.GENTLE))
+        assertEquals("The antibiotic goes first", new.next(AiTone.GENTLE))
         assertEquals(new, PhrasePool.read(new.encode()))
     }
 

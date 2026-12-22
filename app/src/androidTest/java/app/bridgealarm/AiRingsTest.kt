@@ -313,6 +313,56 @@ class AiRingsTest : StandInAi() {
         shot("ai-phrasing-report")
     }
 
+    /** What an alarm shows is what it will ask for, whichever tone was chosen since. */
+    @Test
+    fun anotherToneRingsOnceItsPhrasesArrive() = withoutTraces { original ->
+        assertEquals(1, create(ferns("", 2)))
+        val alarm = added(original).single()
+        waitFor { engine.nextAiPhrase(alarm) != null }
+        val gentle = engine.phraseFor(alarm)
+        val service = ui.activity.groups().suggest
+        ui.activity.groups().suggest = { _, done -> done(null, "offline") }
+        val row = hasText("Fern care", substring = true) and hasClickAction()
+        reveal(row)
+        ui.onNode(row).performClick()
+        reveal(hasText(gentle))
+        ui.runOnUiThread { engine.aiTone = AiTone.STRICT }
+        reveal(hasText(alarm.phrase))
+        ready("Couldn’t reach the AI service. Check your connection.")
+        ui.onNodeWithText(gentle).assertDoesNotExist()
+        assertEquals(alarm.phrase, engine.phraseFor(alarm))
+        ring(alarm)
+        assertNull("It rings with the one on screen", engine.ringPhrases.current(alarm))
+
+        // The ones in the earlier tone weren't lost.
+        ui.runOnUiThread { engine.aiTone = AiTone.GENTLE }
+        reveal(hasText(gentle))
+        ui.activity.groups().suggest = service
+        ui.runOnUiThread { engine.aiTone = AiTone.STRICT }
+        waitFor { engine.nextAiPhrase(alarm) != null }
+        assertEquals("strict", asked().last().getString("tone"))
+    }
+
+    @Test
+    fun anAnswerFromBeforeTurningItOffIsNotKept() = withoutTraces { original ->
+        var early: ((JSONObject?, String) -> Unit)? = null
+        ui.activity.groups().suggest = { asked, done ->
+            sent.add(asked)
+            if (early == null) early = done else done(standInRings(asked), "")
+        }
+        assertEquals(1, create(ferns("", 2)))
+        val alarm = added(original).single()
+        waitFor { early != null }
+        ui.runOnUiThread {
+            engine.aiRings = false
+            engine.aiRings = true
+            checkNotNull(early)(JSONObject("""{"rings":[["Asked before turning it off"]]}"""), "")
+        }
+        waitFor { engine.nextAiPhrase(alarm) != null }
+        assertFalse("Asked before turning it off" in saved.waiting)
+        assertEquals(2, asked().size)
+    }
+
     @Test
     fun aRingsPhraseIsForgottenWhenItsAlarmIsDone() = withoutTraces { original ->
         assertEquals(1, create(ferns("Water the ferns first", 2)))

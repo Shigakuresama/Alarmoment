@@ -116,8 +116,8 @@ internal fun AiConsent(agree: () -> Unit, close: () -> Unit) {
                 )
                 Text(
                     tr(
-                        "Anthropic doesn’t train on them. Birthdays from contacts are never sent. Nothing is saved until you confirm it.",
-                        "Anthropic no entrena con ellos. Los cumpleaños de tus contactos nunca se envían. No se guarda nada hasta que lo confirmes.",
+                        "Titles that seem to include a code or password aren’t sent, nor are birthdays from contacts. Anthropic doesn’t train on what it receives. Nothing is saved until you confirm it.",
+                        "No se envían los títulos que parecen incluir un código o una contraseña ni los cumpleaños de tus contactos. Anthropic no entrena con lo que recibe. No se guarda nada hasta que lo confirmes.",
                     ),
                 )
             }
@@ -257,11 +257,14 @@ internal fun awaitAi(a: MainActivity, id: Long, done: (AiAnswer?) -> Unit): Bool
 @Composable
 internal fun AiPhrases(a: MainActivity, title: String, use: (String) -> Unit) {
     if (!premiumAi(a)) return
-    var options by rememberSaveable { mutableStateOf(ArrayList<String>()) }
-    var issue by rememberSaveable { mutableStateOf("") }
-    var consent by rememberSaveable { mutableStateOf(false) }
-    var asked by rememberSaveable { mutableLongStateOf(0L) }
     val tone = aiTone(a)
+    val spanish = BridgeLanguage.spanish
+    // Another name or tone starts over: neither these ideas nor an answer on its way are for it.
+    val about = "$tone $spanish ${title.trim()}"
+    var options by rememberSaveable(about) { mutableStateOf(ArrayList<String>()) }
+    var issue by rememberSaveable(about) { mutableStateOf("") }
+    var asked by rememberSaveable(about) { mutableLongStateOf(0L) }
+    var consent by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val asking =
         awaitAi(a, asked) { answer ->
@@ -274,8 +277,15 @@ internal fun AiPhrases(a: MainActivity, title: String, use: (String) -> Unit) {
 
     fun ask() {
         focus.clearFocus()
-        issue = ""
-        asked = a.groups().ask(AiAssist.phrasesRequest(title, BridgeLanguage.spanish, tone))
+        val request = AiAssist.phrasesRequest(title, spanish, tone)
+        issue =
+            if (request != null) ""
+            else
+                tr(
+                    "This title stays on your phone, so the AI has no ideas for it.",
+                    "Este título no sale del teléfono, así que la IA no tiene ideas para él.",
+                )
+        if (request != null) asked = a.groups().ask(request)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

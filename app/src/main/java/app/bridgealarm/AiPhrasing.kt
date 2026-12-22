@@ -124,7 +124,7 @@ private fun written(a: MainActivity, title: String): List<String> {
     return remember(on, revision, title) {
         if (!on) return@remember emptyList()
         val pool = a.engine().ringPhrases.pool(PhraseNeeds.key(title, BridgeLanguage.spanish))
-        if (pool.fits(a.aiTone)) pool.waiting.ifEmpty { listOfNotNull(pool.next) } else emptyList()
+        pool.next(a.aiTone)?.let { next -> pool.waiting.ifEmpty { listOf(next) } }.orEmpty()
     }
 }
 

@@ -143,7 +143,8 @@ class AiAssistTest {
         assertEquals("MATH", sent.getString("task"))
         assertEquals("Pills first", sent.getString("phrase"))
 
-        val phrases = AiAssist.phrasesRequest("  Practice\npiano ", spanish = false, AiTone.GENTLE)
+        val phrases =
+            checkNotNull(AiAssist.phrasesRequest("  Practice\npiano ", spanish = false, AiTone.GENTLE))
         assertEquals("aiPhrases", phrases.getString("action"))
         assertEquals("Practice piano", phrases.getString("title"))
         assertEquals("en", phrases.getString("lang"))
@@ -163,6 +164,29 @@ class AiAssistTest {
         val report = AiAssist.reportRequest("phrase", "offensive", "x".repeat(600))
         assertEquals("aiReport", report.getString("action"))
         assertEquals(500, report.getString("content").length)
+    }
+
+    @Test
+    fun aTitleWithACodeNeverLeavesThePhone() {
+        fun asked(title: String, spanish: Boolean = false) =
+            AiAssist.phrasesRequest(title, spanish, AiTone.GENTLE)?.getString("title")
+        assertNull(asked("Door code ABCD"))
+        assertNull(asked("OTP 12AB34"))
+        assertNull(asked("https://example.com/room"))
+        assertEquals("Team call", asked("Team call 555 010 9921"))
+        assertEquals("Cita", asked("Psicóloga a las 5", spanish = true))
+
+        // The assistant and the day plan still learn that something is on then.
+        val events =
+            listOf("Cabin check in, door code ABCD", "Pass\u200Bword falcon", "Code review")
+                .mapIndexed { index, title ->
+                    Alarm("$index", title, millis(22, 9 + index), Task.PHRASE, "open")
+                }
+        assertEquals(
+            listOf("", "", "Code review"),
+            AiAssist.events(events, listOf(Source("open", Mode.TIMED, 0, Task.PHRASE)), emptySet(), at(21, 18))
+                .map { it.title },
+        )
     }
 
     @Test

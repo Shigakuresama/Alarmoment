@@ -85,7 +85,7 @@ test('a phrase that would fit any alarm gives way to the ones about the title', 
   const { send, premium, calls } = await setup(t, { replies: [
     reply({ sets: [
       { index: 0, phrases: ['Take a slow breath and start your day', 'The ferns are waiting for water', 'One fern at a time'] },
-      // Nothing here names the gym, and something to type beats nothing.
+      // None names the gym. It could be a title in another language, so they stay.
       { index: 1, phrases: ['Move now and feel great', 'Lift something heavy'] },
       { index: 2, phrases: ['Empieza el día con calma', 'Riega el helecho sediento', 'Mamá espera tu llamada'] }
     ] }),
@@ -102,6 +102,14 @@ test('a phrase that would fit any alarm gives way to the ones about the title', 
     { phrases: ['Rome is waiting at the gate', 'Pack for the flight'] })
   // An alarm can ring at any hour, so the model must not assume a morning.
   for (const { system } of calls) assert.match(system, /any hour/)
+})
+
+test('phrases that share no word with their title stay when it is in another language', async t => {
+  const written = ['El gato espera su comida', 'Un plato lleno para el gato']
+  const { send, premium } = await setup(t, { replies: [reply({ sets: [{ index: 0, phrases: written }] })] })
+  await premium()
+  assert.deepEqual(await send({ ...rings, lang: 'es', titles: [{ title: 'Feed the cat', count: 2, avoid: [] }] }),
+    { rings: [written] })
 })
 
 test('a set asks for as many phrases as were kept back for being too general', async t => {

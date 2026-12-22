@@ -408,10 +408,10 @@ segment_studio_a1() {
   # Allows Contacts itself partway through, so it is revoked again afterwards.
   run_cases BirthdayFlowTest allowingContactsLaterStartsWatchingThem
   adb shell pm revoke "$app" android.permission.READ_CONTACTS
-  run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate failuresKeepTheDraftListAndTheReportButton anAnswerStillArrivesAfterTheScreenIsRebuilt writeWithAiFillsAPhraseForANewAlarm planningTomorrowDraftsAWakeUpFromEvents
-  screens ai-consent ai-drafts ai-phrases ai-plan
+  run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate failuresKeepTheDraftListAndTheReportButton anAnswerStillArrivesAfterTheScreenIsRebuilt writeWithAiFillsAPhraseForANewAlarm ideasAreForTheNameAndToneOnScreen planningTomorrowDraftsAWakeUpFromEvents
+  screens ai-consent ai-drafts ai-phrases ai-phrases-kept ai-plan
   run_cases AiRingsTest anAlarmHasItsNextPhraseReadyUntilAiPhrasingIsOff examplesSayWhyThereAreNone repeatedCalendarEventsGetAnotherPhraseEachTime \
-    aDraftsOwnPhraseCountsOnceItsAlarmIsSaved onlyCreatedDraftsBringTheirPhrases theLastPhraseCanBeReportedWhenNoneIsWaiting aRingsPhraseIsForgottenWhenItsAlarmIsDone
+    aDraftsOwnPhraseCountsOnceItsAlarmIsSaved onlyCreatedDraftsBringTheirPhrases theLastPhraseCanBeReportedWhenNoneIsWaiting anotherToneRingsOnceItsPhrasesArrive anAnswerFromBeforeTurningItOffIsNotKept aRingsPhraseIsForgottenWhenItsAlarmIsDone
   screens ai-phrasing-off ai-phrasing-consent ai-phrasing-alarm ai-phrasing-next ai-phrasing-last ai-phrasing-offline ai-phrasing-calendar ai-phrasing-report
   adb shell settings put system font_scale 2.0
   run_cases AiAssistSpanishTest spanishAiScreensFitLargeText spanishNewPhrasesAndTheBadgeFitLargeText

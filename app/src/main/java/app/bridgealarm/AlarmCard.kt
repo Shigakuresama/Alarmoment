@@ -465,7 +465,8 @@ private fun AlarmPhrase(a: MainActivity, alarm: Alarm) {
         }
     val look = lookAt(a, if (on) listOfNotNull(wanted) else emptyList())
     val pool = aiPhrases(a, alarm, rule)
-    val next = pool?.next
+    val tone = aiTone(a)
+    val next = pool?.next(tone)
     val last = pool?.used?.lastOrNull()
     val writing = on && next == null && look.writing
     val name =

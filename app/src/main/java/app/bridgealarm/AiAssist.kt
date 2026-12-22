@@ -59,8 +59,11 @@ internal object AiAssist {
             }
         }
 
-    fun phrasesRequest(title: String, spanish: Boolean, tone: AiTone): JSONObject =
-        request("aiPhrases", spanish, tone).put("title", clean(title, 70))
+    /** Null when nothing in [title] may leave the phone. */
+    fun phrasesRequest(title: String, spanish: Boolean, tone: AiTone): JSONObject? =
+        PhraseNeeds.topic(title, "", spanish)?.let {
+            request("aiPhrases", spanish, tone).put("title", it)
+        }
 
     /** Phrases for the coming rings, asked for ahead of time. */
     fun ringsRequest(needs: List<PhraseNeed>, spanish: Boolean, tone: AiTone): JSONObject {
@@ -178,7 +181,8 @@ internal object AiAssist {
 
     /**
      * Upcoming calendar events Alarmoment already shows, all of them or those on [date]. Group
-     * and contact-birthday rows never leave the phone, and a private calendar sends times only.
+     * and contact-birthday rows never leave the phone. A private calendar, or a title that may hold
+     * a code, sends only its time.
      */
     fun events(
         alarms: List<Alarm>,
@@ -201,7 +205,10 @@ internal object AiAssist {
                     (date == null || local(it.start, now.zone).toLocalDate() == date)
             }
             .sortedBy { it.start }
-            .map { AiEvent(if (it.source in private) "" else clean(it.title, 120), it.start) }
+            .map {
+                val untitled = it.source in private || TitleWords.mayHoldCode(it.title)
+                AiEvent(if (untitled) "" else clean(it.title, 120), it.start)
+            }
             .distinct()
             .take(if (date == null) 5 else 20)
             .toList()

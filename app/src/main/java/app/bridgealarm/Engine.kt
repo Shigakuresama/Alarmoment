@@ -185,7 +185,7 @@ class Engine internal constructor(private val app: Context) {
         if (alarm.state == State.RINGING) ringPhrases.current(alarm) ?: alarm.phrase
         else nextAiPhrase(alarm) ?: alarm.phrase
 
-    internal fun nextAiPhrase(alarm: Alarm): String? = aiPhrases(alarm)?.next
+    internal fun nextAiPhrase(alarm: Alarm): String? = aiPhrases(alarm)?.next(aiTone)
 
     internal fun aiPhrases(alarm: Alarm): PhrasePool? =
         phraseKey(alarm, data.value.sources)?.let(ringPhrases::pool)

@@ -82,7 +82,8 @@ const topics = value => (value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 // "Starts in five minutes" would be a guess. "Es hora de" only says that it is time.
 const guess = /\p{N}+|(?<!\p{L})(?:minut[eo]s?|hours?|horas)(?!\p{L})/giu
 
-// A phrase that names nothing in the title gives way to the ones that do. With none, it is still something to type.
+// A phrase that names nothing in the title gives way to the ones that do. When none does they all stay: the title
+// may be in another language than the phrases, as in "Feed the cat" and "El gato espera su comida".
 function relevant(title, phrases) {
   const known = new Set((title.match(guess) ?? []).map(it => it.toLowerCase()))
   const sound = phrases.filter(it => (it.match(guess) ?? []).every(word => known.has(word.toLowerCase())))

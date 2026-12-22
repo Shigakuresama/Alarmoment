@@ -213,6 +213,46 @@ class AiAssistFlowTest : StandInAi() {
     }
 
     @Test
+    fun ideasAreForTheNameAndToneOnScreen() {
+        ui.activity.aiOn = true
+        val scales = "Scales first, then one song"
+        ui.onNodeWithContentDescription("Add alarm").performClick()
+        ready("Manual alarm")
+        fill("Label", "Practice piano")
+        pick("Phrase")
+        choose("Fixed phrase")
+        choose("Ideas with AI")
+        ready(scales)
+        pick("Funny")
+        waitFor { ui.onAllNodesWithText(scales).fetchSemanticsNodes().isEmpty() }
+        choose("Ideas with AI")
+        ready(scales)
+        assertEquals("funny", sent.last().getString("tone"))
+        fill("Label", "Door code ABCD")
+        waitFor { ui.onAllNodesWithText(scales).fetchSemanticsNodes().isEmpty() }
+        choose("Ideas with AI")
+        ready("This title stays on your phone, so the AI has no ideas for it.")
+        shot("ai-phrases-kept")
+        assertEquals("The code was not sent", 2, sent.size)
+
+        // An answer still on its way is for the name it was asked for.
+        var deliver: ((JSONObject?, String) -> Unit)? = null
+        ui.activity.groups().suggest = { asked, done ->
+            sent.add(asked)
+            deliver = done
+        }
+        fill("Label", "Practice piano")
+        choose("Ideas with AI")
+        ready("Writing…")
+        fill("Label", "Feed the cat")
+        ready("Ideas with AI")
+        ui.runOnUiThread { checkNotNull(deliver)(JSONObject(answer("aiPhrases")), "") }
+        ui.waitForIdle()
+        ui.onNodeWithText(scales).assertDoesNotExist()
+        tap("Cancel")
+    }
+
+    @Test
     fun planningTomorrowDraftsAWakeUpFromEvents() {
         assertTrue(ui.activity.has(Manifest.permission.READ_CALENDAR))
         ui.activity.aiOn = true

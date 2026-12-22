@@ -26,12 +26,15 @@ internal data class PhrasePool(
     val touched: Long = 0,
     val edition: Int = EDITION,
 ) {
-    /** With nothing new left the oldest one returns, never the one from the last ring. */
-    val next
-        get() = waiting.firstOrNull() ?: used.dropLast(1).firstOrNull()
+    /**
+     * What the next ring asks for, on screen and when it rings. With nothing new left the oldest one
+     * returns, never the one from the last ring. None while the AI would write them differently.
+     */
+    fun next(tone: AiTone) =
+        if (fits(tone)) waiting.firstOrNull() ?: used.dropLast(1).firstOrNull() else null
 
-    fun take(now: Long): PhrasePool {
-        val phrase = next ?: return this
+    fun take(tone: AiTone, now: Long): PhrasePool {
+        val phrase = next(tone) ?: return this
         return copy(
             waiting = waiting - phrase,
             used = (used - phrase + phrase).takeLast(24),
@@ -39,7 +42,7 @@ internal data class PhrasePool(
         )
     }
 
-    /** Whether the waiting phrases are what the AI would write today. They still ring if not. */
+    /** Whether the waiting phrases are what the AI would write today. */
     fun fits(tone: AiTone) = tone == this.tone && edition == EDITION
 
     /** Adds the service's answer. Phrases that no longer [fits] make room for it. */
@@ -156,8 +159,17 @@ internal object PhraseNeeds {
     private const val REPEATING = 8
     // Enough for one ring and a few snoozes, so the examples of an event are also its phrases.
     private const val ONCE = 3
-    private val invisible = Regex("""\p{Cf}""")
     private val longNumber = Regex("""\s*\S*\p{N}(?:[ .()\-]*\p{N}){3,}\S*\s*""")
+
+    // Six or more letters and digits that take turns, such as the code of a booking or a door.
+    // Amounts such as "1h30min" and "3x12kg" don't count.
+    private const val UNITS =
+        "hrs?|h|mins?|mi|mcg|mg|ml|mm|m|seg|s|reps?|km|kg|k|lbs?|l|cm|oz|am|pm|g|x"
+    private val mixed =
+        Regex(
+            """(?i)\s*(?<![\p{L}\p{N}])(?!(?:[0-9]++(?:$UNITS)?+)++(?![\p{L}\p{N}]))""" +
+                """(?=[a-z]+[0-9]+[a-z]|[0-9]+[a-z]+[0-9])[a-z0-9]{6,}(?![\p{L}\p{N}])\s*""",
+        )
 
     // In any alphabet, such as "ejemplo.中国". Not in TitleWords, where a wrong guess such as
     // "Sr.Pérez" would take away the phrase someone chose to type.
@@ -171,8 +183,8 @@ internal object PhraseNeeds {
      * So do links, long numbers and which doctor an appointment is with.
      */
     fun topic(title: String, calendar: String, spanish: Boolean): String? {
-        // Check the very text that would be sent. A hidden character could split a word in two.
-        val plain = title.replace(invisible, "")
+        // Check the very text that would be sent.
+        val plain = TitleWords.visible(title)
         return when {
             title == "Alarmoment" -> if (spanish) "Empezar el día" else "Start the day"
             CalendarPhrases.forAppointments(calendar) ||
@@ -182,7 +194,7 @@ internal object PhraseNeeds {
             else -> {
                 val rest = plain.replace(link, " ")
                 val text = TitleWords.literal(rest) ?: TitleWords.clean(rest).joinToString(" ")
-                AiAssist.clean(text.replace(longNumber, " "), 70)
+                AiAssist.clean(text.replace(longNumber, " ").replace(mixed, " "), 70)
             }
         }.ifEmpty { null }
     }
@@ -257,6 +269,9 @@ internal class RingPhrases(private val app: Context, device: Context) {
     // After the AI declines a list, each title goes on its own so one can't hold back the rest.
     private var apart = false
 
+    // Changes when everything is forgotten, so an answer to an earlier request isn't kept.
+    @Volatile private var round = 0
+
     // By the part of the screen that shows them. Several cards can be open at once.
     private val wanted = mutableMapOf<Any, List<Wanted>>()
 
@@ -277,14 +292,15 @@ internal class RingPhrases(private val app: Context, device: Context) {
     /** Gives the ring that starts now its own phrase. No [key] means it asks for the alarm's own. */
     @Synchronized
     fun ring(alarm: Alarm, key: String?, now: Long) {
+        val tone = app.engine().aiTone
         val pool = key?.let(::pool)
-        val phrase = pool?.next
+        val phrase = pool?.next(tone)
         if (phrase == null && RINGING + alarm.id !in prefs) return
         prefs.edit {
             if (phrase == null) remove(RINGING + alarm.id)
             else {
                 putString(RINGING + alarm.id, phrase)
-                putString(key, pool.take(now).encode())
+                putString(key, pool.take(tone, now).encode())
             }
         }
         revision.update { it + 1 }
@@ -302,6 +318,7 @@ internal class RingPhrases(private val app: Context, device: Context) {
     /** Forgets every phrase except those on alarms that are ringing now. */
     @Synchronized
     fun clear() {
+        round++
         drop { it.length == KEY }
         revision.update { it + 1 }
     }
@@ -391,14 +408,15 @@ internal class RingPhrases(private val app: Context, device: Context) {
         val batch = if (apart) needs.take(1) else needs
         asking = true
         tidy(now)
+        val sentIn = round
         val spent = if (seen.isEmpty()) limit.sent(now) else limit
         prefs.edit { putString(LIMIT, spent.encode()) }
         app.groups().suggest(AiAssist.ringsRequest(batch, spanish, tone)) { reply, issue ->
             asking = false
             val time = System.currentTimeMillis()
             when {
-                // Turned off while the answer was on its way.
-                !engine.newPhrases -> Unit
+                // Turned off, or another account, while the answer was on its way.
+                !engine.newPhrases || sentIn != round -> Unit
                 reply != null -> {
                     prefs.edit { putString(LIMIT, spent.answered().encode()) }
                     AiAssist.rings(reply, batch.size).forEachIndexed { index, phrases ->
