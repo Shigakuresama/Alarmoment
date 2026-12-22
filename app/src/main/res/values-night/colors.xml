@@ -1,4 +1,5 @@
 <resources>
+    <color name="bridge_start">#111123</color>
     <color name="widget_surface">#201F4C</color>
     <color name="widget_text">#FFFFFF</color>
     <color name="widget_muted">#D4CBFF</color>

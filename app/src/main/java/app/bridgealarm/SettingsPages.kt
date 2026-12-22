@@ -93,6 +93,7 @@ internal fun LazyListScope.preferences(
     item(key = "preferences") {
         SettingsGroup {
             LanguageSetting(a)
+            AppearanceSetting(a)
             if (pinned(BuildConfig.SHARING_ORIGIN)) FamilySetting(a)
         }
     }

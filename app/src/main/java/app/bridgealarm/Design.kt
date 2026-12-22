@@ -90,7 +90,10 @@ fun BridgeTheme(content: @Composable () -> Unit) {
                 onTertiaryContainer = Color(0xff763613),
                 outline = Color(0xff77738E),
             )
-    MaterialTheme(colorScheme = palette, typography = AlarmomentTypography, content = content)
+    MaterialTheme(colorScheme = palette, typography = AlarmomentTypography) {
+        MatchSystemBars()
+        content()
+    }
 }
 
 @Composable
