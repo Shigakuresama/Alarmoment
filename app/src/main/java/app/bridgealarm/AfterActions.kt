@@ -87,3 +87,15 @@ internal fun Alarm.afterStopActions(otherRinging: Boolean): AfterActions? {
     if (otherRinging || state != State.RINGING || shared || soundTest || awakeRecheck) return null
     return AfterActions.read(after).takeUnless { it == AfterActions() }
 }
+
+// A calendar scan may still be pending when the person changes or disconnects its rule.
+internal fun ViewData.confirmedAfter(solved: Alarm): AfterActions? {
+    if (!ready || ringing.isNotEmpty()) return null
+    val finished = alarms.find { it.id == solved.id } ?: return null
+    if (finished.completedAt == 0L || finished.completedAt == solved.completedAt) return null
+    val current = if (solved.manual) solved else {
+        val rule = sources.find { it.id == solved.source } ?: return null
+        solved.copy(after = rule.after)
+    }
+    return current.afterStopActions(otherRinging = false)
+}

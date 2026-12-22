@@ -183,6 +183,7 @@ class RingActivity : ComponentActivity() {
                 val a = view.ringing.firstOrNull()
                 if (a != null)
                     key(a.id) {
+                        if (solved?.id != a.id) solved = null
                         // Keep battery readings fresh for both personal and friend strict alarms so
                         // a flat battery is never mistaken for a deliberate restart.
                         if (a.strictAccountability)
@@ -230,7 +231,7 @@ class RingActivity : ComponentActivity() {
                                 ) {
                                     RingDrafts.clear()
                                     engine.audio.solved(a.id)
-                                    solved = a.takeIf { view.ringing.size == 1 && it.after.isNotEmpty() }
+                                    solved = a.takeIf { view.ringing.size == 1 && (!it.manual || it.after.isNotEmpty()) }
                                     engine.complete(a.id)
                                 }
                         }

@@ -114,18 +114,21 @@ internal fun AfterRow(a: MainActivity, raw: String, title: String, change: (Stri
                 Hint(tr("Spotify keeps shuffle as you left it.", "Spotify mantiene la reproducción aleatoria como la dejaste."))
             }
             AfterDestination.APP -> AfterAppPicker(a, app) { app = it }
-            AfterDestination.WEB -> OutlinedTextField(site, { site = it.take(2048) }, Modifier.fillMaxWidth(),
+            AfterDestination.WEB -> OutlinedTextField(site, { site = it.take(2049) }, Modifier.fillMaxWidth(),
                 label = { Text(tr("Website (https://)", "Web (https://)")) }, singleLine = true,
                 isError = site.isNotBlank() && !validSite(site.trim()))
             AfterDestination.NONE -> Unit
         }
         HorizontalDivider()
         Toggle(tr("Say the time and alarm title", "Decir la hora y el título de la alarma"), speak) { speak = it }
-        Toggle(tr("Flashlight for one minute", "Linterna por un minuto"), flash) {
-            if (it && a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
-                camera.launch(Manifest.permission.CAMERA)
-            else flash = it
-        }
+        if (a.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH) || flash)
+            Toggle(tr("Flashlight for one minute", "Linterna por un minuto"), flash) {
+                if (it && a.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+                    camera.launch(Manifest.permission.CAMERA)
+                else flash = it
+            }
+        if (flash && !a.exact()) Hint(tr("Allow exact alarms to use the flashlight.",
+            "Permite las alarmas exactas para usar la linterna."))
         Toggle(tr("Set media volume", "Ajustar el volumen multimedia"), volume >= 0) { volume = if (it) 50 else -1 }
         if (volume >= 0) {
             Text(tr("$volume% · Stays at this level", "$volume% · Se mantiene en este nivel"))
@@ -146,7 +149,6 @@ internal fun AfterRow(a: MainActivity, raw: String, title: String, change: (Stri
 
 private data class LauncherApp(val id: String, val name: String, val icon: ImageBitmap)
 
-@Suppress("DEPRECATION")
 internal fun launcherQuery() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
 @Composable

@@ -89,4 +89,18 @@ class AfterActionsTest {
         assertEquals("", alarm.awakeFollowUp(now)?.after)
         assertEquals("", Alarm(TEST_ALARM_ID, "Check", now, Task.MATH).after)
     }
+
+    @Test fun waitForCommittedStopAndUseCurrentCalendarRule() {
+        val actions = AfterActions(speak = true)
+        val row = Alarm("read", "Read", 123, Task.MATH, source = "calendar", state = State.RINGING)
+        val source = Source("calendar", Mode.TIMED, 0, Task.MATH, after = actions.encode())
+        val done = row.copy(state = State.DONE, completedAt = 789)
+        val view = ViewData(alarms = listOf(done), sources = listOf(source), ready = true)
+        assertEquals(actions, view.confirmedAfter(row))
+        assertNull(view.copy(ready = false).confirmedAfter(row))
+        assertNull(view.copy(alarms = listOf(done, row.copy(id = "other"))).confirmedAfter(row))
+        assertNull(view.copy(alarms = listOf(done.copy(completedAt = 0))).confirmedAfter(row))
+        assertNull(view.copy(sources = emptyList()).confirmedAfter(row.copy(after = actions.encode())))
+        assertNull(view.copy(sources = listOf(source.copy(after = ""))).confirmedAfter(row.copy(after = actions.encode())))
+    }
 }

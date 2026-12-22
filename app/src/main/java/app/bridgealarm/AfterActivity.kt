@@ -7,13 +7,14 @@ import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
-import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import java.util.Locale
@@ -22,9 +23,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
 internal fun afterSolved(activity: Activity, alarm: Alarm, view: ViewData) {
-    val finished = view.alarms.find { it.id == alarm.id } ?: return
-    if (!view.ready || finished.completedAt == 0L || finished.completedAt == alarm.completedAt) return
-    val actions = alarm.afterStopActions(view.ringing.isNotEmpty()) ?: return
+    val actions = view.confirmedAfter(alarm) ?: return
     startAfter(activity, actions, alarm.title)
 }
 
@@ -43,7 +42,6 @@ internal fun startAfter(activity: Activity, actions: AfterActions, title: String
 class AfterActivity : ComponentActivity() {
     private var speech: TextToSpeech? = null
     private var target = AfterActions()
-    private var waiting = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -54,7 +52,7 @@ class AfterActivity : ComponentActivity() {
             lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
             engine().data.first { it.ready || it.error.isNotEmpty() }
             if (!idleForActions()) return@launch finish()
-            val monitor = launch {
+            launch {
                 engine().data.first { it.ringing.isNotEmpty() }
                 finish()
                 stopSpeech()
@@ -63,8 +61,6 @@ class AfterActivity : ComponentActivity() {
                 runActions(actions)
             } catch (_: Exception) {
                 finish()
-            } finally {
-                if (!waiting) monitor.cancel()
             }
         }
     }
@@ -89,7 +85,6 @@ class AfterActivity : ComponentActivity() {
         if (target == AfterActions()) return finish()
         val lock = getSystemService(KeyguardManager::class.java)
         if (!lock.isKeyguardLocked) return open()
-        waiting = true
         runCatching {
             lock.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() = open()
@@ -113,7 +108,7 @@ class AfterActivity : ComponentActivity() {
             override fun onError(id: String?) { done.complete(Unit) }
         })
         val title = intent.getStringExtra("title").orEmpty().ifBlank { "Alarmoment" }
-        val text = time(System.currentTimeMillis()) + ". " + title
+        val text = time(System.currentTimeMillis() / 60_000 * 60_000) + ". " + title
         if (voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "after") == TextToSpeech.SUCCESS) done.await()
     }
 
@@ -134,11 +129,11 @@ class AfterActivity : ComponentActivity() {
         fun launch(i: Intent) = clearToRun() && runCatching {
             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
-        fun web(url: String) = launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        fun web(url: String) = launch(Intent(Intent.ACTION_VIEW, url.toUri()))
         val opened = runCatching {
             when {
                 music != null ->
-                    launch(Intent(Intent.ACTION_VIEW, Uri.parse("$music:play")).setPackage("com.spotify.music")) ||
+                    launch(Intent(Intent.ACTION_VIEW, "$music:play".toUri()).setPackage("com.spotify.music")) ||
                         web("https://open.spotify.com/" + music.removePrefix("spotify:").replace(':', '/'))
                 target.site.isNotEmpty() -> web(target.site)
                 else -> {
@@ -152,7 +147,7 @@ class AfterActivity : ComponentActivity() {
             }
         }.getOrDefault(false)
         if (!opened) return later()
-        if (music != null) engine().prefs.edit().putString("lastAfterMusic", music).apply()
+        if (music != null) engine().prefs.edit { putString("lastAfterMusic", music) }
         finish()
     }
 
