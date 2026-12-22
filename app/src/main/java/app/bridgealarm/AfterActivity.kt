@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.*
 import android.content.*
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -74,7 +75,8 @@ class AfterActivity : ComponentActivity() {
             audio.setStreamVolume(stream, (audio.getStreamMaxVolume(stream) * actions.volume / 100f).roundToInt(), 0)
         }
         if (actions.flash && clearToRun()) runCatching { torchForMinute() }
-        if (actions.routine.isNotEmpty() && clearToRun()) notice(actions.routine)
+        // Routines on the phone look for this title. Nothing to tap, so it leaves by itself.
+        if (actions.routine.isNotEmpty() && clearToRun()) notice(1, actions.routine)
         if (actions.speak && clearToRun()) runCatching {
             withTimeoutOrNull(8000) { announce() }
         }.also { stopSpeech() }
@@ -146,17 +148,30 @@ class AfterActivity : ComponentActivity() {
                 }
             }
         }.getOrDefault(false)
-        if (!opened) return later()
-        if (music != null) engine().prefs.edit { putString("lastAfterMusic", music) }
+        if (opened && music != null) engine().prefs.edit { putString("lastAfterMusic", music) }
+        // Trying again would fail the same way, so say what to change instead.
+        if (!opened && clearToRun())
+            notice(
+                2,
+                tr("Nothing opened after your alarm", "No se abrió nada después de la alarma"),
+                tr(
+                    "The app for it may be gone. You can choose another one in the alarm.",
+                    "Puede que ya no tengas la app. Puedes elegir otra en la alarma.",
+                ),
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
         finish()
     }
 
+    /** The phone stayed locked, so what was chosen waits in a notification. */
     private fun later() {
-        if (clearToRun()) notice(tr("Tap to open after your alarm", "Toca para abrir después de la alarma"), target)
+        if (clearToRun())
+            notice(2, tr("Tap to open after your alarm", "Toca para abrir después de la alarma"), tap = afterIntent(target))
         finish()
     }
 
-    private fun notice(title: String, retry: AfterActions? = null) {
+    private fun notice(id: Int, title: String, text: String? = null, tap: Intent? = null) {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         runCatching {
@@ -165,16 +180,17 @@ class AfterActivity : ComponentActivity() {
                 NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) }
             manager.createNotificationChannel(channel)
             val note = NotificationCompat.Builder(this, channel.id).setSmallIcon(R.drawable.notice)
-                .setSilent(true).setContentTitle(title).setAutoCancel(true)
-            if (retry == null) note.setTimeoutAfter(15_000)
-            else note.setContentIntent(PendingIntent.getActivity(this, 712, afterIntent(retry),
+                .setSilent(true).setContentTitle(title).setContentText(text).setAutoCancel(true)
+            if (text != null) note.setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            if (tap == null) note.setTimeoutAfter(15_000)
+            else note.setContentIntent(PendingIntent.getActivity(this, 712, tap,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            manager.notify("after", if (retry == null) 1 else 2, note.build())
+            manager.notify("after", id, note.build())
         }
     }
 }
 
-private fun Context.torchForMinute() {
+private suspend fun Context.torchForMinute() {
     if (!exact() || checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
     val camera = getSystemService(CameraManager::class.java)
     val id = camera.cameraIdList.firstOrNull {
@@ -183,9 +199,19 @@ private fun Context.torchForMinute() {
     // Arm the independent off switch first. If exact alarms are unavailable, leave the torch off.
     val off = PendingIntent.getBroadcast(this, 713, Intent(this, AfterTorchOff::class.java).setAction(id),
         PendingIntent.FLAG_IMMUTABLE)
-    getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(
+    val alarms = getSystemService(AlarmManager::class.java)
+    alarms.setExactAndAllowWhileIdle(
         AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 60_000, off)
-    if (idleForActions()) camera.setTorchMode(id, true)
+    // A photo or QR challenge can take a moment to let go of the camera, which holds the light.
+    repeat(15) {
+        if (!idleForActions()) return alarms.cancel(off)
+        try {
+            return camera.setTorchMode(id, true)
+        } catch (_: CameraAccessException) {
+            delay(150)
+        }
+    }
+    alarms.cancel(off)
 }
 
 class AfterTorchOff : BroadcastReceiver() {

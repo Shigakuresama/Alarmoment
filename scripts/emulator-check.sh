@@ -456,11 +456,12 @@ segment_studio_a2() {
   screens home-view-options category-held category-moving category-moved category-folded recent-open recent-folded home-help
   screens next-midnight next-hero-horizon next-hero-midnight next-hero-focus next-hero-classic next-hero-aurora next-hero-coast next-hero-dawn
   screens next-strip-horizon next-strip-midnight next-strip-focus next-strip-classic next-strip-aurora next-strip-coast next-strip-dawn
-  run_cases EmojiPickerTest keyboardAndGridShareTheSavedPicture
+  run_cases EmojiPickerTest keyboardAndGridShareTheSavedPicture theCalendarPageStaysReadableInPaleColors
   run_cases CalendarColorTest readsFreshColorAndToleratesMissingColumn
-  # What happens after an alarm. The second case sets and restores the media volume.
-  run_cases AfterTest manualEditPreservesActionsAndAssistantStartsEmpty tryRoutinePostsSilentNamedNotification
-  run_cases AppearanceFlowTest switchingModesKeepsSettingsOpen
+  # What happens after an alarm. These set and restore the media volume, the rotation and the light,
+  # and leave camera access allowed.
+  run_cases AfterTest manualEditPreservesActionsAndAssistantStartsEmpty tryRoutinePostsSilentNamedNotification turningThePhoneDoesNotStartOver aMissingAppIsExplainedInsteadOfOfferedAgain theLightWaitsForTheChallengeCamera
+  run_cases AppearanceFlowTest switchingModesKeepsSettingsOpen aChoiceMadeBeforeAnAndroidUpdateStillApplies
   run_cases ButtonShapeTest wordsThatWrapKeepTheirEdges
 }
 

@@ -298,6 +298,15 @@ private const val EMOJI = "emoji:"
 
 internal fun singleEmoji(value: String) = value.length in 1..32 && value in emojiSequences
 
+private const val COLOR_MARK = "\uFE0F"
+
+/** Some emoji are one-color symbols unless this mark follows them. Pasted text can lack it. */
+internal fun colorEmoji(value: String): String {
+    if (!singleEmoji(value)) return value
+    val plain = value.replace(COLOR_MARK, "")
+    return emojiSequences.filter { it.replace(COLOR_MARK, "") == plain }.maxBy { it.length }
+}
+
 internal fun drawableEmoji(value: String) = singleEmoji(value) && android.graphics.Paint().hasGlyph(value)
 
 @Composable
@@ -331,14 +340,15 @@ private fun EmojiPicture(value: String, modifier: Modifier) {
 private fun EmojiGrid(glyph: String, setIcon: (String) -> Unit, onInvalid: (Boolean) -> Unit) {
     val focus = LocalFocusManager.current
     var input by rememberSaveable { mutableStateOf("") }
-    val invalid = input.isNotEmpty() && !drawableEmoji(input)
+    val invalid = input.isNotEmpty() && !drawableEmoji(colorEmoji(input))
     OutlinedTextField(
         input,
         { value ->
             input = value.take(34)
-            val valid = drawableEmoji(value)
+            val emoji = colorEmoji(value)
+            val valid = drawableEmoji(emoji)
             onInvalid(value.isNotEmpty() && !valid)
-            if (valid) setIcon(EMOJI + value)
+            if (valid) setIcon(EMOJI + emoji)
         },
         Modifier.fillMaxWidth(),
         label = { Text(tr("Emoji", "Emoji")) },

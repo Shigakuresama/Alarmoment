@@ -44,7 +44,9 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Draws nothing. Turning, unfolding or unlocking the phone must not start it again halfway. -->
         <activity android:name=".AfterActivity" android:exported="false" android:showWhenLocked="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|keyboard|keyboardHidden|navigation|uiMode|colorMode"
             android:excludeFromRecents="true" android:taskAffinity="${applicationId}.after"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <receiver android:name=".AfterTorchOff" android:exported="false"/>

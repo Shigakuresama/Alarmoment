@@ -333,8 +333,11 @@ private fun CalendarPage(cover: Color, connected: Boolean, modifier: Modifier) {
             drawPath(check, pageOutline, style = Stroke(6f * u, join = StrokeJoin.Round, cap = StrokeCap.Round))
             drawPath(check, cover, style = Stroke(3f * u, join = StrokeJoin.Round, cap = StrokeCap.Round))
         } else
-            for (row in 0..1) for (col in 0..2)
-                drawCircle(cover, 2.6f * u, Offset((14f + col * 9f) * u, (26f + row * 8f) * u))
+            for (row in 0..1) for (col in 0..2) {
+                val day = Offset((14f + col * 9f) * u, (26f + row * 8f) * u)
+                drawCircle(pageOutline, 3.4f * u, day)
+                drawCircle(cover, 2.2f * u, day)
+            }
     }
 }
 

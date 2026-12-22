@@ -2,6 +2,7 @@ package app.bridgealarm
 
 import android.app.UiModeManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -50,6 +51,20 @@ internal enum class Appearance(val mode: Int) {
 
         fun from(value: String?) = entries.find { it.name == value } ?: PHONE
         fun selected(context: Context) = from(preferences(context).getString(KEY, null))
+
+        /**
+         * Up to Android 11 the app applies the choice itself (see [AppLocale.wrap]). Later versions
+         * remember it for the app, but don't know a choice made before the phone was updated.
+         */
+        fun restore(app: Context) {
+            if (Build.VERSION.SDK_INT < 31) return
+            val shown = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val night = shown == Configuration.UI_MODE_NIGHT_YES
+            val chosen = selected(app)
+            if (chosen.dark(night) != night) runCatching {
+                app.getSystemService(UiModeManager::class.java).setApplicationNightMode(chosen.mode)
+            }
+        }
     }
 }
 
