@@ -124,6 +124,8 @@ class GifSceneTest : ToolFlow() {
         withClip(sky()) {
             try {
                 shell("cmd battery unplug")
+                // Android refuses Battery Saver, for good, while it still counts the phone as charging.
+                waitFor { "mIsPowered=false" in shell("dumpsys power") }
                 shell("settings put global low_power 1")
                 val power = ui.activity.getSystemService(PowerManager::class.java)
                 waitFor { power.isPowerSaveMode }
