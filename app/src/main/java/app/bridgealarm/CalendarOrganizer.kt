@@ -189,9 +189,13 @@ fun ToggleLine(
 }
 
 @Composable
-internal fun CalendarHeading(mode: CalendarView, select: (CalendarView) -> Unit) {
+internal fun CalendarHeading(
+    a: MainActivity,
+    mode: CalendarView,
+    select: (CalendarView) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Heading(tr("Calendars", "Calendarios"))
+        PageHeading(a, Destination.CALENDARS)
         ViewTabs(CalendarView.entries.map { it.label() }, mode.ordinal) {
             select(CalendarView.entries[it])
         }

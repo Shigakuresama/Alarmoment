@@ -27,7 +27,7 @@ internal fun LazyListScope.calendars(
     select: (CalendarView) -> Unit,
 ) {
     val e = a.engine()
-    item(key = "calendar-heading") { CalendarHeading(mode, select) }
+    item(key = "calendar-heading") { CalendarHeading(a, mode, select) }
     when (mode) {
         CalendarView.AGENDA -> guideItem(a, agendaLesson())
         CalendarView.EVENTS -> guideItem(a, eventsLesson())

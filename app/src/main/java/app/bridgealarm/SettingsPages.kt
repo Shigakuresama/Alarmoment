@@ -20,7 +20,7 @@ internal fun LazyListScope.preferences(
     status: DeviceStatus,
     open: (Destination) -> Unit,
 ) {
-    item { Heading(tr("Settings", "Ajustes")) }
+    item { PageHeading(a, Destination.SETTINGS) }
     guideItem(a, Destination.SETTINGS)
     item {
         val missing = SetupStep.outstanding(status)
@@ -132,7 +132,7 @@ private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 
 /** The Bubbles tab: the reminder list, its own quick guide and an empty state. */
 internal fun LazyListScope.bubbleReminders(a: MainActivity) {
-    item(key = "bubbles-heading") { Heading(Destination.BUBBLES.label) }
+    item(key = "bubbles-heading") { PageHeading(a, Destination.BUBBLES) }
     guideItem(a, Destination.BUBBLES)
     item(key = "bubble-editor") { BubbleSettings(a) }
 }
@@ -192,10 +192,11 @@ internal fun LazyListScope.settingsPage(
             }
             Text(
                 page.label,
-                Modifier.semantics { heading() },
+                Modifier.weight(1f).semantics { heading() },
                 style = type.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
+            HelpButton(a, page)
         }
     }
     // The backup guide belongs to the enabled state, never to the date form.

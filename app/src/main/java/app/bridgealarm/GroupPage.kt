@@ -140,6 +140,7 @@ internal fun GroupPage(
                         if (group == null && view?.premium == true)
                             PremiumBadge(Modifier.padding(top = 8.dp))
                     }
+                    if (group == null) HelpButton(a, Destination.GROUPS)
                     if (view != null && pinned(state.server)) {
                         IconButton({ service.refresh() }) {
                             Icon(Icons.Outlined.Refresh, tr("Sync now", "Sincronizar ahora"))

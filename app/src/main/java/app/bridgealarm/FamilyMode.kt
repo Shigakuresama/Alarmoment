@@ -41,7 +41,7 @@ internal fun FamilyMode(a: MainActivity, mode: SharingMode, toAlarms: () -> Unit
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Heading(tr("Groups", "Grupos"))
+            PageHeading(a, Destination.GROUPS)
             // Keep the age check neutral. GroupPage shows the guide after the person opts in.
             SunriseReveal(Modifier.fillMaxWidth().aspectRatio(3.65f).clip(Shell))
             Panel(Modifier.animateContentSize()) {
