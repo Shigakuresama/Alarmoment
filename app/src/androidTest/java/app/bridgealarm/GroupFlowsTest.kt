@@ -146,7 +146,7 @@ class GroupFlowsTest : PhoneFlow() {
             ready("Add group alarm")
             tap("Add group alarm")
             fill("Shared label", "Walk the dog")
-            choose("Daily")
+            pick("Daily")
             shot("alarm-editor")
             tap("Review")
             ready("Add for both?")

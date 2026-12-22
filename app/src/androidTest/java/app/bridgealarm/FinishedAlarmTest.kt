@@ -117,7 +117,7 @@ class FinishedAlarmTest : ToolFlow() {
             reveal(hasText("Edit & reuse"))
             tap("Edit & reuse")
             ready("Manual alarm")
-            choose("Daily")
+            pick("Daily")
             readyToSave("Schedule again")
             waitFor { current()?.state == State.ARMED }
             val saved = checkNotNull(current())

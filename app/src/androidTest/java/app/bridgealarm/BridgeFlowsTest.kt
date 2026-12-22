@@ -40,6 +40,19 @@ open class PhoneFlow {
 
     fun choose(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
 
+    /**
+     * Picks an option and checks that it took. Just after typing, the screen can still be scrolling
+     * to keep the field above the keyboard, and a tap then only stops the scroll.
+     */
+    fun pick(text: String) {
+        val option = hasText(text) and isSelectable()
+        waitFor {
+            val picked = ui.onAllNodes(option and isSelected()).fetchSemanticsNodes().isNotEmpty()
+            if (!picked) ui.onNode(option).performScrollTo().performClick()
+            picked
+        }
+    }
+
     /** A card action shows a short label; its full wording is the description. */
     fun act(description: String) =
         ui.onNodeWithContentDescription(description).performScrollTo().performClick()
