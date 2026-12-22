@@ -19,7 +19,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.DayOfWeek
 
 internal fun Alarm.repeatLabel(): String =
-    if (isHourly) tr("Every $hours h", "Cada $hours h")
+    if (hours == 1) tr("Every hour", "Cada hora")
+    else if (isHourly) tr("Every $hours h", "Cada $hours h")
     else if (pattern() == Pattern.CUSTOM)
         DayOfWeek.entries.filter { days and it.bit() != 0 }.joinToString(" · ") { it.shortName() }
     else pattern().label()
@@ -60,16 +61,7 @@ internal fun NextActions(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (category != null) CategoryBadge(category)
-                    else
-                        Icon(
-                            when {
-                                !alarm.manual -> Icons.Outlined.DateRange
-                                alarm.repeats -> Icons.Outlined.Repeat
-                                else -> Icons.Outlined.Alarm
-                            },
-                            null,
-                            tint = colors.primary,
-                        )
+                    else Illustration(alarm.kindArt, Modifier.size(46.dp))
                     val schedule =
                         if (alarm.manual) alarm.repeatLabel()
                         else source ?: tr("Calendar", "Calendario")
@@ -86,10 +78,8 @@ internal fun NextActions(
                     Box(Modifier.align(Alignment.CenterVertically)) { LockMark(a, alarm) }
                 else if (alarm.manual)
                     TextButton(edit, Modifier.align(Alignment.CenterVertically)) {
-                        if (category == null) {
-                            Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(7.dp))
-                        }
+                        Illustration(Artwork.PENCIL, Modifier.size(26.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(tr("Edit", "Editar"))
                     }
                 else if (openSource != null)
@@ -121,12 +111,14 @@ internal fun NextActions(
                 val action = Modifier.weight(1f).heightIn(min = 48.dp)
                 val space = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                 SoftButton(practice, action, contentPadding = space) {
-                    Icon(Icons.Outlined.PlayArrow, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(5.dp))
+                    Illustration(Artwork.PRACTICE, Modifier.size(28.dp))
+                    Spacer(Modifier.width(7.dp))
                     Text(tr("Practice", "Practicar"))
                 }
                 if (!alarm.manual) {
                     SoftButton({ why = !why }, action, contentPadding = space) {
+                        Illustration(Artwork.WHY, Modifier.size(28.dp))
+                        Spacer(Modifier.width(7.dp))
                         Text(
                             if (why) tr("Hide details", "Ocultar detalles")
                             else tr("Why this time?", "¿Por qué a esta hora?"),
@@ -138,12 +130,11 @@ internal fun NextActions(
                         action,
                         contentPadding = space,
                     ) {
-                        Icon(
-                            if (undo) Icons.Outlined.Restore else Icons.Outlined.SkipNext,
-                            null,
-                            Modifier.size(20.dp),
+                        Illustration(
+                            if (undo) Artwork.UNDO else Artwork.SKIP,
+                            Modifier.size(28.dp),
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(7.dp))
                         Text(
                             if (undo) tr("Undo skip", "Deshacer")
                             else if (alarm.isHourly) alarm.skipLabel(a)

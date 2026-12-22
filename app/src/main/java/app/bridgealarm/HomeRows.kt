@@ -188,24 +188,22 @@ private fun CategoryTime(stamp: String) {
 internal fun CompactAlarm(
     a: MainActivity,
     alarm: Alarm,
+    view: ViewData,
     source: String?,
     edit: (Alarm?) -> Unit,
     rehearse: ((String) -> Unit)?,
     isNext: Boolean,
 ) {
     var expanded by rememberSaveable(alarm.id) { mutableStateOf(false) }
-    val status =
-        when {
-            isNext -> tr("Next", "Próxima")
-            alarm.state != State.ARMED -> alarm.statusText(a.engine().options.hourlyWindow())
-            alarm.snoozes > 0 -> tr("Snoozed", "Pospuesta")
-            alarm.manual -> alarm.repeatLabel()
-            alarm.shared -> tr("Shared", "Compartida")
-            else -> null
-        }
-    val time = a.time(alarm.fire)
-    val title = "$time  ·  ${alarm.title}"
-    val whenText = day(alarm.fire)
+    val title = a.time(alarm.fire) + "  ·  " + alarm.title
+    // One line of words here. The full facts, with their pictures, open with the options.
+    val facts = alarm.facts(a::time)
+    val details =
+        listOfNotNull(
+            if (isNext) tr("Next", "Próxima") else null,
+            alarm.cardDetails(a.engine().options.hourlyWindow(), source),
+        ) + facts.filter { it.art != Artwork.EVENT }.map { it.text }
+    val rule = view.sources.firstOrNull { it.id == alarm.source }
     val color = if (isNext) colors.primary else colors.onSurface
     Surface(
         shape = RoundedCornerShape(19.dp),
@@ -236,41 +234,26 @@ internal fun CompactAlarm(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        listOfNotNull(whenText, status, source).distinct().joinToString(" · "),
+                        details.joinToString(" · "),
                         style = type.bodySmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (alarm.canUndoSkip(a.wallTime))
-                        Text(
-                            tr("Next occurrence skipped", "Omitida la próxima repetición"),
-                            style = type.labelMedium,
-                        )
-                    CompletionNote(a, alarm)
-                    EditGraceNote(a, alarm)
-                    PausedNote(a, alarm)
+                    AlarmNotes(a, alarm)
                 }
-                val lockNow = LocalLockNow.current
-                if (alarm.editsLocked(lockNow)) LockMark(a, alarm)
-                else if (alarm.editableFor(null))
-                    IconButton({ edit(alarm) }) {
-                        Icon(
-                            Icons.Outlined.Edit,
-                            tr("Edit ${alarm.title}", "Editar ${alarm.title}"),
-                            tint = colors.primary,
-                            modifier = Modifier.size(21.dp),
-                        )
-                    }
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    tr("Options", "Opciones"),
-                    modifier = Modifier.padding(end = 6.dp),
-                )
+                ChallengeMark(alarm, aiPhrasing(a, alarm, rule), 32.dp)
+                EditMark(a, alarm, edit)
+                OptionsChevron(expanded)
+                Spacer(Modifier.width(2.dp))
             }
             AnimatedVisibility(expanded) {
-                Column(Modifier.padding(horizontal = 15.dp).padding(bottom = 12.dp)) {
-                    Options(a, alarm, edit, rehearse)
+                Column(
+                    Modifier.padding(horizontal = 15.dp).padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AlarmFacts(facts)
+                    Options(a, alarm, edit, rehearse, rowEdits = true)
                 }
             }
         }
@@ -287,16 +270,17 @@ internal fun LazyListScope.homeRows(
     nextId: String? = null,
 ) {
     items(rows, key = { it.id }) { row ->
+        // Paused and excluded alarms are listed after the categories, without a heading.
+        val underCategory = options.grouped && row.active
         Box(Modifier.animateItem(fadeInSpec = tween(180), fadeOutSpec = tween(120))) {
-            if (options.layout == AlarmLayout.CARDS) AlarmRow(a, row, view, edit, rehearse)
+            if (options.layout == AlarmLayout.CARDS)
+                AlarmRow(a, row, view, edit, rehearse, underCategory)
             else
                 CompactAlarm(
                     a,
                     row,
-                    view.alarmSourceText(
-                        row,
-                        groupedByCategory = options.grouped && row.active,
-                    ),
+                    view,
+                    view.alarmSourceText(row, groupedByCategory = underCategory),
                     edit,
                     rehearse,
                     row.id == nextId,

@@ -571,7 +571,7 @@ fun App(a: MainActivity) {
     }
     val lockNow = rememberLockNow(a.wallTime, view.alarms)
     retained.SaveableStateProvider("main") {
-        CompositionLocalProvider(LocalLockNow provides lockNow) {
+        CompositionLocalProvider(LocalLockNow provides lockNow, LocalTwinkle provides sceneCanMove()) {
         AlarmScaffold(
             page,
             backwards,

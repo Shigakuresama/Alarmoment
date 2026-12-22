@@ -262,7 +262,7 @@ internal fun Hero(
                 if (expanded)
                     Panel {
                         Text(next.title, style = type.titleMedium)
-                        if (next.leadSeconds > 0 && next.snoozes == 0) Hint(next.leadSummary(a))
+                        AlarmFacts(next.facts(a::time))
                         EditGraceNote(a, next)
                         PausedNote(a, next)
                         Options(a, next, edit, rehearse)
