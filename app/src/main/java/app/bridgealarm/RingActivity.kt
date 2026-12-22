@@ -147,10 +147,13 @@ class RingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Only the live alarm consumes Back. Silent practice and preview remain dismissible.
+        var solved: Alarm? = null
         fun closeIfIdle() {
             val view = engine().data.value
             if (view.ringWindowMayClose) {
                 DeviceOwnerLock.release(this@RingActivity, this@RingActivity)
+                solved?.let { runCatching { afterSolved(this@RingActivity, it, view) } }
+                solved = null
                 finishAndRemoveTask()
             }
             else if (view.ringing.isNotEmpty()) {
@@ -227,6 +230,7 @@ class RingActivity : ComponentActivity() {
                                 ) {
                                     RingDrafts.clear()
                                     engine.audio.solved(a.id)
+                                    solved = a.takeIf { view.ringing.size == 1 && it.after.isNotEmpty() }
                                     engine.complete(a.id)
                                 }
                         }
