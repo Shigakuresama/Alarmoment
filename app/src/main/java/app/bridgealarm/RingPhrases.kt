@@ -129,6 +129,10 @@ internal object PhraseNeeds {
     private val invisible = Regex("""\p{Cf}""")
     private val longNumber = Regex("""\s*\S*\p{N}(?:[ .()\-]*\p{N}){3,}\S*\s*""")
 
+    // In any alphabet, such as "ejemplo.中国". Not in TitleWords, where a wrong guess such as
+    // "Sr.Pérez" would take away the phrase someone chose to type.
+    private val link = Regex("""\s*\S*[^\s.。．｡][.。．｡][\p{L}\p{M}]{2,}\S*\s*""")
+
     /** The saved name of a title's phrases. It doesn't reveal the title. */
     fun key(title: String, spanish: Boolean) = digest((if (spanish) "es|" else "en|") + title.trim())
 
@@ -139,15 +143,15 @@ internal object PhraseNeeds {
     fun topic(title: String, calendar: String, spanish: Boolean): String? {
         // Check the very text that would be sent. A hidden character could split a word in two.
         val plain = title.replace(invisible, "")
-        val words = TitleWords.clean(plain)
         return when {
             title == "Alarmoment" -> if (spanish) "Empezar el día" else "Start the day"
             CalendarPhrases.forAppointments(calendar) ||
-                Appointments.isMedical(words.map(TitleWords::fold)) ->
+                Appointments.isMedical(TitleWords.clean(plain).map(TitleWords::fold)) ->
                 if (spanish) "Cita" else "Appointment"
             TitleWords.mayHoldCode(plain) -> ""
             else -> {
-                val text = TitleWords.literal(plain) ?: words.joinToString(" ")
+                val rest = plain.replace(link, " ")
+                val text = TitleWords.literal(rest) ?: TitleWords.clean(rest).joinToString(" ")
                 AiAssist.clean(text.replace(longNumber, " "), 70)
             }
         }.ifEmpty { null }

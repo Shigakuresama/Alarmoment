@@ -103,6 +103,7 @@ class CalendarTitleChallengeTest {
             listOf(
                 "Clase 109",
                 "Building code inspection",
+                "Cita con Sr.Pérez",
                 "Code 30 minutes",
                 "Code review with Dana",
                 "Dress code: formal",
