@@ -178,6 +178,7 @@ data class Source(
     val prefix: String? = null,
     // Local minutes from midnight. Existing calendars ignore all-day events.
     @ColumnInfo(defaultValue = "-1") val allDayMinutes: Int = -1,
+    @ColumnInfo(defaultValue = "''") val after: String = "",
 )
 
 /** Why a calendar on this phone can or can't be read, without naming it. */
@@ -263,6 +264,7 @@ data class Alarm(
     @ColumnInfo(defaultValue = "0") val skipFire: Long = 0,
     @ColumnInfo(defaultValue = "-1") val pickedMinute: Int = -1,
     @ColumnInfo(defaultValue = "0") val stopped: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val after: String = "",
 ) {
     val active
         get() = state in setOf(State.DETECTED, State.QUEUED, State.ARMED, State.ERROR)
@@ -335,7 +337,7 @@ object Rules {
             val span = item.spanEnd.takeIf { it != 0L } ?: old.spanEnd
             val revised = old.copy(title = item.title, phrase = phrase, anchor = item.start,
                 event = item.event, rowId = item.rowId, series = item.series,
-                transfer = item.transfer, missingSince = 0, spanEnd = span, sound = src.sound)
+                transfer = item.transfer, missingSince = 0, spanEnd = span, sound = src.sound, after = src.after)
             if (old.state == State.SKIP || old.anchor == item.start &&
                 (!old.followSpan || old.spanEnd == span) && old.state != State.CANCELLED) return revised
             return revised.project(now)
@@ -353,6 +355,7 @@ object Rules {
                 }
             return old.copy(
                 title = item.title,
+                after = src.after,
                 // Keep the snooze time, refresh literal names and retry unavailable suggestions.
                 phrase = if (refresh) phrase else old.phrase,
                 missingSince = 0,
@@ -398,6 +401,7 @@ object Rules {
             armed = if (same && old.active) old.armed else 0,
             phrase = phrase,
             sound = src.sound,
+            after = src.after,
             series = item.series,
             rowId = item.rowId,
             transfer = item.transfer,

@@ -126,6 +126,8 @@ class AllMigrationsTest {
 
     @Test fun schema13() = upgrade(13)
 
+    @Test fun schema14() = upgrade(14)
+
     private fun upgrade(version: Int) {
         // The first exported schema is v2. Its only addition over v1 was the armed timestamp.
         val file = "app.bridgealarm.Store/${maxOf(2,version)}.json"
@@ -203,6 +205,8 @@ class AllMigrationsTest {
                     assertEquals(221L, row.skippedDay)
                 }
                 val feed = records.sources().single()
+                assertEquals("", row.after)
+                assertEquals("", feed.after)
                 assertEquals(-1, feed.allDayMinutes)
                 assertEquals(Mode.PREFIX, feed.mode)
                 assertEquals(600, feed.leadSeconds)

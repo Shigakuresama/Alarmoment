@@ -107,6 +107,7 @@ internal object BackupArchive {
                     "phrase" to a.phrase,
                     "mode" to a.phraseMode.name,
                 ).apply {
+                    AfterActions.read(a.after).encode().takeIf { it.isNotEmpty() }?.let { put("after", it) }
                     if (a.anchor != 0L || a.isHourly || a.ticks > 0 || a.endDay > 0) {
                         val bound = if (a.ticks > 0) -a.ticks.toLong() else a.endDay
                         put("r", listOf(a.anchor, a.hours.toLong(), bound, if (a.bypassQuiet) 1L else 0L)
@@ -202,6 +203,7 @@ internal object BackupArchive {
                     clock = clock,
                     scheduledDay = date,
                     state = State.PAUSED,
+                    after = AfterActions.read(row.opt("after") as? String ?: "").encode(),
                     phraseMode = ManualPhrase.valueOf(row.getString("mode")),
                     phrase = phrase,
                 )
