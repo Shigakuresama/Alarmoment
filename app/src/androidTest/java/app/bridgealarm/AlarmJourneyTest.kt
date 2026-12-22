@@ -224,10 +224,10 @@ class AlarmJourneyTest : PhoneFlow() {
             )
             ui.onNodeWithContentDescription("Add alarm").performClick()
             fill("Label", name)
-            choose("Phrase")
+            pick("Phrase")
             // Resolving a new label replaces the progress bar and changes the dialog layout.
             ready("Practice phrase")
-            choose("Fixed phrase")
+            pick("Fixed phrase")
             fill("Your exact phrase", "Café first")
             saveAlarm()
             ready("Couldn’t save. Your edits are here. Try again.")

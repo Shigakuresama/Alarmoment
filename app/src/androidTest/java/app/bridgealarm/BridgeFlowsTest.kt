@@ -55,8 +55,9 @@ open class PhoneFlow {
     }
 
     /**
-     * Picks an option and checks that it took. Just after typing, the screen can still be scrolling
-     * to keep the field above the keyboard, and a tap then only stops the scroll.
+     * Picks an option and checks that it took. Just after typing, or when a dialog closes and the
+     * keyboard comes back, the screen can still be scrolling to keep the field above the keyboard,
+     * and a tap then only stops the scroll.
      */
     fun pick(text: String) {
         val option = hasText(text) and isSelectable()
@@ -301,9 +302,9 @@ class BridgeFlowsTest : PhoneFlow() {
         ui.onNodeWithContentDescription("Add alarm").performClick()
         viewFor(750)
         fill("Label", "Call Mom")
-        choose("Phrase")
+        pick("Phrase")
         viewFor(600)
-        choose("From the name")
+        pick("From the name")
         ready("Time to call my mom")
         ui.onNodeWithText("Practice phrase").performScrollTo()
         shot("smart")
@@ -312,7 +313,7 @@ class BridgeFlowsTest : PhoneFlow() {
         viewFor(1000)
         tap("Exit practice")
         viewFor(400)
-        choose("Fixed phrase")
+        pick("Fixed phrase")
         fill("Your exact phrase", "   ")
         ui.onNodeWithText("Save").assertIsNotEnabled()
         viewFor(420)
