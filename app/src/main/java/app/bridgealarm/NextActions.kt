@@ -146,7 +146,8 @@ internal fun NextActions(
                         Spacer(Modifier.width(5.dp))
                         Text(
                             if (undo) tr("Undo skip", "Deshacer")
-                            else alarm.skipLabel(a),
+                            else if (alarm.isHourly) alarm.skipLabel(a)
+                            else tr("Skip next", "Omitir una"),
                         )
                     }
             }

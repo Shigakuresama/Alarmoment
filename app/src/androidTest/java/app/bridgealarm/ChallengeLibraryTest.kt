@@ -64,8 +64,12 @@ class ChallengeLibraryTest : ToolFlow() {
             ui.onNode(play).assertIsDisplayed().assertHasClickAction()
             fits(title, 3)
             val star = hasContentDescription("Reto predeterminado, " + title)
-            reveal(star)
-            ui.onNode(star).assertIsDisplayed().assertHasClickAction()
+            if (task.isChallenge) {
+                reveal(star)
+                ui.onNode(star).assertIsDisplayed().assertHasClickAction()
+            } else {
+                ui.onNode(star).assertDoesNotExist()
+            }
             if (task == Task.MEMORY) shot("library-spanish")
         }
         assertEquals(before, engine.defaultTask)
