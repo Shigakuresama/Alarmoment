@@ -23,9 +23,7 @@ open class ToolFlow : PhoneFlow() {
     }
 
     fun reveal(matcher: SemanticsMatcher) {
-        ui.waitForIdle()
-        if (ui.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())
-            ui.onNode(hasScrollToIndexAction()).performScrollToNode(matcher)
+        bring(matcher)
         ui.onNode(matcher).performScrollTo()
         if (shown(matcher)) return
         // A lazy list composes the item after the last visible one before it places it. That

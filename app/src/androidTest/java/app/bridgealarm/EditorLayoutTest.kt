@@ -76,7 +76,7 @@ class EditorLayoutTest : ToolFlow() {
         val name = "Swimming"
         val field = hasSetTextAction() and hasText("Label")
         ui.onNode(field).performScrollTo().performClick()
-        ui.onNode(field).performTextReplacement(name)
+        type(ui.onNode(field), name)
         readyToSave("Save")
         ui.onNode(field).performImeAction()
         ui.onNode(field).assertTextContains(name)

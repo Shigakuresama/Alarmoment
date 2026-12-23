@@ -3,8 +3,16 @@ package app.bridgealarm
 import android.content.res.Configuration
 import android.os.Build
 import android.view.inspector.WindowInspector
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -48,12 +56,18 @@ open class PhoneFlow {
         ui.onNodeWithText(text).performScrollTo().performClick()
     }
 
-    /** A page only holds the items near the screen, so scroll it to one that is further down. */
-    private fun bring(item: SemanticsMatcher) {
+    /**
+     * A page only holds the items near the screen, so scroll it to one that is further down. What
+     * the app has just stored takes a moment to reach the page, so look again before giving up.
+     */
+    fun bring(item: SemanticsMatcher) {
         ui.waitForIdle()
-        if (ui.onAllNodes(item).fetchSemanticsNodes().isNotEmpty()) return
-        val pages = ui.onAllNodes(hasScrollToIndexAction())
-        if (pages.fetchSemanticsNodes().size == 1) pages.onFirst().performScrollToNode(item)
+        settle(item.description) {
+            val pages = ui.onAllNodes(hasScrollToIndexAction())
+            ui.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() ||
+                pages.fetchSemanticsNodes().size == 1 &&
+                    runCatching { pages.onFirst().performScrollToNode(item) }.isSuccess
+        }
     }
 
     /**
@@ -88,12 +102,53 @@ open class PhoneFlow {
     /** The advance picker's own Custom choice. The repeat pattern has one with the same name. */
     fun customAdvance() = ui.onNodeWithTag(ADVANCE_CUSTOM).performScrollTo().performClick()
 
+    /**
+     * Android opens the keyboard a moment after someone starts typing and slides the page up. A
+     * button that was in view can end up behind the keyboard, and a tap there does nothing. Someone
+     * holding the phone sees that first, so go on when the keyboard is up and the buttons rest.
+     */
+    fun type(field: SemanticsNodeInteraction, value: String) {
+        val input = field.fetchSemanticsNode()
+        val page = input.root as ViewRootForTest
+        // Android only opens a keyboard for the window in front, and a new one takes a moment.
+        settle("The page is in front") { ui.runOnUiThread { page.view.hasWindowFocus() } }
+        field.performTextReplacement(value)
+        var before: List<Rect>? = emptyList()
+        var still = 0
+        settle("The keyboard is up and the page rests") {
+            val now = ui.runOnUiThread { page.buttonsAboveKeyboard(input.id) }
+            still = if (now == before && now?.isEmpty() != true) still + 1 else 0
+            before = now
+            still >= 20
+        }
+    }
+
+    /** Where the buttons are: empty while the keyboard is closed, null once nobody is typing. */
+    private fun ViewRootForTest.buttonsAboveKeyboard(field: Int): List<Rect>? {
+        val nodes = semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
+        // The right answer closes its page at once, and then no keyboard comes.
+        val typing = SemanticsProperties.Focused
+        if (nodes.none { it.id == field && it.config.getOrNull(typing) == true }) return null
+        val open = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime())
+        return if (open != true) emptyList()
+        else nodes.filter { SemanticsActions.OnClick in it.config }.map { it.boundsInRoot }
+    }
+
+    /** Waits for what usually comes. Without it, go on: the next step says what is missing. */
+    private fun settle(what: String, arrived: () -> Boolean) {
+        try {
+            ui.waitUntil(what, 10000, arrived)
+        } catch (_: androidx.compose.ui.test.ComposeTimeoutException) {
+            android.util.Log.w("PhoneFlow", "Not seen: $what")
+        }
+    }
+
     fun fill(label: String, value: String) {
         val field = hasSetTextAction() and hasText(label)
         ui.waitUntil("Editable field $label", 5000) {
             ui.onAllNodes(field).fetchSemanticsNodes().isNotEmpty()
         }
-        ui.onNode(field).performScrollTo().performTextReplacement(value)
+        type(ui.onNode(field).performScrollTo(), value)
         if (filming) {
             viewFor(450)
             val instrumentation = InstrumentationRegistry.getInstrumentation()

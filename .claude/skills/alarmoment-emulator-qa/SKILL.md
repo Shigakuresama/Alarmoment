@@ -98,7 +98,8 @@ Keep screenshots and videos out of the repo (use a temp folder). Only curated, f
 - **A test loses a picture it has just added** (`has no access to content://media/…`). After `pm clear`, Android takes the app's pictures away from it in a background job, and a phone that has just started can run that job a minute later. `emulator-check.sh` uses `clear_app`, which leaves a new install alone. Do the same by hand.
 - **A wait that also taps must look again after its tap.** On a slow phone one tap can use up the whole wait, and the test then gives up on something that worked. Use `pick` for options.
 - **A failure in `finally` hides the real one.** The first missing screenshot says where the test had stopped. A tap can also get lost while the keyboard comes back and scrolls the page: in the app, call `stopTyping()` when something other than a text field is chosen.
-- **Saved data changes before the screen does.** After a wait on `engine.data`, also wait for the screen (`ready`, `readyToAct`) before tapping what the change brings.
+- **A tap right after typing can hit nothing.** Android opens the keyboard a moment after the text is in and pushes the page up, so a button that was scrolled into view just before ends up behind the keyboard. Type with `fill` or `type`: they wait until the keyboard is up and the page rests. Without a keyboard they go on after 10 seconds and log `Not seen:` (logcat tag `PhoneFlow`).
+- **Saved data changes before the screen does.** After a wait on `engine.data`, also wait for the screen (`ready`, `readyToAct`) before tapping what the change brings. `choose`, `act` and `reveal` look again by themselves for 10 seconds.
 
 ## Flaky CI test triage
 
