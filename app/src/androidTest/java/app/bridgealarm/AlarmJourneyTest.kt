@@ -126,10 +126,13 @@ class AlarmJourneyTest : PhoneFlow() {
         shot("offline-groups")
     }
 
-    // Smart labels are resolved off the UI thread, including the first cold model load.
+    // The first phrase from a label loads the model off the UI thread. It shows at once on an idle
+    // phone, and only after many seconds on a busy one.
+    private val firstPhrase = 30000L
+
     private fun saveAlarm() {
         val save = hasText("Save") and isEnabled()
-        ui.waitUntil(10000) { ui.onAllNodes(save).fetchSemanticsNodes().size == 1 }
+        ui.waitUntil(firstPhrase) { ui.onAllNodes(save).fetchSemanticsNodes().size == 1 }
         ui.onNode(save).performClick()
     }
 
@@ -194,7 +197,8 @@ class AlarmJourneyTest : PhoneFlow() {
             waitFor {
                 engine.data.value.alarms.any { it.id == original.id && it.state == State.PAUSED }
             }
-            ui.onNodeWithContentDescription("Options").performScrollTo().performClick()
+            readyToAct("Options")
+            act("Options")
             act("Resume alarm")
             ready("Skip next")
             assertEquals(original.id, current()?.id)
@@ -226,7 +230,7 @@ class AlarmJourneyTest : PhoneFlow() {
             fill("Label", name)
             pick("Phrase")
             // Resolving a new label replaces the progress bar and changes the dialog layout.
-            ready("Practice phrase")
+            ready("Practice phrase", firstPhrase)
             pick("Fixed phrase")
             fill("Your exact phrase", "Café first")
             saveAlarm()

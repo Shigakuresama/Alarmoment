@@ -61,10 +61,13 @@ open class PhoneFlow {
      */
     fun pick(text: String) {
         val option = hasText(text) and isSelectable()
+        fun shows(nodes: SemanticsMatcher) = ui.onAllNodes(nodes).fetchSemanticsNodes().isNotEmpty()
+        // The page can still be opening, which takes many seconds on a busy phone.
+        waitFor { shows(option) }
         waitFor {
-            val picked = ui.onAllNodes(option and isSelected()).fetchSemanticsNodes().isNotEmpty()
-            if (!picked) ui.onNode(option).performScrollTo().performClick()
-            picked
+            if (!shows(option and isSelected())) ui.onNode(option).performScrollTo().performClick()
+            // Look after the tap too. If the tap itself uses up the wait, there is no next look.
+            shows(option and isSelected())
         }
     }
 

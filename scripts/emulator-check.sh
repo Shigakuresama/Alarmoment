@@ -170,9 +170,9 @@ save_threads() {
   adb shell debuggerd -j "$(adb shell pidof "$app" | tr -d '\r')" > "$1" || true
   awk -v RS= '/^"(main|Instr)/' "$1" >&2
 }
-# The slowest class needs five and a half minutes on GitHub. One that runs this long is stuck, and
-# would otherwise use up the whole job and end without saying where.
-case_seconds=720
+# The slowest class needs six minutes on GitHub, and twice that when its machine is slow. One that
+# runs even longer is stuck, and would otherwise use up the whole job and end without saying where.
+case_seconds=900
 run_cases() {
   local suite=$1 selector log status=0
   shift
