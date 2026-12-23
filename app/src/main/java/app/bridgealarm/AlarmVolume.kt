@@ -6,8 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -21,7 +19,7 @@ internal fun AlarmVolume(a: MainActivity, options: WakeOptions, update: (WakeOpt
     val (current, max) = a.alarmLevel.level
     Panel {
         Info(
-            Icons.AutoMirrored.Outlined.VolumeUp,
+            Artwork.SPEAKER,
             tr("Gradual volume", "Volumen gradual"),
             if (current == 0) tr("Alarm volume is off", "Volumen de alarma apagado")
             else
@@ -67,7 +65,7 @@ internal fun AlarmVolume(a: MainActivity, options: WakeOptions, update: (WakeOpt
                 )
             }
         }
-        OutlinedButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }, Modifier.fillMaxWidth()) {
+        SoftButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }, Modifier.fillMaxWidth()) {
             Text(tr("Adjust alarm volume", "Ajustar volumen de alarma"))
         }
     }

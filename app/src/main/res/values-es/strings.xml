@@ -9,4 +9,10 @@
     <string name="tile_bubbles">Burbujas</string>
     <string name="accountability_guard_label">Guardia de responsabilidad de Alarmoment</string>
     <string name="accountability_guard_desc">Opcional. Solo mientras suena una alarma con responsabilidad estricta, cierra el menú de apagado y las pantallas que desinstalarían, forzarían la detención o desactivarían Alarmoment, y vuelve a mostrar la alarma. Lee etiquetas breves de la pantalla solo para reconocer esas pantallas; no guarda ni envía nada. Las llamadas de emergencia siempre funcionan. No puede bloquear un reinicio físico de 10–15 segundos.</string>
+    <string name="bubble_widget_name">Burbujas de hoy</string>
+    <string name="bubble_widget_description">Consulta los recordatorios de hoy y cuántas veces apareció cada uno.</string>
+    <string name="bubble_widget_sample_1">Llevar el agua</string>
+    <string name="bubble_widget_sample_letter_1">L</string>
+    <string name="bubble_widget_sample_2">Estirarse</string>
+    <string name="bubble_widget_sample_letter_2">E</string>
 </resources>

@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,8 +17,8 @@ internal const val HIDDEN_CALENDARS = "display.hiddenCalendars"
 
 @Composable
 internal fun AddCalendarAccount(a: MainActivity) {
-    OutlinedButton({ a.settings(Settings.ACTION_ADD_ACCOUNT) }, Modifier.fillMaxWidth()) {
-        Icon(Icons.Outlined.PersonAdd, null)
+    SoftButton({ a.settings(Settings.ACTION_ADD_ACCOUNT) }, Modifier.fillMaxWidth()) {
+        Illustration(Artwork.PEOPLE, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text(tr("Add an account in Android", "Añadir una cuenta en Android"))
     }
@@ -53,8 +51,8 @@ internal fun CalendarVisibility(
             style = type.labelLarge,
             color = colors.onSurfaceVariant,
         )
-        OutlinedButton({ show = true }) {
-            Icon(Icons.Outlined.Visibility, null, Modifier.size(19.dp))
+        SoftButton({ show = true }) {
+            Illustration(Artwork.CALENDAR, Modifier.size(26.dp))
             Spacer(Modifier.width(7.dp))
             Text(
                 if (count == 0) tr("Manage calendars", "Ver calendarios")
@@ -113,11 +111,11 @@ internal fun CalendarVisibility(
                         }
                     }
                 if (hidden.isNotEmpty())
-                    TextButton({ update(emptySet()) }) {
+                    PlainButton({ update(emptySet()) }) {
                         Text(tr("Show all", "Mostrar todos"))
                     }
                 AddCalendarAccount(a)
-                OutlinedButton(
+                SoftButton(
                     { a.settings(Settings.ACTION_SYNC_SETTINGS) },
                     Modifier.fillMaxWidth(),
                 ) {
@@ -125,6 +123,6 @@ internal fun CalendarVisibility(
                 }
             }
         },
-        confirmButton = { TextButton({ show = false }) { Text(tr("Done", "Listo")) } },
+        confirmButton = { PlainButton({ show = false }) { Text(tr("Done", "Listo")) } },
     )
 }

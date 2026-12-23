@@ -7,159 +7,120 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 
+/** The app's name, help for this page and a new alarm. The privacy policy lives in Settings. */
 @Composable
 internal fun BrandHeader(a: MainActivity, open: (Destination) -> Unit, add: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Spanish actions and large accessibility text need their own line. Two shortcut
-        // buttons sit beside +, so narrow phones move them under the name.
-        val scale = LocalDensity.current.fontScale
-        val separate = maxWidth.value / scale < 172f || maxWidth < 255.dp
-        val stacked = maxWidth < 350.dp || maxWidth.value / scale < 340f
-        Privacy(a) { label, show ->
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Image(
-                        painterResource(R.drawable.alarmoment),
-                        null,
-                        Modifier.size(43.dp)
-                            .background(Ink, RoundedCornerShape(15.dp))
-                            .padding(4.dp),
+        // A tablet has room for the shortcuts beside the name.
+        val wide = maxWidth.value / LocalDensity.current.fontScale >= 600f
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Image(
+                    painterResource(R.drawable.alarmoment),
+                    null,
+                    Modifier.size(43.dp).background(Ink, RoundedCornerShape(15.dp)).padding(4.dp),
+                )
+                BasicText(
+                    "Alarmoment",
+                    Modifier.weight(1f).semantics { heading() },
+                    maxLines = 1,
+                    softWrap = false,
+                    // Beside two buttons on a small phone, large text only fits below 12 sp.
+                    autoSize = TextAutoSize.StepBased(8.sp, 27.sp, .5.sp),
+                    style =
+                        type.headlineLarge.copy(
+                            color = colors.onBackground,
+                            lineHeight = 1.13.em,
+                            letterSpacing = (-.046).em,
+                        ),
+                )
+                if (wide) Shortcuts(Modifier.width(330.dp), open)
+                HelpButton(a, Destination.ALARMS)
+                FilledIconButton(add, Modifier.size(50.dp), shape = CircleShape) {
+                    Icon(
+                        Icons.Outlined.Add,
+                        tr("Add alarm", "Añadir alarma"),
+                        Modifier.size(29.dp),
                     )
-                    Column(
-                        Modifier.weight(1f)
-                            .heightIn(min = 48.dp)
-                            .then(
-                                if (stacked) Modifier
-                                else
-                                    Modifier.clickable(
-                                        role = Role.Button,
-                                        onClickLabel = label,
-                                        onClick = show,
-                                    ),
-                            ),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        BasicText(
-                            "Alarmoment",
-                            Modifier.fillMaxWidth().semantics { heading() },
-                            maxLines = 1,
-                            softWrap = false,
-                            autoSize = TextAutoSize.StepBased(12.sp, 27.sp, .5.sp),
-                            style =
-                                type.headlineLarge.copy(
-                                    color = colors.onBackground,
-                                    lineHeight = 1.13.em,
-                                    letterSpacing = (-.046).em,
-                                ),
-                        )
-                        if (!stacked) PrivacyLabel(label)
-                    }
-                    if (!stacked) Shortcuts(open)
-                    FilledIconButton(add, Modifier.size(50.dp), shape = CircleShape) {
-                        Icon(
-                            Icons.Outlined.Add,
-                            tr("Add alarm", "Añadir alarma"),
-                            Modifier.size(29.dp),
-                        )
-                    }
-                }
-                if (separate) {
-                    Surface(
-                        show,
-                        Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(17.dp),
-                        color = colors.surface,
-                    ) {
-                        Box(
-                            Modifier.heightIn(min = 48.dp).padding(6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PrivacyLabel(label)
-                        }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                    ) {
-                        Shortcuts(open)
-                    }
-                } else if (stacked) {
-                    Row(
-                        Modifier.height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                    ) {
-                        Surface(
-                            show,
-                            Modifier.weight(1.1f).fillMaxHeight(),
-                            shape = RoundedCornerShape(17.dp),
-                            color = colors.surface,
-                        ) {
-                            Box(
-                                Modifier.heightIn(min = 48.dp)
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                PrivacyLabel(
-                                    label,
-                                    showSymbol =
-                                        this@BoxWithConstraints.maxWidth > 330.dp && scale < 1.45f,
-                                )
-                            }
-                        }
-                        Row(
-                            Modifier.fillMaxHeight(),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Shortcuts(open)
-                        }
-                    }
                 }
             }
+            if (!wide) Shortcuts(Modifier.fillMaxWidth(), open)
         }
-    }
-}
-
-@Composable
-private fun PrivacyLabel(label: String, showSymbol: Boolean = true) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showSymbol)
-            Icon(Icons.Outlined.Shield, null, Modifier.size(15.dp), tint = colors.primary)
-        Text(
-            label,
-            style = type.labelMedium,
-            color = colors.primary,
-            textAlign = if (showSymbol) TextAlign.Start else TextAlign.Center,
-        )
     }
 }
 
 /** One tap to practice a challenge or describe an alarm. Settings keeps both pages too. */
 @Composable
-private fun Shortcuts(open: (Destination) -> Unit) {
-    for ((page, description) in
-        listOf(
-            Destination.CHALLENGES to tr("Practice challenges", "Practicar retos"),
-            Destination.ASSISTANT to tr("Alarm assistant", "Asistente de alarmas"),
-        )) {
-        FilledTonalIconButton({ open(page) }, Modifier.size(48.dp)) {
-            Icon(page.icon, description, Modifier.size(24.dp), tint = colors.primary)
+private fun Shortcuts(modifier: Modifier, open: (Destination) -> Unit) {
+    EqualCells(9.dp, wrapWords = true, modifier) {
+        Shortcut(
+            Artwork.TROPHY,
+            tr("Challenges", "Retos"),
+            tr("Practice challenges", "Practicar retos"),
+        ) {
+            open(Destination.CHALLENGES)
         }
+        Shortcut(
+            Artwork.ROBOT,
+            tr("Assistant", "Asistente"),
+            tr("Alarm assistant", "Asistente de alarmas"),
+        ) {
+            open(Destination.ASSISTANT)
+        }
+    }
+}
+
+@Composable
+private fun Shortcut(art: Artwork, label: String, description: String, open: () -> Unit) {
+    Surface(
+        open,
+        Modifier.semantics {
+            contentDescription = description
+            role = Role.Button
+        },
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surface,
+    ) {
+        Row(
+            Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Illustration(art, Modifier.size(34.dp))
+            Text(
+                label,
+                Modifier.clearAndSetSemantics {},
+                style = type.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+/** A page's name, with its help at the end of the line. */
+@Composable
+internal fun PageHeading(
+    a: MainActivity,
+    page: Destination,
+    title: String = page.label,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.weight(1f)) { Heading(title) }
+        HelpButton(a, page)
     }
 }

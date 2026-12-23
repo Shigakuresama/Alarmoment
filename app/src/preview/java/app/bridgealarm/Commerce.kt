@@ -1,8 +1,6 @@
 package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,7 +20,7 @@ fun StorePanel(a: MainActivity) {
     val offer = store?.product?.collectAsStateWithLifecycle()?.value?.oneTimePurchaseOfferDetails
     Panel {
         Info(
-            Icons.Outlined.StarOutline,
+            Artwork.CROWN,
             "Alarmoment Premium",
             tr(
                 "On-device phrase suggestions and custom calendar phrases.",
@@ -40,7 +38,7 @@ fun StorePanel(a: MainActivity) {
         else if (offer != null && access == Access.FREE && BuildConfig.PLAY_KEY.isNotEmpty())
             Action(tr("Unlock · ", "Activar · ") + offer.formattedPrice) { store.buy() }
         if (store != null && access != Access.TEST) {
-            OutlinedButton({ store.restore() }, Modifier.fillMaxWidth()) {
+            SoftButton({ store.restore() }, Modifier.fillMaxWidth()) {
                 Text(tr("Restore purchases", "Restaurar compras"))
             }
             if (message.isNotBlank()) Hint(message)

@@ -8,7 +8,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,12 +50,15 @@ internal fun AlarmEditorLayout(
                             .padding(horizontal = 16.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            tr("Manual alarm", "Alarma manual"),
-                            modifier = Modifier.semantics { heading() },
-                            style = type.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            WholeWords(
+                                tr("Manual alarm", "Alarma manual"),
+                                Modifier.weight(1f).semantics { heading() },
+                                style = type.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            HelpButton(alarmEditorHelp)
+                        }
                         content()
                     }
                     Surface(color = colors.surface) {
@@ -75,18 +81,17 @@ internal fun AlarmEditorLayout(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                TextButton(
+                                PlainButton(
                                     close,
                                     Modifier.heightIn(min = 52.dp),
                                     enabled = !saving,
                                 ) {
                                     Text(tr("Cancel", "Cancelar"))
                                 }
-                                Button(
+                                MainButton(
                                     confirm,
                                     Modifier.weight(1f).heightIn(min = 52.dp),
                                     enabled = valid && !saving,
-                                    shape = Shell,
                                     contentPadding =
                                         PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                 ) {
@@ -128,4 +133,16 @@ internal fun Modifier.revealEditorInput(): Modifier {
         }
     }
     return bringIntoViewRequester(request).onFocusChanged { focused = it.hasFocus }
+}
+
+/**
+ * Call the result when something other than a text field is chosen. Otherwise the keyboard stays over
+ * what was chosen, and the page jumps back to the field when a window it opened closes again. Someone
+ * moving around with a physical keyboard keeps their place.
+ */
+@Composable
+internal fun stopTyping(): () -> Unit {
+    val focus = LocalFocusManager.current
+    val input = LocalInputModeManager.current
+    return { if (input.inputMode == InputMode.Touch) focus.clearFocus() }
 }

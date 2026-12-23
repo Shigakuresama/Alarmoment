@@ -4,8 +4,6 @@ import android.content.ClipboardManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -33,24 +31,15 @@ internal fun PhoneFlow.fits(value: String, lines: Int, matcher: SemanticsMatcher
     }
 }
 
-internal fun PhoneFlow.switchLocale(code: String) {
+/** Changes the app's language, by default without touching the screen, and waits for the new one. */
+internal fun PhoneFlow.switchLocale(
+    code: String,
+    change: () -> Unit = { ui.runOnUiThread { AppLocale.apply(ui.activity, code) } },
+) {
     val before = ui.activity
-    ui.runOnUiThread { AppLocale.apply(before, code) }
-    // Like awaitMainWindow, allow for Android to restore focus. Check the new activity
-    // through the platform without requesting a frame from the detached Compose window.
-    val language = code.ifBlank { "device default" }
-    ui.waitUntil("A new Alarmoment window has focus in $language", 20000L) {
-        ui.runOnUiThread {
-            ActivityLifecycleMonitorRegistry.getInstance()
-                .getActivitiesInStage(Stage.RESUMED)
-                .filterIsInstance<MainActivity>()
-                .any {
-                    it !== before &&
-                        it.hasWindowFocus() &&
-                        it.window.decorView.isLaidOut &&
-                        AppLocale.selected(it) == code
-                }
-        }
+    change()
+    awaitNewScreen("A new Alarmoment window in ${code.ifBlank { "the phone's language" }}") {
+        it !== before && AppLocale.selected(it) == code
     }
 }
 
@@ -58,13 +47,24 @@ class InterfaceTest : ToolFlow() {
     @Test
     fun spanishLayoutKeepsTheContactAndControlsReachable() {
         switchLocale("es")
+        // Later classes on this phone read the English screens, even if this one fails.
+        try {
+            spanishLayout()
+        } finally {
+            switchLocale("")
+        }
+        ready("Developer")
+        assertEquals("", AppLocale.selected(ui.activity))
+    }
+
+    private fun spanishLayout() {
         readyHome()
         if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
-        ui.onNodeWithText("Política de privacidad").assertIsDisplayed()
+        // The policy lives in Settings, so Home starts with the alarms.
+        ui.onNodeWithText("Política de privacidad").assertDoesNotExist()
         ui.onNodeWithContentDescription("Añadir alarma").assertIsDisplayed()
         shot("spa-home")
         fits("Alarmoment", 1)
-        fits("Política de privacidad", 2)
         for (label in listOf("Alarmas", "Burbujas", "Calendarios", "Grupos", "Ajustes"))
             fits(label, 1)
         ui.onNodeWithContentDescription("Practicar retos").assertIsDisplayed()
@@ -88,9 +88,8 @@ class InterfaceTest : ToolFlow() {
         reveal(hasText("alarmomentapp@gmail.com"))
         ui.onNodeWithContentDescription("Copiar correo").assertIsDisplayed()
         shot("spa-author")
-        switchLocale("")
-        ready("Developer")
-        assertEquals("", AppLocale.selected(ui.activity))
+        reveal(hasText("Política de privacidad"))
+        fits("Política de privacidad", 2)
     }
 
     @Test

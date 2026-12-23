@@ -327,7 +327,7 @@ internal fun PrivateTransferDialog(
                         !busy &&
                             PrivateTransfer.passphraseOk(secret) &&
                             (includes || PrivateTransfer.normalizeMessage(note).isNotEmpty())
-                    Button(
+                    MainButton(
                         {
                             busy = true
                             failed = false
@@ -363,7 +363,7 @@ internal fun PrivateTransferDialog(
                         Modifier.fillMaxWidth(),
                         enabled = ready,
                     ) {
-                        Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp))
+                        Illustration(Artwork.PADLOCK, Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Encrypt & share", "Cifrar y compartir"))
                     }
@@ -381,18 +381,18 @@ internal fun PrivateTransferDialog(
                             color = colors.onSurfaceVariant,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton({
+                            SoftButton({
                                 copyText(a, encoded)
                                 copied = true
                             }) {
-                                Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                                Illustration(Artwork.COPY, Modifier.size(24.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     if (copied) tr("Copied", "Copiado")
                                     else tr("Copy", "Copiar"),
                                 )
                             }
-                            TextButton({
+                            PlainButton({
                                 PrivateTransfer.sharePrivateEnvelope(a, encoded, shareTitle)
                             }) {
                                 Text(tr("Share again", "Compartir otra vez"))
@@ -419,7 +419,7 @@ internal fun PrivateTransferDialog(
                         opened = null
                         failed = false
                     }
-                    Button(
+                    MainButton(
                         {
                             busy = true
                             failed = false
@@ -444,7 +444,7 @@ internal fun PrivateTransferDialog(
                                 pasted.trim().startsWith(PrivateTransfer.PREFIX) &&
                                 PrivateTransfer.passphraseOk(secret),
                     ) {
-                        Icon(Icons.Outlined.LockOpen, null, Modifier.size(18.dp))
+                        Illustration(Artwork.PADLOCK, Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Decrypt locally", "Descifrar en este teléfono"))
                     }
@@ -503,7 +503,7 @@ internal fun PrivateTransferDialog(
                                     color = colors.primary,
                                 )
                             else
-                                OutlinedButton(
+                                SoftButton(
                                     {
                                         onImportPeerProfile(e.senderHandle, card)
                                         saved = true
@@ -523,6 +523,6 @@ internal fun PrivateTransferDialog(
                 Hint(privateTransferNote())
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(tr("Close", "Cerrar")) } },
+        confirmButton = { PlainButton(onDismiss) { Text(tr("Close", "Cerrar")) } },
     )
 }

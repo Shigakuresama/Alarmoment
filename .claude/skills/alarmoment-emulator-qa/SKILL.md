@@ -93,11 +93,17 @@ Keep screenshots and videos out of the repo (use a temp folder). Only curated, f
 - `KEYCODE_ESCAPE` closes the alarm editor and loses the draft. Tap outside the field instead.
 - Two visible nodes with the same label break `onNodeWithText`. Rename one.
 - UiAutomation caches nodes: call `refresh()` before matching text that changes (ticking clocks).
+- **A test can wait for ever while Android restarts the screen** (another language, dark mode, Battery Saver). Reading Compose nodes at that moment hangs in ui-test 1.10 without failing. Make the change through `switchLocale` or `changeColors`, or wait with `awaitNewScreen`, before the next `ready` or `choose`. `scenario.recreate()` is safe.
+- **Battery Saver left on by a stopped test** keeps the phone dark, whatever `cmd uimode night no` says. Undo it with `settings put global low_power 0` and `cmd battery reset`.
+- **A wait that also taps must look again after its tap.** On a slow phone one tap can use up the whole wait, and the test then gives up on something that worked. Use `pick` for options.
+- **A failure in `finally` hides the real one.** The first missing screenshot says where the test had stopped. A tap can also get lost while the keyboard comes back and scrolls the page: in the app, call `stopTyping()` when something other than a text field is chosen.
+- **Saved data changes before the screen does.** After a wait on `engine.data`, also wait for the screen (`ready`, `readyToAct`) before tapping what the change brings.
 
 ## Flaky CI test triage
 
 1. Read which test failed and its stack.
 2. Run it locally 3 times on the branch, and on `main` in a temp worktree (`git worktree add -f /tmp/mainwt origin/main`, then copy `local.properties` there).
+   If it only fails on GitHub, its machine may have been slow: compare the `Time:` lines with an earlier run. Slow your own phone down the same way. Wait a minute after it boots, push a file with `while :; do :; done`, start it 20 times in the background and repeat the test.
 3. Screenshot at the failure moment, or add diagnostics (`describeWindows()`), before guessing.
 4. Fix the test (waits, node refresh) or the app, whichever the evidence shows. Use `gh run rerun --failed` only for infrastructure failures.
 5. Say plainly which failures were test faults.

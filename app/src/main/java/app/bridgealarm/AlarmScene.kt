@@ -57,7 +57,7 @@ enum class AlarmFace {
             HORIZON -> tr("Sunrise over a lake", "Amanecer sobre un lago")
             MIDNIGHT -> tr("Warm lettering on deep black", "Letras cálidas sobre negro")
             FOCUS -> tr("Bold type and high contrast", "Letra gruesa y alto contraste")
-            CLASSIC -> tr("Follows the phone theme", "Sigue el tema del teléfono")
+            CLASSIC -> tr("Follows light or dark mode", "Sigue el modo claro u oscuro")
         }
 }
 
@@ -111,8 +111,8 @@ private fun scenePalette(face: AlarmFace): ColorScheme =
 
 // No running animation. The sky and dial are static drawing commands.
 @Composable
-private fun Constellation() {
-    Canvas(Modifier.fillMaxWidth().height(75.dp)) {
+internal fun Constellation(modifier: Modifier) {
+    Canvas(modifier) {
         val r = size.height * .28f
         val amber = Color(0xffffc18b)
         drawCircle(amber, r)
@@ -131,6 +131,28 @@ private fun Constellation() {
                 drawLine(amber, pos - Offset(0f, d), pos + Offset(0f, d), 1.25.dp.toPx())
                 drawLine(amber, pos - Offset(d, 0f), pos + Offset(d, 0f), 1.25.dp.toPx())
             }
+    }
+}
+
+/** The tuning scale under the Focus clock. */
+@Composable
+internal fun DialScale(ink: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        for (i in 0..40) {
+            val x = i * size.width / 40f
+            val h =
+                when {
+                    i == 20 -> 1f
+                    i % 5 == 0 -> .68f
+                    else -> .35f
+                }
+            drawLine(
+                ink,
+                Offset(x, size.height),
+                Offset(x, size.height * (1 - h)),
+                if (i % 5 == 0) 3.dp.toPx() else 1.dp.toPx(),
+            )
+        }
     }
 }
 
@@ -172,13 +194,14 @@ private fun AlarmHero(
 ) {
     val ink = colors.onBackground
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!compact && face == AlarmFace.MIDNIGHT) Constellation()
+        if (!compact && face == AlarmFace.MIDNIGHT)
+            Constellation(Modifier.fillMaxWidth().height(75.dp))
         Row(
             Modifier.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Outlined.Alarm, null, Modifier.size(21.dp), tint = colors.primary)
+            Illustration(Artwork.CLOCK, Modifier.size(28.dp))
             Text(
                 (if (count == 0) tr("Practice", "Práctica") else "Alarmoment") +
                     if (count > 1) "  × $count" else "",
@@ -211,27 +234,12 @@ private fun AlarmHero(
                         },
                     )
                 AlarmFace.FOCUS ->
-                    Canvas(
+                    DialScale(
+                        ink,
                         Modifier.padding(horizontal = 28.dp, vertical = 13.dp)
                             .fillMaxWidth()
                             .height(19.dp),
-                    ) {
-                        for (i in 0..40) {
-                            val x = i * size.width / 40f
-                            val h =
-                                when {
-                                    i == 20 -> 1f
-                                    i % 5 == 0 -> .68f
-                                    else -> .35f
-                                }
-                            drawLine(
-                                ink,
-                                Offset(x, size.height),
-                                Offset(x, size.height * (1 - h)),
-                                if (i % 5 == 0) 3.dp.toPx() else 1.dp.toPx(),
-                            )
-                        }
-                    }
+                    )
                 AlarmFace.MIDNIGHT -> Spacer(Modifier.height(18.dp))
                 AlarmFace.AURORA,
                 AlarmFace.COAST,

@@ -2,8 +2,6 @@ package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.automirrored.outlined.LabelOff
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +28,7 @@ internal fun AlarmCategoryPicker(
     if (creating) CategorySheet(a, view, null, onCreated = { change(it.id) }) { creating = false }
 
     Box {
-        OutlinedButton(
+        SoftButton(
             onClick = {
                 focus.clearFocus()
                 expanded = true
@@ -40,7 +38,7 @@ internal fun AlarmCategoryPicker(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
         ) {
             if (current != null) CategoryBadge(current)
-            else Icon(Icons.AutoMirrored.Outlined.Label, null)
+            else Illustration(Artwork.TAG, Modifier.size(34.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Text(label, style = type.labelMedium)
@@ -51,7 +49,7 @@ internal fun AlarmCategoryPicker(
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(tr("New category", "Nueva categoría")) },
-                leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                leadingIcon = { Illustration(Artwork.PAINT, Modifier.size(32.dp)) },
                 onClick = {
                     expanded = false
                     creating = true
@@ -59,7 +57,7 @@ internal fun AlarmCategoryPicker(
             )
             DropdownMenuItem(
                 text = { Text(none) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.LabelOff, null) },
+                leadingIcon = { Illustration(Artwork.TAG, Modifier.size(32.dp)) },
                 onClick = {
                     expanded = false
                     change("")
@@ -92,35 +90,18 @@ internal fun CompletionNote(a: MainActivity, alarm: Alarm) {
                 " " +
                 a.time(alarm.fire)
         else tr("Completed today at ", "Completada hoy a las ") + a.time(alarm.completedAt)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        Icon(Icons.Outlined.CheckCircle, null, Modifier.size(17.dp), tint = colors.primary)
-        Text(
-            text,
-            style = type.labelLarge,
-            color = colors.primary,
-        )
-    }
+    NoteLine(Artwork.DONE, text)
 }
 
 /** The exact minute a repeating alarm locks again after it was answered. */
 @Composable
 internal fun EditGraceNote(a: MainActivity, alarm: Alarm) {
     val until = alarm.editGraceUntil(LocalLockNow.current) ?: return
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        Icon(Icons.Outlined.LockOpen, null, Modifier.size(17.dp), tint = colors.primary)
-        Text(
-            tr(
-                "You can edit until ${a.time(until)}",
-                "Puedes editarla hasta ${a.spanishAt(until).removePrefix("a ")}",
-            ),
-            style = type.labelLarge,
-            color = colors.primary,
-        )
-    }
+    NoteLine(
+        Artwork.PENCIL,
+        tr(
+            "You can edit until ${a.time(until)}",
+            "Puedes editarla hasta ${a.spanishAt(until).removePrefix("a ")}",
+        ),
+    )
 }

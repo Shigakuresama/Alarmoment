@@ -108,7 +108,9 @@ class AiAssistFlowTest : StandInAi() {
         assertEquals("Antibiotic every 8 hours from 7 am", request.getString("text"))
         assertFalse(request.has("current"))
         reveal(hasText("Three antibiotic reminders"))
-        reveal(hasText("Type “Take the morning antibiotic”"))
+        // Typing the AI's phrase is one tap away; the default challenge stays otherwise.
+        reveal(hasText("Turn it off by typing “Take the morning antibiotic”"))
+        tap("Turn it off by typing “Take the morning antibiotic”")
         shot("ai-drafts")
         reveal(hasText("Report suggestion"))
         tap("Report suggestion")
@@ -126,6 +128,7 @@ class AiAssistFlowTest : StandInAi() {
             val rows = added(original).sortedBy { it.clock }
             assertEquals(listOf("07:00", "15:00", "23:00"), rows.map { it.clock })
             assertEquals("Morning antibiotic", rows.first().title)
+            assertEquals(listOf(Task.PHRASE, Task.SIMPLE, Task.SIMPLE), rows.map { it.task })
             assertEquals(ManualPhrase.FIXED, rows.first().phraseMode)
             assertEquals("Take the morning antibiotic", rows.first().phrase)
         } finally {
@@ -194,9 +197,10 @@ class AiAssistFlowTest : StandInAi() {
         ready("Manual alarm")
         fill("Label", "Practice piano")
         // Chosen phrases stay the same, so they live under Fixed.
-        ui.onNodeWithText("Write phrases with AI").assertDoesNotExist()
+        pick("Phrase")
+        ui.onNodeWithText("Ideas with AI").assertDoesNotExist()
         choose("Fixed phrase")
-        choose("Write phrases with AI")
+        choose("Ideas with AI")
         ready("Scales first, then one song")
         shot("ai-phrases")
         choose("Scales first, then one song")
@@ -206,6 +210,46 @@ class AiAssistFlowTest : StandInAi() {
         assertEquals("Practice piano", sent.single().getString("title"))
         tap("Cancel")
         assertEquals(before, engine.data.value.alarms)
+    }
+
+    @Test
+    fun ideasAreForTheNameAndToneOnScreen() {
+        ui.activity.aiOn = true
+        val scales = "Scales first, then one song"
+        ui.onNodeWithContentDescription("Add alarm").performClick()
+        ready("Manual alarm")
+        fill("Label", "Practice piano")
+        pick("Phrase")
+        choose("Fixed phrase")
+        choose("Ideas with AI")
+        ready(scales)
+        pick("Funny")
+        waitFor { ui.onAllNodesWithText(scales).fetchSemanticsNodes().isEmpty() }
+        choose("Ideas with AI")
+        ready(scales)
+        assertEquals("funny", sent.last().getString("tone"))
+        fill("Label", "Door code ABCD")
+        waitFor { ui.onAllNodesWithText(scales).fetchSemanticsNodes().isEmpty() }
+        choose("Ideas with AI")
+        ready("This title stays on your phone, so the AI has no ideas for it.")
+        shot("ai-phrases-kept")
+        assertEquals("The code was not sent", 2, sent.size)
+
+        // An answer still on its way is for the name it was asked for.
+        var deliver: ((JSONObject?, String) -> Unit)? = null
+        ui.activity.groups().suggest = { asked, done ->
+            sent.add(asked)
+            deliver = done
+        }
+        fill("Label", "Practice piano")
+        choose("Ideas with AI")
+        ready("Writing…")
+        fill("Label", "Feed the cat")
+        ready("Ideas with AI")
+        ui.runOnUiThread { checkNotNull(deliver)(JSONObject(answer("aiPhrases")), "") }
+        ui.waitForIdle()
+        ui.onNodeWithText(scales).assertDoesNotExist()
+        tap("Cancel")
     }
 
     @Test
@@ -271,16 +315,16 @@ class AiAssistSpanishTest : StandInAi() {
             if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
             reveal(hasText("Sugerencias de IA"))
             shot("ai-es-switch")
-            reveal(hasText("Frase nueva de IA cada vez"))
-            tap("Frase nueva de IA cada vez")
-            ready("¿Una frase nueva de IA cada vez?")
-            shot("ai-es-rings")
+            reveal(hasText("Frases con IA"))
+            tap("Frases con IA")
+            ready("¿Activar las frases con IA?")
+            shot("ai-es-phrasing-consent")
             tap("Ahora no")
             assertFalse(engine.aiRings)
             fill("Describe una alarma", "Antibiótico a las 7 y a las 23")
             ui.onNodeWithContentDescription("Enviar solicitud").performClick()
             ready("Revisar alarmas (2)")
-            reveal(hasText("Escribe «Toma el antibiótico ahora»"))
+            reveal(hasText("Apagarla escribiendo «Toma el antibiótico ahora»"))
             shot("ai-es-drafts")
             reveal(hasText("Denunciar sugerencia"))
             shot("ai-es-report")
@@ -294,26 +338,29 @@ class AiAssistSpanishTest : StandInAi() {
         val a = ui.activity
         val locale = AppLocale.selected(a)
         val original = engine.data.value.alarms.map { it.id }.toSet()
-        val switch = "Frase nueva de IA cada vez"
         try {
             switchLocale("es")
             ui.onNodeWithContentDescription("Añadir alarma").performClick()
             ready("Alarma manual")
             fill("Nombre", "Antibiótico de la noche")
-            choose(switch)
-            ready("¿Una frase nueva de IA cada vez?")
+            pick("Frase")
+            ui.onNodeWithText("Vuelo a Roma").performScrollTo()
+            shot("ai-es-phrasing-off")
+            choose("Activar las frases con IA")
+            ready("¿Activar las frases con IA?")
             tap("Activar")
-            ui.onNodeWithText(switch).assertIsOn().performScrollTo()
-            shot("ai-es-rings-editor")
+            choose("Escribir ejemplos")
+            ready("Denunciar sugerencia")
+            shot("ai-es-phrasing")
             tap("Guardar")
             waitFor { added(original).singleOrNull()?.let(engine::nextAiPhrase) != null }
-            assertEquals("es", sent.single().getString("lang"))
+            assertEquals("es", sent.first().getString("lang"))
             val row = hasText("Antibiótico de la noche", substring = true) and hasClickAction()
             reveal(row)
             ui.onNode(row).performClick()
-            reveal(hasText("Próxima frase de IA"))
-            reveal(hasText("Cambia cada vez que suena."))
-            shot("ai-es-rings-next")
+            reveal(hasText("Frases con IA"))
+            reveal(hasText("Una nueva cada vez que suena."))
+            shot("ai-es-phrasing-next")
             val view = SharedView("u", "studio_demo", emptyList(), 1L, premium = true)
             ui.runOnUiThread {
                 ui.activity.setContent {

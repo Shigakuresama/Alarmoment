@@ -8,6 +8,9 @@ import androidx.core.content.edit
 
 private const val FOLDED = "home.foldedCategoryIds"
 
+/** The Recent list folds like a category. No category can have this ID. */
+internal const val RECENT_FOLD = "recent:"
+
 /** Only the presentation changes. The empty ID is the "No category" section. */
 @Stable
 internal class CategoryFolds(
@@ -43,7 +46,7 @@ internal class CategoryFolds(
     }
 
     fun retain(categories: List<Category>) {
-        val valid = categories.mapTo(mutableSetOf("")) { it.id }
+        val valid = categories.mapTo(mutableSetOf("", RECENT_FOLD)) { it.id }
         persist(saved.intersect(valid))
         matches = matches.intersect(valid)
     }

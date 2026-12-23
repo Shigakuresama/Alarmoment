@@ -25,7 +25,7 @@ internal data class ManualSave(
     val stored: Boolean = false,
 )
 
-// Only a smart phrase needs to wait for the model. Key its result to the draft
+// Only a phrase from the name needs to wait for the model. Key its result to the draft
 // so the previous title's answer cannot be saved while a new one is generated.
 @Composable
 private fun ManualPhrase.editorAnswer(
@@ -83,6 +83,12 @@ internal fun ManualAlarmEditor(
     var task by rememberSaveable {
         mutableStateOf(seed?.task ?: idea?.task ?: a.engine().defaultTask)
     }
+    // True while strict ringing, not the person, chose the phrase.
+    var swapped by rememberSaveable { mutableStateOf(false) }
+    fun choose(next: StrictSwap) {
+        task = next.task
+        swapped = next.swapped
+    }
     var awakeCheck by rememberSaveable { mutableStateOf(seed?.awakeCheck ?: false) }
     var lockMinutes by rememberSaveable { mutableIntStateOf(alarm?.lockEditsMinutes ?: 0) }
     var strict by rememberSaveable { mutableStateOf(alarm?.strictAccountability ?: false) }
@@ -112,9 +118,11 @@ internal fun ManualAlarmEditor(
     fun isPast(at: Long) = scheduledDay != 0L && at <= a.wallTime
     val passed = isPast(timing.at)
     var sound by rememberSaveable { mutableStateOf(seed?.sound.orEmpty()) }
+    var after by rememberSaveable { mutableStateOf(seed?.after.orEmpty()) }
     // An AI draft arrives with its own phrase. Everything else starts with a local suggestion.
     val written = idea?.phrase?.ifBlank { null }
     val newPhrases = newPhrases(a)
+    val premium = premiumAi(a)
     var mode by rememberSaveable {
         mutableStateOf(
             seed?.phraseMode
@@ -138,10 +146,10 @@ internal fun ManualAlarmEditor(
     val answer =
         if (usesPhrase) mode.editorAnswer(title, fixed, seed, a.engine().smart)
         else seed?.phrase ?: a.engine().phrase
-    val everyRing = newPhrases && mode == ManualPhrase.SMART
-    // With a new phrase for every ring, the draft's own is the first, unless it gets another title.
-    val opening = written?.takeIf { everyRing && title.trim() == idea.title.trim() }
-    val waiting = opening ?: waitingPhrase(a, title).takeIf { everyRing }
+    val phrasing = newPhrases && mode == ManualPhrase.SMART
+    val pickPhrasing = pickAiPhrasing(a) { mode = ManualPhrase.SMART }
+    // With AI phrasing, the draft's own phrase is the first, unless it gets another title.
+    val opening = written?.takeIf { phrasing && title.trim() == idea.title.trim() }
     trying?.let { text -> ChallengePreview(a, text, categoryId = categoryId) { trying = null } }
     val needsDays = repeat == Pattern.CUSTOM && days == 0
     val prefix =
@@ -207,6 +215,7 @@ internal fun ManualAlarmEditor(
                         notBefore = notBefore,
                         lockEditsMinutes = lockMinutes,
                         strictAccountability = strict,
+                        after = after,
                         copiedPhrase = copy?.phrase.orEmpty(),
                         opening = opening.takeIf { usesPhrase },
                     )
@@ -262,7 +271,7 @@ internal fun ManualAlarmEditor(
                     custom = draft.days
                     selectedDay = draft.scheduledDay
                     leadSeconds = draft.leadSeconds
-                    if (draft.explicitTask) task = draft.task
+                    if (draft.explicitTask) choose(StrictSwap(draft.task))
                 }
             if (reuseFire != null)
                 Hint(
@@ -302,7 +311,7 @@ internal fun ManualAlarmEditor(
                     selectDay = { selectedDay = it },
                 )
                 if (days == 127) RepeatEditor(a, options) { options = it }
-                else TextButton({
+                else PlainButton({
                     repeat = Pattern.EVERY_DAY
                     options = RepeatOptions(hours = 1)
                 }) { Text(tr("Repeat hourly", "Repetir por hora")) }
@@ -338,19 +347,28 @@ internal fun ManualAlarmEditor(
             }
             Panel {
                 EditorSection(tr("Challenge", "Reto"))
-                TaskPicker(task) { task = it }
+                TaskPicker(task) { choose(StrictSwap(it)) }
                 AnimatedVisibility(usesPhrase) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         ManualPhraseEditor(
                             mode,
                             fixed,
-                            waiting ?: answer,
-                            { mode = it },
+                            answer,
+                            { if (premium && it == ManualPhrase.SMART) pickPhrasing() else mode = it },
                             { fixed = it },
                             { trying = it },
-                            newPhrases,
+                            premium,
+                            phrasing,
                         ) {
-                            AiRingSwitch(a)
+                            AlarmAiPhrasing(
+                                a,
+                                title,
+                                opening,
+                                known = alarm?.smartTitle(null) == title.trim(),
+                                pickPhrasing,
+                            ) {
+                                trying = it
+                            }
                         }
                         if (mode == ManualPhrase.FIXED) AiPhrases(a, title) { fixed = it }
                     }
@@ -363,6 +381,7 @@ internal fun ManualAlarmEditor(
             Panel {
                 EditorSection(tr("Alarm sound", "Sonido de alarma"))
                 SoundChoice(a, sound) { sound = it }
+                AfterRow(a, after, title) { after = it }
             }
             Panel {
                 EditorSection(tr("Accountability", "Responsabilidad"))
@@ -377,7 +396,15 @@ internal fun ManualAlarmEditor(
                     tr("Prevent last-minute edits", "Impedir cambios de último minuto"),
                     style = type.titleSmall,
                 )
-                Choices(editLockPresets.filter(recurrence::allowsLock), lockMinutes, ::editLockLabel) { lockMinutes = it }
+                // "Lock immediately until it rings" is too long for a segment.
+                Choices(
+                    editLockPresets.filter(recurrence::allowsLock),
+                    lockMinutes,
+                    ::editLockLabel,
+                    tiles = true,
+                ) {
+                    lockMinutes = it
+                }
                 Hint(
                     if (lockMinutes == 0)
                         tr(
@@ -411,7 +438,17 @@ internal fun ManualAlarmEditor(
                         ),
                 ) {
                     strict = it
+                    choose(StrictSwap(task, swapped).turn(it))
                 }
+                if (swapped)
+                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Hint(
+                            tr(
+                                "A strict alarm needs a challenge, so this one now asks for a phrase. You can pick another one above.",
+                                "Una alarma estricta necesita un reto, así que ahora pide una frase. Puedes elegir otro más arriba.",
+                            ),
+                        )
+                    }
             }
         }
     }

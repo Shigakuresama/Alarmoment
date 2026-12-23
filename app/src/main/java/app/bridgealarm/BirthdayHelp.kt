@@ -37,8 +37,8 @@ private fun LocalDate.previewLabel(): String =
 /** Opens the sheet. The screen keeps the sheet, so changes to the list don't close it. */
 @Composable
 internal fun BirthdayButton(open: () -> Unit) {
-    TextButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Icon(Icons.Outlined.Cake, null, Modifier.size(19.dp))
+    PlainButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Illustration(Artwork.CAKE, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text(tr("Birthday alarms", "Alarmas de cumpleaños"))
     }
@@ -114,12 +114,13 @@ internal fun BirthdaySheet(
                     }
                 }
                 items(readable, key = { "choice:" + it.id }) { choice ->
-                    FilterChip(
+                    PickRow(
+                        view.labelFor(choice).title,
                         choice.id == chosen,
-                        { chosen = choice.id },
-                        { Text(view.labelFor(choice).title) },
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    )
+                        choose = { chosen = choice.id },
+                    ) {
+                        CalendarMark(choice, view.category(choice.id))
+                    }
                 }
             }
             if (calendar != null) previewItems(a, view, calendar, result, browse)
@@ -142,7 +143,7 @@ private fun ContactBirthdays(a: MainActivity, view: ViewData) {
     Panel {
         if (connected && allowed)
             Info(
-                Icons.Outlined.CheckCircle,
+                Artwork.DONE,
                 tr("Birthday alarms are on", "Alarmas de cumpleaños activadas"),
                 tr(
                     "Each birthday in your contacts gets an alarm. Change the time or turn it off under Birthdays from contacts.",
@@ -151,14 +152,14 @@ private fun ContactBirthdays(a: MainActivity, view: ViewData) {
             )
         else {
             Info(
-                Icons.Outlined.Cake,
+                Artwork.CAKE,
                 tr("From your contacts", "De tus contactos"),
                 tr(
                     "An alarm at 9:00 on each birthday, Google Contacts included. Names and dates are read on this phone and never uploaded.",
                     "Una alarma a las 9:00 en cada cumpleaños, incluidos los de Google Contactos. Los nombres y fechas se leen en este teléfono y nunca se suben.",
                 ),
             )
-            Button(
+            MainButton(
                 {
                     asked = true
                     if (!allowed) a.ask(Manifest.permission.READ_CONTACTS)
@@ -183,7 +184,7 @@ private fun BirthdayFindingCard(
         when (finding.state) {
             BirthdayState.HIDDEN -> {
                 Info(
-                    Icons.Outlined.VisibilityOff,
+                    Artwork.EXCLUDE,
                     tr("Hidden in Alarmoment", "Oculto en Alarmoment"),
                     tr(
                         "You hid this from the list. Show it again here.",
@@ -192,7 +193,7 @@ private fun BirthdayFindingCard(
                 )
                 for (calendar in finding.calendars) {
                     Text(view.labelFor(calendar).title, style = type.titleSmall)
-                    OutlinedButton(
+                    SoftButton(
                         { show(calendar.id) },
                         Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
@@ -202,7 +203,7 @@ private fun BirthdayFindingCard(
             }
             BirthdayState.SYNC_OFF -> {
                 Info(
-                    Icons.Outlined.SyncDisabled,
+                    Artwork.PAUSE_UNTIL,
                     tr("Sync is off in Android", "Sincronización desactivada en Android"),
                     names,
                 )
@@ -213,7 +214,7 @@ private fun BirthdayFindingCard(
                     ),
                 )
                 CalendarLink(a)
-                TextButton(
+                PlainButton(
                     { a.settings(Settings.ACTION_SYNC_SETTINGS) },
                     Modifier.fillMaxWidth(),
                 ) {
@@ -222,7 +223,7 @@ private fun BirthdayFindingCard(
             }
             BirthdayState.AMBIGUOUS_COPIES -> {
                 Info(
-                    Icons.Outlined.ContentCopy,
+                    Artwork.COPY,
                     tr("Duplicate copies found", "Hay copias duplicadas"),
                     names,
                 )
@@ -232,7 +233,7 @@ private fun BirthdayFindingCard(
                         "Android muestra este calendario más de una vez y Alarmoment no sabe cuál es el actual. Sincroniza la cuenta o deja visible una sola copia en tu app de calendario.",
                     ),
                 )
-                TextButton(
+                PlainButton(
                     { a.settings(Settings.ACTION_SYNC_SETTINGS) },
                     Modifier.fillMaxWidth(),
                 ) {
@@ -241,7 +242,7 @@ private fun BirthdayFindingCard(
             }
             BirthdayState.NOT_LISTED -> {
                 Info(
-                    Icons.Outlined.Cake,
+                    Artwork.CAKE,
                     tr("No separate Birthdays calendar", "No hay un calendario de Cumpleaños"),
                     tr(
                         "Android hasn’t listed a separate Birthdays calendar for this account.",
@@ -252,7 +253,7 @@ private fun BirthdayFindingCard(
             }
             BirthdayState.READY ->
                 Info(
-                    Icons.Outlined.CheckCircle,
+                    Artwork.DONE,
                     tr("Birthdays is on this phone", "Cumpleaños está en este teléfono"),
                     tr("Look for it in Calendars: ", "Búscalo en Calendarios: ") + names,
                 )
@@ -341,7 +342,7 @@ private fun PreviewRange(
                             "Las alarmas de todo el día están desactivadas. Elige fechas individuales abajo.",
                         ),
                     )
-                    OutlinedButton({ browse(source.id) }, Modifier.fillMaxWidth()) {
+                    SoftButton({ browse(source.id) }, Modifier.fillMaxWidth()) {
                         Text(tr("Open this calendar", "Abrir este calendario"))
                     }
                 }
@@ -397,15 +398,15 @@ private fun PreviewEntry(a: MainActivity, view: ViewData, calendar: CalendarChoi
             val saved = view.alarms.find { it.source == calendar.id && it.rowId == entry.event &&
                 it.slot == (if (entry.repeats) entry.begin else 0L) && it.active }
             if (saved != null) Hint(tr("Alarm set · ", "Alarma programada · ") + a.stamp(saved.fire))
-            TextButton({ a.pickMinute(minute) { minute = it } }) {
+            PlainButton({ a.pickMinute(minute) { minute = it } }) {
                 Text(tr("Local time · ", "Hora local · ") + minuteLabel(minute))
             }
-            if (first > now) OutlinedButton({ a.engine().pickDate(calendar, entry, minute, false) }) {
+            if (first > now) SoftButton({ a.engine().pickDate(calendar, entry, minute, false) }) {
                 Text(tr("Set only this date · ", "Solo esta fecha · ") + a.stamp(first))
             }
             if (entry.spanEnd > entry.date.toEpochDay() && !entry.repeats) {
                 val next = RepeatRule(first, endDay = entry.spanEnd).next(now, zone)
-                if (next != null) OutlinedButton({ a.engine().pickDate(calendar, entry, minute, true) }) {
+                if (next != null) SoftButton({ a.engine().pickDate(calendar, entry, minute, true) }) {
                     Text(tr("Every day of this event", "Cada día de este evento") +
                         " (${entry.date} – ${LocalDate.ofEpochDay(entry.spanEnd)}) · " + a.stamp(next))
                 }

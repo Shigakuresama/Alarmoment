@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "+3 more", under the names it leaves out. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_bubble_more"
+    android:layout_width="match_parent"
+    android:layout_height="32dp"
+    android:autoSizeMaxTextSize="13sp"
+    android:autoSizeMinTextSize="8dp"
+    android:autoSizeStepGranularity="1dp"
+    android:autoSizeTextType="uniform"
+    android:ellipsize="end"
+    android:gravity="start|center_vertical"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:paddingStart="36dp"
+    android:paddingEnd="0dp"
+    android:textColor="@color/widget_muted" />

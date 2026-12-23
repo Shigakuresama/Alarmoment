@@ -1,8 +1,6 @@
 package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,7 +39,7 @@ private fun BatchNote(text: String) {
             Modifier.fillMaxWidth().padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Outlined.Info, null, tint = colors.onTertiaryContainer)
+            Illustration(Artwork.QUESTION, Modifier.size(32.dp))
             Text(text, Modifier.weight(1f), color = colors.onTertiaryContainer)
         }
     }
@@ -54,6 +52,7 @@ internal fun AssistantBatchReview(
     batch: AlarmBatch,
     creating: Boolean,
     problem: String,
+    change: (Int, AlarmIdea) -> Unit,
     edit: (Int) -> Unit,
     remove: (Int) -> Unit,
     create: () -> Unit,
@@ -115,8 +114,9 @@ internal fun AssistantBatchReview(
                         style = type.titleMedium,
                     )
                     Text(idea.title + " · " + idea.task.label(), style = type.bodyLarge)
-                    idea.phraseHint?.let { Hint(it) }
+                    if (!idea.offersTyping(a.engine().defaultTask)) idea.phraseHint?.let { Hint(it) }
                 }
+                if (!creating) TypeAiPhrase(a, idea) { change(index, it) }
                 if (at <= a.wallTime)
                     Text(
                         tr(
@@ -135,8 +135,8 @@ internal fun AssistantBatchReview(
                 if (idea.task == Task.QR || idea.task == Task.PHOTO)
                     BatchNote(
                         tr(
-                            "Uses the camera. After creating, practice it once in Tools so Android can ask for camera access.",
-                            "Usa la cámara. Después de crearla, practícala una vez en Herramientas para que Android pida acceso a la cámara.",
+                            "Uses the camera. After creating, practice it once in Challenges so Android can ask for camera access.",
+                            "Usa la cámara. Después de crearla, practícala una vez en Retos para que Android pida acceso a la cámara.",
                         ),
                     )
                 val twin =
@@ -158,7 +158,7 @@ internal fun AssistantBatchReview(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(
+                    SoftButton(
                         { edit(index) },
                         Modifier.heightIn(min = 48.dp).semantics {
                             contentDescription =
@@ -168,7 +168,7 @@ internal fun AssistantBatchReview(
                     ) {
                         Text(tr("Edit", "Editar"))
                     }
-                    TextButton(
+                    PlainButton(
                         { remove(index) },
                         Modifier.heightIn(min = 48.dp).semantics {
                             contentDescription =
@@ -195,7 +195,7 @@ internal fun AssistantBatchReview(
                 color = colors.error,
             )
         if (drafts.isNotEmpty())
-            Button(
+            MainButton(
                 create,
                 Modifier.fillMaxWidth().heightIn(min = 54.dp),
                 enabled = !creating && times.all { it > a.wallTime },

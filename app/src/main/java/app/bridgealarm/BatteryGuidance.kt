@@ -110,7 +110,7 @@ fun BatteryLink(a: MainActivity, background: BackgroundAccess) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(if (warning) Icons.Outlined.WarningAmber else Icons.Outlined.BatteryFull, null)
+            Illustration(Artwork.ROUTINE, Modifier.size(32.dp))
             Text(label, Modifier.weight(1f), style = type.labelLarge)
             Icon(
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,
@@ -200,7 +200,7 @@ private fun BatterySteps(
             ),
         )
     }
-    OutlinedButton({ a.openBatterySettings(background) }, Modifier.fillMaxWidth()) {
+    SoftButton({ a.openBatterySettings(background) }, Modifier.fillMaxWidth()) {
         Text(
             if (legacyList) tr("Battery optimization", "Optimización de batería")
             else tr("App info & battery", "Información y batería"),
@@ -226,7 +226,7 @@ private fun BatterySteps(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         } else {
-            OutlinedButton({ manual = !a.openNeverSleeping() }, Modifier.fillMaxWidth()) {
+            SoftButton({ manual = !a.openNeverSleeping() }, Modifier.fillMaxWidth()) {
                 Text(tr("Never sleeping apps", "Aplicaciones sin suspensión"))
             }
         }

@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,7 +56,7 @@ internal fun BackupScreen(a: MainActivity, view: ViewData, open: (Destination) -
         SharingMode.OFF ->
             Panel {
                 Info(
-                    Icons.Outlined.Lock,
+                    Artwork.PADLOCK,
                     tr("Personal alarms only", "Solo alarmas personales"),
                     tr(
                         "Online tools are off on this phone. Your alarms and reminders still work.",
@@ -73,7 +71,7 @@ internal fun BackupScreen(a: MainActivity, view: ViewData, open: (Destination) -
                 var failed by remember { mutableStateOf(false) }
                 if (reviewed) {
                     Info(
-                        Icons.Outlined.Cloud,
+                        Artwork.CLOUD,
                         tr("Optional online tools", "Herramientas en línea opcionales"),
                         tr(
                             "Continuing enables Groups and backups and may restore a previous sign-in. Nothing is backed up until you choose a destination and confirm. Only share with adults you know. Turn off Groups in Settings before lending the phone to a child.",
@@ -84,7 +82,7 @@ internal fun BackupScreen(a: MainActivity, view: ViewData, open: (Destination) -
                         if (service.access.choose(true)) service.restoreOnLaunch()
                         else failed = true
                     }
-                    TextButton({ open(Destination.ALARMS) }) {
+                    PlainButton({ open(Destination.ALARMS) }) {
                         Text(tr("Use personal alarms", "Usar alarmas personales"))
                     }
                 } else
@@ -246,11 +244,11 @@ private fun BackupControls(
                 )
             restored?.let { saved ->
                 if (saved.alarms > 0)
-                    OutlinedButton({ open(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
+                    SoftButton({ open(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
                         Text(tr("Review paused alarms", "Ver alarmas en pausa"))
                     }
                 if (saved.reminders > 0)
-                    OutlinedButton({ open(Destination.BUBBLES) }, Modifier.fillMaxWidth()) {
+                    SoftButton({ open(Destination.BUBBLES) }, Modifier.fillMaxWidth()) {
                         Text(tr("Review paused reminders", "Ver recordatorios en pausa"))
                     }
             }
@@ -267,14 +265,14 @@ private fun BackupControls(
                     "Elige Google Drive si aparece en el selector de Android o guarda en este teléfono.",
                 ),
             )
-            Button(
+            MainButton(
                 { choice = BackupChoice.FILE },
                 Modifier.fillMaxWidth(),
                 enabled = !busy && hasData,
             ) {
                 Text(tr("Save encrypted file", "Guardar archivo cifrado"))
             }
-            OutlinedButton(
+            SoftButton(
                 {
                     runCatching { openFile.launch(arrayOf("*/*")) }
                         .onFailure {
@@ -305,7 +303,7 @@ private fun BackupControls(
                                 "Guarda una copia cifrada privada en Alarmoment. No tienes que unirte a ningún grupo.",
                             ),
                         )
-                        OutlinedButton(
+                        SoftButton(
                             { showAccount = !showAccount },
                             Modifier.fillMaxWidth(),
                             enabled = !busy && !session.saving,
@@ -327,7 +325,7 @@ private fun BackupControls(
                                 "Cierra la sesión en Grupos y vuelve a entrar para confirmar tu cuenta.",
                             ),
                         )
-                        OutlinedButton({ open(Destination.GROUPS) }, Modifier.fillMaxWidth()) {
+                        SoftButton({ open(Destination.GROUPS) }, Modifier.fillMaxWidth()) {
                             Text(tr("Open Groups", "Abrir Grupos"))
                         }
                     }
@@ -338,7 +336,7 @@ private fun BackupControls(
                                 "Sesión de ${account.me}. La copia es privada y no se comparte con grupos.",
                             ),
                         )
-                        OutlinedButton(
+                        SoftButton(
                             { runJob { info = cloud.status() } },
                             Modifier.fillMaxWidth(),
                             enabled = !busy && !session.saving,
@@ -355,7 +353,7 @@ private fun BackupControls(
                                     a.time(previous.saved)
                             else tr("No backup saved yet.", "Aún no hay una copia."),
                         )
-                        Button(
+                        MainButton(
                             { choice = BackupChoice.ACCOUNT },
                             Modifier.fillMaxWidth(),
                             enabled = !busy && hasData && !account.restricted,
@@ -367,7 +365,7 @@ private fun BackupControls(
                             )
                         }
                         if (previous.exists) {
-                            OutlinedButton(
+                            SoftButton(
                                 {
                                     runJob {
                                         bytes = cloud.read(previous)
@@ -379,7 +377,7 @@ private fun BackupControls(
                             ) {
                                 Text(tr("Restore from account", "Restaurar desde la cuenta"))
                             }
-                            TextButton({ deleting = true }, enabled = !busy) {
+                            PlainButton({ deleting = true }, enabled = !busy) {
                                 Text(
                                     tr("Delete account backup", "Eliminar copia de la cuenta"),
                                     color = colors.error,
@@ -444,9 +442,9 @@ private fun BackupControls(
                         ),
                 )
             },
-            dismissButton = { TextButton({ review = null }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ review = null }) { Text(tr("Cancel", "Cancelar")) } },
             confirmButton = {
-                Button({ reviewRestore() }) { Text(tr("Restore paused", "Restaurar en pausa")) }
+                MainButton({ reviewRestore() }) { Text(tr("Restore paused", "Restaurar en pausa")) }
             },
         )
     }
@@ -462,9 +460,9 @@ private fun BackupControls(
                     ),
                 )
             },
-            dismissButton = { TextButton({ deleting = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ deleting = false }) { Text(tr("Cancel", "Cancelar")) } },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     deleting = false
                     runJob {
                         info = cloud.delete(checkNotNull(info))
@@ -535,9 +533,9 @@ private fun BackupPassword(
                     field(repeat, tr("Repeat passphrase", "Repite la contraseña")) { repeat = it }
             }
         },
-        dismissButton = { TextButton(cancel) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(cancel) { Text(tr("Cancel", "Cancelar")) } },
         confirmButton = {
-            Button(
+            MainButton(
                 {
                     submit(password.toCharArray())
                     password = ""

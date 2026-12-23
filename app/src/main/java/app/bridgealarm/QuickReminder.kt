@@ -1,11 +1,12 @@
 package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
@@ -42,7 +43,7 @@ internal fun quickTime(minutes: Int, now: Long, zone: ZoneId = ZoneId.systemDefa
 
 internal fun quickLabel(minutes: Int) = if (minutes % 60 == 0) "+${minutes / 60} h" else "+$minutes min"
 
-/** A row of chips that fill a one-time alarm N minutes from now. Saving stays with Save. */
+/** Fills in a one-time alarm N minutes from now. Saving stays with Save. */
 @Composable
 internal fun QuickReminders(pick: (Int) -> Unit) {
     Panel {
@@ -53,18 +54,25 @@ internal fun QuickReminders(pick: (Int) -> Unit) {
                 "Suena una vez, contando desde ahora. Ponle un nombre y guarda.",
             ),
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            QUICK_MINUTES.forEach { minutes ->
-                AssistChip(
+        EqualCells(8.dp, wrapWords = false, Modifier.fillMaxWidth()) {
+            for (minutes in QUICK_MINUTES)
+                Surface(
                     onClick = { pick(minutes) },
-                    label = { Text(quickLabel(minutes)) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    leadingIcon = { Icon(Icons.Outlined.Timer, null, Modifier.size(18.dp)) },
-                )
-            }
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.secondaryContainer,
+                    contentColor = colors.onSecondaryContainer,
+                ) {
+                    Box(
+                        Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            quickLabel(minutes),
+                            style = type.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
         }
     }
 }

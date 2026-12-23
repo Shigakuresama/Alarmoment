@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,13 +51,14 @@ internal fun AdvancePicker(
     change: (Int) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val stopTyping = stopTyping()
     val custom = seconds.advancePreset() == null
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Outlined.Timer, null, Modifier.size(20.dp), tint = colors.primary)
+            Illustration(Artwork.HOURGLASS, Modifier.size(28.dp))
             Text(tr("Ring early", "Aviso previo"), style = type.titleSmall)
         }
         ChoiceRows(
@@ -70,7 +70,10 @@ internal fun AdvancePicker(
             ChoiceText(if (minutes == 0) tr("On time", "A la hora") else "$minutes min")
         }
         Surface(
-            onClick = { open = true },
+            onClick = {
+                stopTyping()
+                open = true
+            },
             modifier =
                 Modifier.fillMaxWidth().testTag(ADVANCE_CUSTOM).semantics {
                     role = Role.Button
@@ -178,7 +181,7 @@ private fun AdvanceDialog(
                         )
                     }
                 if (value != 0)
-                    TextButton({
+                    PlainButton({
                         hours = ""
                         minutes = ""
                         seconds = ""
@@ -188,11 +191,11 @@ private fun AdvanceDialog(
             }
         },
         confirmButton = {
-            Button({ value?.let(choose) }, enabled = value != null) {
+            MainButton({ value?.let(choose) }, enabled = value != null) {
                 Text(tr("Apply", "Aplicar"))
             }
         },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 

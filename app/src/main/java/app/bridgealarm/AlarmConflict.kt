@@ -1,8 +1,6 @@
 package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AlarmOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -43,7 +41,7 @@ internal fun PersonalOverlapNote(alarms: List<Alarm>, at: Long, exceptId: String
     Surface(color = colors.tertiaryContainer, shape = MaterialTheme.shapes.medium) {
         Box(Modifier.fillMaxWidth().padding(12.dp)) {
             Info(
-                Icons.Outlined.AlarmOn,
+                Artwork.CLOCK,
                 tr("Two alarms at the same time", "Dos alarmas a la misma hora"),
                 tr(
                     "Another personal alarm is set for this time. Change the time or keep both.",

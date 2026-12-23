@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,7 +57,7 @@ internal fun FriendCard(
         )
     }
     Panel {
-        Info(Icons.Outlined.Handshake, summary, checkLabel(c.state) + " · @" + other)
+        Info(Artwork.HIGH_FIVE, summary, checkLabel(c.state) + " · @" + other)
         if (c.strict) StrictSummary(c)
         if (c.state == "cheated" && c.cheatReason.isNotBlank()) Hint(cheatReasonLabel(c.cheatReason))
         if (c.strict && c.state == "accepted" && !mine) PartnerCheckin(a, g, c)
@@ -85,7 +84,7 @@ internal fun FriendCard(
                         ),
                 )
             }
-            TextButton({
+            PlainButton({
                 act(
                     "declineCheck",
                     tr("Decline", "Rechazar"),
@@ -138,7 +137,7 @@ internal fun FriendCard(
                 ),
             )
         else if (cancelable)
-            TextButton({
+            PlainButton({
                 act(
                     "cancelCheck",
                     tr("Cancel check-in", "Cancelar reto"),
@@ -210,7 +209,7 @@ private fun PartnerCheckin(a: MainActivity, g: AlarmGroup, c: SharedCheck) {
                     color = colors.onSecondaryContainer,
                 )
             val dueNow = now >= c.at
-            Button(
+            MainButton(
                 { service.confirmPartner(g, c.id) },
                 Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 enabled = !state.saving && dueNow,
@@ -336,7 +335,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     exitReview = false
                     if (!finished) {
                         finished = true
@@ -349,7 +348,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                 }
             },
             dismissButton = {
-                TextButton({ exitReview = false }) { Text(tr("Stay", "Quedarme")) }
+                PlainButton({ exitReview = false }) { Text(tr("Stay", "Quedarme")) }
             },
         )
     ask?.let { review ->
@@ -382,7 +381,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                     style = type.titleMedium,
                 )
                 if (!strict)
-                    TextButton({ exit("skipped") }, enabled = !finished) {
+                    PlainButton({ exit("skipped") }, enabled = !finished) {
                         Text(tr("Safety stop", "Parada segura"), color = colors.error)
                     }
             }
@@ -393,7 +392,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                         "Responsabilidad estricta · Solo el código de tu amigo lo termina. Si tu amigo deja de responder, se desbloquea sin penalización.",
                     ),
                 )
-                OutlinedButton(
+                SoftButton(
                     { exitReview = true },
                     Modifier.fillMaxWidth(),
                     enabled = !finished,
@@ -412,7 +411,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                 )
             if (!backup) {
                 if (!unlocked)
-                    OutlinedButton({ guard.requestDismissKeyguard(a, null) }) {
+                    SoftButton({ guard.requestDismissKeyguard(a, null) }) {
                         Text(
                             tr(
                                 "Unlock to reach your friend",
@@ -454,7 +453,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                             ),
                         )
                     } else if (ready) {
-                        OutlinedButton(
+                        SoftButton(
                             {
                                 ask =
                                     ReviewChange(
@@ -515,7 +514,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                     )
                 if (state.issue.isNotEmpty() && state.issue != "offline")
                     Hint(groupError(state.issue))
-                Button(
+                MainButton(
                     {
                         if (item != null) {
                             val previous = item.remaining
@@ -545,7 +544,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                 else if (seconds > 0)
                     Hint(tr("Backup phrase in $seconds s", "Frase alternativa en $seconds s"))
                 else
-                    OutlinedButton(
+                    SoftButton(
                         {
                             backup = true
                             wrong = false
@@ -583,7 +582,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                         wrong = true
                     }
                 }
-                TextButton({
+                PlainButton({
                     backup = false
                     wrong = false
                 }) {

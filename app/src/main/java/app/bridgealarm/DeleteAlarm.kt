@@ -86,7 +86,7 @@ internal fun DeleteAlarmDialog(a: MainActivity, id: String, close: () -> Unit) {
         confirmButton = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val wide = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                Button(
+                MainButton(
                     {
                         a.engine().modify(id, true) {
                             a.say(
@@ -108,7 +108,7 @@ internal fun DeleteAlarmDialog(a: MainActivity, id: String, close: () -> Unit) {
                 ) {
                     Text(tr("Delete alarm", "Eliminar alarma"), textAlign = TextAlign.Center)
                 }
-                TextButton(close, wide) {
+                PlainButton(close, wide) {
                     Text(tr("Keep alarm", "Conservar alarma"), textAlign = TextAlign.Center)
                 }
             }

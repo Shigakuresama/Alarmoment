@@ -81,6 +81,59 @@ test('each title gets its own new phrases for the coming rings', async t => {
   assert.match(calls[0].system, /avoid/)
 })
 
+test('a phrase that would fit any alarm gives way to the ones about the title', async t => {
+  const { send, premium, calls } = await setup(t, { replies: [
+    reply({ sets: [
+      { index: 0, phrases: ['Take a slow breath and start your day', 'The ferns are waiting for water', 'One fern at a time'] },
+      // None names the gym. It could be a title in another language, so they stay.
+      { index: 1, phrases: ['Move now and feel great', 'Lift something heavy'] },
+      { index: 2, phrases: ['Empieza el día con calma', 'Riega el helecho sediento', 'Mamá espera tu llamada'] }
+    ] }),
+    reply({ phrases: ['Breathe and smile', 'Rome is waiting at the gate', 'Pack for the flight'] })
+  ] })
+  await premium()
+  assert.deepEqual(await send({ ...rings, titles: [
+    { title: 'Water the ferns', count: 3, avoid: [] }, { title: 'Gym', count: 2, avoid: [] },
+    { title: 'Regar los helechos, llamar a mamá', count: 3, avoid: [] } ] }), { rings: [
+    ['The ferns are waiting for water', 'One fern at a time'],
+    ['Move now and feel great', 'Lift something heavy'],
+    ['Riega el helecho sediento', 'Mamá espera tu llamada'] ] })
+  assert.deepEqual(await send({ ...phrases, title: 'Flight to Rome' }),
+    { phrases: ['Rome is waiting at the gate', 'Pack for the flight'] })
+  // An alarm can ring at any hour, so the model must not assume a morning.
+  for (const { system } of calls) assert.match(system, /any hour/)
+})
+
+test('phrases that share no word with their title stay when it is in another language', async t => {
+  const written = ['El gato espera su comida', 'Un plato lleno para el gato']
+  const { send, premium } = await setup(t, { replies: [reply({ sets: [{ index: 0, phrases: written }] })] })
+  await premium()
+  assert.deepEqual(await send({ ...rings, lang: 'es', titles: [{ title: 'Feed the cat', count: 2, avoid: [] }] }),
+    { rings: [written] })
+})
+
+test('a set asks for as many phrases as were kept back for being too general', async t => {
+  const { send, premium } = await setup(t, { replies: [reply({ sets: [
+    { index: 0, phrases: ['Stay calm today', 'Feed the cat now', 'The cat is hungry', 'A cat waits for no one'] } ] })] })
+  await premium()
+  assert.deepEqual(await send({ ...rings, titles: [{ title: 'Feed the cat', count: 2, avoid: [] }] }),
+    { rings: [['Feed the cat now', 'The cat is hungry']] })
+})
+
+test('a phrase never states a time or a number that the title does not', async t => {
+  const { send, premium } = await setup(t, { replies: [reply({ sets: [
+    { index: 0, phrases: ['The meeting starts in five minutes', 'Meeting room 4 is ready', 'Join the meeting now'] },
+    { index: 1, phrases: ['Take 2 pills with water', 'Take 3 pills now', 'La próxima en 8 horas'] },
+    { index: 2, phrases: ['Es hora de la cita', 'La cita es en dos horas'] },
+    // Only wrong ones: the phone keeps its own phrase.
+    { index: 3, phrases: ['Bus 7 leaves in an hour'] }
+  ] })] })
+  await premium()
+  assert.deepEqual(await send({ ...rings, titles: ['Meeting', 'Take 2 pills', 'Cita', 'Bus']
+    .map(title => ({ title, count: 3, avoid: [] })) }), { rings: [
+    ['Join the meeting now'], ['Take 2 pills with water'], ['Es hora de la cita'], []] })
+})
+
 test('one title without phrases does not hold back the others', async t => {
   const { send, premium } = await setup(t, { replies: [
     reply({ sets: [{ index: 1, phrases: ['The studio is waiting'] }] }), reply({ sets: [] }), reply({ sets: [

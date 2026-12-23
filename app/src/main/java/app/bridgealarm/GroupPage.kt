@@ -24,13 +24,12 @@ internal fun LazyListScope.localGroupAccess(a: MainActivity, device: DeviceStatu
     item(key = "local-alarm-access") {
         Panel {
             Info(
-                if (step == SetupStep.TIMING) Icons.Outlined.AlarmOff
-                else Icons.Outlined.PhonelinkLock,
+                if (step == SetupStep.TIMING) Artwork.CLOCK else Artwork.PADLOCK,
                 tr("On this phone", "En este teléfono"),
                 access.explanation,
                 warm = true,
             )
-            OutlinedButton({ access.request(a) }, Modifier.fillMaxWidth()) {
+            SoftButton({ access.request(a) }, Modifier.fillMaxWidth()) {
                 Text(access.action)
             }
         }
@@ -138,20 +137,28 @@ internal fun GroupPage(
                         if (peerProfile != null && !peerProfile.isEmpty)
                             Box(Modifier.padding(top = 8.dp)) { ProfileLine(peerProfile, peer) }
                         if (group == null && view?.premium == true)
-                            Box(Modifier.padding(top = 8.dp)) { PremiumBadge() }
+                            PremiumBadge(Modifier.padding(top = 8.dp))
                     }
+                    HelpButton(a, Destination.GROUPS)
                     if (view != null && pinned(state.server)) {
                         IconButton({ service.refresh() }) {
                             Icon(Icons.Outlined.Refresh, tr("Sync now", "Sincronizar ahora"))
                         }
                         val label = tr("Account", "Cuenta")
-                        FilledTonalIconButton(
-                            { account = true },
-                            Modifier.semantics { contentDescription = label },
-                        ) {
-                            if (own != null && !own.isEmpty) ProfileAvatar(own, view.me, 32.dp)
-                            else Icon(Icons.Outlined.PersonOutline, null)
-                        }
+                        // An open group needs the room for its name.
+                        if (group == null)
+                            FilledTonalIconButton(
+                                { account = true },
+                                Modifier.semantics { contentDescription = label },
+                            ) {
+                                // Without a photo or a name, it shows the username's first letter.
+                                ProfileAvatar(
+                                    own ?: AccountProfile(),
+                                    view.me,
+                                    36.dp,
+                                    premium = view.premium,
+                                )
+                            }
                     }
                 }
             }
@@ -216,7 +223,7 @@ internal fun GroupPage(
                         }
                 } else {
                     item {
-                        Action(tr("New group", "Nuevo grupo"), Icons.Outlined.GroupAdd) {
+                        Action(tr("New group", "Nuevo grupo"), Artwork.PEOPLE) {
                             open(GroupForm("invite"))
                         }
                     }
@@ -224,7 +231,7 @@ internal fun GroupPage(
                         item {
                             Panel {
                                 Info(
-                                    Icons.Outlined.WbTwilight,
+                                    Artwork.HIGH_FIVE,
                                     tr("Plan together", "Organícense juntos"),
                                     tr(
                                         "Create a group or ask a friend to invite @${view.me}. You’ll see invitations here.",
@@ -285,11 +292,10 @@ private fun GroupSummary(
         }
     Panel(Modifier.animateContentSize()) {
         Info(
-            if (g.joined) Icons.Outlined.Group else Icons.Outlined.MailOutline,
+            if (g.joined) Artwork.PEOPLE else Artwork.WRITE,
             g.name,
             summary,
             !g.joined,
-            art = if (g.joined) Artwork.PEOPLE else null,
         )
         if (friend != null) ProfileLine(friend, other)
         if (!g.organizerView && !g.joined && g.expires > 0L)
@@ -335,7 +341,7 @@ private fun GroupSummary(
                 )
             }
             FlowRow {
-                TextButton({
+                PlainButton({
                     review(
                         ReviewChange(
                             tr("Decline invitation?", "¿Rechazar invitación?"),
@@ -349,10 +355,10 @@ private fun GroupSummary(
                 }) {
                     Text(tr("Decline", "Rechazar"))
                 }
-                TextButton({ review(blockChange(view, g)) }) {
+                PlainButton({ review(blockChange(view, g)) }) {
                     Text(tr("Block", "Bloquear"), color = colors.error)
                 }
-                TextButton({ review(reportChange(view, g)) }) {
+                PlainButton({ review(reportChange(view, g)) }) {
                     Text(tr("Report and block", "Denunciar y bloquear"), color = colors.error)
                 }
             }
@@ -369,7 +375,7 @@ private fun GroupSummary(
                 SharedTimeLabel(a, next)
                 if (g.joined) DeliverySummary(a, g, next.event)
             }
-            OutlinedButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            SoftButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(tr("Open group", "Abrir grupo"))
             }
         }
@@ -451,7 +457,7 @@ private fun PrivateTools(
         }
     Panel {
         Info(
-            Icons.Outlined.Lock,
+            Artwork.PADLOCK,
             tr("Private between you", "Privado entre ustedes"),
             tr(
                 "Only on your phones. Alarmoment’s server never sees these.",
@@ -462,11 +468,11 @@ private fun PrivateTools(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            OutlinedButton({ transfer = true }) {
+            SoftButton({ transfer = true }) {
                 Text(tr("Private message / profile", "Mensaje o perfil privado"))
             }
             if (other.isNotBlank())
-                OutlinedButton({ nickname = true }) {
+                SoftButton({ nickname = true }) {
                     Text(tr("Friend nickname & picture", "Apodo e imagen del amigo"))
                 }
         }

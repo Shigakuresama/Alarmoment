@@ -37,7 +37,7 @@ internal fun GroupConfirmation(
                     }
                 },
                 confirmButton = {
-                    TextButton(returnToGroup) {
+                    PlainButton(returnToGroup) {
                         Text(tr("Back to review", "Volver a revisar"))
                     }
                 },
@@ -76,7 +76,7 @@ internal fun GroupConfirmation(
                     }
                 },
                 confirmButton = {
-                    TextButton(back) {
+                    PlainButton(back) {
                         Text(
                             if (current == null) tr("View group", "Ver grupo")
                             else tr("Back to draft", "Volver al borrador"),

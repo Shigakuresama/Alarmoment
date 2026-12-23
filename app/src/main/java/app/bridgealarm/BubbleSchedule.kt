@@ -109,7 +109,11 @@ internal object BubbleCodec {
             .put("opacity", r.opacity)
             .put("textOpacity", r.textOpacity)
             .put("speedPercent", r.speedPercent)
-            .put("direction", r.direction.name)
+            .put("direction", r.direction.legacy.name)
+            .put("diagonal", r.direction.takeIf { it.diagonal }?.name)
+            .put("shape", r.shape.name)
+            .put("light", r.light.name)
+            .put("intervalMs", r.intervalMs)
             .put("frequency", r.frequency.name)
             .put("every", r.every)
             .put("minimum", r.minimum)
@@ -132,7 +136,17 @@ internal object BubbleCodec {
                         ?: 100,
                 speedPercent =
                     o.optInt("speedPercent", 100).takeIf { it in BubbleRule.speedRange } ?: 100,
-                direction = BubbleDirection.valueOf(o.getString("direction")),
+                shape =
+                    BubbleShape.entries.find { it.name == o.optString("shape") }
+                        ?: BubbleShape.CARD,
+                light =
+                    BubbleLight.entries.find { it.name == o.optString("light") } ?: BubbleLight.OFF,
+                intervalMs =
+                    o.optInt("intervalMs").takeIf { it in BubbleRule.intervalRange } ?: 2000,
+                direction =
+                    BubbleDirection.entries.find {
+                        it.diagonal && it.name == o.optString("diagonal")
+                    } ?: BubbleDirection.valueOf(o.getString("direction")),
                 frequency = BubbleFrequency.valueOf(o.getString("frequency")),
                 every = o.getInt("every"),
                 minimum = o.getInt("minimum"),

@@ -282,9 +282,8 @@ class StudioTest : ToolFlow() {
         tab("Settings")
         ready("Alarm setup")
         reveal(hasText("Español"))
-        tap("Español")
+        switchLocale("es") { tap("Español") }
         ready("Idioma")
-        assertEquals("es", AppLocale.selected(ui.activity))
         tab("Alarmas")
         readyHome()
         ui.onNodeWithContentDescription("Asistente de alarmas").assertIsDisplayed()
@@ -296,9 +295,8 @@ class StudioTest : ToolFlow() {
         ready("Al sonar y retos")
         shot("spanish-utilities")
         reveal(hasText("Dispositivo"))
-        tap("Dispositivo")
+        switchLocale("") { tap("Dispositivo") }
         ready("Language")
-        assertEquals("", AppLocale.selected(ui.activity))
         tab("Alarms")
         readyHome()
     }

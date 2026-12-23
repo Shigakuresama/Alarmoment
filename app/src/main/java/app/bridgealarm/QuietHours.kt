@@ -4,7 +4,6 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,7 +46,7 @@ internal fun QuietHours(a: MainActivity) {
         }
     Panel {
         Info(
-            Icons.Outlined.Bedtime,
+            Artwork.MOON,
             tr("Do Not Disturb", "No molestar"),
             message,
             warm = mode == NotificationManager.INTERRUPTION_FILTER_NONE,
@@ -58,7 +57,7 @@ internal fun QuietHours(a: MainActivity) {
                 "Las alarmas tienen su propio volumen, incluso con el timbre en silencio. En No molestar o Descanso, permite las alarmas en los filtros de sonido. Prueba con ese modo activo.",
             ),
         )
-        OutlinedButton({ a.openQuietHours() }, Modifier.fillMaxWidth()) {
+        SoftButton({ a.openQuietHours() }, Modifier.fillMaxWidth()) {
             Text(tr("Open Do Not Disturb", "Abrir No molestar"))
         }
     }

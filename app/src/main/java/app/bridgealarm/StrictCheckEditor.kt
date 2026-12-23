@@ -156,7 +156,7 @@ private fun DurationChoice(
                 },
             )
             if (allowHours)
-                Box(Modifier.testTag("$tag-unit")) {
+                Box(Modifier.weight(.8f).testTag("$tag-unit")) {
                     Choices(listOf(false, true), hours, { if (it) "h" else "min" }) {
                         hours = it
                         val parsed = typedMinutes(text, hours)

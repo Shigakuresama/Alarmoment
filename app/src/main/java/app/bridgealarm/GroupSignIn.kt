@@ -299,7 +299,7 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     if (google) a.google(server, name, false, register)
                     else
                         a.groups().signIn(server, name, password, false, true) {
@@ -312,7 +312,7 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
                 }
             },
             dismissButton = {
-                TextButton({
+                PlainButton({
                     move = false
                     google = false
                 }) {
@@ -419,7 +419,7 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
         )
         GroupProblem(a, s)
         if (s.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Button(
+        MainButton(
             {
                 if (register)
                     a.groups().signIn(server, name, password, true) { if (it) password = "" }
@@ -432,25 +432,6 @@ internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) 
                 if (register) tr("Create Alarmoment account", "Crear cuenta de Alarmoment")
                 else tr("Sign in to Alarmoment", "Entrar en Alarmoment"),
             )
-        }
-    }
-}
-
-/** Marks an account that has Premium. */
-@Composable
-internal fun PremiumBadge() {
-    Surface(
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
-        shape = RoundedCornerShape(50),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(Icons.Outlined.WorkspacePremium, null, Modifier.size(16.dp))
-            Text(tr("Premium", "Premium"), style = type.labelLarge)
         }
     }
 }
@@ -519,7 +500,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     when {
                         link -> a.google(state.server, view.me, true)
                         invites ->
@@ -531,7 +512,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     Text(tr("Confirm", "Confirmar"))
                 }
             },
-            dismissButton = { TextButton({ request = "" }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ request = "" }) { Text(tr("Cancel", "Cancelar")) } },
         )
     } else
         AlertDialog(
@@ -541,7 +522,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ProfileAvatar(profile, view.me, 44.dp)
+                    ProfileAvatar(profile, view.me, 48.dp, premium = view.premium)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(profile.displayName.ifBlank { "@" + view.me })
                         if (profile.displayName.isNotBlank()) Hint("@" + view.me)
@@ -557,12 +538,12 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                     if (view.premium)
                         Hint(
                             tr(
-                                "Premium includes the AI alarm assistant, AI phrases, wake-up planning and smart calendar phrases.",
-                                "Premium incluye el asistente de IA, las frases de IA, la ayuda para planear cuándo despertar y las frases inteligentes del calendario.",
+                                "Premium includes the AI alarm assistant, AI phrasing for alarms and calendars, your own calendar phrases and wake-up planning.",
+                                "Premium incluye el asistente de alarmas con IA, las frases con IA para alarmas y calendarios, tus propias frases de calendario y la ayuda para planear cuándo despertar.",
                             ),
                         )
-                    OutlinedButton({ editing = true }) {
-                        Icon(Icons.Outlined.Face, null, Modifier.size(18.dp))
+                    SoftButton({ editing = true }) {
+                        Illustration(Artwork.PENCIL, Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Edit name & picture", "Editar nombre e imagen"))
                     }
@@ -593,7 +574,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                         ),
                     )
                     if (!view.restricted)
-                        OutlinedButton({ request = "invites" }) {
+                        SoftButton({ request = "invites" }) {
                             Text(
                                 if (view.muted)
                                     tr("Allow new invitations", "Permitir nuevas invitaciones")
@@ -607,14 +588,14 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                                 "Vuelve a conectarte antes de cerrar la sesión o el otro teléfono podría seguir viendo el grupo.",
                             ),
                         )
-                    OutlinedButton({ request = "logout" }) { Text(tr("Sign out", "Cerrar sesión")) }
+                    SoftButton({ request = "logout" }) { Text(tr("Sign out", "Cerrar sesión")) }
                     if (view.restored) WebDeletion()
                     else
-                        TextButton({ request = "delete" }) {
+                        PlainButton({ request = "delete" }) {
                             Text(tr("Delete account", "Eliminar cuenta"), color = colors.error)
                         }
                 }
             },
-            confirmButton = { TextButton(close) { Text(tr("Close", "Cerrar")) } },
+            confirmButton = { PlainButton(close) { Text(tr("Close", "Cerrar")) } },
         )
 }

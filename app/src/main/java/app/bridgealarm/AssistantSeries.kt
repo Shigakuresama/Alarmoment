@@ -135,7 +135,13 @@ internal object AssistantSeries {
             "a las "
         else "at "
 
-    fun read(input: String, now: ZonedDateTime, spanish: Boolean, nextEvent: Long? = null): AlarmBatch? {
+    fun read(
+        input: String,
+        now: ZonedDateTime,
+        spanish: Boolean,
+        nextEvent: Long?,
+        usual: Task,
+    ): AlarmBatch? {
         val every = interval.find(AssistantClock.maskQuoted(input)) ?: return null
         val hours = AssistantDuration.number(every.groupValues[1].lowercase()) ?: return null
         if (hours !in 1..12) return null
@@ -168,10 +174,10 @@ internal object AssistantSeries {
 
         var assumed = false
         val first =
-            AlarmInterpreter.parse(rest, now, spanish, null, nextEvent)
+            AlarmInterpreter.parse(rest, now, spanish, null, nextEvent, usual)
                 ?: AlarmInterpreter.choices(rest)?.let { (morning, _) ->
                     assumed = true
-                    AlarmInterpreter.parse(morning, now, spanish, null, nextEvent)
+                    AlarmInterpreter.parse(morning, now, spanish, null, nextEvent, usual)
                 }
                 ?: return null
         if (first.days == 0) return null
@@ -189,14 +195,11 @@ internal object AssistantSeries {
         val drafts =
             offsets.mapIndexed { index, offset ->
                 val at = start.plusMinutes(offset.toLong())
-                val task =
-                    if (first.explicitTask) first.task
-                    else AlarmInterpreter.usualTask(first.title, at)
                 // A time past midnight belongs to the next day of a series limited to some days.
                 val late = (start.toSecondOfDay() / 60 + offset) / 1440
                 val days = ((first.days shl late) or (first.days shr (7 - late))) and 127
                 BatchDraft(
-                    first.copy(clock = at.toString(), days = days, task = task, scheduledDay = 0),
+                    first.copy(clock = at.toString(), days = days, scheduledDay = 0),
                     assumed && index == 0,
                 )
             }

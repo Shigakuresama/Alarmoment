@@ -147,10 +147,13 @@ class RingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Only the live alarm consumes Back. Silent practice and preview remain dismissible.
+        var solved: Alarm? = null
         fun closeIfIdle() {
             val view = engine().data.value
             if (view.ringWindowMayClose) {
                 DeviceOwnerLock.release(this@RingActivity, this@RingActivity)
+                solved?.let { runCatching { afterSolved(this@RingActivity, it, view) } }
+                solved = null
                 finishAndRemoveTask()
             }
             else if (view.ringing.isNotEmpty()) {
@@ -180,6 +183,7 @@ class RingActivity : ComponentActivity() {
                 val a = view.ringing.firstOrNull()
                 if (a != null)
                     key(a.id) {
+                        if (solved?.id != a.id) solved = null
                         // Keep battery readings fresh for both personal and friend strict alarms so
                         // a flat battery is never mistaken for a deliberate restart.
                         if (a.strictAccountability)
@@ -227,6 +231,7 @@ class RingActivity : ComponentActivity() {
                                 ) {
                                     RingDrafts.clear()
                                     engine.audio.solved(a.id)
+                                    solved = a.takeIf { view.ringing.size == 1 && (!it.manual || it.after.isNotEmpty()) }
                                     engine.complete(a.id)
                                 }
                         }
@@ -328,7 +333,7 @@ internal fun Challenge(
                         else -> error("Unexpected nested challenge")
                     }
                     if (count > 0 && quiet != null) SoundStatus(quiet)
-                    OutlinedButton({ fallback = true }, Modifier.fillMaxWidth()) {
+                    SoftButton({ fallback = true }, Modifier.fillMaxWidth()) {
                         Text(tr("Use math instead", "Cambiar a cálculo"))
                     }
                 }
@@ -654,7 +659,7 @@ private fun RingStatus(count: Int, shared: Boolean) {
 private fun ChallengeFooter(count: Int, exit: () -> Unit, footer: @Composable () -> Unit) {
     footer()
     if (count == 0)
-        TextButton(exit, Modifier.fillMaxWidth()) {
+        PlainButton(exit, Modifier.fillMaxWidth()) {
             Text(tr("Exit practice", "Salir de la práctica"))
         }
 }

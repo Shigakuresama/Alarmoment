@@ -205,30 +205,14 @@ internal object AlarmInterpreter {
             }
     }
 
-    private fun suggestion(text: String, time: LocalTime): Task =
-        when {
-            Regex(
-                    """\b(exam|study|school|class|work|meeting|reunion|colegio|clase|estudiar|examen|trabajo|trabajar|escuela)\b""",
-                )
-                .containsMatchIn(text) -> Task.MATH
-            Regex("""\b(sleep|bed|rest|dormir|descanso|siesta|meditate|meditar)\b""")
-                .containsMatchIn(text) -> Task.PHRASE
-            Regex("""\b(gym|run|walk|train|workout|correr|ejercicio|gimnasio|entrenar|caminar)\b""")
-                .containsMatchIn(text) -> Task.MEMORY
-            time.hour in 4..9 -> Task.MEMORY
-            time.hour >= 20 -> Task.PHRASE
-            else -> Task.CODE
-        }
-
-    /** The challenge the assistant picks when the words name none. */
-    fun usualTask(title: String, time: LocalTime) = suggestion(normalize(title), time)
-
+    /** [usual] is the challenge for an alarm whose words name none. */
     fun parse(
         input: String,
         now: ZonedDateTime,
         spanish: Boolean,
         previous: AlarmIdea? = null,
         nextEvent: Long? = null,
+        usual: Task = Task.SIMPLE,
     ): AlarmIdea? {
         val raw = input.trim()
         if (!validText(raw, 240)) return null
@@ -426,11 +410,8 @@ internal object AlarmInterpreter {
         val task =
             when {
                 chosen != null -> chosen
-                base == null -> suggestion(text, time)
-                base.explicitTask -> base.task
-                base.title != label || base.clock != time.toString() ->
-                    suggestion(normalize(label), time)
-                else -> base.task
+                base?.explicitTask == true -> base.task
+                else -> usual
             }
         return AlarmIdea(
             label,

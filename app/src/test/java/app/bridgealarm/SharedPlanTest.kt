@@ -16,9 +16,11 @@ class SharedPlanTest {
     private val armed = plan().write.single().copy(state = State.ARMED)
 
     @Test
-    fun simpleCannotBeInheritedFromPhone() {
-        val row = SharedPlan.forPhone(user, emptyList(), now, Task.SIMPLE, "x").write.single()
-        assertTrue(row.task.isChallenge)
+    fun groupAlarmsFollowThisPhonesDefaultChallenge() {
+        for (usual in listOf(Task.SIMPLE, Task.MATH)) {
+            val row = SharedPlan.forPhone(user, emptyList(), now, usual, "x").write.single()
+            assertEquals(usual, row.task)
+        }
     }
 
     @Test
@@ -179,6 +181,14 @@ class SharedPlanTest {
     fun friendNeedsConsentAndOnlyTheRequesterRings() {
         val check = SharedCheck("one", "alex", "Ready", item.at, "accepted", 2)
         val friend = group.copy(events = emptyList(), checks = listOf(check))
+        // A partner check always asks for a phrase, even when alarms here stop with a hold.
+        assertEquals(
+            Task.PHRASE,
+            SharedPlan.forPhone(user.copy(groups = listOf(friend)), emptyList(), now, Task.SIMPLE, "x")
+                .write
+                .single()
+                .task,
+        )
         assertTrue(plan(friend).write.single().friend)
         assertTrue(
             plan(friend.copy(checks = listOf(check.copy(state = "pending")))).write.isEmpty(),

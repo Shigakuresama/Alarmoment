@@ -185,7 +185,7 @@ class Engine internal constructor(private val app: Context) {
         if (alarm.state == State.RINGING) ringPhrases.current(alarm) ?: alarm.phrase
         else nextAiPhrase(alarm) ?: alarm.phrase
 
-    internal fun nextAiPhrase(alarm: Alarm): String? = aiPhrases(alarm)?.next
+    internal fun nextAiPhrase(alarm: Alarm): String? = aiPhrases(alarm)?.next(aiTone)
 
     internal fun aiPhrases(alarm: Alarm): PhrasePool? =
         phraseKey(alarm, data.value.sources)?.let(ringPhrases::pool)
@@ -217,10 +217,7 @@ class Engine internal constructor(private val app: Context) {
                 ?: tr("I am awake", "Estoy despierto")
 
     val defaultTask: Task
-        get() {
-            val saved = prefs.getString("task", null)
-            return Task.entries.firstOrNull { it.isChallenge && it.name == saved } ?: Task.PHRASE
-        }
+        get() = defaultTask(prefs.getString("task", null))
 
     internal val ledger = DeliveryLedger(device)
     /** Alarms taken off the schedule by the current change. A receipt may still name them. */
@@ -291,7 +288,7 @@ class Engine internal constructor(private val app: Context) {
                 reports,
                 automaticSync,
                 calendarReady,
-                dao.categories(),
+                dao.categories().inChosenOrder(prefs),
                 dao.links().associate { it.source to it.category },
                 skippedCalendars,
             )
@@ -509,6 +506,9 @@ class Engine internal constructor(private val app: Context) {
 
     internal fun mediaCategories() = dao.categories()
 
+    /** Shows every list of categories in the order just saved on Home. */
+    internal fun categoriesMoved() = work {}
+
     fun removeCategory(id: String) = work {
         db.runInTransaction {
             dao.detachCategory(id)
@@ -590,6 +590,7 @@ class Engine internal constructor(private val app: Context) {
         copiedPhrase: String = "",
         recurrence: RepeatOptions = RepeatOptions(),
         opening: String? = null,
+        after: String? = null,
     ) {
         if (manualSave.value?.pending == true) return
         val saving = ManualSave(request)
@@ -647,6 +648,7 @@ class Engine internal constructor(private val app: Context) {
             if (projected.state == State.DONE) return@work
             save(
                 projected.copy(
+                    after = after ?: existing?.after.orEmpty(),
                     lockEditsMinutes = lockEditsMinutes,
                     strictAccountability = strictAccountability,
                 ),

@@ -8,11 +8,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.cos
 import kotlin.math.sin
 
+internal val CoastSky = Color(0xFF261B57)
+
 /** Sunset over a headland. Waves travel toward the shore while gulls ride the breeze. */
 internal class Coast(size: Size) : LandscapeArt(size) {
     private val sky =
         Brush.verticalGradient(
-            0f to Color(0xFF261B57),
+            0f to CoastSky,
             .15f to Color(0xFF503D85),
             .30f to Color(0xFFC55F83),
             .395f to Color(0xFFFF9563),

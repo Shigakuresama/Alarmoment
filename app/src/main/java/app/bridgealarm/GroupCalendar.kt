@@ -152,7 +152,11 @@ internal fun ConnectCalendarEditor(
                 val title =
                     data.calendarLabels[choice.id]?.full
                         ?: tr("Unavailable calendar", "Calendario no disponible")
-                OptionChip(selected == choice.id, title) { selected = choice.id }
+                PickRow(title, selected == choice.id, choose = { selected = choice.id }) {
+                    data.choices.find { it.id == choice.id }?.let {
+                        CalendarMark(it, data.category(choice.id))
+                    }
+                }
             }
             if (s != null) {
                 Text(description + " · " + offset, style = type.titleMedium)

@@ -42,7 +42,7 @@ fun CheckCalendars(a: MainActivity) {
     val view by e.data.collectAsStateWithLifecycle()
     var attempted by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(
+        SoftButton(
             {
                 attempted = true
                 e.inspect()
@@ -50,7 +50,7 @@ fun CheckCalendars(a: MainActivity) {
             enabled = !running,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Icon(Icons.Outlined.Refresh, null)
+            Illustration(Artwork.SEARCH, Modifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Text(
                 if (running) tr("Checking this phone…", "Revisando el teléfono…")
@@ -72,7 +72,7 @@ fun CheckCalendars(a: MainActivity) {
 
 @Composable
 fun CalendarLink(a: MainActivity) {
-    TextButton({ a.googleCalendar() }, Modifier.fillMaxWidth()) {
+    PlainButton({ a.googleCalendar() }, Modifier.fillMaxWidth()) {
         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(tr("Open Google Calendar", "Abrir Google Calendar"))
@@ -210,7 +210,7 @@ fun EventsSheet(
                             }
                             CheckCalendars(a)
                             if (!status.needsHelp) {
-                                TextButton({ showHelp = !showHelp }, Modifier.fillMaxWidth()) {
+                                PlainButton({ showHelp = !showHelp }, Modifier.fillMaxWidth()) {
                                     Text(
                                         if (showHelp) tr("Hide help", "Ocultar ayuda")
                                         else tr("Missing an event?", "¿Falta alguna cita?"),
@@ -235,7 +235,7 @@ fun EventsSheet(
                             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                             singleLine = true,
                             label = { Text(tr("Find an event", "Buscar un evento")) },
-                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                            leadingIcon = { Illustration(Artwork.SEARCH, Modifier.size(28.dp)) },
                             trailingIcon =
                                 if (query.isEmpty()) null
                                 else {
@@ -249,14 +249,16 @@ fun EventsSheet(
                                     }
                                 },
                         )
-                        FlowRow(
+                        Choices(
+                            listOf(false, true),
+                            unarmed,
+                            {
+                                if (it) tr("Not scheduled", "Sin programar")
+                                else tr("All events", "Todos")
+                            },
                             Modifier.padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OptionChip(!unarmed, tr("All events", "Todos")) { unarmed = false }
-                            OptionChip(unarmed, tr("Not scheduled", "Sin programar")) {
-                                unarmed = true
-                            }
+                            unarmed = it
                         }
                     }
                     if (visible.isEmpty())
@@ -320,11 +322,9 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                if (scheduled) Icons.Outlined.CheckCircle else Icons.Outlined.AlarmOff,
-                null,
-                tint = colors.primary,
-                modifier = Modifier.size(20.dp),
+            Illustration(
+                if (scheduled) Artwork.DONE else Artwork.EXCLUDE,
+                Modifier.size(28.dp),
             )
             Text(
                 reason,
@@ -337,14 +337,19 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
             val fire =
                 CalendarTiming.alertAt(item.start, source.leadSeconds, System.currentTimeMillis())
             val whenText = if (fire <= System.currentTimeMillis()) time else a.time(fire)
-            OutlinedButton({ e.include(source.id, item) }, Modifier.fillMaxWidth()) {
+            SoftButton({ e.include(source.id, item) }, Modifier.fillMaxWidth()) {
                 Text(tr("Set alarm for $whenText", "Activar alarma a las $whenText"))
             }
         } else if (scheduled) {
-            EventAlarmEditor(a, alarm)
-            TextButton({ e.modify(alarm.id, true) }, Modifier.fillMaxWidth()) {
-                Text(tr("Exclude this event", "Excluir este evento"))
-            }
+            var editing by rememberEventEditing(alarm)
+            CardActions(
+                listOfNotNull(
+                    editEventAction { editing = !editing }
+                        .takeIf { alarm.canEditEvent(System.currentTimeMillis()) },
+                    excludeAction(a, alarm),
+                ),
+            )
+            EventAlarmEditor(a, alarm, editing) { editing = false }
         }
     }
 }

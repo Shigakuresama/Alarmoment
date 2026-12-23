@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import androidx.annotation.VisibleForTesting
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -226,18 +225,17 @@ internal fun CheckInCard(
         heading = true,
         dismiss = { week.update { it.dismissed(stop) } },
     ) {
-        Button({ week.update { it.worked(stop) } }, Modifier.heightIn(min = 48.dp)) {
+        MainButton({ week.update { it.worked(stop) } }, Modifier.heightIn(min = 48.dp)) {
             Text(tr("Yes, it worked", "Sí, funcionó"))
         }
-        // The card is tinted, so keep the outline and label at full contrast.
-        OutlinedButton(
+        // The card has the soft button's own color, so this one uses the page's.
+        SoftButton(
             {
                 week.update { it.wentWrong(stop) }
                 open(Destination.SETUP)
             },
             Modifier.heightIn(min = 48.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSecondaryContainer),
-            border = BorderStroke(1.dp, colors.onSecondaryContainer),
+            colors = ButtonDefaults.buttonColors(colors.surface, colors.onSurface),
         ) {
             Text(tr("Something went wrong", "Algo falló"))
         }
@@ -262,7 +260,7 @@ internal fun FollowUpCard(
                 ),
                 dismiss = done,
             ) {
-                Button(
+                MainButton(
                     {
                         done()
                         open(Destination.BUBBLES)
@@ -280,7 +278,7 @@ internal fun FollowUpCard(
                 ),
                 dismiss = done,
             ) {
-                Button(
+                MainButton(
                     {
                         done()
                         a.emailAlarmReport(open)

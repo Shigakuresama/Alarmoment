@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -153,7 +151,7 @@ internal fun SceneGallery(
         }
     }
     Text(tr("Your images & GIFs", "Tus imágenes y GIF"), style = type.titleMedium)
-    OutlinedButton(
+    SoftButton(
         {
             runCatching {
                 picker.launch(
@@ -165,7 +163,8 @@ internal fun SceneGallery(
         Modifier.fillMaxWidth(),
         enabled = !busy,
     ) {
-        Icon(Icons.Outlined.AddPhotoAlternate, null)
+        Illustration(Artwork.SCENE, Modifier.size(28.dp))
+        Spacer(Modifier.width(8.dp))
         Text(tr("Add photo or GIF", "Añadir foto o GIF"))
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -200,7 +199,7 @@ internal fun SceneGallery(
                             apply(AlarmFace.PHOTO)
                         }
                     }
-                    TextButton({ deleting = entry }, enabled = !busy) {
+                    PlainButton({ deleting = entry }, enabled = !busy) {
                         Text(tr("Remove", "Eliminar") + " $number")
                     }
                     if (focus == id && chosen == id) {
@@ -218,7 +217,7 @@ internal fun SceneGallery(
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
-    if (limit < items.size) TextButton({ limit += 10 }) { Text(tr("Show more", "Mostrar más")) }
+    if (limit < items.size) PlainButton({ limit += 10 }) { Text(tr("Show more", "Mostrar más")) }
     deleting?.let { target ->
         val affected = settings.ownersUsing(target.mediaId, categories)
         val names = categories.filter { it.id in affected }.joinToString { it.name }
@@ -250,7 +249,7 @@ internal fun SceneGallery(
                 }
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     deleting = null
                     work {
                         withContext(Dispatchers.IO) { PersonalScene.delete(a, target.mediaId) }
@@ -260,7 +259,7 @@ internal fun SceneGallery(
                     Text(tr("Remove", "Eliminar"))
                 }
             },
-            dismissButton = { TextButton({ deleting = null }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ deleting = null }) { Text(tr("Cancel", "Cancelar")) } },
         )
     }
     Hint(

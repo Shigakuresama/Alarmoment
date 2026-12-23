@@ -3,9 +3,6 @@ package app.bridgealarm
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clipToBounds
@@ -136,19 +133,17 @@ internal fun SetupIllustration(step: SetupStep, modifier: Modifier) {
                     }
                 }
         }
-        Icon(
+        Illustration(
             when (step) {
-                SetupStep.ALERTS -> Icons.Outlined.NotificationsActive
-                SetupStep.LOCK_SCREEN -> Icons.Outlined.PhonelinkLock
-                SetupStep.OVER_APPS -> Icons.Outlined.Layers
-                SetupStep.CALENDAR -> Icons.Outlined.CalendarMonth
-                else -> Icons.Outlined.Alarm
+                SetupStep.ALERTS -> Artwork.MEGAPHONE
+                SetupStep.LOCK_SCREEN -> Artwork.PADLOCK
+                SetupStep.OVER_APPS -> Artwork.APP
+                SetupStep.CALENDAR -> Artwork.CALENDAR
+                else -> Artwork.CLOCK
             },
-            null,
-            Modifier.fillMaxSize(.27f).graphicsLayer {
+            Modifier.fillMaxSize(.36f).graphicsLayer {
                 rotationZ = sin(entry.value * PI.toFloat() * 3f) * (1f - entry.value) * 27f
             },
-            tint = Ink,
         )
     }
 }

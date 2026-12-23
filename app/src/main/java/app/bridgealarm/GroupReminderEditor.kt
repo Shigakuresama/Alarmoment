@@ -2,7 +2,6 @@ package app.bridgealarm
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,7 +38,7 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
                 "Ya pasó esa hora. Elige un aviso con menos anticipación.",
             )
         val next = CalendarTiming.alertAt(event.at, seconds, a.wallTime)
-        OutlinedButton(
+        SoftButton(
             {
                 expanded = !expanded
                 seconds = row.leadSeconds
@@ -48,7 +47,7 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
             Modifier.fillMaxWidth(),
             enabled = !busy,
         ) {
-            Icon(Icons.Outlined.Alarm, null, Modifier.size(19.dp))
+            Illustration(Artwork.CLOCK, Modifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Text(
                 if (expanded) tr("Cancel changes", "Cancelar cambios")
@@ -102,13 +101,13 @@ internal fun GroupReminderEditor(a: MainActivity, row: Alarm) {
                     },
                 )
                 if (row.custom && !following)
-                    TextButton({ seconds = shared }, enabled = !busy) {
+                    PlainButton({ seconds = shared }, enabled = !busy) {
                         Text(
                             if (shared == 0) tr("Use group time", "Usar hora del grupo")
                             else tr("Use group reminder", "Usar aviso del grupo"),
                         )
                     }
-                Button(
+                MainButton(
                     {
                         busy = true
                         a.engine().editGroupReminder(row, seconds.takeUnless { following }) { ok ->

@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 fun SyncPaused(a: MainActivity) {
     Panel {
         Info(
-            Icons.Outlined.SyncDisabled,
+            Artwork.PAUSE_UNTIL,
             tr("Phone auto-sync is off", "Sincronización automática desactivada"),
             tr(
                 "Google Calendar may not receive changes. Alarms already on this phone still work.",
@@ -27,7 +27,7 @@ fun SyncPaused(a: MainActivity) {
             ),
             true,
         )
-        OutlinedButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }, Modifier.fillMaxWidth()) {
+        SoftButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }, Modifier.fillMaxWidth()) {
             Text(tr("Review account sync", "Revisar sincronización"))
         }
     }
@@ -35,7 +35,7 @@ fun SyncPaused(a: MainActivity) {
 
 @Composable
 fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: BackgroundAccess) {
-    TextButton({
+    PlainButton({
         val summary = a.engine().diagnostics.summary()
         a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Alarmoment", summary))
     }) { Text(tr("Copy diagnostic counts", "Copiar recuentos de diagnóstico")) }
@@ -94,9 +94,9 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
     var expanded by rememberSaveable { mutableStateOf(false) }
     var copied by remember(status, background) { mutableStateOf(false) }
     Panel {
-        Info(Icons.Outlined.Sync, title, details, status.needsHelp)
+        Info(Artwork.CALENDAR, title, details, status.needsHelp)
         if (status.errors > 0 && Build.VERSION.SDK_INT >= 31 && !a.exact()) {
-            OutlinedButton(
+            SoftButton(
                 { a.settings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM) },
                 Modifier.fillMaxWidth(),
             ) {
@@ -105,11 +105,11 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
         }
         BatteryLink(a, background)
         CalendarLink(a)
-        TextButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }, Modifier.fillMaxWidth()) {
+        PlainButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }, Modifier.fillMaxWidth()) {
             Text(tr("Account sync settings", "Sincronización de la cuenta"))
         }
         HorizontalDivider()
-        TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
+        PlainButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
             Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
             Spacer(Modifier.width(8.dp))
             Text(tr("Connection details", "Detalles de conexión"))
@@ -127,7 +127,7 @@ fun CalendarHelp(a: MainActivity, status: CalendarStatus, background: Background
                         "Solo cifras y ajustes. Sin correos, nombres de calendarios, títulos ni horarios. No se envía nada.",
                     ),
                 )
-                OutlinedButton(
+                SoftButton(
                     {
                         a.getSystemService(ClipboardManager::class.java)
                             .setPrimaryClip(

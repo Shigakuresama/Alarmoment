@@ -15,6 +15,9 @@ internal object TitleWords {
         "access|alarm|confirmation|door|elevator|entrance|entry|garage|gate|invite|keypad|lobby|" +
             "lock|lockbox|locker|login|meet|meeting|parking|safe|verification|wi-?fi|zoom"
 
+    private const val KEYS =
+        "access|activation|api|backup|licen[cs]e|private|product|recovery|secret|security"
+
     // What names a code. It and the words after it never become the phrase to type.
     private val sensitiveSuffix =
         Regex(
@@ -27,6 +30,8 @@ internal object TitleWords {
     private val secret =
         Regex(
             """(?<!\p{L})(?:pass(?:w(?:or)?d|code|phrase|key)s?|pwd?|pins?|nip|""" +
+                """t?otps?|[2m]fa|token|cv[cv]|(?:seed|secret|recovery) phrase|""" +
+                """frase (?:semilla|secreta|de recuperacion)|(?:$KEYS)[\s_-]*keys?|""" +
                 """(?:meeting|room|zoom) id|(?:pass|key|wi-?fi)(?=\s*[:=])|""" +
                 """(?:$LABELS)[\s_-]*codes?|comb(?:o|ination)s?|combinacion(?:es)?|""" +
                 """codigos?|claves?|contrasenas?)(?!\p{L})|""" +
@@ -34,6 +39,7 @@ internal object TitleWords {
                 """(?!\s+reviews?(?![\w-]))""",
         )
     private val marks = Regex("\\p{M}+")
+    private val invisible = Regex("""\p{Cf}""")
     private val word = Regex("[A-Za-zÀ-ÖØ-öø-ÿ]+")
 
     private val sensitiveText =
@@ -60,9 +66,12 @@ internal object TitleWords {
         return text
     }
 
+    /** Without the characters nobody sees. One could split a word in two and hide what it says. */
+    fun visible(text: String) = text.replace(invisible, "")
+
     /** When unsure it says yes: a plainer phrase is better than sending a secret to the AI. */
     fun mayHoldCode(title: String) =
-        secret.containsMatchIn(fold(Normalizer.normalize(title, Normalizer.Form.NFKC)))
+        secret.containsMatchIn(fold(Normalizer.normalize(visible(title), Normalizer.Form.NFKC)))
 
     fun clean(title: String): List<String> {
         val text =

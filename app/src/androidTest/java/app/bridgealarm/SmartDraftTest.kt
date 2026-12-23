@@ -47,7 +47,8 @@ class SmartDraftTest : ToolFlow() {
             ready("Morning or evening?")
             choose("AM")
             ready(overlap)
-            ready("Math")
+            // No challenge was asked for, so the draft keeps the usual one.
+            ready("Simple dismiss")
             ready(ui.activity.time(fixture.fire))
             reveal(hasText("Draft · not scheduled"))
             shot("smart-overlap")

@@ -15,13 +15,6 @@ enum class ManualPhrase {
     FIXED,
     PRIVATE;
 
-    fun label() =
-        when (this) {
-            SMART -> tr("Smart phrase", "Frase inteligente")
-            FIXED -> tr("Fixed phrase", "Frase fija")
-            PRIVATE -> tr("Private", "Privada")
-        }
-
     fun resolve(
         title: String,
         fixed: String,

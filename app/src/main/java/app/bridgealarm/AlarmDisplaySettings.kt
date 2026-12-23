@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PhonelinkLock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,7 +28,7 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
     val recorded by AlarmDisplay.records.collectAsState()
     Panel {
         Info(
-            Icons.Outlined.PhonelinkLock,
+            Artwork.APP,
             tr("Full-screen alarms", "Alarmas a pantalla completa"),
             when {
                 access != null -> access.explanation
@@ -75,9 +73,9 @@ internal fun AlarmDisplaySettings(a: MainActivity, device: DeviceStatus) {
         if (chosenOn)
             recorded.let { AlarmDisplay.last(a) }?.let { (at, outcome) -> LastOverApps(at, outcome) }
         if (access != null) {
-            OutlinedButton({ access.request(a) }) { Text(access.action) }
+            SoftButton({ access.request(a) }) { Text(access.action) }
         } else {
-            TextButton({ a.openAlarmChannel() }) {
+            PlainButton({ a.openAlarmChannel() }) {
                 Text(tr("Review alarm alerts", "Revisar avisos"))
             }
         }
@@ -165,7 +163,7 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
             )
         },
         confirmButton = {
-            TextButton({
+            PlainButton({
                 confirm = false
                 if (!request()) cannotOpen = true
             }) {
@@ -174,7 +172,7 @@ private fun OverAppsSwitch(a: MainActivity, checked: Boolean, setEnabled: (Boole
         },
         dismissButton = {
             // An explicit off survives a later grant, for example one made for bubbles.
-            TextButton({
+            PlainButton({
                 confirm = false
                 setEnabled(false)
             }) {
@@ -219,7 +217,7 @@ internal fun OverAppsPrompt(a: MainActivity) {
     }
     Panel {
         Info(
-            Icons.Outlined.PhonelinkLock,
+            Artwork.APP,
             tr("Let alarms open full screen", "Abre las alarmas a pantalla completa"),
             tr(
                 "While you use another app, an alarm shows only a notification. Allow it to open full screen over the app instead.",
@@ -235,7 +233,7 @@ internal fun OverAppsPrompt(a: MainActivity) {
                 ),
             )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({
+            MainButton({
                 if (AlarmDisplay.granted(a)) {
                     AlarmDisplay.choose(a, true)
                     a.tick++
@@ -243,7 +241,7 @@ internal fun OverAppsPrompt(a: MainActivity) {
             }) {
                 Text(tr("Allow", "Permitir"))
             }
-            TextButton({
+            PlainButton({
                 a.engine().prefs.edit { putBoolean(AlarmDisplay.PREFERENCE, false) }
                 a.tick++
             }) {

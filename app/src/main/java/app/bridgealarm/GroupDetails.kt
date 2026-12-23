@@ -37,7 +37,7 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Outlined.DoneAll, null, Modifier.size(20.dp), tint = colors.primary)
+                    Illustration(Artwork.DONE, Modifier.size(26.dp))
                     Text(
                         if (g.organizerView)
                             tr(
@@ -172,7 +172,7 @@ internal fun LazyListScope.groupDetails(
             if (g.team) {
                 if (owner)
                     Info(
-                        Icons.Outlined.Groups,
+                        Artwork.PEOPLE,
                         g.rosterSummary(),
                         if (invite)
                             tr(
@@ -184,21 +184,19 @@ internal fun LazyListScope.groupDetails(
                                 "You set the schedule. Each member controls snooze and stop on their own phone.",
                                 "Tú eliges el horario. Cada miembro decide cuándo posponer o parar en su teléfono.",
                             ),
-                        art = Artwork.PEOPLE,
                     )
                 else
                     Info(
-                        Icons.Outlined.Groups,
+                        Artwork.PEOPLE,
                         tr("Organized by @$other", "Organiza @$other"),
                         tr(
                             "Only the organizer sees your alarm status. You can snooze, stop or leave independently.",
                             "Solo quien organiza ve el estado de tu alarma. Puedes posponer, parar o salir por tu cuenta.",
                         ),
-                        art = Artwork.PEOPLE,
                     )
             } else if (invite)
                 Info(
-                    Icons.Outlined.MailOutline,
+                    Artwork.WRITE,
                     tr("Waiting for @$other", "Esperando a @$other"),
                     tr(
                         "You can add alarms now. Both phones start scheduling when your invitation is accepted.",
@@ -215,11 +213,11 @@ internal fun LazyListScope.groupDetails(
                 if (!owner) Hint(rightsText(g.grants))
             }
             if (mayAdd) {
-                Action(tr("Add group alarm", "Añadir alarma de grupo"), Icons.Outlined.AlarmAdd) {
+                Action(tr("Add group alarm", "Añadir alarma de grupo"), Artwork.CLOCK) {
                     open(GroupForm("alarm", g))
                 }
                 if (!invite)
-                    OutlinedButton(
+                    SoftButton(
                         {
                             val at = System.currentTimeMillis() + 60000L
                             val label = tr("One-minute test", "Prueba de un minuto")
@@ -265,12 +263,11 @@ internal fun LazyListScope.groupDetails(
         val e = next?.event ?: g.events.filter { it.alarm == r.id }.maxByOrNull { it.at }
         Panel {
             Info(
-                Icons.Outlined.Alarm,
+                Artwork.CLOCK,
                 r.title,
                 (next?.let { a.stamp(it.fire) } ?: tr("No upcoming dates", "Sin fechas próximas")) +
                     " · @" +
                     r.by,
-                art = Artwork.CLOCK,
             )
             if (r.days != 0)
                 Hint(
@@ -285,12 +282,12 @@ internal fun LazyListScope.groupDetails(
             )
                 FlowRow {
                     if (g.can(me, Rights.EDIT, r))
-                        TextButton({ open(GroupForm("alarm", g, r)) }) {
+                        PlainButton({ open(GroupForm("alarm", g, r)) }) {
                             Text(tr("Edit alarm", "Editar alarma"))
                         }
                     if (g.can(me, Rights.DELETE, r)) {
                         if (r.days != 0)
-                            TextButton({
+                            PlainButton({
                                 review(
                                     ReviewChange(
                                         tr("Cancel this date?", "¿Cancelar esta fecha?"),
@@ -310,7 +307,7 @@ internal fun LazyListScope.groupDetails(
                             }) {
                                 Text(tr("Skip this date", "Omitir esta fecha"))
                             }
-                        TextButton({
+                        PlainButton({
                             review(
                                 ReviewChange(
                                     if (g.team)
@@ -339,11 +336,11 @@ internal fun LazyListScope.groupDetails(
         item {
             Section(tr("Shared calendars", "Calendarios compartidos"))
             if (g.can(me, Rights.CONNECT))
-                OutlinedButton(
+                SoftButton(
                     { open(GroupForm("calendar", g)) },
                     Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp),
                 ) {
-                    Icon(Icons.Outlined.EventAvailable, null)
+                    Illustration(Artwork.EVENT, Modifier.size(26.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Share a calendar", "Compartir calendario"))
                 }
@@ -358,7 +355,7 @@ internal fun LazyListScope.groupDetails(
             var showAll by rememberSaveable { mutableStateOf(false) }
             Panel {
                 Info(
-                    Icons.Outlined.DateRange,
+                    Artwork.CALENDAR,
                     name ?: tr("Calendar reminder", "Aviso de calendario"),
                     "@${f.by} · " +
                         (if (entries.size == 1) tr("1 upcoming", "1 próxima")
@@ -399,7 +396,7 @@ internal fun LazyListScope.groupDetails(
                     DeliverySummary(a, g, alert.event)
                 }
                 if (entries.size > 1)
-                    TextButton({ showAll = !showAll }) {
+                    PlainButton({ showAll = !showAll }) {
                         Text(
                             if (showAll) tr("Show less", "Ver menos")
                             else tr("All times", "Todas las horas"),
@@ -408,10 +405,10 @@ internal fun LazyListScope.groupDetails(
                 if (f.by == me || owner)
                     FlowRow {
                         if (f.by == me && g.can(me, Rights.CONNECT))
-                            TextButton({ open(GroupForm("calendar", g, feed = f)) }) {
+                            PlainButton({ open(GroupForm("calendar", g, feed = f)) }) {
                                 Text(tr("Review rule", "Revisar regla"))
                             }
-                        TextButton({
+                        PlainButton({
                             review(
                                 ReviewChange(
                                     tr("Stop sharing?", "¿Dejar de compartir?"),
@@ -441,7 +438,7 @@ internal fun LazyListScope.groupDetails(
                     ),
                 )
                 HelperContact(a, g, me, state.contacts[g.id].orEmpty())
-                OutlinedButton(
+                SoftButton(
                     { open(GroupForm("friend", g)) },
                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
@@ -460,9 +457,15 @@ internal fun LazyListScope.groupDetails(
         item {
             var show by rememberSaveable { mutableStateOf(false) }
             Panel {
-                TextButton({ show = !show }) {
-                    Icon(if (show) Icons.Outlined.ExpandLess else Icons.Outlined.History, null)
-                    Text(tr("Recent changes", "Cambios recientes"))
+                val state = if (show) tr("Expanded", "Abierta") else tr("Collapsed", "Cerrada")
+                PlainButton(
+                    { show = !show },
+                    Modifier.fillMaxWidth().semantics { stateDescription = state },
+                ) {
+                    Illustration(Artwork.RECENT, Modifier.size(26.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Recent changes", "Cambios recientes"), Modifier.weight(1f))
+                    Icon(if (show) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
                 }
                 if (show)
                     for (item in g.history.asReversed()) {
@@ -493,9 +496,9 @@ internal fun LazyListScope.groupDetails(
         Section(tr("Membership", "Miembros"))
         Panel(Modifier.padding(top = 10.dp)) {
             if (g.organizerView) MembershipList(a, view, g, review)
-            else Info(Icons.Outlined.Group, "@$other", rightsText(g.grants))
+            else Info(Artwork.PEOPLE, "@$other", rightsText(g.grants))
             if (owner && !g.team)
-                OutlinedButton({ open(GroupForm("rights", g)) }) {
+                SoftButton({ open(GroupForm("rights", g)) }) {
                     Text(tr("Member permissions", "Permisos del miembro"))
                 }
             val exitTitle =
@@ -508,7 +511,7 @@ internal fun LazyListScope.groupDetails(
                 !g.organizerView &&
                     !invite &&
                     g.checks.any { it.by == view.me && it.cancelLocked(a.wallTime) }
-            TextButton({
+            PlainButton({
                 val reason =
                     if (g.organizerView)
                         tr(
@@ -552,11 +555,11 @@ internal fun LazyListScope.groupDetails(
                     ),
                 )
             if (!g.organizerView)
-                TextButton({ review(reportChange(view, g)) }) {
+                PlainButton({ review(reportChange(view, g)) }) {
                     Text(tr("Report and block", "Denunciar y bloquear"), color = colors.error)
                 }
             if (!g.organizerView)
-                TextButton({ review(blockChange(view, g)) }) {
+                PlainButton({ review(blockChange(view, g)) }) {
                     Text(tr("Block @$other", "Bloquear a @$other"), color = colors.error)
                 }
         }

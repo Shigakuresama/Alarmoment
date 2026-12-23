@@ -5,8 +5,6 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -48,49 +46,54 @@ internal fun MatchSystemBars() {
     }
 }
 
+internal fun bridgePalette(dark: Boolean): ColorScheme =
+    if (dark)
+        darkColorScheme(
+            primary = Lavender,
+            onPrimary = Ink,
+            background = Color(0xff111123),
+            onBackground = Color(0xffF7F5FF),
+            surface = Color(0xff1E1D34),
+            surfaceContainer = Color(0xff2E2D4A),
+            surfaceContainerHigh = Color(0xff252440),
+            outlineVariant = Color(0xff565470),
+            onSurface = Color(0xffF7F5FF),
+            surfaceVariant = Color(0xff34334F),
+            onSurfaceVariant = Color(0xffC3C1D8),
+            secondaryContainer = Color(0xff403B72),
+            onSecondaryContainer = Lavender,
+            tertiaryContainer = Color(0xff55353A),
+            onTertiaryContainer = Peach,
+            outline = Color(0xffAAA7C2),
+        )
+    else
+        lightColorScheme(
+            primary = Color(0xff5446B7),
+            onPrimary = Color.White,
+            background = Color(0xffF6F5FB),
+            onBackground = Color(0xff1F1E39),
+            surface = Color.White,
+            surfaceContainer = Color(0xffF2F0FA),
+            surfaceContainerHigh = Color(0xffFDFCFF),
+            outlineVariant = Color(0xffD7D4E5),
+            onSurface = Color(0xff1F1E39),
+            surfaceVariant = Color(0xffECEAF6),
+            onSurfaceVariant = Color(0xff5C5975),
+            secondaryContainer = Color(0xffE4DFFF),
+            onSecondaryContainer = Ink,
+            tertiaryContainer = Color(0xffFFE4D0),
+            onTertiaryContainer = Color(0xff763613),
+            outline = Color(0xff77738E),
+        )
+
 @Composable
 fun BridgeTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val palette =
-        if (dark)
-            darkColorScheme(
-                primary = Lavender,
-                onPrimary = Ink,
-                background = Color(0xff111123),
-                onBackground = Color(0xffF7F5FF),
-                surface = Color(0xff1E1D34),
-                surfaceContainer = Color(0xff212038),
-                surfaceContainerHigh = Color(0xff2A2944),
-                outlineVariant = Color(0xff565470),
-                onSurface = Color(0xffF7F5FF),
-                surfaceVariant = Color(0xff34334F),
-                onSurfaceVariant = Color(0xffC3C1D8),
-                secondaryContainer = Color(0xff403B72),
-                onSecondaryContainer = Lavender,
-                tertiaryContainer = Color(0xff55353A),
-                onTertiaryContainer = Peach,
-                outline = Color(0xffAAA7C2),
-            )
-        else
-            lightColorScheme(
-                primary = Color(0xff5446B7),
-                onPrimary = Color.White,
-                background = Color(0xffF6F5FB),
-                onBackground = Color(0xff1F1E39),
-                surface = Color.White,
-                surfaceContainer = Color(0xffF2F0FA),
-                surfaceContainerHigh = Color(0xffFDFCFF),
-                outlineVariant = Color(0xffD7D4E5),
-                onSurface = Color(0xff1F1E39),
-                surfaceVariant = Color(0xffECEAF6),
-                onSurfaceVariant = Color(0xff5C5975),
-                secondaryContainer = Color(0xffE4DFFF),
-                onSecondaryContainer = Ink,
-                tertiaryContainer = Color(0xffFFE4D0),
-                onTertiaryContainer = Color(0xff763613),
-                outline = Color(0xff77738E),
-            )
-    MaterialTheme(colorScheme = palette, typography = AlarmomentTypography, content = content)
+    val palette = bridgePalette(isSystemInDarkTheme())
+    MaterialTheme(colorScheme = palette, typography = AlarmomentTypography) {
+        // RingStartup has a dark backdrop. AlarmScene sets the bars for each chosen face.
+        if (LocalView.current.context !is RingActivity) MatchSystemBars()
+        content()
+    }
 }
 
 @Composable
@@ -149,32 +152,24 @@ fun Panel(
     }
 }
 
+/** The picture for something that needs attention, on the warning color. */
 @Composable
-fun Badge(icon: ImageVector, warm: Boolean = false) {
+internal fun WarmPicture(art: Artwork) {
     Box(
-        Modifier.size(46.dp)
-            .background(
-                if (warm) colors.tertiaryContainer else colors.secondaryContainer,
-                CircleShape,
-            ),
+        Modifier.size(54.dp).background(colors.tertiaryContainer, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            null,
-            tint = if (warm) colors.onTertiaryContainer else colors.onSecondaryContainer,
-        )
+        Illustration(art, Modifier.size(38.dp))
     }
 }
 
 @Composable
 internal fun Info(
-    icon: ImageVector,
+    art: Artwork,
     title: String,
     description: String,
     warm: Boolean = false,
     category: Category? = null,
-    art: Artwork? = null,
     end: @Composable () -> Unit = {},
 ) {
     Row(
@@ -183,9 +178,9 @@ internal fun Info(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when {
-            art != null -> Illustration(art, Modifier.size(54.dp))
             category != null -> CategoryBadge(category)
-            else -> Badge(icon, warm)
+            warm -> WarmPicture(art)
+            else -> Illustration(art, Modifier.size(54.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold)
@@ -196,53 +191,21 @@ internal fun Info(
 }
 
 @Composable
-fun Action(title: String, icon: ImageVector? = null, action: () -> Unit) {
-    Button(
-        action,
-        Modifier.fillMaxWidth().heightIn(min = 54.dp),
-        shape = RoundedCornerShape(18.dp),
-    ) {
-        if (icon != null) {
-            Icon(icon, null)
+fun Action(title: String, icon: ImageVector? = null, action: () -> Unit) =
+    WideAction(title, action, icon?.let { { Icon(it, null) } })
+
+/** The main action of a page, with its own drawing. */
+@Composable
+internal fun Action(title: String, art: Artwork, action: () -> Unit) =
+    WideAction(title, action) { Illustration(art, Modifier.size(28.dp)) }
+
+@Composable
+private fun WideAction(title: String, action: () -> Unit, picture: (@Composable () -> Unit)?) {
+    MainButton(action, Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+        if (picture != null) {
+            picture()
             Spacer(Modifier.width(8.dp))
         }
         WholeWords(title, Modifier.weight(1f, fill = false), style = type.titleMedium)
     }
-}
-
-@Composable
-fun <T> Choices(values: List<T>, current: T, label: (T) -> String, onPick: (T) -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        for (v in values) OptionChip(v == current, label(v)) { onPick(v) }
-    }
-}
-
-@Composable
-fun OptionChip(
-    selected: Boolean,
-    label: String,
-    modifier: Modifier = Modifier,
-    leading: (@Composable () -> Unit)? = null,
-    action: () -> Unit,
-) {
-    FilterChip(
-        selected,
-        action,
-        label = {
-            Text(label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-        },
-        leadingIcon =
-            leading
-                ?: if (selected) ({ Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) })
-                else null,
-        trailingIcon =
-            if (selected && leading != null)
-                ({ Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) })
-            else null,
-        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-        shape = CircleShape,
-    )
 }

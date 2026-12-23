@@ -5,13 +5,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +35,7 @@ internal fun CategorySheet(
     var glyph by rememberSaveable {
         mutableStateOf(original?.glyph ?: if (onCreated == null) "calendar" else "clock")
     }
+    var invalidEmoji by rememberSaveable { mutableStateOf(false) }
     var sources by rememberSaveable {
         mutableStateOf<List<String>>(v.links.filterValues { it == id }.keys.toList())
     }
@@ -53,14 +56,14 @@ internal fun CategorySheet(
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     engine.removeCategory(id)
                     close()
                 }) {
                     Text(tr("Remove", "Quitar"))
                 }
             },
-            dismissButton = { TextButton({ remove = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ remove = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
         return
     }
@@ -100,7 +103,7 @@ internal fun CategorySheet(
                 )
                 if (!unique)
                     Text(tr("Choose a different name", "Elige otro nombre"), color = colors.error)
-                CategoryStylePicker(entry, { tone = it }, { glyph = it })
+                CategoryStylePicker(entry, { tone = it }, { glyph = it }) { invalidEmoji = it }
                 if (onCreated == null) {
                     HorizontalDivider()
                     Text(tr("Calendars", "Calendarios"), style = type.titleMedium)
@@ -124,30 +127,31 @@ internal fun CategorySheet(
                             label.title + if (old != null && old.id != id) " · " + old.name else "",
                             choice.id in sources,
                             detail = label.account,
+                            leading = { CalendarMark(choice, old) },
                         ) { on ->
                             sources = if (on) sources + choice.id else sources - choice.id
                         }
                     }
                 }
                 if (original != null)
-                    TextButton({ remove = true }) {
+                    PlainButton({ remove = true }) {
                         Text(tr("Remove category", "Quitar categoría"), color = colors.error)
                     }
             }
         },
         confirmButton = {
-            TextButton(
+            PlainButton(
                 {
                     engine.saveCategory(entry, sources.toSet())
                     onCreated?.invoke(entry)
                     close()
                 },
-                enabled = unique && validText(entry.name, 28),
+                enabled = !invalidEmoji && unique && validText(entry.name, 28),
             ) {
                 Text(tr("Save category", "Guardar categoría"))
             }
         },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 
@@ -157,6 +161,7 @@ fun ToggleLine(
     on: Boolean,
     enabled: Boolean = true,
     detail: String? = null,
+    leading: (@Composable () -> Unit)? = null,
     change: (Boolean) -> Unit,
 ) {
     Row(
@@ -174,6 +179,7 @@ fun ToggleLine(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Checkbox(on, null, enabled = enabled)
+        leading?.invoke()
         Column(Modifier.weight(1f)) {
             Text(label, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
             if (detail != null)
@@ -183,9 +189,13 @@ fun ToggleLine(
 }
 
 @Composable
-internal fun CalendarHeading(mode: CalendarView, select: (CalendarView) -> Unit) {
+internal fun CalendarHeading(
+    a: MainActivity,
+    mode: CalendarView,
+    select: (CalendarView) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Heading(tr("Calendars", "Calendarios"))
+        PageHeading(a, Destination.CALENDARS)
         ViewTabs(CalendarView.entries.map { it.label() }, mode.ordinal) {
             select(CalendarView.entries[it])
         }
@@ -196,8 +206,12 @@ internal fun CalendarHeading(mode: CalendarView, select: (CalendarView) -> Unit)
 fun AddCategory(a: MainActivity, v: ViewData) {
     var adding by rememberSaveable { mutableStateOf(false) }
     if (adding) CategorySheet(a, v, null) { adding = false }
-    TextButton({ adding = true }) {
-        Icon(Icons.Outlined.Palette, tr("Add category", "Añadir categoría"))
+    PlainButton({ adding = true }) {
+        val label = tr("Add category", "Añadir categoría")
+        Illustration(
+            Artwork.PAINT,
+            Modifier.size(28.dp).semantics { contentDescription = label },
+        )
         Spacer(Modifier.width(8.dp))
         Text(tr("Create a category", "Crear una categoría"))
     }
@@ -209,7 +223,7 @@ fun LazyListScope.calendarAgenda(a: MainActivity, v: ViewData, browse: (String) 
         item {
             Panel {
                 Info(
-                    Icons.Outlined.EventAvailable,
+                    Artwork.EVENT,
                     tr("No upcoming calendar alarms", "No hay alarmas de calendario"),
                     tr(
                         "Connect a calendar or check its rule under Categories.",
@@ -233,7 +247,7 @@ fun LazyListScope.calendarAgenda(a: MainActivity, v: ViewData, browse: (String) 
                 },
             ) {
                 Info(
-                    Icons.Outlined.Event,
+                    Artwork.CALENDAR,
                     a.time(alarm.fire) + " · " + alarm.title,
                     source + " · " + alarm.statusText(a.engine().options.hourlyWindow()),
                     category = category,
@@ -277,15 +291,94 @@ fun LazyListScope.groupedCalendars(a: MainActivity, v: ViewData, browse: (String
                         Text(category.name, style = type.titleMedium, fontWeight = FontWeight.Bold)
                         Hint(summary)
                     }
-                    Icon(
-                        Icons.Outlined.Edit,
-                        tr("Edit category", "Editar categoría"),
-                        tint = colors.primary,
+                    val edit = tr("Edit category", "Editar categoría")
+                    Illustration(
+                        Artwork.PENCIL,
+                        Modifier.size(28.dp).semantics { contentDescription = edit },
                     )
                 }
             }
         } else if (entries.isNotEmpty() && v.categories.isNotEmpty())
             item { Section(tr("Uncategorized", "Sin categoría")) }
         items(entries, key = { it.id }) { calendar -> CalendarSettings(a, v, calendar, browse) }
+    }
+}
+
+private val pageOutline = Color(0xFF3C2447)
+private val pagePaper = Color(0xFFFFF6E3)
+
+/** The app's calendar page, with its cover in the calendar's own color. */
+@Composable
+private fun CalendarPage(cover: Color, connected: Boolean, modifier: Modifier) {
+    Canvas(modifier) {
+        val u = size.minDimension / 46f
+        val line = Stroke(2.2f * u, join = StrokeJoin.Round, cap = StrokeCap.Round)
+        val page = Rect(6f * u, 8f * u, 40f * u, 41f * u)
+        val corner = CornerRadius(6f * u)
+        drawRoundRect(pagePaper, page.topLeft, page.size, corner)
+        clipRect(bottom = 19f * u) { drawRoundRect(cover, page.topLeft, page.size, corner) }
+        drawLine(pageOutline, Offset(page.left, 19f * u), Offset(page.right, 19f * u), line.width)
+        drawRoundRect(pageOutline, page.topLeft, page.size, corner, line)
+        for (x in listOf(15f, 31f)) {
+            drawLine(pageOutline, Offset(x * u, 5f * u), Offset(x * u, 12f * u), 5f * u, StrokeCap.Round)
+            drawLine(pagePaper, Offset(x * u, 5f * u), Offset(x * u, 12f * u), 1.6f * u, StrokeCap.Round)
+        }
+        if (connected) {
+            val check =
+                Path().apply {
+                    moveTo(15.5f * u, 30f * u)
+                    lineTo(21f * u, 35f * u)
+                    lineTo(31f * u, 25f * u)
+                }
+            drawPath(check, pageOutline, style = Stroke(6f * u, join = StrokeJoin.Round, cap = StrokeCap.Round))
+            drawPath(check, cover, style = Stroke(3f * u, join = StrokeJoin.Round, cap = StrokeCap.Round))
+        } else
+            for (row in 0..1) for (col in 0..2) {
+                val day = Offset((14f + col * 9f) * u, (26f + row * 8f) * u)
+                drawCircle(pageOutline, 3.4f * u, day)
+                drawCircle(cover, 2.2f * u, day)
+            }
+    }
+}
+
+@Composable
+internal fun CalendarMark(choice: CalendarChoice, category: Category?, connected: Boolean = false) {
+    val color = choice.calendarColor?.let { Color(it).copy(alpha = 1f) }
+    if (category != null)
+        Box {
+            CategoryBadge(category)
+            if (color != null)
+                Spacer(
+                    Modifier.align(Alignment.BottomEnd)
+                        .size(17.dp)
+                        .border(1.dp, colors.outline, CircleShape)
+                        .padding(1.dp)
+                        .border(2.dp, colors.surface, CircleShape)
+                        .background(color, CircleShape),
+                )
+        }
+    else CalendarPage(color ?: colors.primary, connected, Modifier.size(46.dp))
+}
+
+@Composable
+internal fun CalendarHeader(
+    choice: CalendarChoice,
+    connected: Boolean,
+    title: String,
+    description: String,
+    category: Category?,
+    end: @Composable () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CalendarMark(choice, category, connected)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Hint(description)
+        }
+        end()
     }
 }

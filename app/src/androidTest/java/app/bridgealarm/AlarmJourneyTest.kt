@@ -86,7 +86,11 @@ class AlarmJourneyTest : PhoneFlow() {
         val rows = engine.data.value.alarms
         val expected = engine.phrase
         assertTrue(expected.length >= 4)
+        // Dismiss is the default and has nothing to rehearse, so Home offers every challenge.
+        assertEquals(Task.SIMPLE, engine.defaultTask)
         choose("Practice silently")
+        ready("Silent practice")
+        act("Practice Phrase")
         ready("Your answer")
         val input = ui.onNode(hasSetTextAction() and hasText("Your answer"))
         val typo = expected.replaceRange(2, 3, "#")
@@ -98,15 +102,13 @@ class AlarmJourneyTest : PhoneFlow() {
         assertEquals(TextRange(2), config[SemanticsProperties.TextSelectionRange])
         shot("typo")
         input.performTextReplacement(expected)
-        ready("Set a personal alarm")
+        ready("Silent practice")
         assertEquals(rows, engine.data.value.alarms)
         tab("Settings")
         ready("Challenge library")
         choose("Challenge library")
         ready("Silent practice")
-        ui.onNode(hasScrollToIndexAction())
-            .performScrollToNode(hasContentDescription("Practice Phrase"))
-        ui.onNodeWithContentDescription("Practice Phrase").performScrollTo().performClick()
+        act("Practice Phrase")
         ready("Exit practice")
         choose("Exit practice")
         assertEquals(rows, engine.data.value.alarms)
@@ -124,10 +126,13 @@ class AlarmJourneyTest : PhoneFlow() {
         shot("offline-groups")
     }
 
-    // Smart labels are resolved off the UI thread, including the first cold model load.
+    // The first phrase from a label loads the model off the UI thread. It shows at once on an idle
+    // phone, and only after many seconds on a busy one.
+    private val firstPhrase = 30000L
+
     private fun saveAlarm() {
         val save = hasText("Save") and isEnabled()
-        ui.waitUntil(10000) { ui.onAllNodes(save).fetchSemanticsNodes().size == 1 }
+        ui.waitUntil(firstPhrase) { ui.onAllNodes(save).fetchSemanticsNodes().size == 1 }
         ui.onNode(save).performClick()
     }
 
@@ -192,7 +197,8 @@ class AlarmJourneyTest : PhoneFlow() {
             waitFor {
                 engine.data.value.alarms.any { it.id == original.id && it.state == State.PAUSED }
             }
-            ui.onNodeWithContentDescription("Options").performScrollTo().performClick()
+            readyToAct("Options")
+            act("Options")
             act("Resume alarm")
             ready("Skip next")
             assertEquals(original.id, current()?.id)
@@ -222,9 +228,10 @@ class AlarmJourneyTest : PhoneFlow() {
             )
             ui.onNodeWithContentDescription("Add alarm").performClick()
             fill("Label", name)
+            pick("Phrase")
             // Resolving a new label replaces the progress bar and changes the dialog layout.
-            ready("Practice phrase")
-            choose("Fixed phrase")
+            ready("Practice phrase", firstPhrase)
+            pick("Fixed phrase")
             fill("Your exact phrase", "Café first")
             saveAlarm()
             ready("Couldn’t save. Your edits are here. Try again.")

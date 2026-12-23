@@ -4,10 +4,8 @@ import android.content.SharedPreferences
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,7 +13,6 @@ import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,7 +128,7 @@ internal fun EventsMovedBanner(open: () -> Unit, dismiss: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Outlined.Event, null, tint = colors.onSecondaryContainer)
+            Illustration(Artwork.EVENT, Modifier.size(34.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     tr(
@@ -141,7 +138,7 @@ internal fun EventsMovedBanner(open: () -> Unit, dismiss: () -> Unit) {
                     style = type.bodyMedium,
                     color = colors.onSecondaryContainer,
                 )
-                TextButton(open, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                PlainButton(open, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(tr("Open Calendars", "Abrir Calendarios"))
                 }
             }
@@ -152,12 +149,11 @@ internal fun EventsMovedBanner(open: () -> Unit, dismiss: () -> Unit) {
     }
 }
 
-private val HomeOptions.viewIcon
+private val AlarmLayout.art
     get() =
-        when {
-            grouped -> Icons.Outlined.Category
-            layout == AlarmLayout.COMPACT -> Icons.AutoMirrored.Outlined.ViewList
-            else -> Icons.Outlined.ViewAgenda
+        when (this) {
+            AlarmLayout.CARDS -> Artwork.COPY
+            AlarmLayout.COMPACT -> Artwork.NOTEBOOK
         }
 
 private val HomeOptions.viewLabel
@@ -197,7 +193,7 @@ internal fun HomeControls(
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 ListAction(
                     Modifier.weight(1f),
-                    Icons.Outlined.FilterList,
+                    Artwork.SEARCH,
                     tr("Filter alarms", "Filtrar alarmas"),
                     filterLabel,
                     if (options.filtered) colors.primary else colors.surface,
@@ -211,7 +207,7 @@ internal fun HomeControls(
             }
             ListAction(
                 Modifier.weight(1f),
-                options.viewIcon,
+                if (options.grouped) Artwork.TAG else options.layout.art,
                 tr("View and sort", "Vista y orden"),
                 options.viewLabel,
                 colors.secondaryContainer,
@@ -252,7 +248,7 @@ internal fun HomeControls(
 @Composable
 private fun ListAction(
     modifier: Modifier,
-    icon: ImageVector,
+    art: Artwork,
     label: String,
     choice: String,
     background: Color,
@@ -269,7 +265,7 @@ private fun ListAction(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(icon, label, Modifier.size(20.dp))
+            Illustration(art, Modifier.size(28.dp).semantics { contentDescription = label })
             Text(
                 choice,
                 Modifier.weight(1f),
@@ -298,64 +294,24 @@ private fun ViewDialog(
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(tr("Layout", "Diseño"), style = type.titleSmall)
-                for (mode in AlarmLayout.entries) {
-                    val selected = layout == mode
-                    Surface(
-                        { layout = mode },
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics {
-                            this.selected = selected
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) colors.secondaryContainer else Color.Transparent,
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                if (mode == AlarmLayout.CARDS) Icons.Outlined.ViewAgenda
-                                else Icons.AutoMirrored.Outlined.ViewList,
-                                null,
-                            )
-                            Text(mode.label(), Modifier.weight(1f))
-                            if (selected) Icon(Icons.Outlined.Check, null)
-                        }
-                    }
+                Choices(AlarmLayout.entries, layout, AlarmLayout::label, art = { it.art }) {
+                    layout = it
                 }
-                Row(
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .toggleable(grouped, role = Role.Switch) { grouped = it }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Group by category", "Agrupar por categoría"))
-                        Text(
-                            tr(
-                                "Show alarms under category headers",
-                                "Muestra alarmas bajo su categoría",
-                            ),
-                            style = type.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                    Switch(grouped, null)
+                SwitchCell(tr("Group by category", "Agrupar por categoría"), grouped, Artwork.TAG) {
+                    grouped = it
                 }
                 AnimatedVisibility(grouped) {
                     Hint(
                         tr(
-                            "Tap a category to collapse or expand it. Your alarms still ring.",
-                            "Toca una categoría para plegarla o desplegarla. Las alarmas seguirán sonando.",
+                            "Tap a category to collapse or expand it. Hold it to move it up or down. Your alarms still ring.",
+                            "Toca una categoría para plegarla o desplegarla. Mantenla pulsada para moverla. Las alarmas seguirán sonando.",
                         ),
                     )
                 }
-                HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                HorizontalDivider()
                 Text(tr("Sort by", "Ordenar por"), style = type.titleSmall)
                 Choices(
                     listOf(false, true),
@@ -364,11 +320,12 @@ private fun ViewDialog(
                         if (it) tr("Name (A–Z)", "Nombre (A–Z)")
                         else tr("Next ring time", "Próximo aviso")
                     },
+                    art = { if (it) Artwork.NAME_TAG else Artwork.CLOCK },
                 ) {
                     byName = it
                 }
                 if (events != null) {
-                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    HorizontalDivider()
                     // The whole row opens Calendars, so the text keeps the full width at any size.
                     Surface(
                         onClick = events,
@@ -382,6 +339,7 @@ private fun ViewDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            Illustration(Artwork.CALENDAR, Modifier.size(32.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Event alarms", "Alarmas por evento"))
                                 Text(
@@ -404,14 +362,14 @@ private fun ViewDialog(
             }
         },
         confirmButton = {
-            Button({
+            MainButton({
                 apply(current.copy(layout = layout, byName = byName, grouped = grouped))
                 close()
             }) {
                 Text(tr("Apply view", "Aplicar vista"))
             }
         },
-        dismissButton = { TextButton(close) { Text(tr("Cancel", "Cancelar")) } },
+        dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 
@@ -445,12 +403,12 @@ private fun CategoryManager(a: MainActivity, view: ViewData, close: () -> Unit) 
                     ) {
                         CategoryBadge(category)
                         Text(category.name, Modifier.weight(1f))
-                        Icon(Icons.Outlined.Edit, null)
+                        Illustration(Artwork.PENCIL, Modifier.size(28.dp))
                     }
                 }
-                OutlinedButton({ editing = "" }) { Text(tr("New category", "Nueva categoría")) }
+                SoftButton({ editing = "" }) { Text(tr("New category", "Nueva categoría")) }
             }
         },
-        confirmButton = { TextButton(close) { Text(tr("Done", "Listo")) } },
+        confirmButton = { PlainButton(close) { Text(tr("Done", "Listo")) } },
     )
 }

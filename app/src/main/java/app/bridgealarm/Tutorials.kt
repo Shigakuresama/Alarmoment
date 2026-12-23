@@ -23,8 +23,8 @@ private fun Destination.steps(): List<String> =
         Destination.ALARMS ->
             listOf(
                 tr(
-                    "Tap + for an alarm. The buttons beside it open the alarm assistant and challenge practice.",
-                    "Pulsa + para crear una alarma. Los botones de al lado abren el asistente y la práctica de retos.",
+                    "Tap + for an alarm. Challenges lets you practice in silence, and Assistant turns a sentence into a draft.",
+                    "Pulsa + para crear una alarma. En Retos practicas en silencio y Asistente convierte una frase en un borrador.",
                 ),
                 tr(
                     "Pick a time, days and a challenge. Check the next ring time before saving.",
@@ -248,11 +248,11 @@ internal fun GuideCard(a: MainActivity, lesson: Lesson, onClose: (() -> Unit)? =
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ finish() }, colors = actions) { Text(tr("Skip", "Omitir")) }
+                PlainButton({ finish() }, colors = actions) { Text(tr("Skip", "Omitir")) }
                 Spacer(Modifier.weight(1f))
                 if (index > 0)
-                    TextButton({ index-- }, colors = actions) { Text(tr("Back", "Atrás")) }
-                TextButton(
+                    PlainButton({ index-- }, colors = actions) { Text(tr("Back", "Atrás")) }
+                PlainButton(
                     { if (index == steps.lastIndex) finish() else index++ },
                     colors = actions,
                 ) {

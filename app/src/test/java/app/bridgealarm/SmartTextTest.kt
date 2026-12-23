@@ -77,6 +77,19 @@ class SmartTextTest {
     }
 
     @Test
+    fun aTitleIsNamedWithoutClaimingACalendarSaidIt() {
+        // Personal alarms use the same words, and they come from no calendar.
+        for (title in listOf("Orbit Azul", "Espresso", "Garden", "Reservar Orbit"))
+            for (spanish in listOf(false, true)) {
+                val phrase = checkNotNull(model.generate(title, spanish))
+                assertTrue(phrase, title.split(' ').last() in phrase)
+                assertFalse(phrase, "calendar" in phrase || "agenda" in phrase)
+            }
+        assertEquals("Next up is Orbit Azul", model.generate("Orbit Azul", false))
+        assertEquals("Ahora toca Orbit Azul", model.generate("Orbit Azul", true))
+    }
+
+    @Test
     fun unknownUsesShortTitleWithoutUrlsEmailsOrNumbers() {
         val text =
             model.generate("Orbit Azul 445566 name@site.net https://example.com/private", false)!!

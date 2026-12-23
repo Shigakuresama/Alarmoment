@@ -20,15 +20,15 @@ internal fun LazyListScope.preferences(
     status: DeviceStatus,
     open: (Destination) -> Unit,
 ) {
-    item { Heading(tr("Settings", "Ajustes")) }
+    item { PageHeading(a, Destination.SETTINGS) }
     guideItem(a, Destination.SETTINGS)
     item {
         val missing = SetupStep.outstanding(status)
         Panel(Modifier.clickable(role = Role.Button) { open(Destination.SETUP) }) {
             Info(
                 if (missing.isEmpty() && !status.muted && !status.totalSilence)
-                    Icons.Outlined.CheckCircle
-                else Icons.Outlined.Tune,
+                    Artwork.DONE
+                else Artwork.GEAR,
                 Destination.SETUP.label,
                 when {
                     !status.exact -> tr("Exact alarms are off", "Alarmas exactas desactivadas")
@@ -93,6 +93,7 @@ internal fun LazyListScope.preferences(
     item(key = "preferences") {
         SettingsGroup {
             LanguageSetting(a)
+            AppearanceSetting(a)
             if (pinned(BuildConfig.SHARING_ORIGIN)) FamilySetting(a)
         }
     }
@@ -131,24 +132,18 @@ private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 
 /** The Bubbles tab: the reminder list, its own quick guide and an empty state. */
 internal fun LazyListScope.bubbleReminders(a: MainActivity) {
-    item(key = "bubbles-heading") { Heading(Destination.BUBBLES.label) }
+    item(key = "bubbles-heading") { PageHeading(a, Destination.BUBBLES) }
     guideItem(a, Destination.BUBBLES)
     item(key = "bubble-editor") { BubbleSettings(a) }
 }
 
 @Composable
 internal fun Setting(page: Destination, summary: String, open: (Destination) -> Unit) {
-    SettingsLink(page.icon, page.label, summary, page.art) { open(page) }
+    SettingsLink(page.art, page.label, summary) { open(page) }
 }
 
 @Composable
-internal fun SettingsLink(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    summary: String,
-    art: Artwork? = null,
-    onClick: () -> Unit,
-) {
+internal fun SettingsLink(art: Artwork, label: String, summary: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
@@ -156,8 +151,7 @@ internal fun SettingsLink(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (art == null) Icon(icon, null, tint = colors.primary)
-        else Illustration(art, Modifier.size(43.dp))
+        Illustration(art, Modifier.size(43.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(summary, style = type.bodySmall, color = colors.onSurfaceVariant)
@@ -191,10 +185,11 @@ internal fun LazyListScope.settingsPage(
             }
             Text(
                 page.label,
-                Modifier.semantics { heading() },
+                Modifier.weight(1f).semantics { heading() },
                 style = type.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
+            HelpButton(a, page)
         }
     }
     // The backup guide belongs to the enabled state, never to the date form.
@@ -236,7 +231,7 @@ internal fun LazyListScope.settingsPage(
         Destination.SETUP -> {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Action(tr("Run setup guide", "Abrir la guía"), Icons.Outlined.AutoAwesome) {
+                    Action(tr("Run setup guide", "Abrir la guía"), Artwork.NAP) {
                         guide(SetupStep.WELCOME)
                     }
                     Hint(
@@ -332,7 +327,7 @@ private fun DeviceAccess(a: MainActivity, device: DeviceStatus, guide: (SetupSte
             if (device.calendar) a.settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             else guide(SetupStep.CALENDAR)
         }
-        OutlinedButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }, Modifier.fillMaxWidth()) {
+        SoftButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }, Modifier.fillMaxWidth()) {
             Text(tr("Sound settings", "Ajustes de sonido"))
         }
     }

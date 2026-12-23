@@ -12,6 +12,9 @@ import org.json.JSONObject
 private const val HOUR = 3_600_000L
 private const val DAY = 24 * HOUR
 
+/** Raise it when the service writes phrases differently, so the ones already waiting are replaced. */
+private const val EDITION = 2
+
 /** AI phrases for one title. Each ring takes the next, so the answer is new every time. */
 internal data class PhrasePool(
     val waiting: List<String> = emptyList(),
@@ -21,13 +24,17 @@ internal data class PhrasePool(
     /** The service is not asked about this title again before this time. */
     val rest: Long = 0,
     val touched: Long = 0,
+    val edition: Int = EDITION,
 ) {
-    /** With nothing new left the oldest one returns, never the one from the last ring. */
-    val next
-        get() = waiting.firstOrNull() ?: used.dropLast(1).firstOrNull()
+    /**
+     * What the next ring asks for, on screen and when it rings. With nothing new left the oldest one
+     * returns, never the one from the last ring. None while the AI would write them differently.
+     */
+    fun next(tone: AiTone) =
+        if (fits(tone)) waiting.firstOrNull() ?: used.dropLast(1).firstOrNull() else null
 
-    fun take(now: Long): PhrasePool {
-        val phrase = next ?: return this
+    fun take(tone: AiTone, now: Long): PhrasePool {
+        val phrase = next(tone) ?: return this
         return copy(
             waiting = waiting - phrase,
             used = (used - phrase + phrase).takeLast(24),
@@ -35,22 +42,38 @@ internal data class PhrasePool(
         )
     }
 
-    /** Adds the service's answer. Phrases in another tone make room for it. */
+    /** Whether the waiting phrases are what the AI would write today. */
+    fun fits(tone: AiTone) = tone == this.tone && edition == EDITION
+
+    /** Adds the service's answer. Phrases that no longer [fits] make room for it. */
     fun add(phrases: List<String>, tone: AiTone, now: Long): PhrasePool {
-        val kept = if (tone == this.tone) waiting else emptyList()
-        val seen = (kept + used).mapTo(mutableSetOf()) { it.lowercase() }
+        val kept = if (fits(tone)) waiting else emptyList()
+        val rang = if (edition == EDITION) used else emptyList()
+        val seen = (kept + rang).mapTo(mutableSetOf()) { it.lowercase() }
         val fresh = phrases.filter { seen.add(it.lowercase()) }
         return copy(
             waiting = kept + fresh,
+            used = rang,
             tone = tone,
             rest = now + if (fresh.isEmpty()) DAY else HOUR,
             touched = now,
+            edition = EDITION,
         )
     }
 
     /** Puts the phrase a person saw on an AI draft before the others. */
-    fun lead(phrase: String, now: Long) =
-        copy(waiting = listOf(phrase) + (waiting - phrase), touched = now)
+    fun lead(phrase: String, tone: AiTone, now: Long): PhrasePool {
+        val kept = if (fits(tone)) waiting - phrase else emptyList()
+        // Nothing was asked for in this tone yet, so the next request doesn't have to wait.
+        val rest = if (fits(tone)) rest else 0
+        return copy(
+            waiting = listOf(phrase) + kept,
+            tone = tone,
+            rest = rest,
+            touched = now,
+            edition = EDITION,
+        )
+    }
 
     fun encode() =
         payload(
@@ -59,6 +82,7 @@ internal data class PhrasePool(
                 "tone" to tone.name,
                 "rest" to rest,
                 "touched" to touched,
+                "edition" to edition,
             )
             .toString()
 
@@ -74,6 +98,7 @@ internal data class PhrasePool(
                         AiTone.valueOf(row.getString("tone")),
                         row.getLong("rest"),
                         row.getLong("touched"),
+                        row.optInt("edition"),
                     )
                 }
                 .getOrDefault(PhrasePool())
@@ -97,6 +122,9 @@ internal data class AskLimit(val day: Long = 0, val sent: Int = 0, val until: Lo
                 },
         )
 
+    /** The service works again, so the coming alarms needn't wait. */
+    fun answered() = copy(until = 0)
+
     fun encode() = "$day,$sent,$until"
 
     companion object {
@@ -107,7 +135,7 @@ internal data class AskLimit(val day: Long = 0, val sent: Int = 0, val until: Lo
     }
 }
 
-/** The title this alarm's smart phrase is about, or null when its phrase is not a smart one. */
+/** The title this alarm's phrase is written from, or null when its phrase comes from elsewhere. */
 internal fun Alarm.smartTitle(rule: Source?): String? =
     when {
         shared || soundTest || source == CONTACT_BIRTHDAYS || !task.canAskForText -> null
@@ -123,11 +151,25 @@ internal data class PhraseNeed(
     val avoid: List<String>,
 )
 
+/** A title whose phrase someone is looking at, and the calendar it is on. */
+internal data class Wanted(val title: String, val calendar: String = "")
+
 /** What to ask the AI for, so the alarms of the next days have a new phrase waiting. */
 internal object PhraseNeeds {
     private const val REPEATING = 8
-    private val invisible = Regex("""\p{Cf}""")
+    // Enough for one ring and a few snoozes, so the examples of an event are also its phrases.
+    private const val ONCE = 3
     private val longNumber = Regex("""\s*\S*\p{N}(?:[ .()\-]*\p{N}){3,}\S*\s*""")
+
+    // Six or more letters and digits that take turns, such as the code of a booking or a door.
+    // Amounts such as "1h30min" and "3x12kg" don't count.
+    private const val UNITS =
+        "hrs?|h|mins?|mi|mcg|mg|ml|mm|m|seg|s|reps?|km|kg|k|lbs?|l|cm|oz|am|pm|g|x"
+    private val mixed =
+        Regex(
+            """(?i)\s*(?<![\p{L}\p{N}])(?!(?:[0-9]++(?:$UNITS)?+)++(?![\p{L}\p{N}]))""" +
+                """(?=[a-z]+[0-9]+[a-z]|[0-9]+[a-z]+[0-9])[a-z0-9]{6,}(?![\p{L}\p{N}])\s*""",
+        )
 
     // In any alphabet, such as "ejemplo.中国". Not in TitleWords, where a wrong guess such as
     // "Sr.Pérez" would take away the phrase someone chose to type.
@@ -141,8 +183,8 @@ internal object PhraseNeeds {
      * So do links, long numbers and which doctor an appointment is with.
      */
     fun topic(title: String, calendar: String, spanish: Boolean): String? {
-        // Check the very text that would be sent. A hidden character could split a word in two.
-        val plain = title.replace(invisible, "")
+        // Check the very text that would be sent.
+        val plain = TitleWords.visible(title)
         return when {
             title == "Alarmoment" -> if (spanish) "Empezar el día" else "Start the day"
             CalendarPhrases.forAppointments(calendar) ||
@@ -152,10 +194,23 @@ internal object PhraseNeeds {
             else -> {
                 val rest = plain.replace(link, " ")
                 val text = TitleWords.literal(rest) ?: TitleWords.clean(rest).joinToString(" ")
-                AiAssist.clean(text.replace(longNumber, " "), 70)
+                AiAssist.clean(text.replace(longNumber, " ").replace(mixed, " "), 70)
             }
         }.ifEmpty { null }
     }
+
+    /** For the titles on screen, however far away they ring. */
+    fun look(
+        wanted: List<Wanted>,
+        tone: AiTone,
+        spanish: Boolean,
+        now: Long,
+        pool: (String) -> PhrasePool,
+    ): List<PhraseNeed> =
+        wanted
+            .distinctBy { it.title.trim() }
+            .mapNotNull { need(it.title, it.calendar, ONCE, 1, tone, spanish, now, pool) }
+            .take(10)
 
     fun find(
         view: ViewData,
@@ -172,20 +227,33 @@ internal object PhraseNeeds {
             .mapNotNull { alarm -> alarm.smartTitle(rules[alarm.source])?.let { it to alarm } }
             .groupBy({ it.first }, { it.second })
             .mapNotNull { (title, alarms) ->
-                val key = key(title, spanish)
-                val saved = pool(key)
-                val sameTone = saved.tone == tone
-                val ready = if (sameTone) saved.waiting else emptyList()
-                // A one-time alarm rings once, plus a few snoozes.
                 val full =
-                    if (alarms.any { it.repeats }) REPEATING else minOf(REPEATING, alarms.size + 2)
-                if (sameTone && now < saved.rest || ready.size * 2 >= full) return@mapNotNull null
-                val topic =
-                    topic(title, calendars[alarms.first().source].orEmpty(), spanish)
-                        ?: return@mapNotNull null
-                PhraseNeed(key, topic, full - ready.size, (saved.used + ready).takeLast(20))
+                    if (alarms.any { it.repeats }) REPEATING
+                    else minOf(REPEATING, alarms.size - 1 + ONCE)
+                val calendar = calendars[alarms.first().source].orEmpty()
+                need(title, calendar, full, (full + 1) / 2, tone, spanish, now, pool)
             }
             .take(10)
+    }
+
+    /** Enough for [full] waiting phrases, or null while [least] are there or none can be asked for. */
+    private fun need(
+        title: String,
+        calendar: String,
+        full: Int,
+        least: Int,
+        tone: AiTone,
+        spanish: Boolean,
+        now: Long,
+        pool: (String) -> PhrasePool,
+    ): PhraseNeed? {
+        val key = key(title, spanish)
+        val saved = pool(key)
+        val fits = saved.fits(tone)
+        val ready = if (fits) saved.waiting else emptyList()
+        if (fits && now < saved.rest || ready.size >= least) return null
+        val topic = topic(title, calendar, spanish) ?: return null
+        return PhraseNeed(key, topic, full - ready.size, (saved.used + ready).takeLast(20))
     }
 }
 
@@ -201,8 +269,20 @@ internal class RingPhrases(private val app: Context, device: Context) {
     // After the AI declines a list, each title goes on its own so one can't hold back the rest.
     private var apart = false
 
+    // Changes when everything is forgotten, so an answer to an earlier request isn't kept.
+    @Volatile private var round = 0
+
+    // By the part of the screen that shows them. Several cards can be open at once.
+    private val wanted = mutableMapOf<Any, List<Wanted>>()
+
     /** Changes with every phrase added, used or cleared, for the screens that show the next one. */
     val revision = MutableStateFlow(0)
+
+    /** Phrases for the titles on screen are on their way. */
+    val writing = MutableStateFlow(false)
+
+    /** Why the titles on screen got none, as [aiIssue] knows it. Empty while nothing went wrong. */
+    val issue = MutableStateFlow("")
 
     fun pool(key: String) = PhrasePool.read(prefs.getString(key, null))
 
@@ -212,20 +292,22 @@ internal class RingPhrases(private val app: Context, device: Context) {
     /** Gives the ring that starts now its own phrase. No [key] means it asks for the alarm's own. */
     @Synchronized
     fun ring(alarm: Alarm, key: String?, now: Long) {
+        val tone = app.engine().aiTone
         val pool = key?.let(::pool)
-        val phrase = pool?.next
+        val phrase = pool?.next(tone)
         if (phrase == null && RINGING + alarm.id !in prefs) return
         prefs.edit {
             if (phrase == null) remove(RINGING + alarm.id)
             else {
                 putString(RINGING + alarm.id, phrase)
-                putString(key, pool.take(now).encode())
+                putString(key, pool.take(tone, now).encode())
             }
         }
         revision.update { it + 1 }
     }
 
-    fun lead(key: String, phrase: String) = change(key) { it.lead(phrase, System.currentTimeMillis()) }
+    fun lead(key: String, phrase: String) =
+        change(key) { it.lead(phrase, app.engine().aiTone, System.currentTimeMillis()) }
 
     @Synchronized
     private fun change(key: String, edit: (PhrasePool) -> PhrasePool) {
@@ -236,6 +318,7 @@ internal class RingPhrases(private val app: Context, device: Context) {
     /** Forgets every phrase except those on alarms that are ringing now. */
     @Synchronized
     fun clear() {
+        round++
         drop { it.length == KEY }
         revision.update { it + 1 }
     }
@@ -271,16 +354,50 @@ internal class RingPhrases(private val app: Context, device: Context) {
         }
     }
 
+    /** Asks for the phrases of the [titles] that [place] shows. Call it on the main thread. */
+    fun look(place: Any, titles: List<Wanted>) {
+        wanted[place] = titles
+        issue.value = ""
+        if (asking) writing.value = looked(System.currentTimeMillis()).isNotEmpty() else ask()
+    }
+
+    /** [place] is no longer on screen. An answer on its way is still kept. */
+    fun leave(place: Any) {
+        wanted -= place
+    }
+
+    private val able: Boolean
+        get() {
+            val view = app.engine().data.value
+            return app.engine().newPhrases && view.ready && view.ringing.isEmpty() && app.unlocked()
+        }
+
+    private fun looked(now: Long): List<PhraseNeed> =
+        if (!able || wanted.isEmpty()) emptyList()
+        else
+            PhraseNeeds.look(
+                wanted.values.flatten(),
+                app.engine().aiTone,
+                BridgeLanguage.spanish,
+                now,
+                ::pool,
+            )
+
     private fun ask() {
         val engine = app.engine()
-        val view = engine.data.value
         val now = System.currentTimeMillis()
         val tone = engine.aiTone
         val spanish = BridgeLanguage.spanish
+        // What a person is looking at goes first, and is not one of the automatic requests.
+        val seen = looked(now)
+        writing.value = seen.isNotEmpty()
         val limit = AskLimit.read(prefs.getString(LIMIT, null))
-        val ready =
-            engine.newPhrases && view.ready && view.ringing.isEmpty() && app.unlocked() && limit.allows(now)
-        val needs = if (ready) PhraseNeeds.find(view, tone, spanish, now, ::pool) else emptyList()
+        val needs =
+            seen.ifEmpty {
+                if (able && limit.allows(now))
+                    PhraseNeeds.find(engine.data.value, tone, spanish, now, ::pool)
+                else emptyList()
+            }
         if (needs.isEmpty()) {
             apart = false
             val callbacks = finished.toList()
@@ -291,24 +408,32 @@ internal class RingPhrases(private val app: Context, device: Context) {
         val batch = if (apart) needs.take(1) else needs
         asking = true
         tidy(now)
-        prefs.edit { putString(LIMIT, limit.sent(now).encode()) }
+        val sentIn = round
+        val spent = if (seen.isEmpty()) limit.sent(now) else limit
+        prefs.edit { putString(LIMIT, spent.encode()) }
         app.groups().suggest(AiAssist.ringsRequest(batch, spanish, tone)) { reply, issue ->
             asking = false
             val time = System.currentTimeMillis()
             when {
-                // Turned off while the answer was on its way.
-                !engine.newPhrases -> Unit
-                reply != null ->
+                // Turned off, or another account, while the answer was on its way.
+                !engine.newPhrases || sentIn != round -> Unit
+                reply != null -> {
+                    prefs.edit { putString(LIMIT, spent.answered().encode()) }
                     AiAssist.rings(reply, batch.size).forEachIndexed { index, phrases ->
                         change(batch[index].key) { it.add(phrases, tone, time) }
                     }
+                }
                 issue == "ai_declined" && batch.size > 1 -> apart = true
                 issue == "ai_declined" ->
                     change(batch.single().key) { it.add(emptyList(), tone, time) }
-                else ->
-                    prefs.edit {
-                        putString(LIMIT, limit.sent(now).failed(issue, time).encode())
+                else -> {
+                    prefs.edit { putString(LIMIT, spent.failed(issue, time).encode()) }
+                    if (seen.isNotEmpty()) {
+                        // Only the person asks again.
+                        wanted.clear()
+                        this.issue.value = issue
                     }
+                }
             }
             ask()
         }

@@ -1,8 +1,13 @@
 package app.bridgealarm
 
+import android.content.res.Configuration
+import android.os.Build
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.*
 import org.junit.Assert.*
@@ -38,24 +43,47 @@ open class PhoneFlow {
             )
             .performClick()
 
-    fun choose(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
+    fun choose(text: String) {
+        bring(hasText(text))
+        ui.onNodeWithText(text).performScrollTo().performClick()
+    }
+
+    /** A page only holds the items near the screen, so scroll it to one that is further down. */
+    private fun bring(item: SemanticsMatcher) {
+        ui.waitForIdle()
+        if (ui.onAllNodes(item).fetchSemanticsNodes().isNotEmpty()) return
+        val pages = ui.onAllNodes(hasScrollToIndexAction())
+        if (pages.fetchSemanticsNodes().size == 1) pages.onFirst().performScrollToNode(item)
+    }
 
     /**
-     * Picks an option and checks that it took. Just after typing, the screen can still be scrolling
-     * to keep the field above the keyboard, and a tap then only stops the scroll.
+     * Picks an option and checks that it took. Just after typing, or when a dialog closes and the
+     * keyboard comes back, the screen can still be scrolling to keep the field above the keyboard,
+     * and a tap then only stops the scroll.
      */
     fun pick(text: String) {
         val option = hasText(text) and isSelectable()
+        fun shows(nodes: SemanticsMatcher) = ui.onAllNodes(nodes).fetchSemanticsNodes().isNotEmpty()
+        // The page can still be opening, which takes many seconds on a busy phone.
+        waitFor { shows(option) }
         waitFor {
-            val picked = ui.onAllNodes(option and isSelected()).fetchSemanticsNodes().isNotEmpty()
-            if (!picked) ui.onNode(option).performScrollTo().performClick()
-            picked
+            if (!shows(option and isSelected())) ui.onNode(option).performScrollTo().performClick()
+            // Look after the tap too. If the tap itself uses up the wait, there is no next look.
+            shows(option and isSelected())
         }
     }
 
     /** A card action shows a short label; its full wording is the description. */
-    fun act(description: String) =
+    fun act(description: String) {
+        bring(hasContentDescription(description))
         ui.onNodeWithContentDescription(description).performScrollTo().performClick()
+    }
+
+    fun readyToAct(description: String, timeout: Long = 10000) {
+        ui.waitUntil("Action $description", timeout) {
+            (countWhileResumed { ui.onAllNodesWithContentDescription(description) } ?: 0) > 0
+        }
+    }
 
     /** The advance picker's own Custom choice. The repeat pattern has one with the same name. */
     fun customAdvance() = ui.onNodeWithTag(ADVANCE_CUSTOM).performScrollTo().performClick()
@@ -115,13 +143,52 @@ open class PhoneFlow {
         }
     }
 
-    protected fun awaitMainWindow(activity: MainActivity) {
+    protected fun awaitMainWindow(activity: MainActivity) =
+        awaitWindow("Alarmoment activity is visible and focused") {
+            activity.hasWindowFocus() && activity.window.decorView.isShown
+        }
+
+    /**
+     * Waits for the screen that Android itself opens in place of the current one, for example in
+     * another language. Go through here before anything that reads Compose nodes, such as [ready],
+     * [choose] or waitForIdle. They ask the window for one more frame. If Android has just removed
+     * that window, ui-test 1.10 waits for the frame for ever (fixed in androidx commit b915218).
+     * This wait only asks the platform. scenario.recreate() does its own waiting.
+     */
+    fun awaitNewScreen(what: String, arrived: (MainActivity) -> Boolean) =
+        awaitWindow(what) {
+            ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<MainActivity>()
+                .any { inFront(it) && it.window.decorView.isLaidOut && arrived(it) }
+        }
+
+    /**
+     * A page that was open over the [screen], such as the alarm editor, opens again with it and takes
+     * its focus. Without counting that, a test that stops there reports this wait and not its error.
+     */
+    private fun inFront(screen: MainActivity) =
+        screen.hasWindowFocus() ||
+            Build.VERSION.SDK_INT >= 29 &&
+                WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() }
+
+    fun isDark(screen: MainActivity = ui.activity) =
+        screen.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    /** Makes a [change] that leaves the app [dark] or light, and waits for the screen it opens. */
+    fun changeColors(dark: Boolean, restarts: Boolean = dark != isDark(), change: () -> Unit) {
+        val before = ui.activity
+        change()
+        // Android opens another screen for new colors, and none when they stay the same.
+        awaitNewScreen(if (dark) "A dark screen" else "A light screen") {
+            isDark(it) == dark && (!restarts || it !== before)
+        }
+    }
+
+    private fun awaitWindow(what: String, arrived: () -> Boolean) {
         try {
-            ui.waitUntil("Alarmoment activity is visible and focused", 20000L) {
-                ui.runOnUiThread {
-                    activity.hasWindowFocus() && activity.window.decorView.isShown
-                }
-            }
+            ui.waitUntil(what, 20000L) { ui.runOnUiThread { arrived() } }
         } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
             // Same limit as before. Name the window in front so a CI failure says what took focus.
             throw AssertionError("${timeout.message}\n${focusedWindows()}", timeout)
@@ -249,9 +316,9 @@ class BridgeFlowsTest : PhoneFlow() {
         ui.onNodeWithContentDescription("Add alarm").performClick()
         viewFor(750)
         fill("Label", "Call Mom")
-        choose("Phrase")
+        pick("Phrase")
         viewFor(600)
-        choose("Smart phrase")
+        pick("From the name")
         ready("Time to call my mom")
         ui.onNodeWithText("Practice phrase").performScrollTo()
         shot("smart")
@@ -260,7 +327,7 @@ class BridgeFlowsTest : PhoneFlow() {
         viewFor(1000)
         tap("Exit practice")
         viewFor(400)
-        choose("Fixed phrase")
+        pick("Fixed phrase")
         fill("Your exact phrase", "   ")
         ui.onNodeWithText("Save").assertIsNotEnabled()
         viewFor(420)

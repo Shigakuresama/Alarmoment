@@ -73,8 +73,13 @@ internal fun ChallengeInfo(task: Task, phrase: String) {
 
 @Composable
 internal fun TaskPicker(selected: Task, choose: (Task) -> Unit) {
+    val stopTyping = stopTyping()
+    val pick: (Task) -> Unit = {
+        stopTyping()
+        choose(it)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        ChoiceRows(Task.entries, selected, choose) { item, _ ->
+        ChoiceRows(challengeOrder, selected, pick) { item, _ ->
             Illustration(item.art, Modifier.size(38.dp))
             Text(item.label(), style = type.labelLarge)
         }

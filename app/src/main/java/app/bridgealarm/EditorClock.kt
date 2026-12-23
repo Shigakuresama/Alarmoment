@@ -6,8 +6,6 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -63,7 +61,7 @@ internal fun EditorClock(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp), tint = Peach)
+                        Illustration(Artwork.PENCIL, Modifier.size(22.dp))
                         Text(edit, color = Peach, style = type.labelLarge)
                     }
                     AnimatedContent(

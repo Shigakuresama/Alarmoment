@@ -163,14 +163,29 @@ adb shell settings put global hide_error_dialogs 1
 adb logcat -b events -b crash -v threadtime >"$out/logcat-$port.txt" 2>&1 &
 logcat=$!
 
+# What every thread of a stuck test is doing. The test itself runs on the "Instr" thread.
+save_threads() {
+  # The connection drops for a moment while it restarts with more access.
+  adb root >/dev/null && sleep 3 && adb wait-for-device
+  adb shell debuggerd -j "$(adb shell pidof "$app" | tr -d '\r')" > "$1" || true
+  awk -v RS= '/^"(main|Instr)/' "$1" >&2
+}
+# The slowest class needs six minutes on GitHub, and twice that when its machine is slow. One that
+# runs even longer is stuck, and would otherwise use up the whole job and end without saying where.
+case_seconds=900
 run_cases() {
-  local suite=$1 selector log
+  local suite=$1 selector log status=0
   shift
   selector="app.bridgealarm.$suite"
   if (( $# == 1 )); then selector="$selector#$1"; fi
   log="$out/$suite-$1.txt"
-  adb shell am instrument -w -r -e isolated yes -e class "$selector" \
-    "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$log"
+  timeout "$case_seconds" adb shell am instrument -w -r -e isolated yes -e class "$selector" \
+    "$app.test/androidx.test.runner.AndroidJUnitRunner" </dev/null > "$log" || status=$?
+  if (( status == 124 )); then
+    echo "$suite was still running after $case_seconds seconds. The test and the app were at:" >&2
+    save_threads "$out/$suite-$1-threads.txt"
+    exit 1
+  fi
   python3 scripts/verify-instrumentation.py "$log" "$suite" "$@" || { tail -55 "$log"; exit 1; }
 }
 screens() {
@@ -245,7 +260,7 @@ segment_setup() {
   run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
   run_cases RingLoadTest aReadFailureOffersRetryAndCloseWithoutDismissingAnAlarm
   screens ring-retry
-  run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 schema10 schema11 schema12 schema13 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
+  run_cases AllMigrationsTest schema1 schema2 schema3 schema4 schema5 schema6 schema7 schema8 schema9 schema10 schema11 schema12 schema13 schema14 saveAlarmResponsesDurably completedTodayOnALongSunday anAlarmAnsweredAfterMidnightBelongsToTheNewDay
   run_cases SeriesReadTest aClockEditWithOneReportedDatePreservesTheRestUntilSync aFailedReadPreservesDatesAndAShorterRuleActuallyRemovesThem aCancelledOccurrenceWinsOverItsSeries providerNeverTurnsAnOverlongTitleIntoAPartialAnswer
   access deny
   run_cases SetupJourneyTest skippingDoesNotRequestAnythingAndSetupCanBeReopened
@@ -380,6 +395,7 @@ segment_studio_a1() {
   screens about-author about-contact
   run_cases EditorLayoutTest selectAClockAndRepeatKeepTheDraftAndCancelCleanly
   screens editor-clock editor-challenges
+  run_cases EditorLayoutTest choosingSomethingElseEndsTyping
   adb shell settings put secure show_ime_with_hard_keyboard 1
   run_cases EditorLayoutTest spanishEditorKeepsActionsVisibleWithTheKeyboard
   screens editor-es editor-keyboard
@@ -408,14 +424,14 @@ segment_studio_a1() {
   # Allows Contacts itself partway through, so it is revoked again afterwards.
   run_cases BirthdayFlowTest allowingContactsLaterStartsWatchingThem
   adb shell pm revoke "$app" android.permission.READ_CONTACTS
-  run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate failuresKeepTheDraftListAndTheReportButton anAnswerStillArrivesAfterTheScreenIsRebuilt writeWithAiFillsAPhraseForANewAlarm planningTomorrowDraftsAWakeUpFromEvents
-  screens ai-consent ai-drafts ai-phrases ai-plan
-  run_cases AiRingsTest aSmartAlarmHasItsNextPhraseReadyUntilTheSwitchIsOff repeatedCalendarEventsGetAnotherPhraseEachTime \
-    aDraftsOwnPhraseCountsOnceItsAlarmIsSaved onlyCreatedDraftsBringTheirPhrases theLastPhraseCanBeReportedWhenNoneIsWaiting aRingsPhraseIsForgottenWhenItsAlarmIsDone
-  screens ai-rings-consent ai-rings-editor ai-rings-next ai-rings-last ai-rings-calendar ai-rings-reported
+  run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate failuresKeepTheDraftListAndTheReportButton anAnswerStillArrivesAfterTheScreenIsRebuilt writeWithAiFillsAPhraseForANewAlarm ideasAreForTheNameAndToneOnScreen planningTomorrowDraftsAWakeUpFromEvents
+  screens ai-consent ai-drafts ai-phrases ai-phrases-kept ai-plan
+  run_cases AiRingsTest anAlarmHasItsNextPhraseReadyUntilAiPhrasingIsOff examplesSayWhyThereAreNone repeatedCalendarEventsGetAnotherPhraseEachTime \
+    aDraftsOwnPhraseCountsOnceItsAlarmIsSaved onlyCreatedDraftsBringTheirPhrases theLastPhraseCanBeReportedWhenNoneIsWaiting anotherToneRingsOnceItsPhrasesArrive anAnswerFromBeforeTurningItOffIsNotKept aRingsPhraseIsForgottenWhenItsAlarmIsDone
+  screens ai-phrasing-off ai-phrasing-consent ai-phrasing-alarm ai-phrasing-next ai-phrasing-last ai-phrasing-offline ai-phrasing-calendar ai-phrasing-report
   adb shell settings put system font_scale 2.0
   run_cases AiAssistSpanishTest spanishAiScreensFitLargeText spanishNewPhrasesAndTheBadgeFitLargeText
-  screens ai-es-switch ai-es-rings ai-es-drafts ai-es-report ai-es-rings-editor ai-es-rings-next account-premium-es
+  screens ai-es-switch ai-es-phrasing-consent ai-es-drafts ai-es-report ai-es-phrasing-off ai-es-phrasing ai-es-phrasing-next account-premium-es
   adb shell settings put system font_scale 1.0
   adb shell pm revoke "$app" android.permission.READ_CALENDAR
 }
@@ -452,6 +468,17 @@ segment_studio_a2() {
   screens audio-output-en audio-output-es
   run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation anOldByEventViewMovesToCalendarsWithANoticeShownOnce
   screens color-picker category-icons personal-category home-compact home-categories home-filter home-filtered home-cards-categories events-moved-notice calendars-by-event
+  run_cases HomeCardsTest aHeldCategoryMovesAndEveryListKeepsItsNewPlace recentFoldsAndStaysFolded theNextAlarmShowsTheScreenItWillRingWith
+  screens home-view-options category-held category-moving category-moved category-folded recent-open recent-folded home-help
+  screens next-midnight next-hero-horizon next-hero-midnight next-hero-focus next-hero-classic next-hero-aurora next-hero-coast next-hero-dawn
+  screens next-strip-horizon next-strip-midnight next-strip-focus next-strip-classic next-strip-aurora next-strip-coast next-strip-dawn
+  run_cases EmojiPickerTest keyboardAndGridShareTheSavedPicture theCalendarPageStaysReadableInPaleColors
+  run_cases CalendarColorTest readsFreshColorAndToleratesMissingColumn
+  # What happens after an alarm. These set and restore the media volume, the rotation and the light,
+  # and leave camera access allowed.
+  run_cases AfterTest manualEditPreservesActionsAndAssistantStartsEmpty tryRoutinePostsSilentNamedNotification turningThePhoneDoesNotStartOver aMissingAppIsExplainedInsteadOfOfferedAgain theLightWaitsForTheChallengeCamera
+  run_cases AppearanceFlowTest switchingModesKeepsSettingsOpen aChoiceMadeBeforeAnAndroidUpdateStillApplies
+  run_cases ButtonShapeTest wordsThatWrapKeepTheirEdges
 }
 
 segment_studio_b1a() {
@@ -464,6 +491,9 @@ segment_studio_b1a() {
   run_cases BubblePresetsTest presetsChangeOnlyTheLookAndCustomSurvivesRelaunch
   screens bubble-preset-high_contrast bubble-preset-playful bubble-preset-soft_pill bubble-preset-minimal_corner bubble-preset-custom
   run_cases BubbleMotionTest liveAndPreviewCrossTheSameFractionAtEachSpeed textOpacityFadesOutlineAndLettersTogether
+  run_cases BubbleLightingTest switchingLightTargetsRestoresEachOriginalOpacity
+  run_cases BubbleFeaturesDeviceTest directionPadSelectsEveryPath safeTextRectangleStaysInsideEveryPath widgetShowsTotalAndOverflowAtDoubleFontSize widgetNamesEachReminderWithItsCountDayAndNight burstFitsTheLongestReminderAtDoubleFontSize
+  screens bubble-widget-110-40-day bubble-widget-110-40-night bubble-widget-236-60-day bubble-widget-236-60-night bubble-widget-236-150-day bubble-widget-236-150-night bubble-widget-320-250-day bubble-widget-320-250-night
   # Home-screen widget text and its + button, and the Quick Settings tile. The tile case sets and
   # restores its own Display over other apps access.
   run_cases HomeShortcutsFlowTest widgetFollowsTheScheduleAndPlusOpensANewAlarm tileSharesThePauseAndResumesOnlyThoseReminders aServiceStartCancelledBeforeItRunsDoesNotCrash plusLeavesSilentPracticeForTheEditor widgetLayoutsKeepTheAlarmVisibleAtEverySize

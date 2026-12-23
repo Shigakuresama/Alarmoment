@@ -2,14 +2,10 @@ package app.bridgealarm
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.EventBusy
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.ZoneId
@@ -121,30 +117,18 @@ internal fun PausedNote(a: MainActivity, alarm: Alarm) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            Row(
+            // Static row state: no live region, or TalkBack would announce every paused row.
+            NoteLine(
+                Artwork.PAUSE_UNTIL,
+                pausedLabel(alarm.pausedUntil),
+                colors.onSecondaryContainer,
                 Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    Icons.Outlined.EventBusy,
-                    null,
-                    Modifier.size(20.dp),
-                    tint = colors.onSecondaryContainer,
-                )
-                // Static row state: no live region, or TalkBack would announce every paused row.
-                Text(
-                    pausedLabel(alarm.pausedUntil),
-                    style = type.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onSecondaryContainer,
-                )
-            }
-            TextButton(
+            )
+            PlainButton(
                 { a.engine().resumeNow(alarm.id) },
                 Modifier.align(Alignment.CenterVertically).heightIn(min = 48.dp),
             ) {
-                Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
+                Illustration(Artwork.PLAY, Modifier.size(24.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(tr("Resume now", "Reanudar ahora"))
             }

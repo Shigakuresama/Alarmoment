@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.*
@@ -25,7 +24,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.json.JSONObject
 
@@ -80,7 +78,7 @@ internal fun AlarmAssistant(
     fun clearProblem() = a.engine().clearBatchResult(onlyProblems = true)
     val premium = premiumAi(a)
     var aiOn by remember { mutableStateOf(a.aiOn) }
-    var tone by remember { mutableStateOf(a.aiTone) }
+    val tone = aiTone(a)
     var consent by rememberSaveable { mutableStateOf(false) }
     val ai = premium && aiOn
     // The request in flight. It is saved, so an answer still lands after the screen is rebuilt.
@@ -107,16 +105,17 @@ internal fun AlarmAssistant(
         aiNote = ""
         reportable = ""
         val now = ZonedDateTime.now()
+        val usual = a.engine().defaultTask
         val before = proposal
         // Changing a draft keeps its AI phrase while it is still about the same thing.
         val draft =
-            AlarmInterpreter.parse(text, now, BridgeLanguage.spanish, before, next)?.let {
+            AlarmInterpreter.parse(text, now, BridgeLanguage.spanish, before, next, usual)?.let {
                 if (it.title == before?.title) it.copy(phrase = before.phrase) else it
             }
         val ambiguous = draft == null && AlarmInterpreter.choices(text) != null
         val several =
             if (draft == null && !ambiguous && editing == null)
-                AssistantBatch.read(text, now, BridgeLanguage.spanish, next)
+                AssistantBatch.read(text, now, BridgeLanguage.spanish, next, usual)
             else null
         message = text
         clarification = draft == null && several == null
@@ -173,7 +172,8 @@ internal fun AlarmAssistant(
         val reply = answer.reply
         when {
             askedKind == "day" -> {
-                val idea = reply?.let { AiAssist.wake(it, LocalDate.ofEpochDay(askedDay)) }
+                val date = LocalDate.ofEpochDay(askedDay)
+                val idea = reply?.let { AiAssist.wake(it, date, a.engine().defaultTask) }
                 if (idea == null) aiNote = aiIssue(answer.issue)
                 else if (AiAssist.passed(idea, ZonedDateTime.now()))
                     aiNote =
@@ -194,6 +194,7 @@ internal fun AlarmAssistant(
                         BridgeLanguage.spanish,
                         currentDrafts(askedKind == "new"),
                         askedLead,
+                        a.engine().defaultTask,
                     )
                 show(result.ideas, result.note, "alarm")
             }
@@ -398,17 +399,12 @@ internal fun AlarmAssistant(
             AiSwitch(
                 a,
                 aiOn,
-                tone,
                 change = { on ->
                     if (on) consent = true
                     else {
                         aiOn = false
                         a.aiOn = false
                     }
-                },
-                pick = {
-                    tone = it
-                    a.aiTone = it
                 },
             )
         if (consent)
@@ -432,7 +428,7 @@ internal fun AlarmAssistant(
                     Modifier.fillMaxWidth().padding(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Outlined.AutoAwesome, null)
+                    Illustration(Artwork.ROBOT, Modifier.size(32.dp))
                     Text(
                         aiNote,
                         Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
@@ -448,8 +444,8 @@ internal fun AlarmAssistant(
                         style = type.titleMedium,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton({ send(choices.first) }) { Text("AM") }
-                        OutlinedButton({ send(choices.second) }) { Text("PM") }
+                        SoftButton({ send(choices.first) }) { Text("AM") }
+                        SoftButton({ send(choices.second) }) { Text("PM") }
                     }
                 } else if (AssistantSeries.mentions(message)) {
                     Text(
@@ -486,10 +482,11 @@ internal fun AlarmAssistant(
                         idea,
                         view.alarms,
                         tr("Done · back to the list", "Listo · volver a la lista"),
+                        change = { changed -> proposal = changed },
                     ) {
                         closeEdit(it)
                     }
-                    OutlinedButton(
+                    SoftButton(
                         { closeEdit(null) },
                         Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
@@ -502,6 +499,15 @@ internal fun AlarmAssistant(
                     list,
                     creating,
                     problem,
+                    change = { index, idea ->
+                        batch =
+                            list.copy(
+                                drafts =
+                                    list.drafts.mapIndexed { i, draft ->
+                                        if (i == index) draft.copy(idea = idea) else draft
+                                    },
+                            )
+                    },
                     edit = { index ->
                         moveOn()
                         clarification = false
@@ -522,7 +528,15 @@ internal fun AlarmAssistant(
                     create = ::create,
                 )
             !clarification ->
-                proposal?.let { AssistantPreview(a, it, view.alarms, review = review) }
+                proposal?.let {
+                    AssistantPreview(
+                        a,
+                        it,
+                        view.alarms,
+                        change = { changed -> proposal = changed },
+                        review = review,
+                    )
+                }
         }
         if (reportable.isNotEmpty()) AiReport(a, reportKind, reportable)
         OutlinedTextField(
@@ -589,27 +603,20 @@ internal fun AlarmAssistant(
                         tr("15 min before my next event", "15 min antes de mi próximo evento")
                     else null,
                 )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        val idle = !creating && !asking
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             if (!adjusting && planEvents.isNotEmpty())
-                SuggestionChip(
-                    ::planDay,
-                    { Text(planLabel) },
-                    enabled = !creating && !asking,
-                    icon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)) },
-                )
-            examples.forEach { example ->
+                IdeaRow(planLabel, Artwork.ROBOT, idle, ::planDay)
+            for (example in examples)
                 // The one-tap changes are exact, so they stay on this phone.
-                SuggestionChip(
-                    { if (adjusting) sendOnPhone(example) else send(example, fresh = true) },
-                    { Text(example) },
-                    enabled = !creating && !asking,
-                )
-            }
+                IdeaRow(example, if (adjusting) Artwork.PENCIL else Artwork.CLOCK, idle) {
+                    if (adjusting) sendOnPhone(example) else send(example, fresh = true)
+                }
         }
         // While one draft of a list is open, Cancel changes is the way back; no button here
         // should silently discard the whole list.
         if ((message.isNotEmpty() || batch != null) && editing == null)
-            TextButton(::startOver, Modifier.heightIn(min = 48.dp), enabled = !creating) {
+            PlainButton(::startOver, Modifier.heightIn(min = 48.dp), enabled = !creating) {
                 Text(
                     if (batch != null && editing == null)
                         tr("Discard drafts", "Descartar borradores")
@@ -657,12 +664,13 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
             if (a.has(Manifest.permission.READ_CALENDAR)) view.nextAssistantEvent(hidden, a.wallTime)
             else null
         val now = ZonedDateTime.now()
-        val single = AlarmInterpreter.parse(text, now, BridgeLanguage.spanish, null, next)
+        val usual = a.engine().defaultTask
+        val single = AlarmInterpreter.parse(text, now, BridgeLanguage.spanish, null, next, usual)
         choices = if (single == null) AlarmInterpreter.choices(text) else null
         // This editor holds one alarm. A request for several fills the first and says so.
         val batch =
             if (single == null && choices == null)
-                AssistantBatch.read(text, now, BridgeLanguage.spanish, next)
+                AssistantBatch.read(text, now, BridgeLanguage.spanish, next, usual)
             else null
         val draft = single ?: batch?.drafts?.first()?.idea
         val total = batch?.let { it.drafts.size + it.unclear.size + it.leftOut.size } ?: 0
@@ -693,7 +701,7 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(Icons.Outlined.AutoAwesome, null)
+                Illustration(Artwork.ROBOT, Modifier.size(42.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         tr("Describe it", "Descríbela"),
@@ -756,8 +764,8 @@ internal fun DescribeAlarm(a: MainActivity, view: ViewData, apply: (AlarmIdea) -
                         style = type.titleSmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton({ send(morning) }) { Text("AM") }
-                        OutlinedButton({ send(evening) }) { Text("PM") }
+                        SoftButton({ send(morning) }) { Text("AM") }
+                        SoftButton({ send(evening) }) { Text("PM") }
                     }
                 }
                 if (unclear)

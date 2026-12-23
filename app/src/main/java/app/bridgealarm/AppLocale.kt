@@ -6,7 +6,6 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,11 +45,15 @@ internal object AppLocale {
 
     fun wrap(context: Context): Context {
         if (Build.VERSION.SDK_INT >= 33) return context
-        val code =
-            selected(context).ifBlank {
-                return context
-            }
-        val config = Configuration().apply { setLocale(Locale.forLanguageTag(code)) }
+        val code = selected(context)
+        val appearance = if (Build.VERSION.SDK_INT < 31) Appearance.selected(context) else Appearance.PHONE
+        if (code.isBlank() && appearance == Appearance.PHONE) return context
+        val config = Configuration().apply {
+            if (code.isNotBlank()) setLocale(Locale.forLanguageTag(code))
+            if (appearance != Appearance.PHONE)
+                uiMode = if (appearance == Appearance.DARK) Configuration.UI_MODE_NIGHT_YES
+                    else Configuration.UI_MODE_NIGHT_NO
+        }
         return context.createConfigurationContext(config)
     }
 }
@@ -66,7 +69,7 @@ internal fun LanguageSetting(a: MainActivity) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(Icons.Outlined.Language, null, tint = colors.primary)
+            Illustration(Artwork.GLOBE, Modifier.size(43.dp))
             Text(
                 tr("Language", "Idioma"),
                 style = type.titleMedium,

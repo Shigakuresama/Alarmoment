@@ -5,8 +5,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,16 +21,19 @@ fun ManualPhraseEditor(
     choose: (ManualPhrase) -> Unit,
     typePhrase: (String) -> Unit,
     practice: (String) -> Unit,
-    ai: Boolean = false,
-    aiSwitch: @Composable () -> Unit = {},
+    premium: Boolean = false,
+    // The AI writes the phrases, so [aiPhrasing] shows them and not what this phone would ask.
+    phrasing: Boolean = false,
+    aiPhrasing: @Composable () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PhraseOptions(
             ManualPhrase.entries,
             mode,
-            { it.icon },
-            { it.label() },
-            { it.detail() },
+            { it.art(premium) },
+            { it.label(premium) },
+            { it.detail(premium) },
+            { premium && it == ManualPhrase.SMART },
             choose,
         )
         if (mode == ManualPhrase.FIXED) {
@@ -53,21 +54,17 @@ fun ManualPhraseEditor(
                 },
             )
         }
-        if (mode == ManualPhrase.SMART) aiSwitch()
-        if (mode == ManualPhrase.SMART)
-            Hint(
-                if (ai)
-                    tr(
-                        "The AI writes a new phrase for every ring. If none is ready, this phone suggests one.",
-                        "La IA escribe una frase nueva cada vez que suena. Si no hay ninguna lista, este teléfono sugiere una.",
-                    )
-                else
+        if (mode == ManualPhrase.SMART) {
+            if (premium) aiPhrasing()
+            else
+                Hint(
                     tr(
                         "Suggested on this phone from the label. Rename it to get a new suggestion.",
                         "Sugerencia local basada en el nombre. Cámbialo para obtener otra.",
                     ),
-            )
-        Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(19.dp)) {
+                )
+        }
+        if (!phrasing) Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(19.dp)) {
             Column(
                 Modifier.fillMaxWidth().padding(15.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -83,8 +80,9 @@ fun ManualPhraseEditor(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    TextButton({ practice(answer) }) {
-                        Icon(Icons.Outlined.PlayArrow, null)
+                    PlainButton({ practice(answer) }) {
+                        Illustration(Artwork.PRACTICE, Modifier.size(26.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(tr("Practice phrase", "Practicar frase"))
                     }
                 } else if (mode == ManualPhrase.FIXED)
@@ -143,7 +141,7 @@ fun PrefixEditor(value: String?, change: (String?) -> Unit) {
             },
         )
         if (value != null)
-            TextButton({
+            PlainButton({
                 change(null)
                 sample = null
             }) {
@@ -162,7 +160,11 @@ fun PrefixEditor(value: String?, change: (String?) -> Unit) {
             trailingIcon = {
                 if (sample != null)
                     IconButton({ sample = null }) {
-                        Icon(Icons.Outlined.Refresh, tr("Reset example", "Restablecer ejemplo"))
+                        val reset = tr("Reset example", "Restablecer ejemplo")
+                        Illustration(
+                            Artwork.UNDO,
+                            Modifier.size(28.dp).semantics { contentDescription = reset },
+                        )
                     }
             },
         )

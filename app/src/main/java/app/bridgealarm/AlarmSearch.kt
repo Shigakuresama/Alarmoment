@@ -2,21 +2,42 @@ package app.bridgealarm
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+
+private val AlarmOrigin.art
+    get() =
+        when (this) {
+            AlarmOrigin.ALL -> Artwork.EVERYTHING
+            AlarmOrigin.PERSONAL -> Artwork.CLOCK
+            AlarmOrigin.CALENDAR -> Artwork.CALENDAR
+            AlarmOrigin.SHARED -> Artwork.PEOPLE
+        }
+
+@Composable
+private fun FilterTitle(text: String) =
+    Text(
+        text,
+        Modifier.padding(top = 4.dp).semantics { heading() },
+        style = type.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+    )
 
 @Composable
 internal fun AlarmFilterDialog(
@@ -31,14 +52,20 @@ internal fun AlarmFilterDialog(
     var query by rememberSaveable { mutableStateOf(current.query) }
     var completed by rememberSaveable { mutableStateOf(current.completedToday) }
     AlertDialog(
-        modifier = Modifier.safeDrawingPadding().imePadding(),
-        properties = DialogProperties(decorFitsSystemWindows = false),
+        modifier =
+            Modifier.safeDrawingPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 480.dp)
+                .fillMaxWidth(),
+        properties =
+            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         onDismissRequest = close,
         title = { Text(tr("Filter alarms", "Filtrar alarmas")) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 val focus = LocalFocusManager.current
                 OutlinedTextField(
@@ -47,7 +74,8 @@ internal fun AlarmFilterDialog(
                     modifier = Modifier.fillMaxWidth().revealEditorInput(),
                     singleLine = true,
                     label = { Text(tr("Alarm name", "Nombre de la alarma")) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    shape = RoundedCornerShape(16.dp),
+                    leadingIcon = { Illustration(Artwork.SEARCH, Modifier.size(28.dp)) },
                     trailingIcon =
                         if (query.isNotEmpty())
                             ({
@@ -60,30 +88,48 @@ internal fun AlarmFilterDialog(
                         KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                 )
-                OptionChip(completed, tr("Completed today", "Completadas hoy")) {
+                SwitchCell(
+                    tr("Completed today", "Completadas hoy"),
+                    completed,
+                    Artwork.DONE,
+                ) {
                     focus.clearFocus()
-                    completed = !completed
+                    completed = it
                 }
-                HorizontalDivider()
-                Text(tr("Source", "Origen"), style = type.titleSmall)
-                Choices(AlarmOrigin.entries, origin, { it.label() }) { origin = it }
-                HorizontalDivider()
-                Text(tr("Category", "Categoría"), style = type.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OptionChip(category == null, tr("All categories", "Todas las categorías")) {
-                        category = null
-                    }
-                    for (entry in view.categories) OptionChip(
-                        category == entry.id,
-                        entry.name,
-                        leading = { Illustration(entry.icon.art, Modifier.size(26.dp)) },
+                FilterTitle(tr("Source", "Origen"))
+                EqualCells(8.dp, wrapWords = true, Modifier.fillMaxWidth().selectableGroup()) {
+                    for (choice in AlarmOrigin.entries)
+                        ChoiceCell(choice.label(), origin == choice, choose = { origin = choice }) {
+                            Illustration(choice.art, Modifier.size(30.dp))
+                        }
+                }
+                FilterTitle(tr("Category", "Categoría"))
+                EqualCells(8.dp, wrapWords = true, Modifier.fillMaxWidth().selectableGroup()) {
+                    ChoiceCell(
+                        tr("All categories", "Todas las categorías"),
+                        category == null,
+                        choose = { category = null },
                     ) {
-                        category = entry.id
+                        Illustration(Artwork.EVERYTHING, Modifier.size(30.dp))
                     }
-                    OptionChip(category == "", tr("No category", "Sin categoría")) { category = "" }
+                    for (entry in view.categories)
+                        ChoiceCell(
+                            entry.name,
+                            category == entry.id,
+                            choose = { category = entry.id },
+                        ) {
+                            CategoryMark(entry, Modifier.size(30.dp))
+                        }
+                    ChoiceCell(
+                        tr("No category", "Sin categoría"),
+                        category == "",
+                        choose = { category = "" },
+                    ) {
+                        Illustration(Artwork.TAG, Modifier.size(30.dp))
+                    }
                 }
-                TextButton(manage) {
-                    Icon(Icons.AutoMirrored.Outlined.Label, null, Modifier.size(18.dp))
+                PlainButton(manage) {
+                    Illustration(Artwork.PENCIL, Modifier.size(22.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Manage categories", "Gestionar categorías"))
                 }
@@ -93,7 +139,7 @@ internal fun AlarmFilterDialog(
             }
         },
         confirmButton = {
-            Button({
+            MainButton({
                 apply(
                     current
                         .copy(
@@ -110,7 +156,7 @@ internal fun AlarmFilterDialog(
             }
         },
         dismissButton = {
-            TextButton({
+            PlainButton({
                 apply(current.clearFilter())
                 close()
             }) {

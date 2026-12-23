@@ -59,14 +59,14 @@ internal fun CalendarCheck(a: MainActivity, view: ViewData, exact: Boolean) {
     val id = selected ?: view.sources.singleOrNull()?.id
     val calendar = choices.find { it.id == id }
     Panel {
-        TextButton(
+        PlainButton(
             { open = !open },
             Modifier.fillMaxWidth().semantics {
                 stateDescription =
                     if (open) tr("Expanded", "Abierto") else tr("Collapsed", "Cerrado")
             },
         ) {
-            Icon(Icons.Outlined.MicNone, null)
+            Illustration(Artwork.MEGAPHONE, Modifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Text(tr("Test a Gemini request", "Probar con Gemini"), Modifier.weight(1f))
             Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
@@ -81,16 +81,14 @@ internal fun CalendarCheck(a: MainActivity, view: ViewData, exact: Boolean) {
                         ),
                     )
                     choices.forEach { choice ->
-                        FilterChip(
+                        PickRow(
+                            view.labelFor(choice).title,
                             choice.id == selected,
-                            { selected = choice.id },
-                            label = {
-                                Column(Modifier.padding(vertical = 6.dp)) {
-                                    Text(view.labelFor(choice).title)
-                                    Text(choice.account, style = type.bodySmall)
-                                }
-                            },
-                        )
+                            choice.account,
+                            choose = { selected = choice.id },
+                        ) {
+                            CalendarMark(choice, view.category(choice.id))
+                        }
                     }
                 }
                 if (calendar == null) {
@@ -133,7 +131,7 @@ private fun EventPicker(a: MainActivity, source: Source, view: ViewData, exact: 
             ),
         )
     if (events.isNotEmpty()) {
-        OutlinedButton({ picker = true }, Modifier.fillMaxWidth()) {
+        SoftButton({ picker = true }, Modifier.fillMaxWidth()) {
             Text(
                 if (event == null) tr("Choose the test event", "Elegir la cita de prueba")
                 else tr("Check another event", "Comprobar otra cita"),
@@ -147,7 +145,7 @@ private fun EventPicker(a: MainActivity, source: Source, view: ViewData, exact: 
             text = {
                 LazyColumn(Modifier.heightIn(max = 400.dp)) {
                     items(events) { item ->
-                        TextButton(
+                        PlainButton(
                             {
                                 eventId = item.event
                                 slot = item.slot
@@ -163,7 +161,7 @@ private fun EventPicker(a: MainActivity, source: Source, view: ViewData, exact: 
                     }
                 }
             },
-            confirmButton = { TextButton({ picker = false }) { Text(tr("Cancel", "Cancelar")) } },
+            confirmButton = { PlainButton({ picker = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
     if (event == null) {
         if (eventId != null || events.isEmpty())

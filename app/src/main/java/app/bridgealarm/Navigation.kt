@@ -14,8 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -31,22 +28,22 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
-internal enum class Destination(val en: String, val es: String, val icon: ImageVector) {
-    ALARMS("Alarms", "Alarmas", Icons.Outlined.Alarm),
+internal enum class Destination(val en: String, val es: String) {
+    ALARMS("Alarms", "Alarmas"),
     // Declaration order sets the order of the navigation tabs and the tutorial catalog.
-    BUBBLES("Bubble reminder", "Recordatorio flotante", Icons.Outlined.Forum),
-    CALENDARS("Calendars", "Calendarios", Icons.Outlined.DateRange),
-    GROUPS("Groups", "Grupos", Icons.Outlined.Group),
-    SETTINGS("Settings", "Ajustes", Icons.Outlined.Settings),
-    SETUP("Alarm setup", "Configurar alarmas", Icons.Outlined.VerifiedUser),
-    SOUNDS("Sound & snooze", "Sonido y posponer", Icons.Outlined.MusicNote),
-    FACE("Alarm screen", "Pantalla de alarma", Icons.Outlined.Wallpaper),
-    CHALLENGES("Challenge library", "Biblioteca de retos", Icons.Outlined.Extension),
-    ASSISTANT("Alarm assistant", "Asistente de alarmas", Icons.Outlined.AutoAwesome),
-    BACKUP("Cloud backup", "Copia en la nube", Icons.Outlined.CloudUpload),
-    GUIDES("Tutorials", "Tutoriales", Icons.Outlined.School),
-    TIPS("Tips", "Consejos", Icons.Outlined.Lightbulb),
-    ABOUT("About & privacy", "Información y privacidad", Icons.Outlined.PrivacyTip);
+    BUBBLES("Bubble reminder", "Recordatorio flotante"),
+    CALENDARS("Calendars", "Calendarios"),
+    GROUPS("Groups", "Grupos"),
+    SETTINGS("Settings", "Ajustes"),
+    SETUP("Alarm setup", "Configurar alarmas"),
+    SOUNDS("Sound & snooze", "Sonido y posponer"),
+    FACE("Alarm screen", "Pantalla de alarma"),
+    CHALLENGES("Challenge library", "Biblioteca de retos"),
+    ASSISTANT("Alarm assistant", "Asistente de alarmas"),
+    BACKUP("Cloud backup", "Copia en la nube"),
+    GUIDES("Tutorials", "Tutoriales"),
+    TIPS("Tips", "Consejos"),
+    ABOUT("About & privacy", "Información y privacidad");
 
     val label
         get() = tr(en, es)
@@ -204,6 +201,8 @@ internal fun AlarmScaffold(
     count: Int,
     navigate: (Destination) -> Unit,
     groups: @Composable () -> Unit,
+    // Extra empty space above and below the alarms, while a category is held.
+    alarmRoom: Dp = 0.dp,
     body: LazyListScope.(Destination, Boolean, LazyListState) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -303,7 +302,11 @@ internal fun AlarmScaffold(
                                     .fillMaxSize(),
                                 state = list,
                                 contentPadding =
-                                    PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                                    PaddingValues(
+                                        horizontal = 20.dp,
+                                        vertical =
+                                            18.dp + if (p == Destination.ALARMS) alarmRoom else 0.dp,
+                                    ),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 body(p, large, list)

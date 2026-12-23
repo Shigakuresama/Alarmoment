@@ -50,6 +50,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
     var confirmPrimary by rememberSaveable(c.id) { mutableStateOf(false) }
     if (remove && current != null) ConfirmDisconnect(current, e) { remove = false }
     var sound by rememberSaveable(current) { mutableStateOf(current?.sound.orEmpty()) }
+    var after by rememberSaveable(current) { mutableStateOf(current?.after.orEmpty()) }
     val updated =
         Source(
             c.id,
@@ -62,6 +63,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
             prefix
                 ?.takeIf { mode == Mode.PREFIX || PrefixRule.valid(it) }
                 ?.let(PrefixRule::normalize) ?: if (mode != Mode.PREFIX) current?.prefix else null,
+            after = after,
             allDayMinutes = allDayMinutes,
         )
     // Read a disconnected calendar only while its owner is setting up this specific rule.
@@ -88,6 +90,9 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 ?.let { ruleImpact(updated, it, v.alarms, System.currentTimeMillis()) }
         }
     val smartAllowed = Policy.canUsePhrase(access, PhraseStyle.SMART, current)
+    // Birthdays from contacts never leave the phone.
+    val ai = premiumAi(a) && c.id != CONTACT_BIRTHDAYS
+    val pickPhrasing = pickAiPhrasing(a) { style = PhraseStyle.SMART }
     val invalid =
         (mode == Mode.PREFIX && !PrefixRule.valid(prefix)) ||
             (updated.phraseStyle == PhraseStyle.CUSTOM &&
@@ -126,7 +131,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     confirmPrimary = false
                     review = true
                 }) {
@@ -137,7 +142,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                 }
             },
             dismissButton = {
-                TextButton({ confirmPrimary = false }) { Text(tr("Go back", "Volver")) }
+                PlainButton({ confirmPrimary = false }) { Text(tr("Go back", "Volver")) }
             },
         )
     Panel {
@@ -149,8 +154,8 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         if (expanded) tr("Expanded", "Abierto") else tr("Collapsed", "Cerrado")
                 },
         ) {
-            Info(
-                if (connected) Icons.Outlined.CheckCircle else Icons.Outlined.CalendarMonth,
+            CalendarHeader(
+                c, connected,
                 label.title,
                 c.account +
                     "\n" +
@@ -193,18 +198,18 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                     else tr("At event time", "A la hora de la cita")
                 val rule =
                     if (current.task.canAskForText)
-                        current.task.label() + " · " + current.phraseStyle.label()
+                        current.task.label() + " · " + current.phraseStyle.label(ai)
                     else current.task.label()
                 Hint(rule + " · " + offset)
                 if (!expanded && current.allDayMinutes in 0..1439) Hint(current.allDayLabel(a))
             }
-            OutlinedButton({ browse(c.id) }, Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.DateRange, null)
+            SoftButton({ browse(c.id) }, Modifier.fillMaxWidth()) {
+                Illustration(Artwork.CALENDAR, Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(tr("View events", "Ver eventos"))
             }
             if (!expanded)
-                TextButton({ expanded = true }, Modifier.fillMaxWidth()) {
+                PlainButton({ expanded = true }, Modifier.fillMaxWidth()) {
                     Text(tr("Edit rules", "Editar reglas"))
                 }
         }
@@ -218,7 +223,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         ),
                     )
                     CalendarLink(a)
-                    OutlinedButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }) {
+                    SoftButton({ a.settings(Settings.ACTION_SYNC_SETTINGS) }) {
                         Text(tr("Sync settings", "Sincronización"))
                     }
                 } else {
@@ -271,7 +276,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         allDayMinutes = if (enabled) 9 * 60 else -1
                     }
                     if (allDayMinutes in 0..1439) {
-                        OutlinedButton(
+                        SoftButton(
                             onClick = {
                                 TimePickerDialog(
                                         a,
@@ -314,7 +319,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                             )
                             val customAllowed = Policy.allows(access, Feature.PROFILE)
                             PhraseOptions(
-                                PhraseStyle.entries.filter {
+                                phraseStyles(ai) {
                                     current?.phraseStyle == it ||
                                         (it != PhraseStyle.CUSTOM || customAllowed) &&
                                             (it != PhraseStyle.SMART ||
@@ -322,37 +327,47 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                                                 BuildConfig.PRO_PREVIEW)
                                 },
                                 style,
-                                { it.icon },
-                                { it.label() },
-                                { it.detail() },
+                                { it.art(ai) },
+                                { it.label(ai) },
+                                { it.detail(ai) },
+                                { it.premium },
                             ) {
-                                style = it
+                                if (ai && it == PhraseStyle.SMART) pickPhrasing() else style = it
                             }
                             if (style == PhraseStyle.CUSTOM && customAllowed)
                                 PhraseField(custom, tr("Your phrase", "Tu frase")) { custom = it }
-                            val example =
-                                impact?.times?.firstOrNull()?.event?.title
-                                    ?: if (impact == null)
-                                        v.alarms
-                                            .filter { it.source == c.id && it.active }
-                                            .minByOrNull { it.fire }
-                                            ?.title
-                                    else null
-                            if (style == PhraseStyle.SMART) {
-                                AiRingSwitch(a)
-                                SmartPreview(
-                                    a,
-                                    smartAllowed,
-                                    example?.let(updated::promptTitle),
-                                    CalendarPhrases.forAppointments(c.name),
-                                ) {
-                                    practicing = it
+                            val titles =
+                                remember(updated, impact, v.alarms) {
+                                    exampleTitles(updated, impact, v.alarms)
                                 }
-                            } else if (!invalid && task.canAskForText)
-                                CalendarPhrasePreview(updated, c.name, example) { practicing = it }
+                            val appointments = CalendarPhrases.forAppointments(c.name)
+                            when {
+                                style == PhraseStyle.SMART && ai ->
+                                    CalendarAiPhrasing(
+                                        a,
+                                        remember(titles, c.name) { titles.map { Wanted(it, c.name) } },
+                                        appointments,
+                                        pickPhrasing,
+                                    ) {
+                                        practicing = it
+                                    }
+                                style == PhraseStyle.SMART ->
+                                    SmartPreview(a, smartAllowed, titles.firstOrNull(), appointments) {
+                                        practicing = it
+                                    }
+                                !invalid ->
+                                    CalendarPhrasePreview(
+                                        updated,
+                                        c.name,
+                                        nextTitle(updated, impact, v.alarms),
+                                    ) {
+                                        practicing = it
+                                    }
+                            }
                         }
                     }
                     SoundChoice(a, sound) { sound = it }
+                    AfterRow(a, after, c.name) { after = it }
                     if (updated != current && !invalid)
                         Action(
                             if (connected) tr("Save rules", "Guardar reglas")
@@ -364,7 +379,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         }
                 }
                 if (connected)
-                    TextButton({ remove = true }) { Text(tr("Disconnect", "Desconectar")) }
+                    PlainButton({ remove = true }) { Text(tr("Disconnect", "Desconectar")) }
             }
         }
     }

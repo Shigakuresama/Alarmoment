@@ -1,4 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    </queries>
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -36,6 +44,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Draws nothing. Turning, unfolding or unlocking the phone must not start it again halfway. -->
+        <activity android:name=".AfterActivity" android:exported="false" android:showWhenLocked="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|keyboard|keyboardHidden|navigation|uiMode|colorMode"
+            android:excludeFromRecents="true" android:taskAffinity="${applicationId}.after"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <receiver android:name=".AfterTorchOff" android:exported="false"/>
         <activity android:name=".RingActivity" android:theme="@style/BridgeRingTheme" android:exported="false" android:directBootAware="true"
             android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.ring" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"/>
@@ -59,6 +73,13 @@
                 <action android:name="android.intent.action.LOCALE_CHANGED"/>
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/alarm_widget"/>
+        </receiver>
+        <receiver android:name=".BubbleWidgetProvider" android:exported="true" android:label="@string/bubble_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/bubble_widget"/>
         </receiver>
         <service android:name=".GroupJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <receiver android:name=".HelperReceiver" android:directBootAware="true" android:exported="false"/>

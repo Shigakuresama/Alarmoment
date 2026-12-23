@@ -100,8 +100,8 @@ fun CategoryBadge(entry: Category) {
         Modifier.size(46.dp).background(background, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(entry.icon, animationSpec = tween(160), label = "Category icon") { icon ->
-            Illustration(icon.art, Modifier.size(39.dp))
+        Crossfade(entry.glyph, animationSpec = tween(160), label = "Category icon") { glyph ->
+            CategoryMark(entry.copy(glyph = glyph), Modifier.size(39.dp))
         }
     }
 }
@@ -111,6 +111,7 @@ internal fun CategoryStylePicker(
     entry: Category,
     setTone: (Int) -> Unit,
     setIcon: (String) -> Unit,
+    onInvalidEmoji: (Boolean) -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val palette = tones()
@@ -167,8 +168,31 @@ internal fun CategoryStylePicker(
             if (across == 4) Spacer(Modifier.size(48.dp))
         }
     }
-    val current = entry.icon
-    Text(tr("Icon", "Icono") + " · " + current.label(), style = type.labelLarge)
+    var emoji by rememberSaveable { mutableStateOf(entry.glyph.startsWith(EMOJI)) }
+    Text(tr("Icon", "Icono"), style = type.labelLarge)
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (useEmoji in listOf(false, true)) {
+            val selected = emoji == useEmoji
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                    .background(if (selected) colors.secondaryContainer else colors.surfaceVariant)
+                    .selectable(selected, role = Role.RadioButton) {
+                        focus.clearFocus()
+                        if (!useEmoji) onInvalidEmoji(false)
+                        emoji = useEmoji
+                    }.padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (useEmoji) EmojiPicture("🙂", Modifier.size(32.dp))
+                else Illustration(Artwork.PAINT, Modifier.size(32.dp))
+                Text(if (useEmoji) tr("Emoji", "Emojis") else tr("Pictures", "Dibujos"), style = type.labelLarge)
+            }
+        }
+    }
+    if (emoji) {
+        EmojiGrid(entry.glyph, setIcon, onInvalidEmoji)
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Keep each target at least 48 dp, even when the dialog is narrow.
         val columns =
@@ -188,7 +212,7 @@ internal fun CategoryStylePicker(
             maxItemsInEachRow = columns,
         ) {
             for (icon in CategoryIcon.entries) {
-                IconChoice(icon, current == icon, tile, tint) {
+                IconChoice(icon, entry.glyph == icon.id, tile, tint) {
                     focus.clearFocus()
                     setIcon(icon.id)
                 }
@@ -267,5 +291,107 @@ private fun IconChoice(
                     .padding(2.dp),
                 tint = colors.onPrimary,
             )
+    }
+}
+
+private const val EMOJI = "emoji:"
+
+internal fun singleEmoji(value: String) = value.length in 1..32 && value in emojiSequences
+
+private const val COLOR_MARK = "\uFE0F"
+
+/** Some emoji are one-color symbols unless this mark follows them. Pasted text can lack it. */
+internal fun colorEmoji(value: String): String {
+    if (!singleEmoji(value)) return value
+    val plain = value.replace(COLOR_MARK, "")
+    return emojiSequences.filter { it.replace(COLOR_MARK, "") == plain }.maxBy { it.length }
+}
+
+internal fun drawableEmoji(value: String) = singleEmoji(value) && android.graphics.Paint().hasGlyph(value)
+
+@Composable
+internal fun CategoryMark(category: Category, modifier: Modifier) {
+    val emoji = remember(category.glyph) {
+        category.glyph.takeIf { it.startsWith(EMOJI) }?.removePrefix(EMOJI)?.takeIf(::drawableEmoji)
+    }
+    if (emoji != null) EmojiPicture(emoji, modifier)
+    else {
+        val label = category.name.ifBlank { category.icon.label() }
+        Illustration(category.icon.art, modifier.semantics { contentDescription = label })
+    }
+}
+
+// Size this like the picture it replaces, independently of the user's text scale.
+@Composable
+private fun EmojiPicture(value: String, modifier: Modifier) {
+    val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = android.graphics.Paint.Align.CENTER
+    } }
+    val ink = colors.onSurface.toArgb()
+    Canvas(modifier.semantics { contentDescription = value }) {
+        paint.color = ink
+        paint.textSize = size.minDimension * .76f
+        val baseline = center.y - (paint.ascent() + paint.descent()) / 2
+        drawContext.canvas.nativeCanvas.drawText(value, center.x, baseline, paint)
+    }
+}
+
+@Composable
+private fun EmojiGrid(glyph: String, setIcon: (String) -> Unit, onInvalid: (Boolean) -> Unit) {
+    val focus = LocalFocusManager.current
+    var input by rememberSaveable { mutableStateOf("") }
+    val invalid = input.isNotEmpty() && !drawableEmoji(colorEmoji(input))
+    OutlinedTextField(
+        input,
+        { value ->
+            input = value.take(34)
+            val emoji = colorEmoji(value)
+            val valid = drawableEmoji(emoji)
+            onInvalid(value.isNotEmpty() && !valid)
+            if (valid) setIcon(EMOJI + emoji)
+        },
+        Modifier.fillMaxWidth(),
+        label = { Text(tr("Emoji", "Emoji")) },
+        placeholder = { Text(tr("Type or paste", "Escribe o pega")) },
+        singleLine = true,
+        isError = invalid,
+    )
+    if (invalid) Text(
+        tr("Use one emoji your phone can show.", "Usa un solo emoji que tu teléfono pueda mostrar."),
+        color = colors.error,
+    )
+    val groups = listOf(
+        tr("Work", "Trabajo") to "💼 💻 📞 📅 📊 🛠️",
+        tr("Study", "Estudio") to "📚 🎓 ✏️ 📝 🔬 🧠",
+        tr("Health", "Salud") to "💊 🩺 🏥 🦷 💧 🧘",
+        tr("Home", "Casa") to "🏠 🧹 🛏️ 🪴 🛒 🔑",
+        tr("Food", "Comida") to "☕ 🍎 🍕 🌮 🍳 🍱",
+        tr("Sports", "Deportes") to "⚽ 🏀 🎾 🏃 🏊 🚴",
+        tr("Travel", "Viajes") to "✈️ 🚗 🚆 🚌 🧳 🏝️",
+        tr("Pets", "Mascotas") to "🐶 🐱 🐰 🐾 🐠 🦜",
+        tr("Music", "Música") to "🎵 🎧 🎸 🎤 🎹 🥁",
+        tr("Celebrations", "Fiestas") to "🎂 🎁 🎉 🎈 🥳 🎊",
+        tr("Faces", "Caras") to "😀 😍 😂 😴 🤓 😎",
+        tr("Symbols", "Símbolos") to "❤️ ⭐ 🔔 ✅ ⏰ 🔥",
+    )
+    Column(Modifier.fillMaxWidth().selectableGroup()) {
+        for ((title, values) in groups) {
+            val available = remember(values) { values.split(' ').filter(::drawableEmoji) }
+            if (available.isEmpty()) continue
+            Text(title, style = type.labelLarge)
+            FlowRow {
+                for (value in available) {
+                    val selected = glyph == EMOJI + value
+                    EmojiPicture(value, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) colors.secondaryContainer else Color.Transparent)
+                        .selectable(selected, role = Role.RadioButton) {
+                            input = ""
+                            onInvalid(false)
+                            focus.clearFocus()
+                            setIcon(EMOJI + value)
+                        }.padding(5.dp))
+                }
+            }
+        }
     }
 }

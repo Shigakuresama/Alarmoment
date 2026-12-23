@@ -9,6 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 
@@ -170,7 +172,7 @@ internal fun TutorialCatalog(
             },
             Modifier.fillMaxWidth(),
             label = { Text(tr("Search tutorials", "Buscar tutoriales")) },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            leadingIcon = { Illustration(Artwork.SEARCH, Modifier.size(28.dp)) },
             trailingIcon = {
                 if (query.isNotEmpty())
                     IconButton({
@@ -207,16 +209,16 @@ internal fun TutorialCatalog(
                     ) {
                         Illustration(lesson.art, Modifier.size(42.dp))
                         Text(lesson.title, Modifier.weight(1f), style = type.titleMedium)
-                        Icon(
-                            Icons.Outlined.Replay,
-                            tr("Replay ", "Repetir ") + lesson.title,
-                            tint = colors.primary,
+                        val replay = tr("Replay ", "Repetir ") + lesson.title
+                        Illustration(
+                            Artwork.PLAY,
+                            Modifier.size(30.dp).semantics { contentDescription = replay },
                         )
                     }
                 }
                 if (expanded) {
                     GuideCard(a, lesson) { playing = null }
-                    TextButton(
+                    PlainButton(
                         {
                             lesson.acknowledge(a)
                             playing = null

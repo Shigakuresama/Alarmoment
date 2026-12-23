@@ -1,5 +1,19 @@
 # Android review coverage
 
+## Android changes for 0.5.14
+
+The [release notes](releases/0.5.14-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.14 (25) (demo preview 2501). Room upgrades additively from version 14 to version 15. Better AI phrases and the updated privacy policy need the service deployed from the same version.
+
+| Area | Automated coverage | Separate verification |
+| --- | --- | --- |
+| Home | `HomeCardsTest` drags a category, folds **Recent** and compares the next alarm with the screen it will ring with. `CategoryOrderTest` and `NextBackdropTest` cover the order and the color of the text. | A bright photo behind the next alarm was looked at on a foldable emulator. Drag with TalkBack’s **Move up** and **Move down** on a physical phone. |
+| After an alarm | `AfterActionsTest` covers links, limits, old drafts and when nothing may start. `AfterTest` keeps the choices through an edit, posts the routine notice without sound, goes on after the phone is turned, explains a missing app and waits for the camera before using the light. | Unlocking with a PIN, upright and on its side, and backing out of it were tried by hand on an Android 16 emulator, where the light also went off after one minute. Open Spotify, an app and a website from a locked physical phone. Hear the spoken time. Start a routine in Modes and Routines. Snooze, and stop one of two alarms. |
+| Bubble shapes, paths and light | `BubbleFeaturesTest`, `BubbleFeaturesDeviceTest` and `BubbleLightingTest` cover the text area of each shape, every direction, large text and the opacity after the light. | On an Android 16 emulator a diagonal bubble crossed another app, lit up every 2 seconds and let a tap through. Repeat on a physical phone. |
+| Bubbles today widget | `BubbleFeaturesDeviceTest` draws four sizes in light and dark, with large counts and text. | It was added to the Android 16 emulator’s launcher, resized, opened and left past midnight. Repeat on a Samsung home screen. |
+| Appearance, emoji and calendar color | `AppearanceTest` checks that options stand out from a card and a dialog. `AppearanceFlowTest`, `EmojiPickerTest` and `CalendarColorTest` cover the switch, a choice made before an Android update, one emoji and its color form, and a changed or pale calendar color. | An emoji category was made by hand in Spanish at 200% text on Android 9. Compare a real Google calendar’s color. |
+| AI phrasing | `RingPhrasesTest` covers codes that stay on the phone, repeats and phrases in another tone. `AiPhrasingTest`, `AiRingsTest` and `AiAssistFlowTest` cover examples, failures, consent, reports and late answers. The server’s `ai.test.mjs` drops a phrase about nothing in its title when others name it. The answers in these tests are invented. | Use a premium account against the deployed service, across several days and offline. |
+| Large text | `ButtonShapeTest` keeps the outer letters of wrapped text buttons. `InterfaceTest` and `DisplayTest` keep controls in reach in Spanish. | Use the largest text size on a physical phone. |
+
 ## Android changes for 0.5.13
 
 The [release notes](releases/0.5.13-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.13 (24) (demo preview 2401). The Room schema stays at version 14. New AI phrases need the service deployed from the same version.

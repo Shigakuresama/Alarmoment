@@ -4,9 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,7 +43,7 @@ internal fun sharingConnection(
     Panel(Modifier.animateContentSize()) {
         if (showGroupGuide)
             Info(
-                Icons.Outlined.Groups,
+                Artwork.PEOPLE,
                 tr("One alarm for your group", "Una alarma para tu grupo"),
                 tr(
                     "Each adult uses a separate account. Invite up to nine people by username. Everyone can snooze or stop independently.",
@@ -68,14 +66,14 @@ internal fun sharingConnection(
                 CheckLine(tr("Connected to Alarmoment", "Conectado a Alarmoment"), true)
             else -> {
                 Hint(groupError(issue))
-                OutlinedButton({ attempt++ }, Modifier.fillMaxWidth()) {
+                SoftButton({ attempt++ }, Modifier.fillMaxWidth()) {
                     Text(tr("Check connection", "Comprobar conexión"))
                 }
             }
         }
         if (showGroupGuide)
-            TextButton({ instructions = !instructions }) {
-                Icon(Icons.AutoMirrored.Outlined.HelpOutline, null)
+            PlainButton({ instructions = !instructions }) {
+                Illustration(Artwork.QUESTION, Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(tr("How to connect", "Cómo conectarse"))
             }
@@ -111,14 +109,14 @@ internal fun PreviousService(a: MainActivity) {
     var confirm by remember { mutableStateOf(false) }
     Panel {
         Info(
-            Icons.Outlined.CloudOff,
+            Artwork.CLOUD,
             tr("Previous sharing account", "Cuenta compartida anterior"),
             tr(
                 "This device still has alarms from an earlier service. Nothing was sent to a new server. Sign out to remove the old group alarms from this phone.",
                 "Hay alarmas de un servicio anterior. No se ha enviado nada a otro servidor. Cierra la sesión para quitar las alarmas de esos grupos del teléfono.",
             ),
         )
-        OutlinedButton({ confirm = true }) {
+        SoftButton({ confirm = true }) {
             Text(tr("Sign out on this phone", "Cerrar sesión en este teléfono"))
         }
     }
@@ -137,14 +135,14 @@ internal fun PreviousService(a: MainActivity) {
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     confirm = false
                     a.groups().signOut()
                 }) {
                     Text(tr("Sign out", "Cerrar sesión"))
                 }
             },
-            dismissButton = { TextButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
 }
 
@@ -181,7 +179,7 @@ internal fun SignInWithGoogle(enabled: Boolean, onClick: () -> Unit) {
 internal fun RestrictedAccount(open: () -> Unit) {
     Panel {
         Info(
-            Icons.Outlined.Info,
+            Artwork.QUESTION,
             tr("Sharing restricted", "Grupos restringidos"),
             tr(
                 "Sharing was restricted after a review. Your group memberships ended. Your personal alarms still work. Open your account to read the policy, sign out or delete the account.",
@@ -193,7 +191,7 @@ internal fun RestrictedAccount(open: () -> Unit) {
                 tr("Request a review at ", "Solicita una revisión en ") + BuildConfig.SUPPORT_EMAIL,
             )
         }
-        Action(tr("Manage account", "Gestionar cuenta"), Icons.Outlined.PersonOutline, open)
+        Action(tr("Manage account", "Gestionar cuenta"), Artwork.PEOPLE, open)
     }
 }
 
@@ -203,7 +201,7 @@ internal fun WebDeletion(origin: String = BuildConfig.SHARING_ORIGIN) {
     val url = origin + tr("/delete-account", "/es/delete-account")
     val handler = androidx.compose.ui.platform.LocalUriHandler.current
     var showAddress by remember(url) { mutableStateOf(false) }
-    TextButton(
+    PlainButton(
         {
             showAddress = runCatching { handler.openUri(url) }.isFailure
         },

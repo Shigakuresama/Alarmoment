@@ -6,7 +6,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -197,7 +196,7 @@ private fun SuggestionDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(Icons.Outlined.Lightbulb, null, Modifier.size(18.dp), tint = colors.primary)
+                        Illustration(Artwork.SUN, Modifier.size(28.dp))
                         Text(tr("Quick tip", "Consejo"), color = colors.primary, style = type.labelLarge)
                     }
                 }
@@ -212,7 +211,7 @@ private fun SuggestionDialog(
                     Hint(tip.description)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Button(onOpen, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    MainButton(onOpen, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(tip.page.label, Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(8.dp))
                         Icon(
@@ -221,10 +220,10 @@ private fun SuggestionDialog(
                             Modifier.size(ButtonDefaults.IconSize),
                         )
                     }
-                    OutlinedButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    SoftButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(tr("Not now", "Ahora no"))
                     }
-                    TextButton(onDisable, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    PlainButton(onDisable, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(tr("Turn off tips", "Desactivar consejos"))
                     }
                 }

@@ -33,15 +33,15 @@ internal fun HourlySettings(a: MainActivity) {
     window?.let { w ->
         val valid = (draftFrom - draftUntil + 1440) % 1440 >= 60
         val dirty = draftFrom != w.from || draftUntil != w.until
-        TextButton({ a.pickMinute(draftFrom) { draftFrom = it } }) {
+        PlainButton({ a.pickMinute(draftFrom) { draftFrom = it } }) {
             Text(tr("From ", "Desde ") + minuteLabel(draftFrom))
         }
-        TextButton({ a.pickMinute(draftUntil) { draftUntil = it } }) {
+        PlainButton({ a.pickMinute(draftUntil) { draftUntil = it } }) {
             Text(tr("Until ", "Hasta ") + minuteLabel(draftUntil))
         }
         if (!valid) Hint(tr("Leave at least one hour awake.", "Deja al menos una hora activa."))
         if (dirty && valid) {
-            Button({ update(LocalMinuteWindow(draftFrom, draftUntil)) }) {
+            MainButton({ update(LocalMinuteWindow(draftFrom, draftUntil)) }) {
                 Text(tr("Apply", "Aplicar"))
             }
         }
@@ -57,7 +57,7 @@ internal fun RepeatEditor(a: MainActivity, value: RepeatOptions, event: Alarm? =
         val start = (event.anchor.takeIf { it > 0 } ?: event.start).localDay()
         if (event.spanEnd > start) {
             val dates = "${LocalDate.ofEpochDay(start)} – ${LocalDate.ofEpochDay(event.spanEnd)}"
-            TextButton({ change(RepeatOptions(daily = true, span = true)) }) {
+            PlainButton({ change(RepeatOptions(daily = true, span = true)) }) {
                 Text(tr("Every day of this event", "Cada día de este evento") + " ($dates)")
             }
         }
@@ -69,7 +69,7 @@ internal fun RepeatEditor(a: MainActivity, value: RepeatOptions, event: Alarm? =
         Choices(listOf(1, 2, 3, 4, 6, 8, 12), value.hours, { "$it h" }) { change(value.copy(hours = it)) }
         var edit by remember { mutableStateOf(false) }
         val window = a.engine().options.hourlyWindow()
-        TextButton({ edit = !edit }) {
+        PlainButton({ edit = !edit }) {
             Text(tr("Edit hourly quiet hours", "Editar horas de silencio") + " · " +
                 (window?.let { minuteLabel(it.from) + "–" + minuteLabel(it.until) } ?: tr("Off", "No")))
         }
@@ -88,7 +88,7 @@ internal fun RepeatEditor(a: MainActivity, value: RepeatOptions, event: Alarm? =
             if (input.isEmpty() || input.toIntOrNull() in 1..999999)
                 change(value.copy(ticks = input.toIntOrNull() ?: 0, endDay = 0, span = false))
         }, singleLine = true, label = { Text(tr("Scheduled occurrences", "Repeticiones programadas")) })
-        TextButton({
+        PlainButton({
             val d = LocalDate.now()
             DatePickerDialog(a, { _, y, m, day ->
                 change(value.copy(endDay = LocalDate.of(y, m + 1, day).toEpochDay(), ticks = 0, span = false))
@@ -97,7 +97,7 @@ internal fun RepeatEditor(a: MainActivity, value: RepeatOptions, event: Alarm? =
             }.show()
         }) { Text(tr("Choose last date", "Elegir última fecha")) }
         if (value.endDay > 0 || value.span || value.ticks > 0)
-            TextButton({ change(value.copy(ticks = 0, endDay = 0, span = false)) }) {
+            PlainButton({ change(value.copy(ticks = 0, endDay = 0, span = false)) }) {
                 Text(tr("Repeat indefinitely", "Repetir sin límite"))
             }
     }

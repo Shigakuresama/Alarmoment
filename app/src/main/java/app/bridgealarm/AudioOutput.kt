@@ -5,7 +5,6 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Speaker
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -135,7 +134,7 @@ internal fun AudioOutputPanel(
         output == AlarmAudioOutput.BLUETOOTH && !(sound.bluetooth && sound.mediaAudible)
     Panel {
         Info(
-            Icons.Outlined.Speaker,
+            Artwork.HEADPHONES,
             tr("Alarm output", "Salida de audio de la alarma"),
             tr("Where alarms and previews play", "Dónde suenan las alarmas y las pruebas"),
             warm = fallback,

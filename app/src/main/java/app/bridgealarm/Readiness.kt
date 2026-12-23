@@ -6,9 +6,6 @@ import android.content.*
 import android.os.*
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -114,12 +111,12 @@ fun VolumeWarning(a: MainActivity, device: DeviceStatus) {
     if (device.muted) {
         Panel {
             Info(
-                Icons.AutoMirrored.Outlined.VolumeOff,
+                Artwork.SPEAKER,
                 tr("Alarm volume is off", "Volumen de alarma apagado"),
                 tr("Raise it so you can hear your alarm.", "Súbelo para escuchar la alarma."),
                 true,
             )
-            OutlinedButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }) {
+            SoftButton({ a.settings(Settings.ACTION_SOUND_SETTINGS) }) {
                 Text(tr("Adjust volume", "Ajustar volumen"))
             }
         }
@@ -177,7 +174,7 @@ internal fun RingRiskBanner(a: MainActivity, risk: RingRisk, device: DeviceStatu
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Outlined.NotificationImportant, null)
+                Illustration(Artwork.MEGAPHONE, Modifier.size(38.dp))
                 Text(
                     tr(
                         "Your next alarm may not ring as expected",
@@ -188,7 +185,7 @@ internal fun RingRiskBanner(a: MainActivity, risk: RingRisk, device: DeviceStatu
                 )
             }
             Text(reason, style = type.bodyMedium)
-            TextButton({
+            PlainButton({
                 if (access != null) access.request(a) else a.openBatterySettings(device.background)
             }) {
                 Text(access?.action ?: device.background.batterySettingsLabel())

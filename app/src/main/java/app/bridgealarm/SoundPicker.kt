@@ -98,7 +98,7 @@ fun SoundPanel(a: MainActivity) {
         }
     Panel {
         Info(
-            Icons.Outlined.GraphicEq,
+            Artwork.NOTES,
             tr("Alarm sound", "Sonido de alarma"),
             chosen.name + "  ·  " + chosen.length,
             true,
@@ -112,7 +112,7 @@ fun SoundPanel(a: MainActivity) {
             }
         }
         SoundError(player)
-        OutlinedButton(
+        SoftButton(
             {
                 player.stop()
                 open = true
@@ -134,8 +134,13 @@ fun SoundChoice(a: MainActivity, selection: String, onSelect: (String) -> Unit) 
             onSelect(it)
             open = false
         }
-    OutlinedButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Icon(Icons.Outlined.MusicNote, null, Modifier.size(19.dp))
+    val stopTyping = stopTyping()
+    val show = {
+        stopTyping()
+        open = true
+    }
+    SoftButton(show, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Illustration(Artwork.NOTES, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text(
             (if (selection.isBlank()) tr("Default · ", "Por defecto · ")
@@ -223,7 +228,7 @@ private fun SoundPicker(
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     player.stop()
                     if (choice == target.id) choice = DEFAULT_SOUND
                     e.forgetSound(target.id)
@@ -232,7 +237,7 @@ private fun SoundPicker(
                     Text(tr("Remove", "Eliminar"))
                 }
             },
-            dismissButton = { TextButton({ remove = null }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ remove = null }) { Text(tr("Cancel", "Cancelar")) } },
         )
     }
     Dialog(
@@ -305,7 +310,7 @@ private fun SoundPicker(
                             Text(tr("My sounds", "Mis sonidos"), style = type.titleMedium)
                         }
                         item("import") {
-                            OutlinedButton(
+                            SoftButton(
                                 {
                                     player.stop()
                                     status = ""
@@ -360,7 +365,7 @@ private fun SoundPicker(
                         }
                     }
                     SoundError(player)
-                    Button(
+                    MainButton(
                         {
                             player.stop()
                             pick(if (allowDefault && choice.isEmpty()) "" else current.id)
@@ -421,9 +426,10 @@ private fun SoundRow(
             }
             if (remove != null)
                 IconButton(remove) {
-                    Icon(
-                        Icons.Outlined.DeleteOutline,
-                        tr("Remove", "Eliminar") + " · " + sound.name,
+                    val label = tr("Remove", "Eliminar") + " · " + sound.name
+                    Illustration(
+                        Artwork.TRASH,
+                        Modifier.size(26.dp).semantics { contentDescription = label },
                     )
                 }
         }

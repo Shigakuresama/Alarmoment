@@ -4,13 +4,30 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.random.Random
 
-enum class BubbleDirection {
+enum class BubbleDirection(val x: Int = 0, val y: Int = 0) {
     MIX,
-    DOWN,
-    UP,
-    RIGHT,
-    LEFT,
-    STILL;
+    DOWN(0, 1),
+    UP(0, -1),
+    RIGHT(1),
+    LEFT(-1),
+    STILL,
+    UP_LEFT(-1, -1),
+    UP_RIGHT(1, -1),
+    DOWN_LEFT(-1, 1),
+    DOWN_RIGHT(1, 1);
+
+    val diagonal
+        get() = x != 0 && y != 0
+
+    val legacy
+        get() = if (!diagonal) this else if (y < 0) UP else DOWN
+
+    // Keep the trip inside its scheduled slot, at the speed of the longer straight path.
+    fun travel(width: Float, height: Float): Pair<Float, Float> {
+        val distance = kotlin.math.hypot(width, height)
+        val scale = if (diagonal && distance > 0) maxOf(width, height) / distance else 1f
+        return x * width * scale to y * height * scale
+    }
 
     fun label() =
         when (this) {
@@ -19,13 +36,17 @@ enum class BubbleDirection {
             UP -> tr("Up", "Arriba")
             RIGHT -> tr("Right", "Derecha")
             LEFT -> tr("Left", "Izquierda")
+            UP_LEFT -> tr("Up and left", "Arriba a la izquierda")
+            UP_RIGHT -> tr("Up and right", "Arriba a la derecha")
+            DOWN_LEFT -> tr("Down and left", "Abajo a la izquierda")
+            DOWN_RIGHT -> tr("Down and right", "Abajo a la derecha")
             STILL -> tr("Still", "Fijo")
         }
 
     fun pick(reduce: Boolean, random: Random = Random.Default) =
         when {
             reduce -> STILL
-            this == MIX -> listOf(DOWN, UP, RIGHT, LEFT).random(random)
+            this == MIX -> entries.filter { it != MIX && it != STILL }.random(random)
             else -> this
         }
 }
@@ -144,14 +165,19 @@ data class BubbleRule(
     val speedPercent: Int = 100,
     /** Leave a small movable circle on screen after the bubble floats by. */
     val persistent: Boolean = false,
+    val shape: BubbleShape = BubbleShape.CARD,
+    val light: BubbleLight = BubbleLight.OFF,
+    val intervalMs: Int = 2000,
     val dock: BubbleDock = BubbleDock.BOTTOM_RIGHT,
 ) {
     companion object {
         /** Every value a saved reminder may hold. Older versions allowed text down to 20 %. */
         val textOpacityRange = 20..100
-        /** Text is never drawn fainter than this, and the slider starts here. */
+        /** Reading floor unless the letters are part of a light pulse. */
         const val TEXT_OPACITY_FLOOR = 70
         val editableTextOpacity = TEXT_OPACITY_FLOOR..100
+        // More than three flashes per second can trigger photosensitive epilepsy.
+        val intervalRange = 400..10_000
         val speedRange = 50..200
     }
 
@@ -167,10 +193,16 @@ data class BubbleRule(
      * (nothing is rewritten on update) but is shown at the floor so it stays readable.
      */
     val shownTextOpacity
-        get() = textOpacity.coerceIn(editableTextOpacity)
+        get() =
+            if (light.letters) textOpacity.coerceIn(25, 80)
+            else textOpacity.coerceIn(editableTextOpacity)
 
     val textAlpha
         get() = shownTextOpacity / 100f
+
+    /** The circle that stays on screen never lights up, so its letter keeps the reading floor. */
+    val circleTextAlpha
+        get() = textOpacity.coerceIn(editableTextOpacity) / 100f
 
     val validTiming
         get() =
@@ -186,6 +218,7 @@ data class BubbleRule(
                 until in 0..1439 &&
                 opacity in 25..100 &&
                 textOpacity in textOpacityRange &&
+                intervalMs in intervalRange &&
                 speedPercent in speedRange &&
                 validTiming
 
@@ -196,8 +229,7 @@ data class BubbleRule(
                 tr("Random · $minimum–$maximum min", "Al azar · $minimum–$maximum min")
         }
 
-    fun inWindow(minute: Int) =
-        LocalMinuteWindow.contains(from, until, minute)
+    fun inWindow(minute: Int) = LocalMinuteWindow.contains(from, until, minute)
 }
 
 data class BubbleHistory(

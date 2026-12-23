@@ -326,11 +326,10 @@ private fun PermissionPage(
 
 @Composable
 internal fun GuideAction(label: String, click: () -> Unit) {
-    Button(
+    MainButton(
         click,
         Modifier.fillMaxWidth().heightIn(min = 58.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Peach, contentColor = Ink),
-        shape = RoundedCornerShape(19.dp),
     ) {
         Text(
             label,
@@ -346,7 +345,7 @@ internal fun GuideAction(label: String, click: () -> Unit) {
 
 @Composable
 internal fun GuideLink(label: String, click: () -> Unit) {
-    TextButton(click, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+    PlainButton(click, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
         Text(
             label,
             Modifier.fillMaxWidth(),
@@ -404,14 +403,14 @@ private fun SetupCheck(
             everything -> Action(tr("Back to settings", "Volver a ajustes")) { exit(null) }
             else -> {
                 if (!testRow) FirstAlarm(add, calendar)
-                TextButton({ exit(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
+                PlainButton({ exit(Destination.ALARMS) }, Modifier.fillMaxWidth()) {
                     Text(tr("Go to alarms", "Ver alarmas"))
                 }
             }
         }
         if (!everything) {
             val state = if (reviewing) tr("Expanded", "Abierta") else tr("Collapsed", "Cerrada")
-            OutlinedButton(
+            SoftButton(
                 { reviewing = !reviewing },
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
                     stateDescription = state
@@ -455,7 +454,7 @@ private fun AccessChecks(status: DeviceStatus, missing: List<SetupStep>, review:
                         "Algunos avisos podrían no estar disponibles.",
                     ),
             )
-            OutlinedButton(review, Modifier.fillMaxWidth()) {
+            SoftButton(review, Modifier.fillMaxWidth()) {
                 Text(tr("Review skipped steps", "Revisar pasos omitidos"))
             }
         }

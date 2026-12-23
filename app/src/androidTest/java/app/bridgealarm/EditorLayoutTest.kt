@@ -98,6 +98,33 @@ class EditorLayoutTest : ToolFlow() {
         assertEquals(before.map { it.id }, engine.data.value.alarms.map { it.id })
     }
 
+    /** Otherwise the keyboard covers the choice, and the page jumps back to the name later. */
+    @Test
+    fun choosingSomethingElseEndsTyping() {
+        openEditor()
+        val name = hasSetTextAction() and hasText("Label")
+        fun endsTyping(choice: () -> Unit) {
+            ui.onNode(name).performScrollTo().performClick().assertIsFocused()
+            choice()
+            ui.onNode(name).assertIsNotFocused()
+        }
+        endsTyping { pick("Phrase") }
+        endsTyping { pick("Fixed phrase") }
+        endsTyping {
+            val sound = hasText("Default · ", substring = true) and hasClickAction()
+            ui.onNode(sound).performScrollTo().performClick()
+            ready("Sounds")
+            ui.onNodeWithContentDescription("Close").performClick()
+        }
+        endsTyping {
+            choose("After the alarm")
+            ready("Say the time and alarm title")
+            tap("Done")
+        }
+        tap("Cancel")
+        readyHome()
+    }
+
     @Test
     fun spanishEditorKeepsActionsVisibleWithTheKeyboard() {
         switchLocale("es")

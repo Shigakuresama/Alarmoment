@@ -2,8 +2,6 @@ package app.bridgealarm
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,7 +28,7 @@ internal fun RingStartup(failed: Boolean, retry: () -> Unit, close: () -> Unit) 
         ) {
             if (failed) {
                 Panel {
-                    Badge(Icons.Outlined.Alarm, warm = true)
+                    WarmPicture(Artwork.CLOCK)
                     Text(
                         tr("Couldn’t open the alarm", "No se pudo abrir la alarma"),
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -42,8 +40,8 @@ internal fun RingStartup(failed: Boolean, retry: () -> Unit, close: () -> Unit) 
                             "Vuelve a intentarlo. Cerrar esta pantalla no detiene la alarma.",
                         ),
                     )
-                    Button(retry, Modifier.fillMaxWidth()) { Text(tr("Try again", "Reintentar")) }
-                    OutlinedButton(close, Modifier.fillMaxWidth()) { Text(tr("Close", "Cerrar")) }
+                    MainButton(retry, Modifier.fillMaxWidth()) { Text(tr("Try again", "Reintentar")) }
+                    SoftButton(close, Modifier.fillMaxWidth()) { Text(tr("Close", "Cerrar")) }
                 }
             } else {
                 CircularProgressIndicator(color = Color.White)

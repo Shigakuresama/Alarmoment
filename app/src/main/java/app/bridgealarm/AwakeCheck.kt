@@ -9,8 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
@@ -250,7 +248,7 @@ class AwakeConfirmActivity : Activity() {
 internal fun AwakeCheckCard(a: MainActivity, row: Alarm) {
     Panel {
         Info(
-            Icons.Outlined.WbSunny,
+            Artwork.SUN,
             tr("Still awake?", "¿Sigues despierto?"),
             when {
                 !row.awakeConfirmable ->
@@ -271,7 +269,7 @@ internal fun AwakeCheckCard(a: MainActivity, row: Alarm) {
             },
         )
         if (row.awakeConfirmable)
-            FilledTonalButton(
+            SoftButton(
                 { a.engine().confirmAwake(row.id, row.detected) },
                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {

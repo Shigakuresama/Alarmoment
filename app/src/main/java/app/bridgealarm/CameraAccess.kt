@@ -7,9 +7,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,7 +86,7 @@ internal fun CameraPuzzle(task: Task, interact: () -> Unit, solved: () -> Unit) 
     if (denied) return
     if (locked) {
         if (activity != null)
-            OutlinedButton(
+            SoftButton(
                 {
                     // Let Android ask for the normal unlock. Never open the lens automatically.
                     guard.requestDismissKeyguard(
@@ -103,7 +100,7 @@ internal fun CameraPuzzle(task: Task, interact: () -> Unit, solved: () -> Unit) 
                 },
                 Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Outlined.LockOpen, null)
+                Illustration(Artwork.PADLOCK, Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(tr("Unlock for camera", "Desbloquear para usar la cámara"))
             }
@@ -111,7 +108,7 @@ internal fun CameraPuzzle(task: Task, interact: () -> Unit, solved: () -> Unit) 
         Action(
             if (failed) tr("Retry camera", "Reintentar con la cámara")
             else tr("Start camera", "Abrir cámara"),
-            Icons.Outlined.PhotoCamera,
+            Artwork.CAMERA,
         ) {
             failed = false
             locked = guard.isDeviceLocked

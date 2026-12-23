@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,25 +39,25 @@ internal fun FamilyMode(a: MainActivity, mode: SharingMode, toAlarms: () -> Unit
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Heading(tr("Groups", "Grupos"))
+            PageHeading(a, Destination.GROUPS)
             // Keep the age check neutral. GroupPage shows the guide after the person opts in.
             SunriseReveal(Modifier.fillMaxWidth().aspectRatio(3.65f).clip(Shell))
             Panel(Modifier.animateContentSize()) {
                 when {
                     mode != SharingMode.ASK -> {
                         Info(
-                            Icons.Outlined.Alarm,
+                            Artwork.CLOCK,
                             tr("Personal alarms only", "Solo alarmas personales"),
                             tr(
                                 "Groups are off on this phone. You can set alarms, practice and use your calendar without an account.",
                                 "Grupos está desactivado en este teléfono. Puedes crear alarmas, practicar y usar tu calendario sin una cuenta.",
                             ),
                         )
-                        Action(tr("Go to alarms", "Ver alarmas"), Icons.Outlined.Alarm, toAlarms)
+                        Action(tr("Go to alarms", "Ver alarmas"), Artwork.CLOCK, toAlarms)
                     }
                     reviewed -> {
                         Info(
-                            Icons.Outlined.VerifiedUser,
+                            Artwork.PEOPLE,
                             tr("Before you connect", "Antes de conectarte"),
                             tr(
                                 "Only share with adults you know in real life. Your schedule can reveal when you’re away.",
@@ -82,7 +80,7 @@ internal fun FamilyMode(a: MainActivity, mode: SharingMode, toAlarms: () -> Unit
                             if (service.access.choose(true)) service.restoreOnLaunch()
                             else problem = true
                         }
-                        TextButton(toAlarms, Modifier.fillMaxWidth()) {
+                        PlainButton(toAlarms, Modifier.fillMaxWidth()) {
                             Text(tr("Use personal alarms", "Usar alarmas personales"))
                         }
                     }
@@ -112,7 +110,7 @@ internal fun BirthDate(skip: () -> Unit, submit: (Boolean) -> Unit) {
     var invalid by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     Info(
-        Icons.Outlined.DateRange,
+        Artwork.CAKE,
         tr("When were you born?", "¿Cuándo naciste?"),
         tr(
             "Your phone uses the date to show the right options for you. Alarmoment doesn’t save or send it.",
@@ -170,7 +168,7 @@ internal fun BirthDate(skip: () -> Unit, submit: (Boolean) -> Unit) {
             submit(adult)
         }
     }
-    OutlinedButton(skip, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+    SoftButton(skip, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
         Text(tr("Use personal alarms", "Usar alarmas personales"))
     }
 }
@@ -215,7 +213,7 @@ internal fun FamilySetting(a: MainActivity) {
         }
     val label = tr("Family controls", "Controles familiares")
     SettingsLink(
-        Icons.Outlined.FamilyRestroom,
+        Artwork.PEOPLE,
         label,
         if (locked) tr("Online tools are off", "Herramientas en línea desactivadas")
         else tr("Turn off sharing and backup", "Desactivar grupos y copias"),
@@ -248,7 +246,7 @@ internal fun FamilySetting(a: MainActivity) {
                 )
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     confirm = false
                     if (locked) {
                         @Suppress("DEPRECATION")
@@ -277,13 +275,13 @@ internal fun FamilySetting(a: MainActivity) {
                     )
                 }
             },
-            dismissButton = { TextButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } },
+            dismissButton = { PlainButton({ confirm = false }) { Text(tr("Cancel", "Cancelar")) } },
         )
     if (problem.isNotBlank())
         AlertDialog(
             onDismissRequest = { problem = "" },
             title = { Text(label) },
             text = { Text(problem) },
-            confirmButton = { TextButton({ problem = "" }) { Text(tr("Close", "Cerrar")) } },
+            confirmButton = { PlainButton({ problem = "" }) { Text(tr("Close", "Cerrar")) } },
         )
 }

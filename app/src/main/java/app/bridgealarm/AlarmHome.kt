@@ -13,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
@@ -105,7 +104,7 @@ internal fun Attention(
                 style = type.bodyMedium,
             )
             FlowRow {
-                TextButton({
+                PlainButton({
                     if (permission) a.settings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
                     else a.engine().refresh()
                 }) {
@@ -114,7 +113,7 @@ internal fun Attention(
                         else tr("Check again", "Revisar de nuevo"),
                     )
                 }
-                TextButton(show) {
+                PlainButton(show) {
                     Text(tr("View pending", "Ver pendientes") + " · " + rows.size)
                 }
             }
@@ -122,9 +121,13 @@ internal fun Attention(
     }
 }
 
+/** How much of a photo stays clear under the words. */
+private val PICTURE = 92.dp
+
 @Composable
 internal fun Hero(
     a: MainActivity,
+    view: ViewData,
     next: Alarm?,
     source: String?,
     openSource: (() -> Unit)?,
@@ -142,114 +145,128 @@ internal fun Hero(
                 homeClockOverride ?: System.currentTimeMillis()
             }
         val greeting = mascot?.invoke(now)
-        Column(
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(30.dp))
-                .background(Ink)
-                .clickable(enabled = next?.soundTest != true) {
+        val scene = a.engine().options.scene(next?.takeUnless { it.soundTest }, view)
+        val open =
+            Modifier.clickable(enabled = next?.soundTest != true) {
                     if (next == null) edit(null) else expand = !expand
                 }
                 .semantics {
                     if (next != null && !next.soundTest)
                         stateDescription =
                             if (expand) tr("Expanded", "Abierta") else tr("Collapsed", "Cerrada")
-                },
-        ) {
-            Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 20.dp, top = 21.dp)) {
-                // A one-line greeting inside the hero, not another card above the list.
-                if (greeting != null) {
+                }
+        SceneCard(scene, RoundedCornerShape(30.dp), open, picture = PICTURE) { ink ->
+            Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 20.dp, top = 21.dp)) {
+                    // A one-line greeting inside the hero, not another card above the list.
+                    if (greeting != null) {
+                        Row(
+                            Modifier.padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            // Decorative: Illustration draws without semantics, the text is read.
+                            Illustration(greeting.mood.art, Modifier.size(40.dp))
+                            Text(
+                                greeting.text,
+                                Modifier.weight(1f),
+                                color = ink.text,
+                                style = type.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                     Row(
-                        Modifier.padding(bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        // Decorative: Illustration draws without semantics, the text is read.
-                        Illustration(greeting.mood.art, Modifier.size(40.dp))
+                        Illustration(
+                            if (next == null) Artwork.CLOCK else Artwork.DONE,
+                            Modifier.size(24.dp),
+                        )
                         Text(
-                            greeting.text,
+                            if (next == null) tr("Your schedule", "Tu horario")
+                            else tr("Scheduled on this phone", "Programada en este teléfono"),
                             Modifier.weight(1f),
-                            color = Color.White,
-                            style = type.titleSmall,
+                            color = ink.label,
+                            style = type.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
+                        if (next != null && !next.soundTest) {
+                            val rule = view.sources.firstOrNull { it.id == next.source }
+                            ChallengeMark(next, aiPhrasing(a, next, rule), 40.dp)
+                            Icon(
+                                if (expand) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                tr("Alarm options", "Opciones de alarma"),
+                                tint = ink.soft,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(9.dp))
+                    if (next == null) {
+                        Text(
+                            tr("No alarm scheduled", "Sin alarmas programadas"),
+                            style = type.headlineMedium.copy(letterSpacing = (-.035).em),
+                            fontWeight = FontWeight.SemiBold,
+                            color = ink.text,
+                        )
+                    } else {
+                        AnimatedContent(
+                            next.fire,
+                            transitionSpec = {
+                                (fadeIn(tween(220)) +
+                                    slideInVertically(tween(240)) { it / 6 }) togetherWith
+                                    fadeOut(tween(90))
+                            },
+                            label = "Confirmed time",
+                        ) { fire ->
+                            AlarmTime(
+                                a.time(fire),
+                                64,
+                                weight = FontWeight.SemiBold,
+                                align = androidx.compose.ui.text.style.TextAlign.Start,
+                                color = ink.text,
+                            )
+                        }
+                        Text(
+                            day(next.fire) + " · " + next.title,
+                            style = type.titleMedium,
+                            color = ink.text,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (next.leadSeconds > 0 && next.snoozes == 0) next.leadSummary(a)
+                            else
+                                (if (next.snoozes > 0) tr("Snoozed", "Pospuesta")
+                                else next.challengeLabel()) +
+                                    source?.let { " · $it" }.orEmpty() +
+                                    " · " +
+                                    remainingText(next.fire, now),
+                            color = ink.soft,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = type.bodyMedium,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Icon(
-                        if (next == null) Icons.Outlined.Alarm else Icons.Outlined.CheckCircle,
-                        null,
-                        Modifier.size(18.dp),
-                        tint = Peach,
-                    )
-                    Text(
-                        if (next == null) tr("Your schedule", "Tu horario")
-                        else tr("Scheduled on this phone", "Programada en este teléfono"),
-                        Modifier.weight(1f),
-                        color = Peach,
-                        style = type.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (next != null && !next.soundTest)
-                        Icon(
-                            if (expand) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            tr("Alarm options", "Opciones de alarma"),
-                            tint = Lavender,
+                when (scene.face) {
+                    AlarmFace.HORIZON -> Dawn()
+                    AlarmFace.CLASSIC -> Spacer(Modifier.height(22.dp))
+                    AlarmFace.MIDNIGHT ->
+                        Constellation(Modifier.fillMaxWidth().padding(top = 6.dp).height(84.dp))
+                    AlarmFace.FOCUS ->
+                        DialScale(
+                            ink.text,
+                            Modifier.fillMaxWidth()
+                                .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 16.dp)
+                                .height(19.dp),
                         )
-                }
-                Spacer(Modifier.height(9.dp))
-                if (next == null) {
-                    Text(
-                        tr("No alarm scheduled", "Sin alarmas programadas"),
-                        style = type.headlineMedium.copy(letterSpacing = (-.035).em),
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    )
-                } else {
-                    AnimatedContent(
-                        next.fire,
-                        transitionSpec = {
-                            (fadeIn(tween(220)) +
-                                slideInVertically(tween(240)) { it / 6 }) togetherWith
-                                fadeOut(tween(90))
-                        },
-                        label = "Confirmed time",
-                    ) { fire ->
-                        AlarmTime(
-                            a.time(fire),
-                            64,
-                            weight = FontWeight.SemiBold,
-                            align = androidx.compose.ui.text.style.TextAlign.Start,
-                            color = Color.White,
-                        )
-                    }
-                    Text(
-                        day(next.fire) + " · " + next.title,
-                        style = type.titleMedium,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (next.leadSeconds > 0 && next.snoozes == 0) next.leadSummary(a)
-                        else
-                            (if (next.snoozes > 0) tr("Snoozed", "Pospuesta")
-                            else next.challengeLabel()) +
-                                source?.let { " · $it" }.orEmpty() +
-                                " · " +
-                                remainingText(next.fire, now),
-                        color = Lavender,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        style = type.bodyMedium,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
+                    else -> Spacer(Modifier.height(PICTURE))
                 }
             }
-            Dawn()
         }
     }
     val controls: @Composable () -> Unit = {
@@ -262,7 +279,7 @@ internal fun Hero(
                 if (expanded)
                     Panel {
                         Text(next.title, style = type.titleMedium)
-                        if (next.leadSeconds > 0 && next.snoozes == 0) Hint(next.leadSummary(a))
+                        AlarmFacts(next.facts(a::time))
                         EditGraceNote(a, next)
                         PausedNote(a, next)
                         Options(a, next, edit, rehearse)
@@ -305,13 +322,12 @@ private fun Dawn() {
 @Composable
 internal fun FirstAlarm(add: () -> Unit, calendar: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Action(tr("Set a personal alarm", "Crear alarma personal"), Icons.Outlined.AddAlarm, add)
-        OutlinedButton(
+        Action(tr("Set a personal alarm", "Crear alarma personal"), Artwork.CLOCK, add)
+        SoftButton(
             calendar,
             Modifier.fillMaxWidth().heightIn(min = 54.dp),
-            shape = RoundedCornerShape(18.dp),
         ) {
-            Icon(Icons.Outlined.CalendarMonth, null)
+            Illustration(Artwork.CALENDAR, Modifier.size(28.dp))
             Spacer(Modifier.width(8.dp))
             Text(tr("Use my calendar", "Usar mi calendario"), style = type.titleMedium)
         }
@@ -349,15 +365,14 @@ internal fun CalendarReceipt(a: MainActivity, row: Alarm, view: ViewData) {
 
 @Composable
 internal fun CheckLine(label: String, okay: Boolean) {
+    val state = if (okay) tr("Confirmed", "Confirmado") else tr("Check", "Revisar")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(
-            if (okay) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
-            if (okay) tr("Confirmed", "Confirmado") else tr("Check", "Revisar"),
-            Modifier.size(19.dp),
-            tint = if (okay) colors.primary else colors.onSurfaceVariant,
+        Illustration(
+            if (okay) Artwork.DONE else Artwork.QUESTION,
+            Modifier.size(24.dp).semantics { contentDescription = state },
         )
         Text(label, style = type.bodyMedium, color = colors.onSurface)
     }

@@ -42,7 +42,7 @@ class DisplayTest : PhoneFlow() {
         ui.onNodeWithContentDescription("Añadir alarma").assertIsDisplayed()
         shot("es-home")
         fits("Alarmoment", 1)
-        fits("Política de privacidad", 2)
+        ui.onNodeWithText("Política de privacidad").assertDoesNotExist()
         // Five tabs at 200%: every label stays on one line and nothing is clipped.
         for (label in listOf("Alarmas", "Burbujas", "Calendarios", "Grupos", "Ajustes"))
             fits(label, 1)

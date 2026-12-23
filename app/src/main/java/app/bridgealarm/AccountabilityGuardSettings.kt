@@ -9,8 +9,6 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,7 +80,7 @@ internal fun AccountabilityGuardSettings(a: MainActivity) {
                 }
             },
             confirmButton = {
-                TextButton({
+                PlainButton({
                     disclosure = false
                     AccountabilityGuardService.setOptIn(a, true)
                     optedIn = true
@@ -92,7 +90,7 @@ internal fun AccountabilityGuardSettings(a: MainActivity) {
                 }
             },
             dismissButton = {
-                TextButton({ disclosure = false }) { Text(tr("Not now", "Ahora no")) }
+                PlainButton({ disclosure = false }) { Text(tr("Not now", "Ahora no")) }
             },
         )
     Column(
@@ -103,7 +101,7 @@ internal fun AccountabilityGuardSettings(a: MainActivity) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(Icons.Outlined.Shield, null, tint = colors.primary)
+            Illustration(Artwork.PADLOCK, Modifier.size(43.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     tr("Accountability Guard", "Guardia de responsabilidad"),
@@ -139,11 +137,11 @@ internal fun AccountabilityGuardSettings(a: MainActivity) {
             color = if (enabled) colors.primary else colors.onSurfaceVariant,
         )
         if (optedIn && !enabled)
-            OutlinedButton({ openAccessibility() }, Modifier.fillMaxWidth()) {
+            SoftButton({ openAccessibility() }, Modifier.fillMaxWidth()) {
                 Text(tr("Turn on in Android Settings", "Activar en Ajustes de Android"))
             }
         if (!optedIn && enabled)
-            OutlinedButton({ openAccessibility() }, Modifier.fillMaxWidth()) {
+            SoftButton({ openAccessibility() }, Modifier.fillMaxWidth()) {
                 Text(tr("Turn off in Android Settings", "Desactivar en Ajustes de Android"))
             }
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -168,7 +166,7 @@ private fun DeviceOwnerSection(a: MainActivity) {
         onPauseOrDispose {}
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
+        PlainButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
             Text(
                 if (owner)
                     tr("ADB Device-Owner Lock: Active", "Bloqueo Device-Owner (ADB): activo")
@@ -190,11 +188,11 @@ private fun DeviceOwnerSection(a: MainActivity) {
                 color = colors.onSurfaceVariant,
             )
             val setup = DeviceOwnerLock.setupCommand(a.packageName)
-            OutlinedButton({ copyCommand(a, setup) }, Modifier.fillMaxWidth()) {
+            SoftButton({ copyCommand(a, setup) }, Modifier.fillMaxWidth()) {
                 Text(tr("Copy Device-Owner command", "Copiar comando Device-Owner"))
             }
             if (owner)
-                OutlinedButton(
+                SoftButton(
                     {
                         if (DeviceOwnerLock.clearDeviceOwner(a)) owner = false
                     },
@@ -229,7 +227,7 @@ private fun AdbCommandsSection(a: MainActivity) {
             style = type.bodySmall,
             color = colors.onSurfaceVariant,
         )
-        OutlinedButton({ copyCommand(a, all) }, Modifier.fillMaxWidth()) {
+        SoftButton({ copyCommand(a, all) }, Modifier.fillMaxWidth()) {
             Text(tr("Copy reliability commands", "Copiar comandos de fiabilidad"))
         }
     }
@@ -243,7 +241,7 @@ internal fun AdbReliabilityPanel(a: MainActivity) {
         Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
+        PlainButton({ expanded = !expanded }, Modifier.fillMaxWidth()) {
             Text(
                 tr("Advanced: ADB reliability commands", "Avanzado: comandos ADB de fiabilidad"),
                 Modifier.weight(1f),

@@ -31,6 +31,7 @@ class StudioCalendarsTest : ToolFlow() {
             tap(choice.name)
             choose("Prefix")
             ready("1 matching alarm")
+            choose("Phrase")
             choose("Connect calendar")
             ready("Confirm rule")
             tap("Confirm rule")
@@ -80,8 +81,8 @@ class StudioCalendarsTest : ToolFlow() {
         val unchanged = upcoming().single { it.id != river.id }
         val sources = engine.data.value.sources.associateBy { it.id }
         ui.onNodeWithText("River hike", substring = true).performScrollTo().performClick()
-        ready("Edit this alarm")
-        choose("Edit this alarm")
+        readyToAct("Edit this alarm")
+        act("Edit this alarm")
         choose("Code + math")
         customAdvance()
         ready("Apply")

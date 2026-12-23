@@ -8,8 +8,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -113,8 +111,8 @@ internal fun FormSheet(
                 content = body,
             )
         },
-        confirmButton = { Button(accept, enabled = enabled) { Text(ok) } },
-        dismissButton = { TextButton(close, enabled = !locked) { Text(tr("Cancel", "Cancelar")) } },
+        confirmButton = { MainButton(accept, enabled = enabled) { Text(ok) } },
+        dismissButton = { PlainButton(close, enabled = !locked) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 
@@ -390,7 +388,7 @@ internal fun SharedAlarmEditor(
                             BridgeLanguage.locale,
                         ),
                     ),
-            Icons.Outlined.Schedule,
+            Artwork.CLOCK,
         ) {
             val t = LocalTime.parse(clock)
             TimePickerDialog(
@@ -415,18 +413,10 @@ internal fun SharedAlarmEditor(
                 date = null
             }
             if (custom.value)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (d in DayOfWeek.entries) OptionChip(
-                        repeat and d.bit() != 0,
-                        d.shortName(),
-                        Modifier,
-                    ) {
-                        repeat = repeat xor d.bit()
-                    }
-                }
+                RepeatDays(repeat) { repeat = it }
         }
         if (repeat == 0 && !custom.value)
-            OutlinedButton(
+            SoftButton(
                 {
                     val initial = Instant.ofEpochMilli(at).atZone(zone)
                     DatePickerDialog(

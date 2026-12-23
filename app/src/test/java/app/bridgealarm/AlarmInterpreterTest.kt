@@ -77,7 +77,7 @@ class AlarmInterpreterTest {
     fun earlierHonorsWeekdayMaskAndKeepsLabel() {
         val first = parse("Weekdays at 7:30 AM for work")!!
         assertEquals("work", first.title)
-        assertEquals(Task.MATH, first.task)
+        assertEquals(Task.SIMPLE, first.task)
         val earlier = parse("15 minutes earlier", first)!!
         assertEquals("07:15", earlier.clock)
         assertEquals(31, earlier.days)
@@ -208,6 +208,21 @@ class AlarmInterpreterTest {
             alarm.nextLocal(current, other),
         )
         assertNull(AlarmInterpreter.parse("March 14 2027 at 2:30 am", now, true))
+    }
+
+    @Test
+    fun wordsWithoutAChallengeUseTheDefaultOne() {
+        for (text in listOf("Weekdays at 7 am for work", "at 6 am for the gym", "at 10 pm to sleep")) {
+            val plain = parse(text)!!
+            assertEquals(text, Task.SIMPLE, plain.task)
+            assertFalse(text, plain.explicitTask)
+            val starred = AlarmInterpreter.parse(text, now, false, usual = Task.QR)!!
+            assertEquals(text, Task.QR, starred.task)
+            assertFalse(text, starred.explicitTask)
+        }
+        val named = AlarmInterpreter.parse("at 6 am with math", now, false, usual = Task.QR)!!
+        assertEquals(Task.MATH, named.task)
+        assertTrue(named.explicitTask)
     }
 
     @Test
