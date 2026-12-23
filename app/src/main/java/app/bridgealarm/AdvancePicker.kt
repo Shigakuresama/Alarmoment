@@ -51,6 +51,7 @@ internal fun AdvancePicker(
     change: (Int) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val stopTyping = stopTyping()
     val custom = seconds.advancePreset() == null
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -69,7 +70,10 @@ internal fun AdvancePicker(
             ChoiceText(if (minutes == 0) tr("On time", "A la hora") else "$minutes min")
         }
         Surface(
-            onClick = { open = true },
+            onClick = {
+                stopTyping()
+                open = true
+            },
             modifier =
                 Modifier.fillMaxWidth().testTag(ADVANCE_CUSTOM).semantics {
                     role = Role.Button

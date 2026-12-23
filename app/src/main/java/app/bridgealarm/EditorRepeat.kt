@@ -49,8 +49,10 @@ internal fun EditorRepeat(
         val date =
             if (selectedDay == 0L) LocalDate.ofEpochDay(nextTarget.localDay())
             else LocalDate.ofEpochDay(selectedDay)
+        val stopTyping = stopTyping()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton({
+                stopTyping()
                 DatePickerDialog(
                         a,
                         { _, y, m, d ->

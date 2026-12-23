@@ -62,10 +62,14 @@ internal fun AfterRow(a: MainActivity, raw: String, title: String, change: (Stri
     val heading = tr("After the alarm", "Después de la alarma")
     val saved = remember(raw) { AfterActions.read(raw) }
     var open by rememberSaveable { mutableStateOf(false) }
+    val stopTyping = stopTyping()
     Surface(shape = RoundedCornerShape(18.dp), color = colors.surfaceContainer) {
         Row(
             Modifier.fillMaxWidth()
-                .clickable(role = Role.Button) { open = true }
+                .clickable(role = Role.Button) {
+                    stopTyping()
+                    open = true
+                }
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

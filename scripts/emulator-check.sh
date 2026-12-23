@@ -395,6 +395,7 @@ segment_studio_a1() {
   screens about-author about-contact
   run_cases EditorLayoutTest selectAClockAndRepeatKeepTheDraftAndCancelCleanly
   screens editor-clock editor-challenges
+  run_cases EditorLayoutTest choosingSomethingElseEndsTyping
   adb shell settings put secure show_ime_with_hard_keyboard 1
   run_cases EditorLayoutTest spanishEditorKeepsActionsVisibleWithTheKeyboard
   screens editor-es editor-keyboard

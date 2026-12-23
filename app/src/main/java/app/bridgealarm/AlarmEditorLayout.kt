@@ -8,7 +8,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -130,4 +133,16 @@ internal fun Modifier.revealEditorInput(): Modifier {
         }
     }
     return bringIntoViewRequester(request).onFocusChanged { focused = it.hasFocus }
+}
+
+/**
+ * Call the result when something other than a text field is chosen. Otherwise the keyboard stays over
+ * what was chosen, and the page jumps back to the field when a window it opened closes again. Someone
+ * moving around with a physical keyboard keeps their place.
+ */
+@Composable
+internal fun stopTyping(): () -> Unit {
+    val focus = LocalFocusManager.current
+    val input = LocalInputModeManager.current
+    return { if (input.inputMode == InputMode.Touch) focus.clearFocus() }
 }

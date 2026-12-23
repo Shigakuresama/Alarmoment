@@ -17,6 +17,7 @@ internal fun <T> PhraseOptions(
     premium: (T) -> Boolean,
     pick: (T) -> Unit,
 ) {
+    val stopTyping = stopTyping()
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         for (value in values)
             PickRow(
@@ -24,7 +25,10 @@ internal fun <T> PhraseOptions(
                 value == current,
                 detail(value),
                 badge = if (premium(value)) ({ CompactPremiumBadge() }) else null,
-                choose = { pick(value) },
+                choose = {
+                    stopTyping()
+                    pick(value)
+                },
             ) {
                 Illustration(art(value), Modifier.size(36.dp))
             }

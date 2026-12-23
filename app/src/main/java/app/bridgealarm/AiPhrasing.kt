@@ -304,13 +304,18 @@ internal fun AlarmAiPhrasing(
         val look = lookAt(a, if (asks) listOf(wanted) else emptyList())
         val shown = (listOfNotNull(opening) + written(a, name)).distinct().take(3)
         val own = phonePhrase(a, name)
+        val stopTyping = stopTyping()
+        val ask = {
+            stopTyping()
+            asked = name
+        }
         when {
             !on || name.isEmpty() -> Samples(a, practice)
             shown.isNotEmpty() -> for (phrase in shown) PhraseRow(phrase) { practice(phrase) }
             asks && (look.writing || own == null) -> WritingRow()
             asks && own != null -> PhraseRow(own, note = ownPhraseNote(wanted)) { practice(own) }
             else -> {
-                SoftButton({ asked = name }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                SoftButton(ask, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Illustration(Artwork.AI_PEN, Modifier.size(26.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Write examples", "Escribir ejemplos"))
@@ -333,6 +338,11 @@ private fun AiPhrasing(
     examples: @Composable ColumnScope.(Boolean) -> Unit,
 ) {
     val on = newPhrases(a)
+    val stopTyping = stopTyping()
+    val ask = {
+        stopTyping()
+        turnOn()
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (on)
             Hint(
@@ -348,7 +358,7 @@ private fun AiPhrasing(
                     "Las frases con IA están desactivadas. Hasta que las actives, el teléfono sugiere las frases.",
                 ),
             )
-            SoftButton(turnOn, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            SoftButton(ask, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Illustration(Artwork.AI_PEN, Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(tr("Turn on AI phrasing", "Activar las frases con IA"))
@@ -410,8 +420,12 @@ private fun PhraseSurface(
     words: @Composable ColumnScope.() -> Unit,
 ) {
     val practice = tr("Practice", "Practicar")
+    val stopTyping = stopTyping()
     Surface(
-        onClick = tap ?: {},
+        onClick = {
+            stopTyping()
+            tap?.invoke()
+        },
         modifier = Modifier.fillMaxWidth().semantics { if (tap != null) onClick(practice, null) },
         enabled = tap != null,
         shape = RoundedCornerShape(16.dp),

@@ -134,7 +134,12 @@ fun SoundChoice(a: MainActivity, selection: String, onSelect: (String) -> Unit) 
             onSelect(it)
             open = false
         }
-    SoftButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    val stopTyping = stopTyping()
+    val show = {
+        stopTyping()
+        open = true
+    }
+    SoftButton(show, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Illustration(Artwork.NOTES, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text(
