@@ -1,6 +1,8 @@
 package app.bridgealarm
 
 import android.content.res.Configuration
+import android.os.Build
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -158,8 +160,17 @@ open class PhoneFlow {
             ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(Stage.RESUMED)
                 .filterIsInstance<MainActivity>()
-                .any { it.hasWindowFocus() && it.window.decorView.isLaidOut && arrived(it) }
+                .any { inFront(it) && it.window.decorView.isLaidOut && arrived(it) }
         }
+
+    /**
+     * A page that was open over the [screen], such as the alarm editor, opens again with it and takes
+     * its focus. Without counting that, a test that stops there reports this wait and not its error.
+     */
+    private fun inFront(screen: MainActivity) =
+        screen.hasWindowFocus() ||
+            Build.VERSION.SDK_INT >= 29 &&
+                WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() }
 
     fun isDark(screen: MainActivity = ui.activity) =
         screen.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
