@@ -3,9 +3,11 @@ package app.bridgealarm
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performClick as tapNow
-import androidx.compose.ui.test.performScrollTo
+import androidx.test.platform.app.InstrumentationRegistry
 
 /**
  * Taps a button once it rests, like someone who sees the page move. The keyboard opens or closes a
@@ -26,8 +28,7 @@ internal fun SemanticsNodeInteraction.performClick(): SemanticsNodeInteraction {
         before = now
         if (now.isEmpty) {
             still = 0
-            // Not every button is on a page that scrolls.
-            runCatching { performScrollTo() }
+            scrollCloser()
         }
         if (SystemClock.uptimeMillis() > limit) {
             Log.w("PhoneFlow", "Tapped a button that did not come to rest: $now")
@@ -36,4 +37,17 @@ internal fun SemanticsNodeInteraction.performClick(): SemanticsNodeInteraction {
         Thread.sleep(10)
     }
     return tapNow()
+}
+
+/** One step of performScrollTo, which itself goes on for ever if the page cannot show the button. */
+private fun SemanticsNodeInteraction.scrollCloser() {
+    val button = fetchSemanticsNode()
+    val page =
+        generateSequence(button.parent) { it.parent }
+            .find { SemanticsProperties.VerticalScrollAxisRange in it.config } ?: return
+    val above = button.positionInRoot.y - page.boundsInRoot.top
+    val below = button.positionInRoot.y + button.size.height - page.boundsInRoot.bottom
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        page.config[SemanticsActions.ScrollBy].action?.invoke(0f, if (above < 0) above else below)
+    }
 }
