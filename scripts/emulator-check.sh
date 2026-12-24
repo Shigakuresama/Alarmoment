@@ -155,7 +155,9 @@ ahead=$((10 - 10#$(date -u +%H)))
 if (( ahead < -12 )); then ahead=$((ahead + 24)); fi
 # These names count the other way round: Etc/GMT-3 is three hours ahead.
 zone=$(printf 'Etc/GMT%+d' "$((-ahead))")
-adb shell settings put global auto_time_zone 0
+# Android also sets its zone from the network, a moment after it has started. This command has turned
+# that off when it returns. The setting behind it, auto_time_zone, only takes effect a little later.
+adb shell cmd time_zone_detector set_auto_detection_enabled false
 adb shell cmd alarm set-timezone "$zone"
 [[ "$(adb shell date +%H | tr -d '\r')" == 1[01] ]] || { echo "The phone did not take the time zone $zone."; exit 1; }
 accounts=$(adb shell dumpsys account | tr -d '\r' | sed -n 's/^ *Accounts: *\([0-9]*\) *$/\1/p')
