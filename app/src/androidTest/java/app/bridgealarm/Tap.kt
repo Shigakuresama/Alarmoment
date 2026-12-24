@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick as tapNow
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.FutureTask
 
 /**
  * Taps a button once it rests, like someone who sees the page move. The keyboard opens or closes a
@@ -31,17 +32,17 @@ internal fun SemanticsNodeInteraction.performClick(): SemanticsNodeInteraction {
     // On a busy phone the keyboard stops on its way, so a few looks are not enough.
     while (still < 20) {
         val button = fetchSemanticsNode()
-        val keyboard = button.seesKeyboard()
-        val now = button.boundsInRoot to keyboard
+        val now = onMain { button.boundsInRoot to button.seesKeyboard() }
+        val (bounds, keyboard) = now
         still = if (now == before) still + 1 else 0
         before = now
-        if (now.first.isEmpty) {
+        if (bounds.isEmpty) {
             still = 0
             scrollCloser()
         }
         // A page also rests while its keyboard has yet to start. Only typing brings a keyboard.
-        if (still == 20 && (keyboard || button.isBesideTyping()) && keyboardIsWanted() != keyboard)
-            still = 0
+        val typing = still == 20 && (keyboard || onMain { button.isBesideTyping() })
+        if (typing && keyboardIsWanted() != keyboard) still = 0
         if (SystemClock.uptimeMillis() > limit) {
             Log.w("PhoneFlow", "Tapped a button that did not come to rest: $now")
             break
@@ -65,6 +66,12 @@ internal fun keyboardIsWanted(): Boolean {
     }
 }
 
+/** Reads the page on the main thread, like the test library does, so it cannot change meanwhile. */
+private fun <T> onMain(read: () -> T): T =
+    FutureTask(read)
+        .also { InstrumentationRegistry.getInstrumentation().runOnMainSync(it) }
+        .get()
+
 private fun SemanticsNode.seesKeyboard() =
     ViewCompat.getRootWindowInsets((root as ViewRootForTest).view)
         ?.isVisible(WindowInsetsCompat.Type.ime()) == true
@@ -78,12 +85,12 @@ private fun SemanticsNode.isBesideTyping() =
 /** One step of performScrollTo, which itself goes on for ever if the page cannot show the button. */
 private fun SemanticsNodeInteraction.scrollCloser() {
     val button = fetchSemanticsNode()
-    val page =
-        generateSequence(button.parent) { it.parent }
-            .find { SemanticsProperties.VerticalScrollAxisRange in it.config } ?: return
-    val above = button.positionInRoot.y - page.boundsInRoot.top
-    val below = button.positionInRoot.y + button.size.height - page.boundsInRoot.bottom
-    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+    onMain {
+        val page =
+            generateSequence(button.parent) { it.parent }
+                .find { SemanticsProperties.VerticalScrollAxisRange in it.config } ?: return@onMain
+        val above = button.positionInRoot.y - page.boundsInRoot.top
+        val below = button.positionInRoot.y + button.size.height - page.boundsInRoot.bottom
         page.config[SemanticsActions.ScrollBy].action?.invoke(0f, if (above < 0) above else below)
     }
 }
