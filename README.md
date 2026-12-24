@@ -111,7 +111,7 @@ Alarmoment is designed for ages 13+. People under 18 and anyone who skips the on
 
 This Android revision builds on [Beta 10](docs/releases/0.5.0-beta10.md). The iPhone source pilot remains separate. Builds without an HTTPS service still support the personal tools.
 
-For contributors, Android CI builds the offline APKs once in `build-apks` and shares them across 11 emulator shards. Run `python3 scripts/check-emulator-shards.py --list` to check instrumented `@Test` coverage and see each part.
+For contributors, `./scripts/qa.py` runs the checks that a change needs on this computer. Android CI builds the offline APKs once in `build-apks` and shares them across its emulator parts. Run `python3 scripts/check-emulator-shards.py --list` to check instrumented `@Test` coverage and see each part.
 
 [Contribute](CONTRIBUTING.md) · [Test](docs/verification.md) · [Android workflow](docs/Android-workflow.md) · [Hosting and Google](server/README.md) · [Play checklist](docs/play-release.md) · [Review coverage](docs/review-status.md)
 

@@ -8,7 +8,7 @@ import org.junit.Test
 class CalendarNamesTest : ToolFlow() {
     @Test
     fun chooseOneOfTwoCalendarsWithTheSameName() {
-        waitFor { engine.data.value.choices.count { it.name == "Plans" } == 2 }
+        connectPlans()
         val plans = engine.data.value.choices.filter { it.name == "Plans" }
         val river = plans.single { it.account == "River@example.invalid" }
         val forest = plans.single { it.account == "Forest@example.invalid" }
@@ -17,7 +17,6 @@ class CalendarNamesTest : ToolFlow() {
             engine.data.value.alarms
                 .filter { it.active && it.source in ids }
                 .associate { it.id to it.fire }
-        waitFor { times().size == 2 }
         val before = times()
         assertNotEquals(river.id, forest.id)
         tab("Calendars")

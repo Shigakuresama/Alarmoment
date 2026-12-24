@@ -95,7 +95,7 @@ class SetupJourneyTest : PhoneFlow() {
 
     @Test
     fun upgradeWithHistoryDoesNotCoverExistingAlarms() {
-        assertTrue(engine.data.value.alarms.isNotEmpty())
+        if (engine.data.value.alarms.isEmpty()) connectStudio()
         engine.prefs.edit().remove(SETUP_DONE).apply()
         ui.activityRule.scenario.close()
         val scenario = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)

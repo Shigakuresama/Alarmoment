@@ -16,6 +16,8 @@ Always say which emulator and Android version you tested. Physical phones (inclu
 
 ## Boot a clean, silent emulator
 
+`qa.py` starts its own phones. Start one by hand only to poke at the app. If `adb devices` already shows 5600, take another even port from 5602 on.
+
 ```sh
 source scripts/env.sh
 emulator -avd Bridge36 -port 5600 -no-window -no-audio -no-snapshot-save -wipe-data -no-boot-anim > /tmp/emu.log 2>&1 &   # run in background
@@ -31,34 +33,35 @@ The AVDs are `Bridge36` (API 36, main), `BridgeLegacy` (API 28, run on port 5602
 
 ## Run instrumented tests
 
-Build both APKs first (`alarmoment-build-env`), then install both:
+```sh
+./scripts/qa.py test HomeViewsTest AlarmDisplayTest#turnedOnOpensTheChallengeOnce
+```
+
+It builds both apps, starts silent phones and leaves them on, gives each test the permissions and settings of its segment, checks the results and prints only what failed. Name every test you need in one command. `./scripts/qa.py stop` turns the phones off. See `alarmoment-quick-loop` for which tests to run when.
+
+**When you add a test,** add a `run_cases <Class> <method>` line to `scripts/emulator-check.sh`, in the `segment_<name>` function with the right permissions, and its screenshot names to the `screens` line. `python3 scripts/check-emulator-shards.py` fails when a test is in no part of `shards=`, or in two.
+
+- Each segment sets up the state it needs at its start, so a new segment must too.
+- A test must pass on its own. Long segments are cut between classes, and `qa.py` runs single ones. Start with `openHome()`, and with `connectStudio()` when it needs the *Studio* calendar, instead of relying on an earlier class.
+- `run_cases` with **one** method runs only that method. With **several**, it runs the **whole class** and expects exactly the listed methods. A test that needs a different permission state therefore can't go in a separate step for the same class: list every method of the class together, and let the test set and restore its own `appops` with `shell(...)`. (This failed CI once even though every test passed.)
+
+### On a phone you started yourself
+
+Only when `qa.py` can't do it, for example to reproduce a bug by hand first. Install both apps, then set the permission state that the test expects. The matching block in `scripts/emulator-check.sh` is the source of truth:
 
 ```sh
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-```
-
-Set the permission state the test expects. Copy it from the matching block in `scripts/emulator-check.sh`, which is the source of truth:
-
-```sh
 app=app.bridgealarm.dev
 adb shell pm clear $app
 adb shell pm grant $app android.permission.POST_NOTIFICATIONS
 adb shell appops set $app SCHEDULE_EXACT_ALARM allow      # "deny" for denied-access journeys
 adb shell appops set $app USE_FULL_SCREEN_INTENT allow    # "deny" for the no-full-screen cases
 adb shell appops set $app SYSTEM_ALERT_WINDOW allow       # only for over-apps / bubble tests; reset with "default"
-```
-
-Then run and verify. A shell exit code is not proof; `verify-instrumentation.py` rejects missing, skipped or repeated cases:
-
-```sh
 .claude/skills/alarmoment-emulator-qa/scripts/run-test.sh AlarmDisplayTest turnedOnOpensTheChallengeOnce
 ```
 
-`-e isolated yes` requires: a qemu emulator, 0 accounts, airplane mode on, exact alarms allowed and no media playing. Android 9 also needs the screen awake and unlocked, or the test fails with "No compose hierarchies".
-
-When you add a test, add a `run_cases <Class> <method>` line to `scripts/emulator-check.sh` in the `segment_<name>` function with the right permissions, and its screenshot names to the `screens` line. CI runs the segments in parallel parts (`shards=` in the script, `--shard N`); each segment sets up the state it needs at its start, so a new segment must too. `python3 scripts/check-emulator-shards.py` fails if a `run_cases` line is outside a segment or a segment is in no part or in two. Run one segment locally with `./scripts/emulator-check.sh --segments <name>`.
-`run_cases` with **one** method runs only that method. With **several**, it runs the **whole class** and expects exactly the listed methods. A test that needs a different permission state therefore can't go in a separate step for the same class: list every method of the class together, and let the test set and restore its own `appops` with `shell(...)`. (This failed CI once even though every test passed.)
+A shell exit code is not proof: `verify-instrumentation.py` rejects missing, skipped or repeated cases. `-e isolated yes` requires a qemu emulator, 0 accounts, airplane mode on, exact alarms allowed and no media playing. Android 9 also needs the screen awake and unlocked, or the test fails with "No compose hierarchies".
 
 ## Manual poking
 
@@ -99,14 +102,15 @@ Keep screenshots and videos out of the repo (use a temp folder). Only curated, f
 - **A wait that also taps must look again after its tap.** On a slow phone one tap can use up the whole wait, and the test then gives up on something that worked. Use `pick` for options.
 - **A failure in `finally` hides the real one.** The first missing screenshot says where the test had stopped. A tap can also get lost while the keyboard comes back and scrolls the page: in the app, call `stopTyping()` when something other than a text field is chosen.
 - **A tap can hit nothing while the keyboard opens or closes.** Android slides the page along a moment after the step that caused it, so a button that was in view just before moves away or ends up behind the keyboard. On GitHub the keyboard starts up to four seconds late, so a button at rest proves nothing yet. In the tests, `performClick()` is the one in `Tap.kt`: it asks Android whether the keyboard is still to come or go, waits until the button rests, and scrolls to it again if it got hidden. A button that never rests is tapped after 10 seconds, and the log says `did not come to rest` (logcat tag `PhoneFlow`).
+- **Two text size changes in a row can undo each other.** Android stores the size it has just applied, so a second `font_scale` that arrives in that moment is lost and the tests run at 200%. In `emulator-check.sh`, write `text=2.0` or `text=1.0`: the next test that runs changes the size and waits until Android uses it.
 - **Saved data changes before the screen does.** After a wait on `engine.data`, also wait for the screen (`ready`, `readyToAct`) before tapping what the change brings. `choose`, `act` and `reveal` look again by themselves for 10 seconds.
 - **An alarm left by an earlier test rings over a later one.** Tests leave alarms set for fixed times, such as 7:00. When the phone's clock got there, the ringing page covered the screen and a test that has nothing to do with it failed. So `emulator-check.sh` starts every phone between ten and eleven in the morning, whatever the time is outside (GitHub's machines run on UTC). On a phone you started yourself, look at `adb shell date` first. To change its zone, run `cmd time_zone_detector set_auto_detection_enabled false` before `cmd alarm set-timezone`, or Android can put the old one back a second later.
 
 ## Flaky CI test triage
 
 1. Read which test failed and its stack.
-2. Run it locally 3 times on the branch, and on `main` in a temp worktree (`git worktree add -f /tmp/mainwt origin/main`, then copy `local.properties` there).
+2. Run it locally with `./scripts/qa.py test <Class>`, 3 times on the branch, and on `main` in a temp worktree (`git worktree add -f /tmp/mainwt origin/main`).
    If it only fails on GitHub, its machine may have been slow: compare the `Time:` lines with an earlier run. Slow your own phone down the same way. Wait a minute after it boots, push a file with `while :; do :; done`, start it 20 times in the background and repeat the test.
-3. Screenshot at the failure moment, or add diagnostics (`describeWindows()`), before guessing.
+3. Read what the app showed when the wait ran out, and look at its picture (`failed-<test>-<port>.png`, also in the run's artifact). Add diagnostics (`describeWindows()`) before guessing.
 4. Fix the test (waits, node refresh) or the app, whichever the evidence shows. Use `gh run rerun --failed` only for infrastructure failures.
 5. Say plainly which failures were test faults.

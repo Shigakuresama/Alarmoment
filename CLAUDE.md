@@ -7,6 +7,7 @@ Project skills in `.claude/skills/` hold the working procedures. Use them:
 | Skill | When |
 |---|---|
 | `alarmoment-product-rules` | before changing copy, permissions, alarm display, bubbles, calendar or saved settings; when reporting to the owner |
+| `alarmoment-quick-loop` | what to run after an edit, before a push and while GitHub tests |
 | `alarmoment-build-env` | building, unit tests, lint |
 | `alarmoment-emulator-qa` | verifying behavior on an emulator, instrumented tests, screenshots |
 | `alarmoment-pr-workflow` | commits, PRs, CI, merging |

@@ -1,12 +1,18 @@
 """Fail unless every emulator test case runs in exactly one CI shard.
 
 scripts/emulator-check.sh groups its run_cases lines into segment_<name> functions. The CI matrix
-in .github/workflows/android.yml runs one shard per job. This check fails when a run_cases line sits
-outside a segment, a segment is in no shard or in two, a shard lists segments out of their original
-order, or the workflow matrix and the shard list disagree. It also checks the named methods against
-the Kotlin @Test inventory, including opt-in upgrade cases. With --list it prints each shard's tests.
+in .github/workflows/android.yml runs one shard per job. A shard can start partway through a segment:
+"segment:Test" goes from that test class to the segment's next cut. This check fails when a run_cases
+line sits outside a segment or in no shard, a cut is unknown or out of order, a shard lists segments
+out of their original order, or the workflow matrix and the shard list disagree. It also checks the
+named methods against the Kotlin @Test inventory, including opt-in upgrade cases.
+
+  --list                              each shard's tests
+  --segments-for "Test Test#method"   the segments that run those tests
+  --next-cut "segment:Test"           the test class where the next shard takes over, if any
 """
 
+from collections import Counter
 from pathlib import Path
 import re
 import shlex
@@ -324,6 +330,28 @@ def parse(text):
     return order, shards, segments, cases
 
 
+def cuts(segment, shards, segments):
+    """The test classes where a shard starts in this segment, in its own order. "" is its beginning."""
+    entries = [entry.partition(":") for shard in shards for entry in shard.split()]
+    suites = ["", *(suite for suite, _ in segments[segment])]
+    return sorted((start for name, _, start in entries if name == segment), key=suites.index)
+
+
+def next_cut(entry, shards, segments):
+    segment, _, start = entry.partition(":")
+    starts = cuts(segment, shards, segments)
+    after = starts[starts.index(start) + 1 :] if start in starts else []
+    return after[0] if after else ""
+
+
+def shard_cases(entry, shards, segments):
+    """The run_cases lines of one entry, such as "studio_a1:EditorLayoutTest"."""
+    segment, _, start = entry.partition(":")
+    suites = [suite for suite, _ in segments[segment]]
+    end = next_cut(entry, shards, segments)
+    return segments[segment][suites.index(start) if start else 0 : suites.index(end) if end else None]
+
+
 def check(text, workflow):
     order, shards, segments, cases = parse(text)
     problems = []
@@ -337,25 +365,29 @@ def check(text, workflow):
             problems.append(f"segment_{name} is not in order=(...) and never runs")
     if shards[:1] != [""]:
         problems.append('The first shards entry must be "" so shard numbers start at 1')
-    seen = {}
     for number, entry in enumerate(shards[1:], 1):
-        names = entry.split()
+        names = [name.partition(":")[0] for name in entry.split()]
         if not names:
             problems.append(f"Shard {number} is empty")
-        if "challenges" in names and len(names) != 1:
+        if "challenges" in names and names != ["challenges"]:
             problems.append(f"Shard {number} must run challenges on its own QR camera device")
         for name in names:
             if name not in order and name != "challenges":
                 problems.append(f"Shard {number} names unknown segment {name}")
-            if name in seen:
-                problems.append(f"{name} is in shards {seen[name]} and {number}")
-            seen.setdefault(name, number)
         device = [n for n in names if n in order]
-        if device != sorted(device, key=order.index):
-            problems.append(f"Shard {number} must keep its segments in their original order")
-    for name in order + ["challenges"]:
-        if name not in seen:
-            problems.append(f"{name} is not assigned to any shard")
+        if device != sorted(set(device), key=order.index):
+            problems.append(f"Shard {number} must keep its segments in their original order, once each")
+    starts = Counter(entry for shard in shards for entry in shard.split())
+    problems += [f"{entry} is in {count} shards" for entry, count in starts.items() if count > 1]
+    for name in [*order, "challenges"]:
+        if name not in starts:
+            problems.append(f"No shard starts at the beginning of {name}")
+    for entry in starts:
+        name, _, start = entry.partition(":")
+        suites = [suite for suite, _ in segments.get(name, [])]
+        # A cut at the first test would leave the shard before it with nothing to run.
+        if start and name in order and start not in suites[1:] or start and start == suites[0]:
+            problems.append(f"{entry}: name a test class after the first one of the segment")
     matrix = re.search(r"^\s*shard: \[([0-9, ]+)\]\s*$", workflow, re.MULTILINE)
     expected = list(range(1, len(shards)))
     if not matrix or [int(n) for n in matrix.group(1).split(",")] != expected:
@@ -381,15 +413,40 @@ def check(text, workflow):
     return shards, segments, total
 
 
+def segments_for(chosen, order, segments):
+    """The segments that run the chosen classes or Class#method tests, in their original order."""
+    found = []
+    for test in chosen:
+        suite, _, method = test.partition("#")
+        homes = [
+            name
+            for name in [*order, *CHALLENGES]
+            if any(s == suite and (not method or method in names) for s, names in segments[name])
+        ]
+        if not homes:
+            known = sorted({s for cases in segments.values() for s, _ in cases if suite.lower() in s.lower()})
+            raise SystemExit(f"No phone test is called {test}." + (f" Did you mean {', '.join(known)}?" if known else ""))
+        found += homes
+    return [name for name in [*order, *CHALLENGES] if name in found]
+
+
 def main():
+    if sys.argv[1:2] == ["--segments-for"] and len(sys.argv) == 3 and sys.argv[2].split():
+        order, _, segments, _ = parse(SCRIPT.read_text())
+        print(" ".join(segments_for(sys.argv[2].split(), order, segments)))
+        return
+    if sys.argv[1:2] == ["--next-cut"] and len(sys.argv) == 3:
+        _, shards, segments, _ = parse(SCRIPT.read_text())
+        print(next_cut(sys.argv[2], shards, segments))
+        return
     shards, segments, total = check(SCRIPT.read_text(), WORKFLOW.read_text())
     if "--list" in sys.argv[1:]:
         for number, entry in enumerate(shards[1:], 1):
             print(f"Shard {number}:")
             for name in entry.split():
-                for segment in CHALLENGES if name == "challenges" else [name]:
-                    for suite, names in segments[segment]:
-                        print(f"  {segment}: {suite} {' '.join(names)}")
+                for part in CHALLENGES if name == "challenges" else [name]:
+                    for suite, names in shard_cases(part, shards, segments):
+                        print(f"  {part.partition(':')[0]}: {suite} {' '.join(names)}")
     print(f"{total} emulator test cases, each in exactly one of {len(shards) - 1} shards.")
 
 

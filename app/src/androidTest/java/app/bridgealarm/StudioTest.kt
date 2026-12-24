@@ -10,16 +10,22 @@ import org.junit.Test
 
 /** Real controls on disposable English phones. No changes to the user's Android settings. */
 open class ToolFlow : PhoneFlow() {
-    @org.junit.Before
-    fun openHomeIfFresh() {
-        if (
-            !engine.prefs.getBoolean(SETUP_DONE, false) &&
-                engine.data.value.openingPage() == OpeningPage.WELCOME
-        ) {
-            ready("Skip for now")
-            choose("Skip for now")
+    @org.junit.Before fun openHomeIfFresh() = openHome()
+
+    /** The two calendars called "Plans" and their alarms, when no earlier test connected them. */
+    fun connectPlans() {
+        waitFor { engine.data.value.choices.count { it.name == "Plans" } == 2 }
+        for (plan in engine.data.value.choices.filter { it.name == "Plans" }) {
+            if (engine.data.value.sources.any { it.id == plan.id }) continue
+            fun alarm() = engine.data.value.alarms.singleOrNull { it.active && it.source == plan.id }
+            engine.connect(Source(plan.id, Mode.TIMED, 0, Task.PHRASE, PhraseStyle.EVENT_TITLE))
+            waitFor { alarm() != null }
+            // StudioCalendarsTest leaves this event with its own challenge.
+            if (plan.account.startsWith("River")) {
+                engine.editEvent(alarm()!!, 45, Task.COMBO) {}
+                waitFor { alarm()?.task == Task.COMBO }
+            }
         }
-        readyHome()
     }
 
     fun reveal(matcher: SemanticsMatcher) {

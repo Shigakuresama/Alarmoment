@@ -264,7 +264,7 @@ class AlarmJourneyTest : PhoneFlow() {
 
     @Test
     fun leadOnlyReviewAndGeminiReceipt() {
-        waitFor { engine.data.value.sources.any { it.prefix == "Focus" } }
+        connectStudio()
         val source = engine.data.value.sources.single { it.prefix == "Focus" }
         val before = engine.data.value.alarms.filter { it.source == source.id && it.active }
         assertEquals(2, before.size)
@@ -369,7 +369,7 @@ class AlarmJourneyTest : PhoneFlow() {
 
     @Test
     fun aSectionRetainsScrollAndReselectingItReturnsToTheTop() {
-        waitFor { engine.data.value.sources.isNotEmpty() }
+        connectStudio()
         fun position(): Float {
             val lists = ui.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes()
             // Seen once on CI with no list after reselecting a tab: say what was on screen.
@@ -401,6 +401,7 @@ class AlarmJourneyTest : PhoneFlow() {
     @Test
     fun accessDeniedNeverShowsAnArmedTime() {
         assertFalse(ui.activity.exact())
+        connectStudio()
         waitFor {
             engine.data.value.ready &&
                 engine.data.value.alarms.count { it.state == State.ERROR } >= 2

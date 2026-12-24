@@ -40,7 +40,7 @@ The [release notes](releases/0.5.11-alarmoment.md) and [Gradle](../app/build.gra
 
 The [release notes](releases/0.5.10-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.10 (21) (demo preview 2101). Verify the version and signature of each built artifact separately before distribution.
 
-The [Android workflow](../.github/workflows/android.yml) shares one offline APK pair from `build-apks` across 11 fresh emulators. [The shard checker](../scripts/check-emulator-shards.py) compares Kotlin `@Test` methods against `run_cases`, rejects stale exceptions and checks segment order and matrix membership. This inventory includes conditional upgrade tests. See [verification](verification.md) for the separate fixtures and hardware checks.
+The [Android workflow](../.github/workflows/android.yml) shares one offline APK pair from `build-apks` across fresh emulators, one for each part. [The shard checker](../scripts/check-emulator-shards.py) compares Kotlin `@Test` methods against `run_cases`, rejects stale exceptions and checks segment order and matrix membership. This inventory includes conditional upgrade tests. See [verification](verification.md) for the separate fixtures and hardware checks.
 
 | Area | Automated coverage | Separate verification |
 | --- | --- | --- |

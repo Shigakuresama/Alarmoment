@@ -64,8 +64,8 @@ gh run rerun <run-id> --failed             # infrastructure failures only
 | Check | Notes |
 |---|---|
 | Tests, lint and build | unit tests, lint, schema, signatures |
-| Build test APKs | `build-apks` assembles the offline Debug and instrumentation APKs once and uploads the pair for all 11 shards |
-| Android 16 journeys and offline alarm delivery | requires all eleven `Android 16 journeys, part N` jobs to pass. Parts 7 and 8 run `studio_b1a` and `studio_b1b` on fresh devices. Part 11 uses the QR camera |
+| Build test APKs | `build-apks` assembles the offline Debug and instrumentation APKs once for every part. When these exact files already passed, it says so and the parts are skipped |
+| Android 16 journeys and offline alarm delivery | the one that counts: passes when every `Android 16 journeys, part N` passed, now or in an earlier run with the same files |
 | Isolated accounts and schedule checks | server/accounts |
 | Check Swift rules, simulator and unsigned iPhone builds | `ios/` |
 | qlty check | style; can say "issues" and still pass |
@@ -79,6 +79,8 @@ gh pr view <N> --json reviews --jq '.reviews[] | "\(.author.login) \(.state)\n\(
 ```
 
 Verify each comment against the code before changing anything. Some were real (a revoked permission leaving an opt-in on, stale "inside Alarmoment" copy), and some were not.
+
+A class that fails gets one more try, except the ones that prove an alarm rings (`never_again` in `scripts/emulator-check.sh`). `gh run view <run-id>` lists every class that needed it under ANNOTATIONS. Name it in the PR, and look into it if it comes back.
 
 ## Merge
 

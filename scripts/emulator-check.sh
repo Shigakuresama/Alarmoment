@@ -5,7 +5,13 @@
 #   emulator-check.sh --challenges     the QR fixture and live challenges on a QR-camera device
 #   emulator-check.sh --qr-only        only the QR fixture
 #   emulator-check.sh --shard N        one CI shard, on one fresh device
-#   emulator-check.sh --segments "a b" chosen segments, in the order of the list below
+#   emulator-check.sh --segments "a b" chosen segments, in the order of the list below. "a:Test" is
+#                                      segment a from that test class on
+#   emulator-check.sh --only "T U#m"   just these test classes or methods, each with the permissions
+#                                      and settings that its segment gives it
+#
+# ALARMOMENT_KEEP_PHONE=1 leaves the phone on afterwards, and the next run uses it again.
+# ALARMOMENT_RETRY=1 gives a failed class a second run, and says so. See run_cases.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/env.sh
@@ -15,30 +21,44 @@ app=app.bridgealarm.dev
 # Segments of the emulated-camera run, in their original order. Each one sets up the app and device
 # state its tests rely on, so a shard can start with any of them on a fresh emulator.
 order=(setup journeys_a journeys_b display studio_a1 studio_a2 studio_b1a studio_b1b studio_b2 group_reminder category_fold spanish_welcome bubble_overlay)
-# The CI matrix runs one shard per job. "challenges" needs the QR camera, so it gets its own device.
-# scripts/check-emulator-shards.py fails unless every segment is in exactly one shard, in order, and
-# every run_cases line belongs to a segment. Keep each shard near 10-15 minutes of test time.
+# The CI matrix runs one shard per job, each on its own new phone. A long segment is cut into
+# several: "segment:Test" starts at that test class, and "segment" at the beginning. Each goes on to
+# the next cut. The commands between the tests always run, so a cut needs no setup of its own, but the
+# test after it must not rely on an earlier one. "challenges" needs the QR camera, so it runs alone.
+# scripts/check-emulator-shards.py fails unless every test is in exactly one shard, in order.
+# Keep each one near six minutes of tests (the numbers are seconds on GitHub in December 2026).
+# GitHub's free plan runs 20 jobs at a time. These 19 and "Tests, lint and build" just fit.
 shards=(
   ""
-  "setup"
-  "journeys_a"
-  "journeys_b"
-  "display"
-  "studio_a1"
-  "studio_a2"
-  "studio_b1a"
-  "studio_b1b"
-  "studio_b2"
-  "group_reminder category_fold spanish_welcome bubble_overlay"
-  "challenges"
+  "setup group_reminder category_fold" # 330
+  "journeys_a" # 307
+  "journeys_a:BubbleTest studio_a2:EmojiPickerTest" # 309
+  "journeys_a:BridgeFlowsTest" # 304
+  "journeys_b" # 307
+  "display" # 377
+  "studio_a1" # 341
+  "studio_a1:EditorLayoutTest" # 317
+  "studio_a1:AiAssistFlowTest" # 384
+  "studio_a2" # 368
+  "studio_a2:AlarmAdvanceTest" # 371
+  "studio_a2:HomeCardsTest studio_b1a:AnimatedSceneTest" # 313
+  "studio_b1a" # 339
+  "studio_b1a:BubbleFeaturesDeviceTest" # 278
+  "studio_b1b" # 320
+  "studio_b1b:CompleteChallengeTest spanish_welcome bubble_overlay" # 318
+  "studio_b2" # 243
+  "studio_b2:StudioCalendarsTest" # 287
+  "challenges" # 381
 )
 
 usage() {
-  echo 'Usage: emulator-check.sh [--qr-only|--challenges|--shard N|--segments "name ..."]' >&2
+  echo 'Usage: emulator-check.sh [--qr-only|--challenges|--shard N|--segments "name ..."|--only "Test Test#method ..."]' >&2
   exit 2
 }
 # This fixture contains only https://example.invalid/alarmoment-test. Treat the QR as data.
 qr_camera="imagefile:$PWD/scripts/testdata/qr-camera.png"
+only=''
+cut=no
 case "${1:-}" in
   "") camera=emulated; run=("${order[@]}") ;;
   --qr-only) (( $# == 1 )) || usage; camera=$qr_camera; run=(qr) ;;
@@ -53,17 +73,41 @@ case "${1:-}" in
     for name in "${run[@]}"; do
       found=''
       for (( i = next; i < ${#order[@]}; i++ )); do
-        if [[ "${order[i]}" == "$name" ]]; then found=$i; break; fi
+        if [[ "${order[i]}" == "${name%%:*}" ]]; then found=$i; break; fi
       done
       [[ -n "$found" ]] || { echo "Unknown or out-of-order segment: $name" >&2; usage; }
       next=$((found + 1))
     done
     ;;
+  --only|--in)
+    # "--in a --only T" runs T in segment a alone, when several segments have it.
+    segment=''
+    if [[ "$1" == --in ]]; then (( $# == 4 )) || usage; segment=$2; shift 2; fi
+    [[ $# == 2 && "$1" == --only ]] || usage
+    found=$(python3 scripts/check-emulator-shards.py --segments-for "$2")
+    if [[ -n "$segment" ]]; then
+      [[ " $found " == *" $segment "* ]] || { echo "Segment $segment does not run $2." >&2; usage; }
+      found=$segment
+    fi
+    read -r -a run <<<"$found"
+    camera=emulated
+    others=0
+    for name in "${run[@]}"; do
+      if [[ "$name" == qr || "$name" == live ]]; then camera=$qr_camera; else others=$((others + 1)); fi
+    done
+    if [[ "$camera" != emulated ]] && (( others > 0 )); then
+      echo "The QR tests need another camera. Choose one segment with --in: $found" >&2
+      exit 2
+    fi
+    only=" $2 "
+    ;;
   --shard)
     if ! (( $# == 2 )) || ! [[ "$2" =~ ^[1-9][0-9]*$ ]] || (( $2 >= ${#shards[@]} )); then usage; fi
     python3 scripts/check-emulator-shards.py
     if [[ "${shards[$2]}" == challenges ]]; then exec scripts/emulator-check.sh --challenges; fi
-    exec scripts/emulator-check.sh --segments "${shards[$2]}"
+    camera=emulated
+    cut=yes
+    read -r -a run <<<"${shards[$2]}"
     ;;
   *) usage ;;
 esac
@@ -80,9 +124,20 @@ image="system-images;android-36;google_apis;$abi"
 apk=app/build/outputs/apk/debug/app-debug.apk
 tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 [[ -f "$apk" && -f "$tests" ]] || { echo 'Build debug and debugAndroidTest first.'; exit 2; }
+keep=${ALARMOMENT_KEEP_PHONE:-}
+reused=no
 devices=$(adb devices)
-if grep -q "^${ANDROID_SERIAL}[[:space:]]" <<<"$devices"; then echo 'Test port is in use.'; exit 2; fi
-dir=$(mktemp -d "${TMPDIR:-/tmp}/alarmoment-test.XXXXXXXX")
+if grep -q "^${ANDROID_SERIAL}[[:space:]]" <<<"$devices"; then
+  # Only the phone that the last run left on may be used again. See is_ours below.
+  if [[ -n "$keep" ]]; then reused=yes; else echo 'Test port is in use.'; exit 2; fi
+fi
+if [[ -n "$keep" ]]; then
+  # "scripts/qa.py stop" looks for this name.
+  dir=${TMPDIR:-/tmp}
+  dir=${dir%/}/alarmoment-phone-$port
+else
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/alarmoment-test.XXXXXXXX")
+fi
 export ANDROID_AVD_HOME="$dir"
 export BRIDGE_TEMP_AVDS="$dir"
 out=app/build/reports/emulator
@@ -95,6 +150,7 @@ is_ours() {
   path=$(adb emu avd path 2>/dev/null | sed -n 1p | tr -d '\r')
   [[ -d "$path" && "$path" -ef "$dir/$avd.avd" ]]
 }
+if [[ "$reused" == yes ]] && ! is_ours; then echo 'Test port is in use.'; exit 2; fi
 emulator_child_running() {
   local child
   for child in $(jobs -p); do
@@ -107,6 +163,7 @@ emulator_child_running() {
 cleanup() {
   local result=$?
   if [[ -n "$logcat" ]]; then kill "$logcat" 2>/dev/null || true; fi
+  if [[ -n "$keep" ]]; then return; fi
   if (( result != 0 )) && [[ -s "$dir/emulator.log" ]]; then
     echo "Last graphics and emulator diagnostics for the isolated device:" >&2
     grep -Ei 'Android emulator version|graphics backend|vulkan_mode|failed to initialize|fatal|segmentation fault' \
@@ -137,17 +194,45 @@ cleanup() {
   rm -rf -- "$dir"
 }
 trap cleanup EXIT
-avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
-emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim \
-  -no-metrics -memory 2688 -cores 2 -gpu software -camera-back "$camera" > "$dir/emulator.log" 2>&1 &
-pid=$!
-for _ in {1..150}; do
-  if ! kill -0 "$pid" 2>/dev/null; then tail -15 "$dir/emulator.log"; exit 1; fi
-  if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
-  sleep 2
-done
+start_phone() {
+  avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
+  local launch=(emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim
+    -no-metrics -memory 2688 -cores 2 -gpu software -camera-back "$camera")
+  # A phone that stays on needs its own session, or it ends together with this script.
+  if [[ -n "$keep" ]]; then
+    launch=(python3 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "${launch[@]}")
+  fi
+  "${launch[@]}" > "$dir/emulator.log" 2>&1 </dev/null &
+  pid=$!
+  for _ in {1..150}; do
+    if ! kill -0 "$pid" 2>/dev/null; then tail -15 "$dir/emulator.log"; exit 1; fi
+    if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+    sleep 2
+  done
+}
+if [[ "$reused" == no ]]; then
+  # The phone that used this folder is off, so nothing needs what it left there.
+  if [[ -n "$keep" ]]; then rm -rf -- "$dir"; mkdir -p "$dir"; fi
+  start_phone
+fi
 is_ours || { echo "Emulator path mismatch"; exit 1; }
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Boot timed out'; exit 1; }
+# On a busy computer Android can say that it has started and then restart its services once more.
+settled() {
+  local answers=0
+  for _ in {1..90}; do
+    if adb shell 'cmd time_zone_detector is_auto_detection_enabled && pm path android' >/dev/null 2>&1; then
+      answers=$((answers + 1))
+      if (( answers == 3 )); then return 0; fi
+    else
+      answers=0
+    fi
+    sleep 1
+  done
+  echo "Android's services did not start." >&2
+  return 1
+}
+settled
 # The tests leave alarms set for fixed times, such as 7:00. If the phone's clock gets there, the alarm
 # rings over whatever test is running. So the phone always starts between ten and eleven in the
 # morning: the last of those times has passed, and the next one, 14:00, is hours away.
@@ -185,22 +270,100 @@ save_threads() {
 # The slowest class needs six minutes on GitHub, and twice that when its machine is slow. One that
 # runs even longer is stuck, and would otherwise use up the whole job and end without saying where.
 case_seconds=900
-used=no
-run_cases() {
-  local suite=$1 selector log status=0
-  shift
-  used=yes
-  selector="app.bridgealarm.$suite"
-  if (( $# == 1 )); then selector="$selector#$1"; fi
-  log="$out/$suite-$1.txt"
+# A phone that was used before still has the last run's app data.
+used=$reused
+run_once() {
+  local suite=$1 selector=$2 log=$3 status=0
+  shift 3
   timeout "$case_seconds" adb shell am instrument -w -r -e isolated yes -e class "$selector" \
     "$app.test/androidx.test.runner.AndroidJUnitRunner" </dev/null > "$log" || status=$?
   if (( status == 124 )); then
     echo "$suite was still running after $case_seconds seconds. The test and the app were at:" >&2
-    save_threads "$out/$suite-$1-threads.txt"
+    save_threads "${log%.txt}-threads.txt"
     exit 1
   fi
-  python3 scripts/verify-instrumentation.py "$log" "$suite" "$@" || { tail -55 "$log"; exit 1; }
+  python3 scripts/verify-instrumentation.py "$log" "$suite" "$@"
+}
+# A wait that ran out left a picture of the screen in the app. Save it before the app is cleared.
+save_pictures() {
+  local name
+  for name in $(adb shell run-as "$app" ls files 2>/dev/null | tr -d '\r' | grep '^failed-.*\.png$'); do
+    adb exec-out run-as "$app" cat "files/$name" > "$out/${name%.png}-$port.png" </dev/null
+    adb shell run-as "$app" rm "files/$name" </dev/null
+    echo "The screen at that moment: $out/${name%.png}-$port.png"
+  done
+}
+# These prove that an alarm rings, opens and goes quiet when it should. One failure is a finding,
+# however rare, so they never get a second run.
+never_again=" AlarmDeliveryTest AlarmDisplayTest AudioSessionTest LiveChallengesTest RingLoadTest AllMigrationsTest "
+failed=()
+unsteady=()
+# Where this shard starts and stops in the current segment. See the shards above.
+from=''
+until=''
+inside=yes
+ran=no
+# Android takes a new text size a moment later, and then stores the size it took. A second change in that
+# moment is lost, as when a part skips every test between the two. So a segment only says which size
+# comes next, and the first test that runs changes it and waits until Android uses it.
+text=1.0
+text_in_use=1.0
+use_text_size() {
+  [[ "$text" != "$text_in_use" ]] || return 0
+  adb shell settings put system font_scale "$text"
+  for _ in {1..50}; do
+    text_in_use=$(adb shell dumpsys window | tr -d '\r' | sed -n 's/^ *mGlobalConfiguration={\([0-9.]*\) .*/\1/p')
+    if [[ "$text_in_use" == "$text" ]]; then return 0; fi
+    sleep 0.2
+  done
+  echo "The phone did not change its text size to $text." >&2
+  exit 1
+}
+run_cases() {
+  local suite=$1 selector log name wanted=() began=$SECONDS
+  shift
+  local every=$#
+  ran=no
+  if [[ -n "$from" && "$suite" == "$from" ]]; then inside=yes; fi
+  if [[ -n "$until" && "$suite" == "$until" ]]; then inside=no; from=''; fi
+  [[ "$inside" == yes ]] || return 0
+  if [[ -n "$only" ]]; then
+    for name in "$@"; do
+      if [[ "$only" == *" $suite "* || "$only" == *" $suite#$name "* ]]; then wanted+=("$name"); fi
+    done
+    (( ${#wanted[@]} > 0 )) || return 0
+    set -- "${wanted[@]}"
+  fi
+  ran=yes
+  used=yes
+  use_text_size
+  selector="app.bridgealarm.$suite"
+  if (( $# < every || $# == 1 )); then
+    selector=$(printf ",$selector#%s" "$@")
+    selector=${selector:1}
+  fi
+  # Two phones can run the same class at the same time on one computer.
+  log="$out/$suite-$1-$port.txt"
+  if ! run_once "$suite" "$selector" "$log" "$@"; then
+    tail -55 "$log"
+    save_pictures
+    if [[ -z "${ALARMOMENT_RETRY:-}" || "$never_again" == *" $suite "* ]]; then
+      # Go on with the rest, so that one run finds every failure.
+      failed+=("$suite")
+      return 0
+    fi
+    mv "$log" "${log%.txt}-first.txt"
+    echo "Running $suite once more."
+    adb shell am force-stop "$app"
+    if ! run_once "$suite" "$selector" "$log" "$@"; then
+      tail -55 "$log"
+      save_pictures
+      failed+=("$suite")
+      return 0
+    fi
+    unsteady+=("$suite")
+  fi
+  echo "  $((SECONDS - began)) s"
 }
 # Give a segment an app without data. A cleared app also loses the pictures it added to the phone, in
 # a background job that waits until Android has indexed its storage. On a phone that has just started,
@@ -213,8 +376,15 @@ clear_app() {
 }
 screens() {
   local name
+  # The test that takes these pictures belongs to another shard, or was not chosen.
+  [[ "$ran" == yes ]] || return 0
   for name in "$@"; do
     adb exec-out run-as "$app" cat "files/$name.png" >"$out/$name.png"
+    # A test that failed or a method that was not chosen has no picture to save.
+    if [[ -n "$only" || ${#failed[@]} -gt 0 ]]; then
+      [[ "$(head -c 4 "$out/$name.png" | tail -c 3)" == PNG ]] || rm -f "$out/$name.png"
+      continue
+    fi
     python3 -c 'import sys; sys.exit(open(sys.argv[1], "rb").read(8) != b"\x89PNG\r\n\x1a\n")' "$out/$name.png"
   done
 }
@@ -227,9 +397,30 @@ access() {
 previous="${ALARMOMENT_BETA10_APK:-}"
 upgrade=no
 if [[ -n "$previous" && "${run[0]}" == setup ]]; then upgrade=yes; fi
-if [[ "$upgrade" == no ]]; then
-  adb install -t "$apk"
-  adb install -t "$tests"
+# A phone that stays on remembers which build it has, because installing takes a while.
+build=$(cat "$apk" "$tests" | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')
+if [[ "$upgrade" == no && "$(cat "$dir/installed" 2>/dev/null)" != "$build" ]]; then
+  for file in "$apk" "$tests"; do
+    adb install -r -t "$file" || { settled && adb install -r -t "$file"; }
+  done
+  echo "$build" > "$dir/installed"
+fi
+# Give a phone that was used before what a new one has. The tests rely on these settings.
+if [[ "$reused" == yes ]]; then
+  adb shell pm clear "$app"
+  adb shell appops reset "$app"
+  adb shell cmd locale set-app-locales "$app" --user 0 --locales '""'
+  adb shell pm clear com.android.providers.calendar
+  adb shell pm clear com.android.providers.contacts
+  adb shell wm size reset
+  adb shell settings put system font_scale 1.0
+  adb shell settings put system user_rotation 0
+  adb shell settings put secure show_ime_with_hard_keyboard 0
+  adb shell settings put global animator_duration_scale 1
+  adb shell settings put global low_power 0
+  adb shell cmd battery reset
+  adb shell cmd uimode night no
+  adb shell cmd connectivity airplane-mode disable
 fi
 
 # The device state that later segments inherit from journeys: the six-event Studio calendar,
@@ -338,7 +529,7 @@ segment_journeys_b() {
   ./scripts/seed-emulator.sh "$ANDROID_SERIAL"
   adb shell pm grant "$app" android.permission.READ_CALENDAR
   adb shell wm size 840x1910
-  adb shell settings put system font_scale 2.0
+  text=2.0
   adb shell cmd uimode night yes
   adb shell cmd locale set-app-locales "$app" --user 0 --locales es
   sleep 1
@@ -349,7 +540,7 @@ segment_journeys_b() {
   run_cases FirstWeekTest mascotFollowsTheClockAndAlarmState
   screens mascot-evening-es mascot-morning-es check-in-es
   adb shell wm size reset
-  adb shell settings put system font_scale 1.0
+  text=1.0
   adb shell cmd uimode night no
   adb shell cmd locale set-app-locales "$app" --user 0 --locales en
   adb shell cmd connectivity airplane-mode enable
@@ -452,10 +643,10 @@ segment_studio_a1() {
   run_cases AiRingsTest anAlarmHasItsNextPhraseReadyUntilAiPhrasingIsOff examplesSayWhyThereAreNone repeatedCalendarEventsGetAnotherPhraseEachTime \
     aDraftsOwnPhraseCountsOnceItsAlarmIsSaved onlyCreatedDraftsBringTheirPhrases theLastPhraseCanBeReportedWhenNoneIsWaiting anotherToneRingsOnceItsPhrasesArrive anAnswerFromBeforeTurningItOffIsNotKept aRingsPhraseIsForgottenWhenItsAlarmIsDone
   screens ai-phrasing-off ai-phrasing-consent ai-phrasing-alarm ai-phrasing-next ai-phrasing-last ai-phrasing-offline ai-phrasing-calendar ai-phrasing-report
-  adb shell settings put system font_scale 2.0
+  text=2.0
   run_cases AiAssistSpanishTest spanishAiScreensFitLargeText spanishNewPhrasesAndTheBadgeFitLargeText
   screens ai-es-switch ai-es-phrasing-consent ai-es-drafts ai-es-report ai-es-phrasing-off ai-es-phrasing ai-es-phrasing-next account-premium-es
-  adb shell settings put system font_scale 1.0
+  text=1.0
   adb shell pm revoke "$app" android.permission.READ_CALENDAR
 }
 
@@ -470,7 +661,7 @@ segment_studio_a2() {
   screens find-name find-completed
   run_cases FindAlarmTest savingADailyAlarmKeepsEveryFilterThatStillApplies
   adb shell wm size 862x1850
-  adb shell settings put system font_scale 2.0
+  text=2.0
   adb shell cmd uimode night yes
   adb shell settings put secure show_ime_with_hard_keyboard 1
   run_cases FindAlarmTest spanishSearchCanBeClearedAndCancelled
@@ -480,7 +671,7 @@ segment_studio_a2() {
   run_cases ChallengeLibraryTest spanishCardsAndDefaultsStayReachableWithLargeType
   screens library-spanish
   adb shell settings put secure show_ime_with_hard_keyboard 0
-  adb shell settings put system font_scale 1.0
+  text=1.0
   adb shell wm size reset
   adb shell cmd uimode night no
   run_cases AlarmAdvanceTest theEditorAndAndroidAgreeOnHoursMinutesAndSeconds dailyPreviewMovesOnWhenItsSecondPassesWithoutScheduling
@@ -597,10 +788,10 @@ segment_studio_b2() {
   screens backup-tools
   start_studio
   adb shell pm grant "$app" android.permission.READ_CALENDAR
-  adb shell settings put system font_scale 2.0
+  text=2.0
   run_cases AllDayCalendarFlowTest configureAllDayAlarmsInEnglishAndSpanish
   screens all-day-en all-day-es
-  adb shell settings put system font_scale 1.0
+  text=1.0
 }
 
 segment_group_reminder() {
@@ -652,8 +843,20 @@ segment_bubble_overlay() {
 
 for name in "${run[@]}"; do
   echo "Segment $name"
-  "segment_$name"
+  from=''
+  until=''
+  inside=yes
+  if [[ "$name" == *:* ]]; then from=${name#*:}; inside=no; fi
+  if [[ "$cut" == yes ]]; then until=$(python3 scripts/check-emulator-shards.py --next-cut "$name"); fi
+  "segment_${name%%:*}"
 done
+if (( ${#unsteady[@]} > 0 )); then
+  echo "::warning title=Unsteady phone tests::Passed only on the second run: ${unsteady[*]}"
+fi
+if (( ${#failed[@]} > 0 )); then
+  echo "Failed: ${failed[*]}" >&2
+  exit 1
+fi
 if [[ "$camera" == emulated ]]; then
   echo "Android journeys passed on the disposable API 36 emulator: ${run[*]}."
 fi

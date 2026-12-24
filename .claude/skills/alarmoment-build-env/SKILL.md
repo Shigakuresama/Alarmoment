@@ -7,17 +7,18 @@ description: Use when building, unit-testing or linting the Alarmoment Android a
 
 ## Environment (every new shell)
 
-There is no system Java. Both lines are required, in this order:
+A session hook runs this for you, and so does `scripts/qa.py`. In a shell without them:
 
 ```sh
-export JAVA_HOME=~/Library/BridgeAlarmTools/jdk PATH=~/Library/BridgeAlarmTools/jdk/bin:$PATH
-source scripts/env.sh   # ANDROID_HOME, platform-tools, emulator, build-tools 36.0.0, cmdline-tools
+source scripts/env.sh   # JAVA_HOME, ANDROID_HOME, platform-tools, emulator, build-tools 36.0.0, cmdline-tools
 ```
 
-Missing `env.sh` gives "SDK location not found". Missing `JAVA_HOME` gives "Unable to locate a Java Runtime".
+There is no system Java. Without `env.sh`, Gradle says "SDK location not found" or "Unable to locate a Java Runtime".
 `local.properties` and every signing file stay out of Git (`.gitignore` covers them).
 
 ## Task sets
+
+`./scripts/qa.py quick` runs the unit tests, lint and script checks, and skips them when the same files already passed. See `alarmoment-quick-loop`. For anything else:
 
 ```sh
 # Fast compile check
