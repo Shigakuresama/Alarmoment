@@ -148,6 +148,18 @@ for _ in {1..150}; do
 done
 is_ours || { echo "Emulator path mismatch"; exit 1; }
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Boot timed out'; exit 1; }
+# The tests leave alarms set for fixed times, such as 7:00. If the phone's clock gets there, the alarm
+# rings over whatever test is running. So the phone always starts between ten and eleven in the
+# morning: the last of those times has passed, and the next one, 14:00, is hours away.
+ahead=$((10 - 10#$(date -u +%H)))
+if (( ahead < -12 )); then ahead=$((ahead + 24)); fi
+# These names count the other way round: Etc/GMT-3 is three hours ahead.
+zone=$(printf 'Etc/GMT%+d' "$((-ahead))")
+# Android also sets its zone from the network, a moment after it has started. This command has turned
+# that off when it returns. The setting behind it, auto_time_zone, only takes effect a little later.
+adb shell cmd time_zone_detector set_auto_detection_enabled false
+adb shell cmd alarm set-timezone "$zone"
+[[ "$(adb shell date +%H | tr -d '\r')" == 1[01] ]] || { echo "The phone did not take the time zone $zone."; exit 1; }
 accounts=$(adb shell dumpsys account | tr -d '\r' | sed -n 's/^ *Accounts: *\([0-9]*\) *$/\1/p')
 [[ "$accounts" == 0 && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || exit 1
 adb shell input keyevent 224

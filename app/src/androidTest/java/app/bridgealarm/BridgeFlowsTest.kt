@@ -106,17 +106,9 @@ open class PhoneFlow {
         ui.onNode(field).performScrollTo().performTextReplacement(value)
         if (filming) {
             viewFor(450)
-            val instrumentation = InstrumentationRegistry.getInstrumentation()
-            val keyboard =
-                android.os.ParcelFileDescriptor.AutoCloseInputStream(
-                        instrumentation.uiAutomation.executeShellCommand(
-                            "dumpsys input_method | grep mInputShown",
-                        ),
-                    )
-                    .bufferedReader()
-                    .use { it.readText() }
-            if ("mInputShown=true" in keyboard) {
-                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            if (keyboardIsWanted()) {
+                InstrumentationRegistry.getInstrumentation()
+                    .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 viewFor(300)
             }
         }
