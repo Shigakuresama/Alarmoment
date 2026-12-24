@@ -48,12 +48,22 @@ open class PhoneFlow {
         ui.onNodeWithText(text).performScrollTo().performClick()
     }
 
-    /** A page only holds the items near the screen, so scroll it to one that is further down. */
-    private fun bring(item: SemanticsMatcher) {
+    /**
+     * A page only holds the items near the screen, so scroll it to one that is further down. What
+     * the app has just stored takes a moment to reach the page, so look again before giving up.
+     */
+    fun bring(item: SemanticsMatcher) {
         ui.waitForIdle()
-        if (ui.onAllNodes(item).fetchSemanticsNodes().isNotEmpty()) return
         val pages = ui.onAllNodes(hasScrollToIndexAction())
-        if (pages.fetchSemanticsNodes().size == 1) pages.onFirst().performScrollToNode(item)
+        try {
+            waitFor {
+                ui.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() ||
+                    pages.fetchSemanticsNodes().size == 1 &&
+                        runCatching { pages.onFirst().performScrollToNode(item) }.isSuccess
+            }
+        } catch (_: ComposeTimeoutException) {
+            // The step that needs the item says what is missing.
+        }
     }
 
     /**

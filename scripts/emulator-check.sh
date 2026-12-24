@@ -173,9 +173,11 @@ save_threads() {
 # The slowest class needs six minutes on GitHub, and twice that when its machine is slow. One that
 # runs even longer is stuck, and would otherwise use up the whole job and end without saying where.
 case_seconds=900
+used=no
 run_cases() {
   local suite=$1 selector log status=0
   shift
+  used=yes
   selector="app.bridgealarm.$suite"
   if (( $# == 1 )); then selector="$selector#$1"; fi
   log="$out/$suite-$1.txt"
@@ -187,6 +189,15 @@ run_cases() {
     exit 1
   fi
   python3 scripts/verify-instrumentation.py "$log" "$suite" "$@" || { tail -55 "$log"; exit 1; }
+}
+# Give a segment an app without data. A cleared app also loses the pictures it added to the phone, in
+# a background job that waits until Android has indexed its storage. On a phone that has just started,
+# that can be a minute later, in the middle of a test that has added a picture. A new install has
+# nothing to clear, so leave it alone until a test has used it.
+clear_app() {
+  [[ "$used" == yes ]] || return 0
+  adb shell pm clear "$app"
+  used=no
 }
 screens() {
   local name
@@ -254,7 +265,7 @@ segment_setup() {
     adb install -r -t "$apk"
     run_cases BetaUpgradeTest verifyBeta10
     run_cases SetupJourneyTest upgradeWithHistoryDoesNotCoverExistingAlarms
-    adb shell pm clear "$app"
+    clear_app
     adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS
   fi
   run_cases RingThemeTest ringingUsesTheSameDarkColorBeforeDrawingEvenInDayMode
@@ -269,7 +280,7 @@ segment_setup() {
 
 segment_journeys_a() {
   # Fresh start with the core grants and Calendar still denied.
-  adb shell pm clear "$app"
+  clear_app
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   run_cases AlarmJourneyTest personalSetupAndCancellableTest
@@ -309,7 +320,7 @@ segment_journeys_a() {
 segment_journeys_b() {
   # Standalone Spanish 200% dark-mode pass plus offline audio/delivery checks.
   is_ours || exit 1
-  adb shell pm clear "$app"
+  clear_app
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   ./scripts/seed-emulator.sh "$ANDROID_SERIAL"
@@ -349,7 +360,7 @@ segment_display() {
   after_journeys
   # The system grant and the user's in-app switch are independent. Exercise both on an empty phone.
   is_ours || exit 1
-  adb shell pm clear "$app"
+  clear_app
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
@@ -375,7 +386,7 @@ start_studio() {
   after_journeys
   # Start each Studio segment with a fresh profile and the seeded offline calendar.
   is_ours || exit 1
-  adb shell pm clear "$app"
+  clear_app
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   adb shell cmd locale set-app-locales "$app" --user 0 --locales ""
@@ -583,7 +594,7 @@ segment_studio_b2() {
 segment_group_reminder() {
   after_journeys
   # The local membership fixture requires a fresh app and an offline APK.
-  adb shell pm clear "$app"
+  clear_app
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   run_cases GroupReminderFlowTest oneGuestChangesAndRestoresOnlyThisPhonesNextAlert
@@ -594,7 +605,7 @@ segment_category_fold() {
   after_journeys
   # Large category sections on a separate fixture, including queued alarms beyond the phone limit.
   is_ours || exit 1
-  adb shell pm clear "$app"
+  clear_app
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   run_cases CategoryFoldTest collapseALongSectionKeepTheNextAlarmAndFindHiddenMatches
@@ -605,7 +616,7 @@ segment_spanish_welcome() {
   after_journeys
   # Verify Spanish first launch with no app grants, then honor the system's reduced motion setting.
   is_ours || exit 1
-  adb shell pm clear "$app"
+  clear_app
   adb shell cmd locale set-app-locales "$app" --user 0 --locales es
   run_cases SpanishWelcomeTest skipTheIntroductionAndCreateASilentReminder
   screens welcome-es bubble-controls-es bubble-preview-es
@@ -620,7 +631,7 @@ segment_bubble_overlay() {
   adb shell settings put global animator_duration_scale 0
   # Only the developer build has the optional overlay. Exercise it on the isolated launcher.
   is_ours || exit 1
-  adb shell pm clear "$app"
+  clear_app
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
   run_cases BubbleWindowTest overlayRespectsTextAndBackgroundOpacityIndependently
   run_cases BubbleDotsTest persistentCircleShowsTheCountOpensAndLeavesWhenHidden

@@ -13,7 +13,7 @@ class CategoryFoldTest : PhoneFlow() {
     private fun list() = ui.onNode(hasScrollToIndexAction())
 
     private fun find(matcher: SemanticsMatcher): SemanticsNodeInteraction {
-        ui.waitForIdle()
+        bring(matcher)
         if (!ui.onNode(matcher).isDisplayed()) list().performScrollToNode(matcher)
         return ui.onNode(matcher).performScrollTo()
     }
