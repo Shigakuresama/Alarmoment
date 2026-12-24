@@ -12,6 +12,7 @@
 #
 # ALARMOMENT_KEEP_PHONE=1 leaves the phone on afterwards, and the next run uses it again.
 # ALARMOMENT_RETRY=1 gives a failed class a second run, and says so. See run_cases.
+# Exit code 3: everything that ran passed, but a chosen test did not run. The output names it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/env.sh
@@ -77,6 +78,11 @@ case "${1:-}" in
       done
       [[ -n "$found" ]] || { echo "Unknown or out-of-order segment: $name" >&2; usage; }
       next=$((found + 1))
+      # A misspelled test class would never start, and the run would pass without a test.
+      if [[ "$name" == *:* ]]; then
+        homes=$(python3 scripts/check-emulator-shards.py --segments-for "${name#*:}")
+        [[ " $homes " == *" ${name%%:*} "* ]] || { echo "${name%%:*} does not run ${name#*:}." >&2; usage; }
+      fi
     done
     ;;
   --only|--in)
@@ -303,6 +309,8 @@ from=''
 until=''
 inside=yes
 ran=no
+# Every class and method that ran, to find a chosen one that did not.
+completed=" "
 # Android takes a new text size a moment later, and then stores the size it took. A second change in that
 # moment is lost, as when a part skips every test between the two. So a segment only says which size
 # comes next, and the first test that runs changes it and waits until Android uses it.
@@ -336,6 +344,7 @@ run_cases() {
   fi
   ran=yes
   used=yes
+  completed+="$suite $(printf "$suite#%s " "$@")"
   use_text_size
   selector="app.bridgealarm.$suite"
   if (( $# < every || $# == 1 )); then
@@ -856,6 +865,14 @@ fi
 if (( ${#failed[@]} > 0 )); then
   echo "Failed: ${failed[*]}" >&2
   exit 1
+fi
+missing=no
+for name in $only; do
+  [[ "$completed" == *" $name "* ]] || { echo "Not run here: $name"; missing=yes; }
+done
+if [[ "$missing" == yes ]]; then
+  if [[ "$only" == *" BetaUpgradeTest"* ]]; then echo 'BetaUpgradeTest needs the Beta 10 app in ALARMOMENT_BETA10_APK.'; fi
+  exit 3
 fi
 if [[ "$camera" == emulated ]]; then
   echo "Android journeys passed on the disposable API 36 emulator: ${run[*]}."

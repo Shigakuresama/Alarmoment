@@ -134,11 +134,16 @@ def working_tree():
 
 
 def base():
-    return git("merge-base", "origin/main", "HEAD").strip()
+    """Where this branch left main. None in a copy of the project without main."""
+    found = subprocess.run(["git", "merge-base", "origin/main", "HEAD"], cwd=ROOT, capture_output=True, text=True)
+    return found.stdout.strip() if found.returncode == 0 else None
 
 
 def changed_files():
-    listed = git("diff", "--name-only", base()) + git("ls-files", "--others", "--exclude-standard")
+    """What this branch changed. That can be anything when there is no main to compare with."""
+    left = base()
+    listed = git("diff", "--name-only", left) if left else git("ls-files")
+    listed += git("ls-files", "--others", "--exclude-standard")
     return sorted(set(listed.split("\n")) - {""})
 
 
@@ -190,33 +195,42 @@ def digest(output, passed):
 
 
 def test(chosen):
-    """Tests from different segments don't depend on each other, so each phone takes some."""
+    """No class depends on another one, so the phones share them."""
     groups = {}
     for name in chosen:
         for segment in segments_for(name):
-            groups.setdefault(segment, []).append(name)
+            groups.setdefault((segment, name.split("#")[0]), []).append(name)
     if not build_phone_apps():
         return False
 
-    def run(segment):
+    def run(group):
+        segment, suite = group
         # The live challenges read a QR code, so they need a phone with another camera.
         with phone([CAMERA_PORT] if segment in ("qr", "live") else WARM_PORTS, reuse=True) as port:
             env = {**environment(), "ALARMOMENT_KEEP_PHONE": "1", "ALARMOMENT_TEST_PORT_ANDROID": port}
-            command = ["scripts/emulator-check.sh", "--in", segment, "--only", " ".join(groups[segment])]
+            command = ["scripts/emulator-check.sh", "--in", segment, "--only", " ".join(groups[group])]
             done = subprocess.run(command, cwd=copy, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         LOGS.mkdir(parents=True, exist_ok=True)
-        log = LOGS / f"{segment}.log"
+        log = LOGS / f"{segment}-{suite}.log"
         log.write_text(done.stdout)
         shown = digest(done.stdout, done.returncode == 0)
         print("\n".join([f"— {segment} on emulator-{port}", *shown]), flush=True)
-        if done.returncode:
+        # Code 3 is only about a chosen test that this segment did not run.
+        passed = done.returncode in (0, 3)
+        if not passed:
             print(f"  Everything it said: {log.relative_to(ROOT)}", flush=True)
-        return done.returncode == 0
+        skipped = re.findall(r"^Not run here: (\S+)$", done.stdout, re.MULTILINE)
+        return passed, set(groups[group]) - set(skipped)
 
     with snapshot() as copy, ThreadPoolExecutor(len(WARM_PORTS) + 1) as pool:
         results = list(pool.map(run, groups))
-    print("All passed." if all(results) else "FAILED", flush=True)
-    return all(results)
+    # Another segment may have run it. A test that no segment ran must not look like a success.
+    missed = set(chosen).difference(*(ran for _, ran in results))
+    for name in sorted(missed):
+        print(f"Not run: {name}" + (". It needs the Beta 10 app in ALARMOMENT_BETA10_APK." if name.startswith("BetaUpgradeTest") else ""))
+    good = not missed and all(passed for passed, _ in results)
+    print("All passed." if good else "FAILED", flush=True)
+    return good
 
 
 def parts_list():
@@ -233,16 +247,27 @@ def words_in(source):
 
 def affected():
     """Rank test classes by the words of the change they mention. Rare words count for more."""
+    left = base()
+    if not left:
+        raise SystemExit("This needs main to compare with. Run: git fetch origin main")
     files = changed_files()
     # Some tests need real accounts and never run here.
     listing = parts_list()
-    suites = {p.stem: p.read_text() for p in TESTS.glob("*Test.kt") if f" {p.stem} " in listing}
-    found = Counter({path.stem: 100 for path in map(Path, files) if path.stem in suites})
+    suites, found = {}, Counter()
+    for path in TESTS.glob("*.kt"):
+        # A file can hold several test classes. Each one gets its own part of the file.
+        _, *parts = re.split(r"^(?=class \w)", path.read_text(), flags=re.MULTILINE)
+        for part in parts:
+            suite = re.match(r"class (\w+)", part)[1]
+            if f" {suite} " in listing:
+                suites[suite] = part
+                if str(path.relative_to(ROOT)) in files:
+                    found[suite] = 100
     weight = {}
     for name in files:
         if name.startswith(MAIN) and name.endswith(".kt") and (ROOT / name).exists():
             source = (ROOT / name).read_text()
-            diff = git("diff", "-U0", base(), "--", name) or source
+            diff = git("diff", "-U0", left, "--", name) or source
             changed = "\n".join(line for line in diff.splitlines() if not line.startswith(("+++", "---", "@@")))
             # The rest of a changed file still says which screen it is.
             weight |= {word: 0.2 for word in words_in(source) if word not in weight}
