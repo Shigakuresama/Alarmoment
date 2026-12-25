@@ -474,6 +474,9 @@ segment_qr() {
 }
 
 segment_live() {
+  # Also when it runs without the segment before it.
+  adb shell cmd connectivity airplane-mode enable
+  adb shell pm grant "$app" android.permission.CAMERA
   access allow
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory liveSimple liveGif liveAiPhrases
