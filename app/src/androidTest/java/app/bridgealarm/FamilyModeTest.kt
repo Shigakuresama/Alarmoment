@@ -135,7 +135,7 @@ class FamilyModeTest : PhoneFlow() {
         choose("Go to alarms")
         ready("Set a personal alarm")
         choose("Set a personal alarm")
-        ready("Manual alarm")
+        ready("Personal alarm")
         tap("Cancel")
         tab("Settings")
         choose("Family controls")

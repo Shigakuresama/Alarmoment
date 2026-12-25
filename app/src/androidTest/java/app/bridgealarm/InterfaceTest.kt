@@ -1,6 +1,7 @@
 package app.bridgealarm
 
 import android.content.ClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -104,6 +105,10 @@ class InterfaceTest : ToolFlow() {
         ui.onNodeWithContentDescription("Asistente de alarmas").performClick()
         ready("Asistente de alarmas")
         ui.onNodeWithContentDescription("Volver a Alarmas").assertIsDisplayed()
+        // It was opened from Alarms, so that tab stays selected.
+        val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        ui.onNode(tab and hasText("Alarmas")).assertIsSelected()
+        ui.onNode(tab and hasText("Ajustes")).assertIsNotSelected()
         if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
         shot("spa-more")
         tab("Ajustes")

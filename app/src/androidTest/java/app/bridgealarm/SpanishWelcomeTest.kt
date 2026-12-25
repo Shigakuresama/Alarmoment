@@ -20,7 +20,7 @@ class SpanishWelcomeTest : PhoneFlow() {
         assertFalse(ui.activity.has(Manifest.permission.READ_CALENDAR))
         assertFalse(ui.activity.has(Manifest.permission.POST_NOTIFICATIONS))
         tab("Burbujas")
-        ready("Recordatorio flotante")
+        ready("Recordatorios flotantes")
         ready("Omitir")
         choose("Omitir")
         choose("Crear recordatorio")

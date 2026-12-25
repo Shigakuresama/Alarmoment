@@ -31,7 +31,7 @@ class AiRingsTest : StandInAi() {
     /** A new daily alarm that asks to type a phrase, not saved yet. */
     private fun newAlarm(name: String) {
         ui.onNodeWithContentDescription("Add alarm").performClick()
-        ready("Manual alarm")
+        ready("Personal alarm")
         fill("Label", name)
         pick("Daily")
         pick("Phrase")
@@ -263,7 +263,7 @@ class AiRingsTest : StandInAi() {
         waitFor { ui.onAllNodes(review).fetchSemanticsNodes().isNotEmpty() }
         reveal(review)
         ui.onNode(review).performClick()
-        ready("Manual alarm")
+        ready("Personal alarm")
         reveal(hasText(own))
         assertEquals("Only opened", PhrasePool(), saved)
         fill("Label", "Read a book")
@@ -271,11 +271,11 @@ class AiRingsTest : StandInAi() {
         fill("Label", "Fern care")
         reveal(hasText(own))
         tap("Cancel")
-        waitFor { ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().isEmpty() }
+        waitFor { ui.onAllNodesWithText("Personal alarm").fetchSemanticsNodes().isEmpty() }
         assertEquals("Cancelled", PhrasePool(), saved)
         reveal(review)
         ui.onNode(review).performClick()
-        ready("Manual alarm")
+        ready("Personal alarm")
         tap("Save")
         waitFor { added(original).singleOrNull()?.state == State.ARMED }
         assertEquals(own, engine.nextAiPhrase(added(original).single()))

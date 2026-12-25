@@ -13,7 +13,7 @@ class AlarmAdvanceTest : ToolFlow() {
     fun dailyPreviewMovesOnWhenItsSecondPassesWithoutScheduling() {
         skipGuide()
         ui.onNodeWithContentDescription("Add alarm").performClick()
-        ready("Manual alarm")
+        ready("Personal alarm")
         pick("Daily")
         customAdvance()
         ready("Apply")
@@ -54,7 +54,7 @@ class AlarmAdvanceTest : ToolFlow() {
         try {
             skipGuide()
             ui.onNodeWithContentDescription("Add alarm").performClick()
-            ready("Manual alarm")
+            ready("Personal alarm")
             pick("Daily")
             fill("Label", label)
             customAdvance()

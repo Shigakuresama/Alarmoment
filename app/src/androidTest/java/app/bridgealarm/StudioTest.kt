@@ -51,9 +51,9 @@ open class ToolFlow : PhoneFlow() {
 
     /** Every former Tools page now has one home: Settings, or the Bubbles tab. */
     fun openTool(name: String) {
-        if (name == "Bubble reminder") {
+        if (name == "Bubble reminders") {
             tab("Bubbles")
-            ready("Bubble reminder")
+            ready("Bubble reminders")
             ui.waitForIdle()
             return
         }
@@ -203,7 +203,7 @@ class StudioTest : ToolFlow() {
     @Test
     fun firstGuideCanBeSkippedCompletedAndReplayed() {
         engine.prefs.edit().remove("guide.v1.BUBBLES").apply()
-        openTool("Bubble reminder")
+        openTool("Bubble reminders")
         ready(guideStep(1, 3))
         tap("Next")
         ready(guideStep(2, 3))
@@ -211,7 +211,7 @@ class StudioTest : ToolFlow() {
         tap("Skip")
         ui.onNodeWithText("Skip").assertDoesNotExist()
         ui.activityRule.scenario.recreate()
-        ready("Bubble reminder")
+        ready("Bubble reminders")
         ui.onNodeWithText("Skip").assertDoesNotExist()
         tab("Settings")
         ready("Alarm setup")
@@ -219,7 +219,7 @@ class StudioTest : ToolFlow() {
         shot("toolbox")
         reveal(hasText("Tutorials"))
         tap("Tutorials")
-        val replay = hasContentDescription("Replay Bubble reminder")
+        val replay = hasContentDescription("Replay Bubble reminders")
         ready("Replay a guide, then try the feature.")
         reveal(replay)
         ui.onNode(replay).performClick()
@@ -232,8 +232,8 @@ class StudioTest : ToolFlow() {
         ui.onNodeWithText("Got it").assertDoesNotExist()
         ui.onNode(replay).performScrollTo().performClick()
         ready(guideStep(1, 3))
-        choose("Open Bubble reminder")
-        ready("Bubble reminder")
+        choose("Open Bubble reminders")
+        ready("Bubble reminders")
         ui.onNodeWithText("Skip").assertDoesNotExist()
     }
 

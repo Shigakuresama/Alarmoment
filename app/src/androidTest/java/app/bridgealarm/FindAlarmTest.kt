@@ -127,12 +127,12 @@ class FindAlarmTest : ToolFlow() {
                 val target = hasContentDescription("Edit $from")
                 reveal(target)
                 ui.onNode(target).performClick()
-                ready("Manual alarm")
+                ready("Personal alarm")
                 fill("Label", to)
                 tap("Save")
                 waitFor { engine.data.value.alarms.any { it.id == alarm.id && it.title == to } }
                 ui.waitUntil(5000) {
-                    ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().isEmpty()
+                    ui.onAllNodesWithText("Personal alarm").fetchSemanticsNodes().isEmpty()
                 }
                 ui.waitForIdle()
                 ui.onNodeWithContentDescription("Edit $to").assertIsDisplayed()
@@ -210,7 +210,7 @@ class FindAlarmTest : ToolFlow() {
             fits("cafe · Completed today", 3)
             shot("find-completed")
             ui.onNode(target).performClick()
-            ready("Manual alarm")
+            ready("Personal alarm")
             ui.onNode(hasSetTextAction() and hasText("Label")).assertTextContains("Café con Eva")
             tap("Cancel")
             ready("Outside this filter · Show all")

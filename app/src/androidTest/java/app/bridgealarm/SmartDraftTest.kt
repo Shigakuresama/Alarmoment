@@ -54,7 +54,7 @@ class SmartDraftTest : ToolFlow() {
             shot("smart-overlap")
             assertNull(added())
             choose("Review alarm")
-            ready("Manual alarm")
+            ready("Personal alarm")
             ready(earlyLabel(3930))
             ui.onNode(hasText(overlap) and hasAnyAncestor(isDialog())).assertExists()
             tap("Cancel")
@@ -68,7 +68,7 @@ class SmartDraftTest : ToolFlow() {
             reveal(hasText("Draft · not scheduled"))
             shot("smart-early")
             choose("Review alarm")
-            ready("Manual alarm")
+            ready("Personal alarm")
             ready(earlyLabel(3930))
             ui.onNode(
                     hasText(ui.activity.time(fixture.fire - earlier), substring = true) and

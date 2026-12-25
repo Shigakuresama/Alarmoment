@@ -52,7 +52,7 @@ internal fun AlarmEditorLayout(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             WholeWords(
-                                tr("Manual alarm", "Alarma manual"),
+                                tr("Personal alarm", "Alarma personal"),
                                 Modifier.weight(1f).semantics { heading() },
                                 style = type.titleLarge,
                                 fontWeight = FontWeight.Bold,

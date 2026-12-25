@@ -194,7 +194,7 @@ class AiAssistFlowTest : StandInAi() {
         ui.activity.aiOn = true
         val before = engine.data.value.alarms
         ui.onNodeWithContentDescription("Add alarm").performClick()
-        ready("Manual alarm")
+        ready("Personal alarm")
         fill("Label", "Practice piano")
         // Chosen phrases stay the same, so they live under Fixed.
         pick("Phrase")
@@ -217,7 +217,7 @@ class AiAssistFlowTest : StandInAi() {
         ui.activity.aiOn = true
         val scales = "Scales first, then one song"
         ui.onNodeWithContentDescription("Add alarm").performClick()
-        ready("Manual alarm")
+        ready("Personal alarm")
         fill("Label", "Practice piano")
         pick("Phrase")
         choose("Fixed phrase")
@@ -390,7 +390,7 @@ class AiAssistSpanishTest : StandInAi() {
         try {
             switchLocale("es")
             ui.onNodeWithContentDescription("Añadir alarma").performClick()
-            ready("Alarma manual")
+            ready("Alarma personal")
             fill("Nombre", "Antibiótico de la noche")
             pick("Frase")
             ui.onNodeWithText("Vuelo a Roma").performScrollTo()

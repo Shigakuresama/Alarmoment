@@ -166,7 +166,7 @@ class FirstWeekTest : ToolFlow() {
             // The suggestion is still offered once, and opens the Bubbles tab.
             reveal(hasText(tip))
             tap(tip)
-            ready("Bubble reminder")
+            ready("Bubble reminders")
             tab("Alarms")
             readyHome()
             ui.onNodeWithText(tip).assertDoesNotExist()

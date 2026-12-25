@@ -291,10 +291,11 @@ fun App(a: MainActivity) {
         if (target == Destination.TIPS && target !in trail) a.tipsTopic.value = null
         // The assistant opens empty. Coming back from a page it opened keeps its answer.
         if (target == Destination.ASSISTANT && target !in trail) retained.removeState("assistant")
+        val home = homeTab(page, trail)
         backwards =
             if (target == target.tab) {
-                target == page.tab ||
-                    Destination.tabs.indexOf(target) < Destination.tabs.indexOf(page.tab)
+                target == home ||
+                    Destination.tabs.indexOf(target) < Destination.tabs.indexOf(home)
             } else target in trail
         trail =
             when {
@@ -586,6 +587,7 @@ fun App(a: MainActivity) {
         AlarmScaffold(
             page,
             backwards,
+            homeTab(page, trail),
             snackbar,
             sharing.view?.pending() ?: 0,
             ::navigate,

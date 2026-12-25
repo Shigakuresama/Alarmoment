@@ -139,7 +139,7 @@ class AiAnswersTest : StandInAi() {
         ui.onNodeWithText("Save and enable").assertDoesNotExist()
         shot("ai-bubble-saved")
         choose("Open Bubbles")
-        ready("Bubble reminder")
+        ready("Bubble reminders")
         reveal(hasText("Every 2 h", substring = true))
     }
 
@@ -198,7 +198,7 @@ class AiAnswersTest : StandInAi() {
 
             // A listed alarm opens like the same one in Alarms, and the answer is still there after.
             act("Edit ${run.title}")
-            ready("Manual alarm")
+            ready("Personal alarm")
             tap("Cancel")
             ready("This rings tomorrow.")
 

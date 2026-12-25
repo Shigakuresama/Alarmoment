@@ -152,7 +152,7 @@ class PauseAndQuickTest : ToolFlow() {
         val title = "Move the laundry"
         seeded(made = setOf(title)) {
             ui.onNodeWithContentDescription("Add alarm").performClick()
-            ready("Manual alarm")
+            ready("Personal alarm")
             reveal(hasText("+15 min"))
             shot("quick-reminders")
             val before = System.currentTimeMillis()
@@ -181,7 +181,7 @@ class PauseAndQuickTest : ToolFlow() {
         val title = "Stretch break"
         seeded(made = setOf(title)) {
             ui.onNodeWithContentDescription("Add alarm").performClick()
-            ready("Manual alarm")
+            ready("Personal alarm")
             fill("Label", title)
             // Daily, so the alarm stays editable after it is stopped below.
             pick("Daily")
@@ -194,13 +194,13 @@ class PauseAndQuickTest : ToolFlow() {
             val saved = rows().single { it.title == title }
             // Reopening the alarm shows the switch still on.
             openEditor(title)
-            ready("Manual alarm")
+            ready("Personal alarm")
             reveal(hasText(awakeLabel))
             ui.onNode(hasText(awakeLabel) and isToggleable()).assertIsOn()
             tap("Cancel")
             // Back on Alarms. Home keeps its scroll, so its header may be above the fold.
             waitFor {
-                ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().isEmpty() &&
+                ui.onAllNodesWithText("Personal alarm").fetchSemanticsNodes().isEmpty() &&
                     ui.onAllNodes(hasText("Alarms") and isSelected()).fetchSemanticsNodes().isNotEmpty()
             }
             // Stop it as the ringing screen would: one check is waiting, quietly, 5 minutes later.
