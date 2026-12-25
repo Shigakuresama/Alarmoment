@@ -122,7 +122,8 @@ class AlarmVolumeTest : ToolFlow() {
             waitFor { stream == 0 && shell("settings get global zen_mode").trim() == "2" }
             waitFor { activity.alarmLevel.level.muted }
             ui.onNodeWithText("Total silence can mute alarms").assertDoesNotExist()
-            engine.startSoundTest()
+            // Nothing here needs it to ring, so it waits longer than the slowest phone takes.
+            engine.startSoundTest(SOUND_TEST_DEEP_MS)
             waitFor { engine.data.value.alarms.any { it.soundTest && it.state == State.ARMED } }
             // Android also reports a volume of zero, so one banner covers both.
             reveal(hasText("2 sound settings need attention"))
@@ -147,8 +148,8 @@ class AlarmVolumeTest : ToolFlow() {
             assertTrue(engine.data.value.alarms.any { it.soundTest && it.state == State.ARMED })
         } finally {
             shell("cmd notification set_dnd off")
-            engine.cancelSoundTest()
-            waitFor { stream == before && engine.data.value.alarms.none { it.soundTest } }
+            endSoundTest()
+            waitFor { stream == before }
         }
     }
 }

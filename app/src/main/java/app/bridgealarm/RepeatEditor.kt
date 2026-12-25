@@ -5,9 +5,6 @@ import android.app.TimePickerDialog
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import java.time.LocalDate
-import java.time.LocalTime
-
-internal fun minuteLabel(value: Int) = LocalTime.of(value / 60, value % 60).toString()
 
 internal fun MainActivity.pickMinute(value: Int, changed: (Int) -> Unit) {
     TimePickerDialog(this, { _, h, m -> changed(h * 60 + m) }, value / 60, value % 60,
@@ -34,10 +31,10 @@ internal fun HourlySettings(a: MainActivity) {
         val valid = (draftFrom - draftUntil + 1440) % 1440 >= 60
         val dirty = draftFrom != w.from || draftUntil != w.until
         PlainButton({ a.pickMinute(draftFrom) { draftFrom = it } }) {
-            Text(tr("From ", "Desde ") + minuteLabel(draftFrom))
+            Text(tr("From ", "Desde ") + a.readableMinute(draftFrom))
         }
         PlainButton({ a.pickMinute(draftUntil) { draftUntil = it } }) {
-            Text(tr("Until ", "Hasta ") + minuteLabel(draftUntil))
+            Text(tr("Until ", "Hasta ") + a.readableMinute(draftUntil))
         }
         if (!valid) Hint(tr("Leave at least one hour awake.", "Deja al menos una hora activa."))
         if (dirty && valid) {
@@ -56,7 +53,8 @@ internal fun RepeatEditor(a: MainActivity, value: RepeatOptions, event: Alarm? =
         Toggle(tr("Every day", "Cada día"), value.daily) { change(RepeatOptions(daily = it)) }
         val start = (event.anchor.takeIf { it > 0 } ?: event.start).localDay()
         if (event.spanEnd > start) {
-            val dates = "${LocalDate.ofEpochDay(start)} – ${LocalDate.ofEpochDay(event.spanEnd)}"
+            val dates =
+                LocalDate.ofEpochDay(start).short() + " – " + LocalDate.ofEpochDay(event.spanEnd).short()
             PlainButton({ change(RepeatOptions(daily = true, span = true)) }) {
                 Text(tr("Every day of this event", "Cada día de este evento") + " ($dates)")
             }
@@ -71,7 +69,7 @@ internal fun RepeatEditor(a: MainActivity, value: RepeatOptions, event: Alarm? =
         val window = a.engine().options.hourlyWindow()
         PlainButton({ edit = !edit }) {
             Text(tr("Edit hourly quiet hours", "Editar horas de silencio") + " · " +
-                (window?.let { minuteLabel(it.from) + "–" + minuteLabel(it.until) } ?: tr("Off", "No")))
+                (window?.let { a.windowLabel(it.from, it.until) } ?: tr("Off", "No")))
         }
         if (edit) HourlySettings(a)
         Toggle(tr("Ring during hourly quiet hours", "Sonar durante las horas de silencio"), value.bypass) {
@@ -80,14 +78,14 @@ internal fun RepeatEditor(a: MainActivity, value: RepeatOptions, event: Alarm? =
     }
     if (event == null || hourly || value.daily) {
         if (value.span) Hint(tr("Ends with the event", "Termina con el evento"))
-        else if (value.endDay != 0L) Hint(tr("Through ", "Hasta ") + LocalDate.ofEpochDay(value.endDay))
+        else if (value.endDay != 0L) Hint(tr("Through ", "Hasta ") + LocalDate.ofEpochDay(value.endDay).shortWithYear())
         else if (value.ticks == 0) Hint(tr("No end date", "Sin fecha de fin"))
         if (hourly) Hint(tr("Skipped and quiet hours count toward the limit.",
             "Las horas omitidas y de silencio cuentan para el límite."))
         OutlinedTextField(value.ticks.takeIf { it > 0 }?.toString().orEmpty(), { input ->
             if (input.isEmpty() || input.toIntOrNull() in 1..999999)
                 change(value.copy(ticks = input.toIntOrNull() ?: 0, endDay = 0, span = false))
-        }, singleLine = true, label = { Text(tr("Scheduled occurrences", "Repeticiones programadas")) })
+        }, singleLine = true, label = { Text(tr("Number of times (optional)", "Número de veces (opcional)")) })
         PlainButton({
             val d = LocalDate.now()
             DatePickerDialog(a, { _, y, m, day ->

@@ -144,7 +144,7 @@ internal fun InviteEditor(
             !userHandle.matches(handles[index]) ->
                 tr(
                     "Use 3–24 letters, numbers or underscores. Start with a letter.",
-                    "Usa de 3 a 24 letras, números o guiones bajos. Empieza con letra.",
+                    "Usa de 3 a 24 letras, números o guiones bajos. Empieza con una letra.",
                 )
             guest == view.me -> tr("You’re already the organizer.", "Tú organizas el grupo.")
             guest in excluded || guests.indexOf(guest) != index ->
@@ -269,10 +269,12 @@ internal fun MembershipList(
         HorizontalDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("@$name", style = type.titleMedium)
+                WholeWords("@$name", style = type.titleMedium)
                 val status =
                     if (member.joined) tr("Joined", "Se unió")
-                    else tr("Invited until ", "Invitación hasta ") + a.stamp(member.expires)
+                    else tr("Invitation expires", "La invitación caduca") +
+                            " · " +
+                            a.stamp(member.expires.wholeMinute())
                 Text(status, style = type.bodySmall, color = colors.onSurfaceVariant)
             }
             Box {

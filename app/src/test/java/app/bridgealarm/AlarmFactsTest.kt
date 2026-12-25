@@ -60,7 +60,7 @@ class AlarmFactsTest {
     @Test
     fun theDayAppearsOnlyWhenTheEventIsOnAnotherOne() {
         val dawn = lesson.copy(start = at(today.plusDays(1).atTime(0, 30))).early(3600)
-        assertEquals("Event at Tomorrow · 3:30 PM", dawn.shown().first().second)
+        assertEquals("Event · Tomorrow · 3:30 PM", dawn.shown().first().second)
     }
 
     @Test

@@ -221,7 +221,7 @@ private fun EventPicker(a: MainActivity, source: Source, view: ViewData, exact: 
             a.time(
                 CalendarTiming.alertAt(event.start, source.leadSeconds, System.currentTimeMillis()),
             )
-        Action(tr("Set just this alarm for $at", "Activar solo esta alarma a las $at")) {
+        Action(tr("Set just this alarm for $at", "Activar solo esta alarma a ${las(at)}")) {
             a.engine().include(source.id, event)
         }
     } else if (check.confirmed != null && row?.atStartInsteadOfLead == true)

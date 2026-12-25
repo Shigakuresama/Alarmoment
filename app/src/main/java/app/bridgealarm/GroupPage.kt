@@ -211,7 +211,7 @@ internal fun GroupPage(
                         Hint(
                             tr("Offline · Last check", "Sin conexión · Última revisión") +
                                 " · " +
-                                a.stamp(state.lastUpdate),
+                                a.stamp(state.lastUpdate.wholeMinute()),
                         )
                     }
                 localGroupAccess(a, device)
@@ -299,7 +299,7 @@ private fun GroupSummary(
         )
         if (friend != null) ProfileLine(friend, other)
         if (!g.organizerView && !g.joined && g.expires > 0L)
-            Hint(tr("Expires", "Caduca") + " · " + a.stamp(g.expires))
+            Hint(tr("Expires", "Caduca") + " · " + a.stamp(g.expires.wholeMinute()))
         if (!g.joined && !mine) {
             Text(tr("Your permissions", "Tus permisos"), style = type.titleSmall)
             Hint(rightsText(g.grants))

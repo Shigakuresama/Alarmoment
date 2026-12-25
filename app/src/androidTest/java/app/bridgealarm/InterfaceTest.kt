@@ -2,6 +2,7 @@ package app.bridgealarm
 
 import android.content.ClipboardManager
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.*
@@ -29,6 +30,38 @@ internal fun PhoneFlow.fits(value: String, lines: Int, matcher: SemanticsMatcher
             right <= text.size.width + 1f && bottom <= text.size.height + 1f,
         )
     }
+}
+
+/** A link or a code has no spaces, so its lines can end anywhere. */
+private val CODE = Regex("""(?=\S*[\d/@_])\S{14,}""")
+
+/** Texts on the screen with a line that ends inside a word, as the lines a person sees. */
+internal fun PhoneFlow.brokenWords(only: SemanticsMatcher = SemanticsMatcher("any text") { true }) =
+    ui.onAllNodes(
+            only and
+                SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and
+                SemanticsMatcher.keyNotDefined(SemanticsProperties.EditableText),
+            useUnmergedTree = true,
+        )
+        .fetchSemanticsNodes()
+        .mapNotNull { node ->
+            val results = mutableListOf<TextLayoutResult>()
+            ui.runOnUiThread {
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            }
+            val layout = results.singleOrNull() ?: return@mapNotNull null
+            val text = layout.layoutInput.text.text
+            if (!layout.splitsAWord(text) || CODE.containsMatchIn(text)) null
+            else
+                (0 until layout.lineCount).joinToString(" / ") {
+                    text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim()
+                }
+        }
+
+/** Every drawn copy of [text] wraps only between words. */
+internal fun PhoneFlow.wholeWords(text: String) {
+    ui.onAllNodes(hasText(text), useUnmergedTree = true).onFirst().assertExists()
+    assertEquals(emptyList<String>(), brokenWords(hasText(text)))
 }
 
 /** Changes the app's language, by default without touching the screen, and waits for the new one. */

@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** The latest date a repeating alarm can be paused until, counted from today. */
 internal const val MAX_PAUSE_DAYS = 60L
@@ -73,9 +72,7 @@ internal fun Alarm.resumeNow(now: Long, zone: ZoneId = ZoneId.systemDefault()): 
     return edited.rearmedAt(edited.nextRing(now, zone = zone) ?: return null).copy(detected = now)
 }
 
-internal fun pauseDateLabel(day: Long): String =
-    LocalDate.ofEpochDay(day)
-        .format(DateTimeFormatter.ofPattern("EEE d MMM", BridgeLanguage.locale))
+internal fun pauseDateLabel(day: Long): String = LocalDate.ofEpochDay(day).short()
 
 internal fun pausedLabel(day: Long) =
     tr("Paused until ", "Pausada hasta ") + pauseDateLabel(day)
@@ -107,7 +104,7 @@ internal fun MainActivity.choosePauseDate(alarm: Alarm) {
         .show()
 }
 
-/** "Paused until Mon 22 Dec" with Resume now, shown on the row itself so nobody misses it. */
+/** "Paused until Mon, Dec 22" with Resume now, shown on the row itself so nobody misses it. */
 @Composable
 internal fun PausedNote(a: MainActivity, alarm: Alarm) {
     if (!alarm.manual || !alarm.pausedOn(a.wallTime)) return

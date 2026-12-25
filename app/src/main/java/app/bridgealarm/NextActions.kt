@@ -150,7 +150,7 @@ internal fun NextActions(
 internal class AlarmScheduleSummary(alarm: Alarm, a: MainActivity) {
     val text = alarm.repeatLabel() + " · " + a.stamp(alarm.fire) +
         (a.engine().options.hourlyWindow()?.takeIf { alarm.isHourly && !alarm.bypassQuiet }?.let {
-            tr(" · Quiet ", " · Silencio ") + minuteLabel(it.from) + "–" + minuteLabel(it.until)
+            tr(" · Quiet ", " · Silencio ") + a.windowLabel(it.from, it.until)
         } ?: "")
 }
 

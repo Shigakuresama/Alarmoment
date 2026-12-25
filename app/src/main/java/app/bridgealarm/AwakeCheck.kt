@@ -100,17 +100,7 @@ internal const val RING_RECOVERY_MS = 4000L
 internal fun Alarm.recoveredRing(now: Long): Alarm =
     copy(fire = now + RING_RECOVERY_MS, state = State.DETECTED)
 
-/**
- * Spanish says "a la 1:05" but "a las 2:05". [hour] is 0..23; a 12-hour clock reads 13:05 as 1:05.
- */
-internal fun spanishAt(hour: Int, is24: Boolean) =
-    if (hour == 1 || (!is24 && hour == 13)) "a la" else "a las"
-
-internal fun Context.spanishAt(at: Long): String =
-    spanishAt(
-        java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).hour,
-        android.text.format.DateFormat.is24HourFormat(this),
-    ) + " " + time(at)
+internal fun Context.spanishAt(at: Long) = "a " + las(time(at))
 
 /**
  * The notification's links name the check and the exact round they were made for (its detected

@@ -43,11 +43,16 @@ internal fun CalendarVisibility(
 ) {
     val count = view.choices.count { it.id in hidden }
     var show by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         val connected = view.sources.size
         Text(
             tr("Connected · $connected", "Conectados · $connected"),
-            Modifier.weight(1f),
+            Modifier.padding(end = 10.dp),
             style = type.labelLarge,
             color = colors.onSurfaceVariant,
         )
@@ -97,7 +102,10 @@ internal fun CalendarVisibility(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(view.labelFor(calendar).title, style = type.titleSmall)
+                                        WholeWords(
+                                            view.labelFor(calendar).title,
+                                            style = type.titleSmall,
+                                        )
                                         Hint(
                                             if (!shown) tr("Hidden", "Oculto")
                                             else if (calendar.id in connected)

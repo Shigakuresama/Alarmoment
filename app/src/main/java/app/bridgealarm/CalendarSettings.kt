@@ -168,11 +168,7 @@ fun CalendarSettings(a: MainActivity, v: ViewData, c: CalendarChoice, browse: (S
                         c.id == CONTACT_BIRTHDAYS && current != null ->
                             tr("Connected", "Conectado")
                         current != null ->
-                            tr("Connected", "Conectado") +
-                                " · " +
-                                current.mode.label() +
-                                if (current.mode == Mode.PREFIX) " · " + current.prefixLabel()
-                                else ""
+                            tr("Connected", "Conectado") + " · " + current.ruleLabel()
                         c.primary -> tr("Primary · Not connected", "Principal · Sin conectar")
                         else -> tr("Not connected", "Sin conectar")
                     },

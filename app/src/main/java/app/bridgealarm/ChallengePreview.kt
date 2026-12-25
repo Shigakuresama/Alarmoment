@@ -22,7 +22,7 @@ fun ChallengePreview(
         Challenge(
             task,
             phrase,
-            a.time(System.currentTimeMillis()),
+            a.time(System.currentTimeMillis().wholeMinute()),
             scene = a.engine().options.scene(categoryId),
             exit = close,
         ) {

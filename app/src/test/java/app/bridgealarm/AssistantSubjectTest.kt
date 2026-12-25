@@ -16,18 +16,18 @@ class AssistantSubjectTest {
         for ((input, title) in
             listOf(
                 "Three alarms to take antibiotics at 8 am, 4 pm and 11 pm" to "Take antibiotics",
-                "Set 3 alarms for antibiotics at 8am, 4pm and 11pm" to "antibiotics",
+                "Set 3 alarms for antibiotics at 8am, 4pm and 11pm" to "Antibiotics",
                 "Remind me to take antibiotics at 8am, 2pm and 8pm" to "Take antibiotics",
                 "Antibiotics at 8am, 2pm and 8pm" to "Antibiotics",
                 "Three antibiotic alarms at 8 am, 2 pm and 8 pm" to "Antibiotic",
                 "I need to take antibiotics at 8 am, 2 pm and 8 pm" to "Take antibiotics",
                 "take antibiotics at 8am, at 2pm and at 8pm every day" to "Take antibiotics",
-                "Create 3 daily alarms called antibiotics at 8 am, 2 pm and 8 pm" to "antibiotics",
+                "Create 3 daily alarms called antibiotics at 8 am, 2 pm and 8 pm" to "Antibiotics",
                 "Set 3 alarms at 8am, 2pm and 8pm to take antibiotics" to "Take antibiotics",
                 "At 8am, 2pm and 8pm remind me to take antibiotics" to "Take antibiotics",
                 "Set alarms at 8am, 2pm and 8pm to take antibiotics every day" to "Take antibiotics",
                 "Set alarms at 8am, 2pm and 8pm take antibiotics" to "Take antibiotics",
-                "Set three alarms for my antibiotics, 8am, 2pm and 8pm" to "my antibiotics",
+                "Set three alarms for my antibiotics, 8am, 2pm and 8pm" to "My antibiotics",
             )) assertEquals(input, List(3) { title }, titles(input))
     }
 
@@ -36,7 +36,7 @@ class AssistantSubjectTest {
         for ((input, title) in
             listOf(
                 "Tres alarmas para tomar antibióticos a las 8, a las 14 y a las 20" to
-                    "tomar antibióticos",
+                    "Tomar antibióticos",
                 "Recuérdame tomar antibióticos a las 8, a las 14 y a las 20" to
                     "Tomar antibióticos",
                 "Antibióticos a las 8, a las 14 y a las 20" to "Antibióticos",

@@ -529,7 +529,7 @@ internal fun ProfileEditorDialog(
                         },
                     )
                     Column(Modifier.weight(1f)) {
-                        Text(
+                        WholeWords(
                             sanitizeDisplayName(name).ifBlank { "@$fallbackHandle" },
                             style = type.titleMedium,
                         )

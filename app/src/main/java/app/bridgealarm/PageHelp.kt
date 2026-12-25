@@ -140,7 +140,7 @@ private fun PageHelpSheet(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Illustration(feature.art, Modifier.size(40.dp))
-                                Text(
+                                WholeWords(
                                     feature.text.text,
                                     Modifier.weight(1f),
                                     style = type.bodyMedium,

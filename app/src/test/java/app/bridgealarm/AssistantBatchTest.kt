@@ -61,7 +61,7 @@ class AssistantBatchTest {
         val spanish = read("Mañana a las 6 y a las 7 de la tarde", spanish = true)!!
         assertEquals(listOf("18:00", "19:00"), spanish.ideas().map { it.clock })
         val label = read("Weekdays at 6:30 am for work, 7:00 and 7:30")!!.ideas()
-        assertEquals(listOf("work", "work", "work"), label.map { it.title })
+        assertEquals(listOf("Work", "Work", "Work"), label.map { it.title })
         val early = read("Tomorrow at 6 am and 7 am, 5 minutes early")!!.ideas()
         assertEquals(listOf(300, 300), early.map { it.leadSeconds })
     }

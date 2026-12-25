@@ -524,7 +524,7 @@ internal fun AccountSheet(a: MainActivity, state: GroupState, view: SharedView, 
                 ) {
                     ProfileAvatar(profile, view.me, 48.dp, premium = view.premium)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(profile.displayName.ifBlank { "@" + view.me })
+                        WholeWords(profile.displayName.ifBlank { "@" + view.me })
                         if (profile.displayName.isNotBlank()) Hint("@" + view.me)
                         if (view.premium) PremiumBadge()
                     }

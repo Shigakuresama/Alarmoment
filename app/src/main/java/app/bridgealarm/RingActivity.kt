@@ -612,23 +612,23 @@ internal fun SoundStatus(paused: Boolean, short: Boolean = false) {
             if (paused) colors.primary else colors.onSurfaceVariant,
             label = "Challenge sound",
         )
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Crossfade(paused, Modifier.size(18.dp), label = "Challenge sound icon") { quiet ->
-            Icon(
-                if (quiet) Icons.AutoMirrored.Outlined.VolumeOff
-                else Icons.AutoMirrored.Outlined.VolumeUp,
-                contentDescription = null,
-                tint = tint,
-            )
+    val style = type.bodyMedium
+    // The icon belongs to the first line, also while the shorter label leaves the second one empty.
+    val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.heightIn(min = line), contentAlignment = Alignment.Center) {
+            Crossfade(paused, Modifier.size(18.dp), label = "Challenge sound icon") { quiet ->
+                Icon(
+                    if (quiet) Icons.AutoMirrored.Outlined.VolumeOff
+                    else Icons.AutoMirrored.Outlined.VolumeUp,
+                    contentDescription = null,
+                    tint = tint,
+                )
+            }
         }
         // Reserve the taller translation at this width and font scale. Only the current
         // status reaches accessibility services and neither state moves the controls.
         BoxWithConstraints(Modifier.weight(1f)) {
-            val style = type.bodyMedium
             val measure = rememberTextMeasurer()
             val lines =
                 maxOf(

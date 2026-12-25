@@ -74,7 +74,7 @@ internal fun EventAlarmEditor(
                 val needsStop = alarm.repeats && !recurrence.daily && recurrence.hours == 0
                 if (needsStop) Hint(tr("To stop it, use End repeat.", "Para detenerla, usa No repetir."))
                 else if (!preview.active) Hint(tr("No rings before the end.", "No quedan alarmas antes del final."))
-                else Hint(tr("Rings at ", "Sonará a las ") + a.stamp(planned))
+                else Hint(tr("Next ring: ", "Próximo aviso: ") + a.stamp(planned))
                 if (early > 0 && planned == alarm.start) {
                     Hint(
                         tr(

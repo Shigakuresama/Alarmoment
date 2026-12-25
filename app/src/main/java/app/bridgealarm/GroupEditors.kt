@@ -47,8 +47,8 @@ internal fun MainActivity.memberTime(
     if (zone == null || zone == ZoneId.systemDefault()) return if (full) stamp(at) else time(at)
     val seconds = if (at / 1000L % 60L == 0L) "" else ":ss"
     val pattern =
-        if (DateFormat.is24HourFormat(this)) "EEE d MMM · HH:mm" + seconds + " z"
-        else "EEE d MMM · h:mm" + seconds + " a z"
+        if (DateFormat.is24HourFormat(this)) "$shortDate · HH:mm$seconds z"
+        else "$shortDate · h:mm$seconds a z"
     return Instant.ofEpochMilli(at)
         .atZone(zone)
         .format(java.time.format.DateTimeFormatter.ofPattern(pattern, BridgeLanguage.locale))

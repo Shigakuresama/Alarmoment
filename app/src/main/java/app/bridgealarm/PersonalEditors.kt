@@ -133,8 +133,8 @@ fun PrefixEditor(value: String?, change: (String?) -> Unit) {
                             )
                         else ->
                             tr(
-                                "Literal prefix · Case insensitive",
-                                "Prefijo literal · Sin distinguir mayúsculas",
+                                "Write these words first in the title. Capital letters don’t matter.",
+                                "Escribe estas palabras al principio del título. Las mayúsculas no importan.",
                             )
                     },
                 )

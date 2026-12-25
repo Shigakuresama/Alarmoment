@@ -175,6 +175,24 @@ open class PhoneFlow {
         ui.waitUntil(timeout, match)
     }
 
+    /**
+     * Takes the test alarm away. The app only cancels one that still waits, because a ringing one has
+     * its own stop button. A slow phone can reach this line after it rang.
+     */
+    fun endSoundTest() {
+        engine.cancelSoundTest()
+        var handled: State? = null
+        waitFor {
+            val state = engine.data.value.alarms.firstOrNull { it.soundTest }?.state
+            if (state != handled) {
+                handled = state
+                if (state == State.RINGING) engine.complete(TEST_ALARM_ID)
+                if (state == State.DONE || state == State.MISSED) engine.finishSoundTest(false)
+            }
+            state == null
+        }
+    }
+
     fun ready(what: String, timeout: Long = 10000) =
         telling("“$what”") {
             ui.waitUntil(timeout) { (countWhileResumed { ui.onAllNodesWithText(what) } ?: 0) > 0 }
@@ -244,7 +262,7 @@ open class PhoneFlow {
     fun readyHome(timeout: Long = 10000) {
         val add = tr("Add alarm", "Añadir alarma")
         ui.waitUntil("Alarms header with $add", timeout) {
-            ui.onAllNodesWithContentDescription(add).fetchSemanticsNodes().isNotEmpty()
+            (countWhileResumed { ui.onAllNodesWithContentDescription(add) } ?: 0) > 0
         }
     }
 
@@ -317,12 +335,21 @@ open class PhoneFlow {
             .ifEmpty { "No focus line in dumpsys window" }
     }
 
+    private val cutWords = linkedSetOf<String>()
+
     fun shot(name: String) {
         ui.waitForIdle()
         Thread.sleep(380)
         captureScreen(name)
+        // Another app can be on the screen, and a test can't read that one.
+        cutWords += runCatching { brokenWords() }.getOrDefault(emptyList()).map { "$name: $it" }
         viewFor(1100)
     }
+
+    /** Large text cuts long words first. The picture shows it, but only to someone who looks. */
+    @After
+    fun noPictureShowsACutWord() =
+        assertEquals("Lines that end inside a word", emptyList<String>(), cutWords.toList())
 
     @Before
     fun onlyIsolatedTests() {

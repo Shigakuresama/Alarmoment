@@ -208,7 +208,7 @@ internal fun TutorialCatalog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Illustration(lesson.art, Modifier.size(42.dp))
-                        Text(lesson.title, Modifier.weight(1f), style = type.titleMedium)
+                        WholeWords(lesson.title, Modifier.weight(1f), style = type.titleMedium)
                         val replay = tr("Replay ", "Repetir ") + lesson.title
                         Illustration(
                             Artwork.PLAY,

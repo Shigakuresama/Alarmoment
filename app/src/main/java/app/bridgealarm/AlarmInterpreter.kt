@@ -203,6 +203,7 @@ internal object AlarmInterpreter {
                     !writtenDate.containsMatchIn(simple) &&
                     weekdays.none { it.matches(simple) }
             }
+            ?.replaceFirstChar { it.titlecase() }
     }
 
     /** [usual] is the challenge for an alarm whose words name none. */

@@ -388,13 +388,10 @@ class PauseAndQuickTest {
 
     @Test
     fun spanishSaysALaUnaButALasOtherwise() {
-        assertEquals("a la", spanishAt(1, is24 = true))
-        assertEquals("a la", spanishAt(1, is24 = false))
-        assertEquals("a la", spanishAt(13, is24 = false))
-        assertEquals("a las", spanishAt(13, is24 = true))
-        assertEquals("a las", spanishAt(0, is24 = false))
-        assertEquals("a las", spanishAt(2, is24 = true))
-        assertEquals("a las", spanishAt(12, is24 = false))
+        // The hour as this phone writes it, on a 12-hour or a 24-hour clock.
+        for (one in listOf("1:05", "01:05", "1:05 p. m.")) assertEquals("la $one", las(one))
+        for (other in listOf("0:05", "2:05", "10:05", "11:05 a. m.", "12:05 a. m.", "13:05", "21:05"))
+            assertEquals("las $other", las(other))
     }
 
     @Test

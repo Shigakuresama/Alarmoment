@@ -529,7 +529,7 @@ class PhaseThreeTest {
         val quietNight = LocalMinuteWindow(22 * 60, 7 * 60)
         val held = row.copy(start = quietStart, fire = quietStart, hours = 1, state = State.QUEUED)
         assertEquals("Held by quiet hours", held.statusText(quietNight))
-        assertEquals("Waiting for a local slot", held.statusText(null))
+        assertEquals("Waiting for earlier alarms", held.statusText(null))
     }
 
     @Test fun simpleIsPersonalAndBackupIsAdditive() {

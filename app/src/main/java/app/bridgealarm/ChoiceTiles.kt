@@ -128,7 +128,7 @@ internal fun ChoiceTile(
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
     ) {
         picture?.invoke()
-        Text(
+        WholeWords(
             label,
             color =
                 (if (active) colors.onSecondaryContainer else colors.onSurface).copy(
@@ -167,7 +167,7 @@ internal fun ChoiceCell(
         horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         picture()
-        Text(
+        WholeWords(
             label,
             Modifier.weight(1f),
             color = if (active) colors.onSecondaryContainer else colors.onSurface,
@@ -213,7 +213,12 @@ internal fun PickRow(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, color = ink, style = type.titleSmall, fontWeight = FontWeight.SemiBold)
+                WholeWords(
+                    title,
+                    color = ink,
+                    style = type.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 badge?.invoke()
             }
             if (!detail.isNullOrBlank())
@@ -242,7 +247,7 @@ internal fun SwitchCell(label: String, on: Boolean, art: Artwork, change: (Boole
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Illustration(art, Modifier.size(32.dp))
-        Text(
+        WholeWords(
             label,
             Modifier.weight(1f),
             color = if (on) colors.onSecondaryContainer else colors.onSurface,

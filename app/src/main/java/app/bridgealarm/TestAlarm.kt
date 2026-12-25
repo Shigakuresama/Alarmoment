@@ -63,8 +63,9 @@ internal fun SoundTest(a: MainActivity, view: ViewData, device: DeviceStatus) {
                         "Solo tu respuesta confirma que escuchaste la alarma.",
                     )
                 scheduled ->
-                    tr("A real alarm will ring at ", "Sonará una alarma real a las ") +
-                        a.time(test.fire)
+                    a.time(test.fire).let {
+                        tr("A real alarm will ring at $it", "Sonará una alarma real a ${las(it)}")
+                    }
                 pending -> checkNotNull(test).state.label()
                 last == "missed" ->
                     tr(

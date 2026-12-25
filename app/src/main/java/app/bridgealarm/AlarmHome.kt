@@ -87,8 +87,8 @@ internal fun Attention(
                         )
                     queued ->
                         tr(
-                            "All 128 slots are in use. This alarm moves up as earlier ones finish.",
-                            "Los 128 espacios están ocupados. Esta alarma avanzará al terminar las anteriores.",
+                            "This phone schedules $MAX_PHONE_ALARMS alarms at a time. This one follows as earlier ones finish.",
+                            "Este teléfono programa $MAX_PHONE_ALARMS alarmas a la vez. Esta seguirá cuando terminen las anteriores.",
                         )
                     first.state == State.ERROR ->
                         tr(
@@ -167,7 +167,7 @@ internal fun Hero(
                         ) {
                             // Decorative: Illustration draws without semantics, the text is read.
                             Illustration(greeting.mood.art, Modifier.size(40.dp))
-                            Text(
+                            WholeWords(
                                 greeting.text,
                                 Modifier.weight(1f),
                                 color = ink.text,
@@ -184,7 +184,7 @@ internal fun Hero(
                             if (next == null) Artwork.CLOCK else Artwork.DONE,
                             Modifier.size(24.dp),
                         )
-                        Text(
+                        WholeWords(
                             if (next == null) tr("Your schedule", "Tu horario")
                             else tr("Scheduled on this phone", "Programada en este teléfono"),
                             Modifier.weight(1f),
@@ -357,7 +357,8 @@ internal fun CalendarReceipt(a: MainActivity, row: Alarm, view: ViewData) {
             )
         }
         CheckLine(
-            row.challengeLabel() + tr(" alarm set for ", " · alarma a las ") + a.time(row.fire),
+            row.challengeLabel() +
+                a.time(row.fire).let { tr(" alarm set for $it", " · alarma a ${las(it)}") },
             row.state == State.ARMED,
         )
     }

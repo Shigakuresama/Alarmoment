@@ -162,7 +162,7 @@ internal fun AssistantBatchReview(
                         { edit(index) },
                         Modifier.heightIn(min = 48.dp).semantics {
                             contentDescription =
-                                tr("Edit the $clock alarm", "Editar la alarma de las $clock")
+                                tr("Edit the $clock alarm", "Editar la alarma de ${las(clock)}")
                         },
                         enabled = !creating,
                     ) {
@@ -172,7 +172,7 @@ internal fun AssistantBatchReview(
                         { remove(index) },
                         Modifier.heightIn(min = 48.dp).semantics {
                             contentDescription =
-                                tr("Remove the $clock alarm", "Quitar la alarma de las $clock")
+                                tr("Remove the $clock alarm", "Quitar la alarma de ${las(clock)}")
                         },
                         enabled = !creating,
                     ) {

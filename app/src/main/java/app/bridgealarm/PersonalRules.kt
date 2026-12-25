@@ -92,4 +92,18 @@ fun Source.acceptsTitle(title: String) = Rules.accepts(mode, title, prefix)
 fun Source.promptTitle(title: String) =
     if (mode == Mode.PREFIX) PrefixRule.content(title, prefix) else title
 
-fun Source.prefixLabel() = prefix ?: tr("Alarmoment or Alarma Reto", "Alarmoment o Alarma Reto")
+fun Source.prefixLabel() = prefixLabel(prefix)
+
+private fun prefixLabel(prefix: String?) =
+    prefix ?: tr("Alarmoment or Alarma Reto", "Alarmoment o Alarma Reto")
+
+/** Which events ring, in words: "Prefix" says little outside the editor where it is chosen. */
+internal fun ruleLabel(mode: Mode, prefix: String?) =
+    when (mode) {
+        Mode.TIMED -> tr("All timed events", "Todos los eventos con hora")
+        Mode.PREFIX ->
+            tr("Only titles starting with ", "Solo títulos que empiezan por ") + prefixLabel(prefix)
+        Mode.SELECT -> tr("Only the events you pick", "Solo los eventos que elijas")
+    }
+
+internal fun Source.ruleLabel() = ruleLabel(mode, prefix)

@@ -81,13 +81,7 @@ class PolishFlowsTest : ToolFlow() {
             tap("Cancel test")
             waitFor { engine.data.value.alarms.none { it.soundTest } }
         } finally {
-            val row = engine.data.value.alarms.firstOrNull { it.soundTest }
-            if (row?.state == State.RINGING) {
-                engine.complete(TEST_ALARM_ID)
-                waitFor { engine.data.value.alarms.single { it.soundTest }.state == State.DONE }
-                engine.finishSoundTest(false)
-            } else engine.cancelSoundTest()
-            waitFor { engine.data.value.alarms.none { it.soundTest } }
+            endSoundTest()
         }
     }
 

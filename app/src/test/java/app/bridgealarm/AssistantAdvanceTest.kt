@@ -18,7 +18,7 @@ class AssistantAdvanceTest {
                     "Mañana a las 00:15 con 1 hora, 5 minutos y 30 segundos de anticipación para correr",
                 ),
             )
-        assertEquals("correr", idea.title)
+        assertEquals("Correr", idea.title)
         assertEquals("00:15", idea.clock)
         assertEquals(now.toLocalDate().plusDays(1).toEpochDay(), idea.scheduledDay)
         assertEquals(3930, idea.leadSeconds)
@@ -32,7 +32,7 @@ class AssistantAdvanceTest {
             )
         assertEquals(idea.leadSeconds, en.leadSeconds)
         assertEquals(idea.clock, en.clock)
-        assertEquals("running", en.title)
+        assertEquals("Running", en.title)
     }
 
     @Test
@@ -44,7 +44,7 @@ class AssistantAdvanceTest {
         assertEquals("07:30", first.clock)
         assertEquals(31, first.days)
         assertEquals(45, first.leadSeconds)
-        assertEquals("el trabajo", first.title)
+        assertEquals("El trabajo", first.title)
         assertEquals(first.copy(clock = "19:30"), parse(choices.second))
         val changed = checkNotNull(parse("Usar memoria", first))
         assertEquals(first.copy(task = Task.MEMORY, explicitTask = true), changed)

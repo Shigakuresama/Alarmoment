@@ -81,7 +81,7 @@ internal class CalendarReader(
                             source.id == CONTACT_BIRTHDAYS ->
                                 tr(
                                     "Allow contacts to keep birthdays current. Existing alarms kept.",
-                                    "Permite los contactos para actualizar cumpleaños. Se conservan las alarmas.",
+                                    "Permite los contactos para actualizar los cumpleaños. Se conservan las alarmas.",
                                 )
                             !app.has(Manifest.permission.READ_CALENDAR) ->
                                 tr(

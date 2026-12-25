@@ -67,13 +67,12 @@ internal fun ConnectCalendarEditor(
     val description =
         when {
             s == null -> ""
-            s.mode == Mode.PREFIX -> s.mode.label() + " · " + s.prefixLabel()
             s.mode == Mode.SELECT ->
                 tr(
                     "Only the selected events shown today",
                     "Solo los eventos elegidos que se muestran hoy",
                 )
-            else -> s.mode.label()
+            else -> s.ruleLabel()
         }
     val offset =
         when (val minutes = sharedMinutes) {
