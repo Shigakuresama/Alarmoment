@@ -29,6 +29,10 @@ fun day(at: Long): String {
 internal fun nextLabel(at: Long, clock: String) =
     if (at.localDay() == LocalDate.now().toEpochDay()) clock else day(at) + " " + clock
 
+/** An alert can ring the evening before its event. Beside the event's date, it then says its own day. */
+internal fun otherDay(at: Long, event: Long) =
+    if (at.localDay() == event.localDay()) "" else " · " + day(at)
+
 fun State.label() =
     when (this) {
         State.ARMED -> tr("Scheduled", "Programada")

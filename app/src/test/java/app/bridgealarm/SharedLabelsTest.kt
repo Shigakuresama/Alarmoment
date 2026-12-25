@@ -54,6 +54,18 @@ class SharedLabelsTest {
     }
 
     @Test
+    fun anAlertOnTheEveningBeforeItsEventSaysItsOwnDay() {
+        val event = LocalDate.now().plusDays(9).atTime(6, 0).atZone(ZoneId.systemDefault())
+        val start = event.toInstant().toEpochMilli()
+        assertEquals("", otherDay(event.minusHours(6).toInstant().toEpochMilli(), start))
+        for (language in listOf(::english, ::spanish)) {
+            language()
+            val evening = LocalDate.now().plusDays(8).short()
+            assertEquals(" · $evening", otherDay(event.minusHours(8).toInstant().toEpochMilli(), start))
+        }
+    }
+
+    @Test
     fun onlyAlarmsShowSeconds() {
         val minute = 1_798_000_020_000L
         assertEquals(minute, minute.wholeMinute())
