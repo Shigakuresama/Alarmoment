@@ -7,7 +7,7 @@ Set an alarm, follow several calendars or wake up together. Try the challenge in
 <tr><td>Check the next alarm</td><td>Choose a tool</td><td>Practice a challenge</td></tr>
 </table>
 
-[Android preview 0.5.14](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.14-preview.2501) · [Changes in 0.5.14](docs/releases/0.5.14-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
+[Android preview 0.5.15](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.15-preview.2601) · [Changes in 0.5.15](docs/releases/0.5.15-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
 
 These screens use fictional data. The preview can update the previous signed Alarmoment preview. It installs alongside Bridge Alarm and the Play app. Each app keeps separate alarms. Check the other installation before setting the same wake-up twice. To participate in closed testing, join and install through Google Play.
 
@@ -21,6 +21,16 @@ This test is for invited adults with a Google Play account in **Argentina, Colom
 Share the first link with invited testers. If a chat browser shows a network error, open it in Chrome and check the account in both Chrome and Play Store.
 
 [Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
+
+### Android changes for 0.5.15
+
+See the [0.5.15 guide in English and Spanish](docs/releases/0.5.15-alarmoment.md) for full details.
+
+- **Spotify is an alarm sound**: paste links of songs, playlists or podcasts. If Spotify stays silent, the backup sound rings. Links saved for after an alarm move to its sound.
+- **Letters turn green or red** while a phrase or a code is copied.
+- **Categories** can be created at the top of Calendars and can hold personal alarms without any calendar.
+- **The assistant** answers questions about the app, lists saved alarms and reminders, and drafts bubble reminders, on premium accounts with AI suggestions on.
+- **Customize** in a bubble reminder is a large button that lists what can be changed.
 
 ### Android changes for 0.5.14
 

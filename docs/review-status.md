@@ -1,5 +1,19 @@
 # Android review coverage
 
+## Android changes for 0.5.15
+
+The [release notes](releases/0.5.15-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.15 (26) (demo preview 2601). The Room schema stays at version 15. Answers and bubble reminders from the assistant, and the updated privacy policy, need the service deployed from the same version. Deploy it before the app: it still answers 0.5.14 as before.
+
+| Area | Automated coverage | Separate verification |
+| --- | --- | --- |
+| Spotify as the sound | `SpotifyWatchTest` covers when to press Play, when the backup rings and when the challenge comes back. `SpotifySoundTest` covers links, old choices and backups. `SpotifyAlarmTest` rings real alarms on a sleeping emulator with a stand-in music app: one that plays, one that waits for Play, one that stays silent and none at all. It checks volume, pauses while someone answers and that the media volume returns. `SpotifyPickerTest` covers pasting, short links and large Spanish text. The alarms of `SpotifyAlarmTest` also passed on an Android 9 emulator on December 25, 2026. | An Android 16 emulator with a PIN let a stand-in app start music behind the challenge while locked. Spotify itself was not tried: follow the checklist in [verification](verification.md) on a physical phone. |
+| Assistant | The server’s `ai.test.mjs` covers both versions of the request, lists, pages and limits. `AssistantAnswersTest`, `AiAssistTest`, `AiAnswersTest` and `AiAssistFlowTest` cover drafts, lists made on the phone, the page behind an answer and going back. `AiAssistSpanishTest` checks large Spanish text. The answers in these tests are invented. | Use a premium account against the deployed service, in both languages. |
+| Letter colors | `TypingMarksTest` covers accents, extra letters and contrast. `CompleteChallengeTest#copiedLettersTurnGreenOrRedWhileTyping` types a phrase with a mistake, with the phrase, the answer and the button above the keyboard. | Read the colors on a physical phone in daylight. |
+| Categories | `CategoryPageTest`, `CalendarNamesTest` and `BridgeFlowsTest` cover the button without calendar access and a category with personal alarms only. | Repeat with TalkBack. |
+| Customize | `BubblePresetsTest` opens the new button in English and in large Spanish text. | None. |
+| Windows with a typing field | `AccountProfileFlowTest#typingWindowsKeepTheirButtonsAboveTheKeyboard`, `StudioBackupTest` and `EditorLayoutTest` open the keyboard in the profile, private message, color, phone number, backup and alarm windows. | Repeat with another keyboard, such as Samsung’s. |
+| Large text | Every phone test that takes a picture also fails when a line on it ends inside a word. `DisplayTest` does this in Spanish at the largest size, and checks that a window's buttons stand apart and inside it. | Use the largest text size on a physical phone. |
+
 ## Android changes for 0.5.14
 
 The [release notes](releases/0.5.14-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.14 (25) (demo preview 2501). Room upgrades additively from version 14 to version 15. Better AI phrases and the updated privacy policy need the service deployed from the same version.
