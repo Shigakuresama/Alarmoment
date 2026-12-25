@@ -3,11 +3,14 @@ package app.bridgealarm
 import android.content.res.Configuration
 import android.os.Build
 import android.view.inspector.WindowInspector
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -119,6 +122,46 @@ open class PhoneFlow {
                 viewFor(300)
             }
         }
+    }
+
+    /**
+     * Opens the keyboard for a field. The field and these buttons have to stay whole above it. A
+     * window has its own insets, and the page behind it can have the same buttons, so this only
+     * looks at the window that holds the field.
+     */
+    fun staysAboveKeyboard(label: String, vararg buttons: String) {
+        val field = ui.onNode(hasSetTextAction() and hasText(label))
+        field.performScrollTo().performClick()
+        field.assertIsFocused()
+        fun keyboardTop(): Int? {
+            val root = field.fetchSemanticsNode().root as? ViewRootForTest ?: return null
+            return ui.runOnUiThread {
+                val decor = root.view.rootView
+                val insets = ViewCompat.getRootWindowInsets(decor) ?: return@runOnUiThread null
+                val ime = WindowInsetsCompat.Type.ime()
+                val height = insets.getInsets(ime).bottom
+                if (insets.isVisible(ime) && height > 0) decor.height - height else null
+            }
+        }
+        fun clear(): Boolean {
+            val top = keyboardTop() ?: return false
+            val input = field.fetchSemanticsNode()
+            val bounds = input.boundsInWindow
+            if (!field.isDisplayed() || bounds.top < 0 || bounds.height + 1 < input.size.height)
+                return false
+            val here = SemanticsMatcher("is in the same window") { it.root === input.root }
+            return buttons.all { text ->
+                val action = ui.onNode(hasText(text) and here)
+                val node = action.fetchSemanticsNode()
+                val button = node.boundsInWindow
+                action.isDisplayed() &&
+                    bounds.bottom <= button.top &&
+                    button.bottom <= top + 1 &&
+                    button.height + 1 >= node.size.height
+            }
+        }
+        ui.waitUntil("“$label” opens the on-screen keyboard", 10000) { keyboardTop() != null }
+        ui.waitUntil("“$label” and ${buttons.toList()} are clear of the keyboard", 5000) { clear() }
     }
 
     // Keep the Compose test clock moving while wall-clock work (Room, alarms,

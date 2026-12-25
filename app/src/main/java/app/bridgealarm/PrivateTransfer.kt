@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.DialogProperties
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
@@ -263,6 +264,8 @@ internal fun PrivateTransferDialog(
     val shareTitle = tr("Share privately", "Compartir en privado")
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.safeDrawingPadding().imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(tr("Private message / profile", "Mensaje o perfil privado")) },
         text = {
             Column(

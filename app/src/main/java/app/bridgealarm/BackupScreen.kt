@@ -348,9 +348,7 @@ private fun BackupControls(
                         Hint(
                             if (previous.exists)
                                 tr("Last backup · ", "Última copia · ") +
-                                    day(previous.saved) +
-                                    " · " +
-                                    a.time(previous.saved)
+                                    a.stamp(previous.saved.wholeMinute())
                             else tr("No backup saved yet.", "Aún no hay una copia."),
                         )
                         MainButton(
@@ -488,7 +486,12 @@ private fun BackupPassword(
     val valid = password.length >= 12 && password.isNotBlank() && (!writing || password == repeat)
     AlertDialog(
         onDismissRequest = cancel,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        modifier = Modifier.safeDrawingPadding().imePadding(),
+        properties =
+            DialogProperties(
+                securePolicy = SecureFlagPolicy.SecureOn,
+                decorFitsSystemWindows = false,
+            ),
         title = {
             Text(
                 if (writing) tr("Protect your backup", "Protege tu copia")

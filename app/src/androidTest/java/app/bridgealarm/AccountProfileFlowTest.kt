@@ -249,18 +249,18 @@ class AccountProfileFlowTest : PhoneFlow() {
         fill("Shared secret", secret)
         ui.onNodeWithText("Encrypt & share").assertIsEnabled()
         choose("Receive")
-        ready("Decrypt locally")
+        ready("Decrypt on this phone")
         fill("Paste the AMPRIV1 text", encoded)
         fill("Shared secret", "wrong secret")
-        choose("Decrypt locally")
+        choose("Decrypt on this phone")
         appears("Couldn’t open it.", substring = true)
         fill("Shared secret", secret)
-        choose("Decrypt locally")
+        choose("Decrypt on this phone")
         appears("Señora Ñandú", timeout = 20000)
         ui.onNodeWithText("See you at the studio.").assertExists()
         ui.onNodeWithText("@$friend").assertExists()
         shot("private-card")
-        choose("Save friend’s name & avatar locally")
+        choose("Save your friend’s name and picture on this phone")
         ready("Saved on this phone")
         assertEquals(listOf(friend to AccountProfile("Señora Ñandú", Artwork.MOON)), imported)
     }
@@ -308,6 +308,57 @@ class AccountProfileFlowTest : PhoneFlow() {
         } finally {
             switchLocale("")
         }
+    }
+
+    @Test
+    fun typingWindowsKeepTheirButtonsAboveTheKeyboard() {
+        val a = ui.activity
+        val group = AlarmGroup("g", "Studio", "studio_demo", friend, 1, 3, true)
+        var window by mutableStateOf("")
+        val close = { window = "" }
+        screen {
+            when (window) {
+                "profile" ->
+                    ProfileEditorDialog(
+                        a,
+                        "Name & picture",
+                        AccountProfile(),
+                        "studio_demo",
+                        store.ownKey(uid),
+                        {},
+                        close,
+                    )
+                "private" ->
+                    PrivateTransferDialog(
+                        a,
+                        "studio_demo",
+                        AccountProfile(),
+                        friend,
+                        { _, _ -> },
+                        close,
+                    )
+                "color" -> ColorPickerDialog(0xFF8800, {}, close)
+                "phone" -> HelperContact(a, group, "studio_demo", "")
+            }
+        }
+        window = "profile"
+        ready("Display name")
+        staysAboveKeyboard("Display name", "Save", "Cancel")
+        shot("keyboard-profile")
+        window = "private"
+        ready("Private note")
+        staysAboveKeyboard("Private note", "Close")
+        shot("keyboard-private")
+        window = "color"
+        ready("Color code")
+        staysAboveKeyboard("Color code", "Use color", "Cancel")
+        shot("keyboard-color")
+        window = "phone"
+        ready("Add a phone number")
+        tap("Add a phone number")
+        ready("Phone number")
+        staysAboveKeyboard("Phone number", "Save on this phone", "Cancel")
+        shot("keyboard-phone")
     }
 
     private fun appears(what: String, substring: Boolean = false, timeout: Long = 10000) {
