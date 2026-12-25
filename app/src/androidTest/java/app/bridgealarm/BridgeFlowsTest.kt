@@ -3,6 +3,9 @@ package app.bridgealarm
 import android.content.res.Configuration
 import android.os.Build
 import android.view.inspector.WindowInspector
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,8 +14,11 @@ import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.*
 import org.junit.Assert.*
+import org.junit.rules.TestName
 
 open class PhoneFlow {
+    @get:Rule val test = TestName()
+
     // Queue background Room updates for the next test frame, so they cannot re-enter
     // Compose's measure pass on the publishing thread.
     @OptIn(ExperimentalTestApi::class)
@@ -56,7 +62,7 @@ open class PhoneFlow {
         ui.waitForIdle()
         val pages = ui.onAllNodes(hasScrollToIndexAction())
         try {
-            waitFor {
+            ui.waitUntil(10000L) {
                 ui.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() ||
                     pages.fetchSemanticsNodes().size == 1 &&
                         runCatching { pages.onFirst().performScrollToNode(item) }.isSuccess
@@ -89,19 +95,20 @@ open class PhoneFlow {
         ui.onNodeWithContentDescription(description).performScrollTo().performClick()
     }
 
-    fun readyToAct(description: String, timeout: Long = 10000) {
-        ui.waitUntil("Action $description", timeout) {
-            (countWhileResumed { ui.onAllNodesWithContentDescription(description) } ?: 0) > 0
+    fun readyToAct(description: String, timeout: Long = 10000) =
+        telling("the action “$description”") {
+            ui.waitUntil(timeout) {
+                (countWhileResumed { ui.onAllNodesWithContentDescription(description) } ?: 0) > 0
+            }
         }
-    }
 
     /** The advance picker's own Custom choice. The repeat pattern has one with the same name. */
     fun customAdvance() = ui.onNodeWithTag(ADVANCE_CUSTOM).performScrollTo().performClick()
 
     fun fill(label: String, value: String) {
         val field = hasSetTextAction() and hasText(label)
-        ui.waitUntil("Editable field $label", 5000) {
-            ui.onAllNodes(field).fetchSemanticsNodes().isNotEmpty()
+        telling("the field “$label”") {
+            ui.waitUntil(5000L) { ui.onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
         }
         ui.onNode(field).performScrollTo().performTextReplacement(value)
         if (filming) {
@@ -116,12 +123,36 @@ open class PhoneFlow {
 
     // Keep the Compose test clock moving while wall-clock work (Room, alarms,
     // calendar reads) finishes. A result may need another UI frame to be applied.
-    fun waitFor(timeout: Long = 10000, match: () -> Boolean) {
+    fun waitFor(timeout: Long = 10000, match: () -> Boolean) = telling {
         ui.waitUntil(timeout, match)
     }
 
-    fun ready(what: String, timeout: Long = 10000) {
-        ui.waitUntil(timeout) { (countWhileResumed { ui.onAllNodesWithText(what) } ?: 0) > 0 }
+    fun ready(what: String, timeout: Long = 10000) =
+        telling("“$what”") {
+            ui.waitUntil(timeout) { (countWhileResumed { ui.onAllNodesWithText(what) } ?: 0) > 0 }
+        }
+
+    /**
+     * A test tidies up on its way out. So a wait that runs out says at once what the phone showed, and
+     * takes a picture that scripts/emulator-check.sh saves with the results.
+     */
+    private fun telling(what: String? = null, wait: () -> Unit) {
+        try {
+            wait()
+        } catch (timeout: ComposeTimeoutException) {
+            runCatching { captureScreen("failed-${test.methodName}") }
+            val missing = what?.let { "Never saw $it.\n" }.orEmpty()
+            throw AssertionError("${timeout.message}\n${missing}The app showed: ${wordsShown()}", timeout)
+        }
+    }
+
+    private fun wordsShown(): String {
+        fun words(node: SemanticsNode): List<String> =
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+                node.children.flatMap(::words)
+        val shown = runCatching { ui.onAllNodes(isRoot()).fetchSemanticsNodes().flatMap(::words) }
+        return shown.fold({ it.joinToString(" | ") }, { "nothing that a test can read (${it.message})" })
     }
 
     /**
@@ -136,6 +167,30 @@ open class PhoneFlow {
         } catch (e: IllegalStateException) {
             if (e.message?.startsWith("No compose hierarchies found") == true) null else throw e
         }
+
+    /** Past the introduction, which a phone without the app's data shows first. */
+    fun openHome() {
+        if (
+            !engine.prefs.getBoolean(SETUP_DONE, false) &&
+                engine.data.value.openingPage() == OpeningPage.WELCOME
+        ) {
+            val skip = tr("Skip for now", "Ahora no")
+            ready(skip)
+            choose(skip)
+        }
+        readyHome()
+    }
+
+    /** The seeded Studio calendar with its rule for "Focus", when no earlier test connected it. */
+    fun connectStudio() {
+        openHome()
+        waitFor { engine.data.value.choices.any { it.name == "Studio" } }
+        val id = engine.data.value.choices.single { it.name == "Studio" }.id
+        if (engine.data.value.sources.any { it.id == id }) return
+        val style = PhraseStyle.EVENT_TITLE
+        engine.connect(Source(id, Mode.PREFIX, 0, Task.PHRASE, style, prefix = "Focus"))
+        waitFor { engine.data.value.alarms.count { it.source == id && it.state != State.DETECTED } == 2 }
+    }
 
     /** The Alarms tab is showing: its header always has the add button. */
     fun readyHome(timeout: Long = 10000) {
@@ -230,6 +285,8 @@ open class PhoneFlow {
 
 /** Use a disposable emulator with the six synthetic events in the beta verification script. */
 class BridgeFlowsTest : PhoneFlow() {
+    @Before fun home() = openHome()
+
     @Test
     fun calendar() {
         waitFor { engine.data.value.choices.any { it.name == "Studio" } }
@@ -350,7 +407,7 @@ class BridgeFlowsTest : PhoneFlow() {
 
     @Test
     fun restoreDefaultsAndCancel() {
-        waitFor { engine.data.value.choices.any { it.name == "Studio" } }
+        connectStudio()
         val id = engine.data.value.choices.single { it.name == "Studio" }.id
         assertEquals("Focus", engine.data.value.sources.single { it.id == id }.prefix)
         val before =

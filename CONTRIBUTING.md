@@ -29,6 +29,8 @@ Install `app/build/ci/Alarmoment-preview.apk` on a spare phone. For automation, 
 ./scripts/emulator-check.sh
 ```
 
+For one test, or only those that a change can break, use [qa.py](docs/verification.md#while-you-work).
+
 Tests use a synthetic *Studio* calendar. They do not sign in to a real Google account. [Verification](docs/verification.md) covers manual alarm delivery, upgrades, two-device tests and what each result means. Keep private calendar data, codes, usernames, tokens, full device logs and signing keys out of reports.
 
 ## Find the code

@@ -2,6 +2,20 @@
 
 Use disposable devices, invented events and separate test accounts. Never run a seed, deletion or offline-removal scenario on a personal device or production service. Keep public evidence free of account details, private titles, phrases, codes and diagnostic dumps. See [build instructions](../CONTRIBUTING.md).
 
+## While you work
+
+[qa.py](../scripts/qa.py) runs the checks a change needs and prints only what failed. It starts its own silent phones and never touches a connected one.
+
+```sh
+./scripts/qa.py quick                            # unit tests, lint, and whether every phone test is registered
+./scripts/qa.py test HomeViewsTest AlarmDisplayTest#turnedOnOpensTheChallengeOnce
+./scripts/qa.py affected --run                   # the phone tests that mention what this branch changed
+./scripts/qa.py all                              # every part that GitHub runs, four at a time
+./scripts/qa.py stop                             # turn off the phones that "test" left on
+```
+
+`test` gives each test the permissions of its segment and shares the work between three phones. They stay on, so the next run starts at once. A failure prints its reason, what the app showed at that moment and the lines of the app or test that led there. The full log goes to `app/build/reports/qa`, and a picture of the screen to `app/build/reports/emulator`.
+
 ## Repeatable checks
 
 ```sh
@@ -19,9 +33,13 @@ ALARMOMENT_SUPPORT=support@example.invalid npm --prefix server run bundle
 shellcheck -x scripts/*.sh ios/check.sh ios/Tests/fixture.sh
 ```
 
-The [Android workflow](../.github/workflows/android.yml) builds the offline Debug and instrumentation APKs once in `build-apks` with an empty sharing origin. All 11 shards download the same pair. Each boots a fresh API 36 emulator and verifies its directory and account count before changing permissions or calendars. Parts 7 and 8 run `studio_b1a` and `studio_b1b` independently. Part 11 uses the QR camera. To repeat one part after the offline build, run e.g. `./scripts/emulator-check.sh --shard 8`.
+The [Android workflow](../.github/workflows/android.yml) builds the offline Debug and instrumentation APKs once in `build-apks` with an empty sharing origin. Every part downloads the same pair, boots a fresh API 36 emulator and verifies its directory and account count before changing permissions or calendars. The last part uses the QR camera. `shards=` in [emulator-check.sh](../scripts/emulator-check.sh) says what each part runs. To repeat one after the offline build, run e.g. `./scripts/emulator-check.sh --shard 8`.
 
-[check-emulator-shards.py](../scripts/check-emulator-shards.py) checks segment membership, order and the workflow matrix. Every instrumented Kotlin `@Test` needs a named [run_cases](../scripts/emulator-check.sh) entry or an explicit method in `OFFLINE_EXCEPTIONS`. Exceptions cover hosted accounts, connected-build family controls and the old 0.4.4 upgrade fixture. Stale exceptions fail the check. The inventory counts distinct methods separately from invocations because some run in multiple configurations or only with an upgrade APK.
+When every part passes, the workflow saves a marker named after the exact files that the phone tests depend on ([tested-files.py](../scripts/tested-files.py)). A later run with the same files skips the parts: a merge whose pull request passed, or a change to documents, the iPhone app, the server or unit tests only. Start the workflow by hand to run them anyway.
+
+A class that fails on GitHub gets one more run on the same phone. If it passes then, the part passes with a warning that names the class. Look into a class that keeps coming back. The tests for alarm delivery, alarm sound, the alarm screen, live challenges and database upgrades never get a second run.
+
+[check-emulator-shards.py](../scripts/check-emulator-shards.py) checks segment membership, order, cuts and the workflow matrix. A long segment is cut into several parts, so a test must not rely on one from an earlier class. Every instrumented Kotlin `@Test` needs a named [run_cases](../scripts/emulator-check.sh) entry or an explicit method in `OFFLINE_EXCEPTIONS`. Exceptions cover hosted accounts, connected-build family controls and the old 0.4.4 upgrade fixture. Stale exceptions fail the check. The inventory counts distinct methods separately from invocations because some run in multiple configurations or only with an upgrade APK.
 
 The runner checks instrumentation results for each invocation. Missing, skipped, repeated or failed cases fail the job. A class that runs for more than 15 minutes is stopped and fails too, and what each of its threads was doing is saved next to the results. Screenshots from invented data go to `app/build/reports/emulator`. These jobs exercise neither Google sign-in nor the deployed service.
 

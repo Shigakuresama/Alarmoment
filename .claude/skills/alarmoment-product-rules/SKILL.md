@@ -78,4 +78,4 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 
 ## Test coverage
 
-The Android `build-apks` job supplies 11 offline shards. Register new instrumented `@Test` methods in `scripts/emulator-check.sh`. Run `python3 scripts/check-emulator-shards.py --list` to check coverage, stale exceptions and matrix assignments. Report hosted checks and physical-device results separately.
+Register new instrumented `@Test` methods in `scripts/emulator-check.sh`. Run `python3 scripts/check-emulator-shards.py --list` to check coverage, stale exceptions and matrix assignments. Report hosted checks and physical-device results separately.

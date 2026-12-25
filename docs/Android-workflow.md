@@ -150,7 +150,7 @@ Local alarms and practice require no internet. Personal calendar names and event
 
 ## Failure cases and acceptance
 
-Android CI shares the offline APKs from `build-apks` across 11 shards. [check-emulator-shards.py](../scripts/check-emulator-shards.py) checks instrumented `@Test` coverage and rejects stale exceptions. Follow [verification](verification.md) for device and hosted checks. Before deploying the matching service, apply outstanding migrations in order through [003-accountability.sql](../server/migrations/003-accountability.sql).
+Android CI shares the offline APKs from `build-apks` across its emulator parts. [check-emulator-shards.py](../scripts/check-emulator-shards.py) checks instrumented `@Test` coverage and rejects stale exceptions. Follow [verification](verification.md) for device and hosted checks. Before deploying the matching service, apply outstanding migrations in order through [003-accountability.sql](../server/migrations/003-accountability.sql).
 
 - On a blank profile decline or skip all access, recreate the activity, leave setup and reopen it from Settings. Check that no permission was silently requested, no alarm was saved and no routine permission card appears on Home.
 - Delay the first read on a phone with an existing alarm. Verify that neither Welcome nor an empty schedule appears. Fail the read, choose Try again, and verify that the original alarm returns with its time and state intact. Repeat with an empty profile and check the next clean launch.

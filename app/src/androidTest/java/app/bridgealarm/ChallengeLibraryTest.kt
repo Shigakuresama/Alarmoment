@@ -80,7 +80,7 @@ class ChallengeLibraryTest : ToolFlow() {
 
     @Test
     fun practiceAndDefaultAreSeparateFromCalendarPhrases() {
-        waitFor { engine.data.value.choices.count { it.name == "Plans" } == 2 }
+        connectPlans()
         fun schedule() =
             engine.data.value.alarms.filter { it.active }.associate { it.id to it.fire }
         waitFor { schedule().size >= 2 }
