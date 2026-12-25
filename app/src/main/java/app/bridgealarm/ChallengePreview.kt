@@ -9,6 +9,7 @@ fun ChallengePreview(
     phrase: String,
     task: Task = Task.PHRASE,
     categoryId: String = "",
+    name: String? = null,
     close: () -> Unit,
 ) {
     androidx.compose.ui.window.Dialog(
@@ -24,6 +25,7 @@ fun ChallengePreview(
             phrase,
             a.time(System.currentTimeMillis().wholeMinute()),
             scene = a.engine().options.scene(categoryId),
+            name = name,
             exit = close,
         ) {
             android.widget.Toast.makeText(

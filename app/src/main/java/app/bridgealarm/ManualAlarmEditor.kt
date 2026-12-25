@@ -150,7 +150,9 @@ internal fun ManualAlarmEditor(
     val pickPhrasing = pickAiPhrasing(a) { mode = ManualPhrase.SMART }
     // With AI phrasing, the draft's own phrase is the first, unless it gets another title.
     val opening = written?.takeIf { phrasing && title.trim() == idea.title.trim() }
-    trying?.let { text -> ChallengePreview(a, text, categoryId = categoryId) { trying = null } }
+    trying?.let { text ->
+        ChallengePreview(a, text, categoryId = categoryId, name = givenName(title)) { trying = null }
+    }
     val needsDays = repeat == Pattern.CUSTOM && days == 0
     val prefix =
         if (alarm?.state == State.PAUSED) tr("Off · If resumed", "En pausa · Si se reactiva")

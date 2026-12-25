@@ -1,5 +1,5 @@
 Alarmoment privacy policy
-Updated December 24, 2026
+Updated December 25, 2026
 
 You choose what to use
 Alarmoment is designed for teens and adults aged 13 and up. You can set an alarm or practice without an account or a birth date. There are no ads or advertising trackers. We do not sell data.
@@ -29,7 +29,7 @@ Birthdays from contacts are optional. If you turn them on and allow Contacts acc
 Camera, screen and sound
 The camera is optional. Photo and QR challenges process and discard images on the phone. They do not open links or upload images. You can choose math. A photo selected as a background is stored separately at a smaller size without the original metadata. Remove it in Alarm screen. Imported sounds are copied with their name, duration and fingerprint. You can remove the copy in sound settings. Original files are preserved.
 
-Someone looking at the lock screen might see the photo or words from a phrase. Use Private in calendar rules to hide the challenge topic. Reminders can show text. Your keyboard and file picker have their own settings. Copy status places a settings summary on the clipboard when you request it.
+Someone looking at the lock screen might see the photo, an alarm’s name or words from a phrase. To hide names there, turn off Show the name on a locked phone in Settings → Alarm screen. A Private phrase, in an alarm or in calendar rules, hides both the name and the challenge topic. Reminders can show text. Your keyboard and file picker have their own settings. Copy status places a settings summary on the clipboard when you request it.
 
 Optional accounts for adults
 Confirming account tools in Groups or Cloud backup can enable both features and recover an earlier sign-in. We use an encrypted HTTPS connection. We store a username, account ID, terms acceptance, preferences and a password verifier or a fingerprint of the Google identifier.

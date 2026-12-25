@@ -28,6 +28,7 @@ See the [0.5.15 guide in English and Spanish](docs/releases/0.5.15-alarmoment.md
 
 - **Spotify is an alarm sound**: paste links of songs, playlists or podcasts. If Spotify stays silent, the backup sound rings. Links saved for after an alarm move to its sound.
 - **Letters turn green or red** while a phrase or a code is copied.
+- **The alarm screen shows the alarm's name.** A switch hides it on a locked phone.
 - **Categories** can be created at the top of Calendars and can hold personal alarms without any calendar.
 - **The assistant** answers questions about the app, lists saved alarms and reminders, and drafts bubble reminders, on premium accounts with AI suggestions on.
 - **Customize** in a bubble reminder is a large button that lists what can be changed.

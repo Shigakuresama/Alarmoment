@@ -193,7 +193,7 @@ class HomeCardsTest : ToolFlow() {
         heading("Recent").performClick()
         reveal(hasText("Take a break"))
         ui.onNode(hasText("Take a break") and hasText("Edit & reuse")).performClick()
-        ready("Manual alarm")
+        ready("Personal alarm")
         tap("Cancel")
         assertEquals(State.DONE, engine.data.value.alarms.single { it.title == "Take a break" }.state)
     }

@@ -18,7 +18,7 @@ class HomeViewsTest : ToolFlow() {
             // Skipping the guide may have scrolled the top bar off a short screen.
             reveal(hasContentDescription("Add alarm"))
             ui.onNodeWithContentDescription("Add alarm").assertIsDisplayed().performClick()
-            ready("Manual alarm")
+            ready("Personal alarm")
             fill("Label", label)
             val field = ui.onNode(hasSetTextAction() and hasText("Label"))
             field.performImeAction()
@@ -44,7 +44,7 @@ class HomeViewsTest : ToolFlow() {
             shot("category-icons")
             tap("Save category")
             waitFor { entry() != null }
-            ready("Manual alarm")
+            ready("Personal alarm")
             pick("Daily")
             val action = hasText("Save") and isEnabled()
             waitFor { ui.onAllNodes(action).fetchSemanticsNodes().size == 1 }
@@ -158,7 +158,7 @@ class HomeViewsTest : ToolFlow() {
             assertTrue(engine.prefs.getBoolean("home.sortName", false))
             reveal(hasContentDescription("Edit Morning train"))
             ui.onNodeWithContentDescription("Edit Morning train").performClick()
-            ready("Manual alarm")
+            ready("Personal alarm")
             tap("Cancel")
             assertEquals(before, engine.data.value.alarms.associate { it.id to it.fire })
             assertTrue(engine.data.value.alarms.all { it.state == State.ARMED })

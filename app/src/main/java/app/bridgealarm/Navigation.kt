@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 internal enum class Destination(val en: String, val es: String) {
     ALARMS("Alarms", "Alarmas"),
     // Declaration order sets the order of the navigation tabs and the tutorial catalog.
-    BUBBLES("Bubble reminder", "Recordatorio flotante"),
+    BUBBLES("Bubble reminders", "Recordatorios flotantes"),
     CALENDARS("Calendars", "Calendarios"),
     GROUPS("Groups", "Grupos"),
     SETTINGS("Settings", "Ajustes"),
@@ -67,6 +67,10 @@ internal enum class Destination(val en: String, val es: String) {
         val tabs = entries.filter { it == it.tab }
     }
 }
+
+/** The tab where someone is. A page opened from another one, such as Alarms, stays under its tab. */
+internal fun homeTab(page: Destination, trail: List<Destination>) =
+    (trail.firstOrNull() ?: page).tab
 
 /** Both layouts use the same selectable labels, active state and invitation count. */
 @Composable
@@ -196,6 +200,7 @@ private fun TabButton(
 @Composable
 internal fun AlarmScaffold(
     page: Destination,
+    tab: Destination,
     backwards: Boolean,
     snackbar: SnackbarHostState,
     count: Int,
@@ -262,11 +267,11 @@ internal fun AlarmScaffold(
             containerColor = colors.background,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (!rail) Destinations(page, count, columns = columns, select = select)
+                if (!rail) Destinations(tab, count, columns = columns, select = select)
             },
         ) { insets ->
             Row(Modifier.padding(insets).fillMaxSize()) {
-                if (rail) Destinations(page, count, rail = true, select = select)
+                if (rail) Destinations(tab, count, rail = true, select = select)
                 AnimatedContent(
                     page,
                     Modifier.weight(1f),

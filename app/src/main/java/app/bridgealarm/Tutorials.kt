@@ -113,8 +113,8 @@ private fun Destination.steps(): List<String> =
                     "Elige un estilo, una foto o un GIF corto. Podrá verse en la pantalla bloqueada. Un GIF nuevo se anima solo. Desactiva Animar este GIF para dejarlo fijo.",
                 ),
                 tr(
-                    "Preview the time and challenge. To remove a category’s override, choose Use default.",
-                    "Prueba cómo se ven la hora y el reto. Para quitar el fondo de una categoría, pulsa Usar fondo general.",
+                    "Preview the time, the name and the challenge. To remove a category’s override, choose Use default.",
+                    "Prueba cómo se ven la hora, el nombre y el reto. Para quitar el fondo de una categoría, pulsa Usar fondo general.",
                 ),
             )
         Destination.CHALLENGES ->

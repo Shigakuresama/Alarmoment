@@ -37,7 +37,7 @@ class StudioBubblesTest : ToolFlow() {
         val water = "Refill your water"
         val walk = "Take a walk"
         try {
-            openTool("Bubble reminder")
+            openTool("Bubble reminders")
             skipGuide()
             choose("Create reminder")
             setMessageAndColor(water, "Color cycle")

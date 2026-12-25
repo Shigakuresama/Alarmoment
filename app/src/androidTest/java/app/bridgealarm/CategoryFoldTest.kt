@@ -135,7 +135,7 @@ class CategoryFoldTest : PhoneFlow() {
         find(hasText(outdoors.name)).performClick()
         val editWalk = hasContentDescription(tr("Edit $walk", "Editar $walk"))
         find(editWalk).performClick()
-        ready(tr("Manual alarm", "Alarma manual"))
+        ready(tr("Personal alarm", "Alarma personal"))
         choose(tr("Category", "Categoría"))
         ui.onNode(hasText(studio.name) and hasAnyAncestor(isPopup())).performClick()
         tap(tr("Save", "Guardar"))

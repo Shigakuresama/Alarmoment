@@ -58,7 +58,7 @@ internal object AlarmDisplay {
      *   keeps their off;
      * - setup was finished;
      * - Android already allows Display over other apps; without it the option never applied;
-     * - bubble reminders are not showing on the phone screen. The Bubble reminder screen grants
+     * - bubble reminders are not showing on the phone screen. The Bubble reminders screen grants
      *   the same access without storing a choice, so a bubbles-only person never gets alarms
      *   over apps from an update.
      * Blind spot: access granted only for bubbles outside setup, with phone-screen bubbles

@@ -53,7 +53,7 @@ class AlarmJourneyTest : PhoneFlow() {
         shot("calendar-consent")
         choose("Go back")
         choose("Set a personal alarm")
-        ready("Manual alarm")
+        ready("Personal alarm")
         tap("Cancel")
         ready("No alarm scheduled")
         shot("first-launch")
@@ -165,7 +165,7 @@ class AlarmJourneyTest : PhoneFlow() {
             assertEquals(original.id, skipped.id)
             shot("skipped")
             choose("Edit")
-            ready("Manual alarm")
+            ready("Personal alarm")
             fill("Label", renamed)
             saveAlarm()
             try {

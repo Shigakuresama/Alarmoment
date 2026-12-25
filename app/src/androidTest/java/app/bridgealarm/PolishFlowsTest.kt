@@ -118,7 +118,7 @@ class PolishFlowsTest : ToolFlow() {
         skipGuide()
         val before = engine.data.value.alarms
         ui.onNodeWithContentDescription("Add alarm").performClick()
-        ready("Manual alarm")
+        ready("Personal alarm")
         ready("Describe it")
         choose("Describe it")
         fill("Describe an alarm", "Weekdays at 7 am with memory")
@@ -143,7 +143,7 @@ class PolishFlowsTest : ToolFlow() {
             ui.onNode(row).performClick()
             reveal(hasContentDescription("Duplicate"))
             act("Duplicate")
-            ready("Manual alarm")
+            ready("Personal alarm")
             ui.onNode(hasSetTextAction() and hasText("Label"))
                 .assertTextContains("Bring the water (copy)")
             shot("duplicate-editor")
@@ -159,7 +159,7 @@ class PolishFlowsTest : ToolFlow() {
             assertEquals(before, engine.data.value.alarms)
             reveal(hasContentDescription("Duplicate"))
             act("Duplicate")
-            ready("Manual alarm")
+            ready("Personal alarm")
             val save = hasText("Save copy") and isEnabled()
             ui.waitUntil(10000) { ui.onAllNodes(save).fetchSemanticsNodes().size == 1 }
             ui.onNode(save).performClick()

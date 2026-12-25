@@ -125,7 +125,7 @@ class BubbleTest : ToolFlow() {
     fun previewAndPause() = isolated { store ->
         ui.runOnIdle { store.update(example, sample.copy(enabled = false)) }
         tab("Bubbles")
-        ready("Bubble reminder")
+        ready("Bubble reminders")
         ready("Test bubble")
         val original = store.history
         choose("Test bubble")
@@ -181,7 +181,7 @@ class BubbleTest : ToolFlow() {
     fun randomIntervalSurvivesReopen() = isolated { store ->
         ui.runOnIdle { store.update(example, sample.copy(frequency = BubbleFrequency.RANDOM)) }
         tab("Bubbles")
-        ready("Bubble reminder")
+        ready("Bubble reminders")
         ready("Edit reminder")
         choose("Edit reminder")
         fill("Minimum", "8")

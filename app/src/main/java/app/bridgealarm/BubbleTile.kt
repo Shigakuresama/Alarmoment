@@ -69,7 +69,7 @@ internal object BubbleTile {
         )
     }
 
-    /** Applies a tap. Returns false when Alarmoment's Bubble reminder screen should open instead. */
+    /** Applies a tap. Returns false when Alarmoment's Bubble reminders screen should open instead. */
     fun tap(c: Context): Boolean {
         val store = (c.applicationContext as BridgeApp).bubbles
         return when (mode(c)) {

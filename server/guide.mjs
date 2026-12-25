@@ -122,13 +122,14 @@ export const guide = {
 - Set a default look for all alarms or give each category its own background.
 - Add photos or short GIFs. Your GIFs play automatically, even in Battery Saver, unless you pause them.
 - Use Preview full screen to see the clock and challenge before morning.
+- The alarm’s name appears under the time. Turn off Show the name on a locked phone if nobody else should read it. It then shows once you unlock.
 - A calm sunrise for Work: Pick your Work category under Apply to and choose a softer theme just for work mornings.
 - Keep a favorite GIF still: Turn off Play this GIF or Animate backgrounds if you prefer a calm still picture when waking.
 - Private on your phone: Photos and GIFs you pick stay on this phone and are not included in cloud backups.
 - Clear a category look: Choose a category and tap Use default to bring it back to your main alarm background.
 - Choose the default background or select a category. Personal alarms and calendars in that category share its background.
 - Choose a style, photo or short GIF. It can appear on the lock screen. A new GIF plays by itself. Turn off Play this GIF to keep it still.
-- Preview the time and challenge. To remove a category’s override, choose Use default.
+- Preview the time, the name and the challenge. To remove a category’s override, choose Use default.
 
 ## Challenge library
 - Practice every challenge silently and pick the default used for new alarms and calendars.
@@ -362,13 +363,14 @@ export const guide = {
 - Elige un diseño general para todas las alarmas o dale un fondo propio a cada categoría.
 - Añade fotos o GIF cortos. Tus GIF se animan solos, incluso con ahorro de batería, salvo que los pauses.
 - Usa Ver a pantalla completa para comprobar cómo se ven la hora y el reto antes de mañana.
+- El nombre de la alarma aparece debajo de la hora. Desactiva Mostrar el nombre con el teléfono bloqueado si nadie más debe leerlo. Entonces se ve al desbloquear.
 - Un amanecer tranquilo para Trabajo: Elige tu categoría Trabajo en Aplicar a y selecciona un fondo más suave solo para días laborales.
 - Dejar quieto un GIF favorito: Desactiva Animar este GIF o Animar fondos si prefieres una imagen fija al despertar.
 - Privado en tu teléfono: Las fotos y los GIF que eliges se quedan en este teléfono y no entran en las copias en la nube.
 - Quitar el fondo de una categoría: Elige una categoría y toca Usar fondo general para volver al fondo principal de tus alarmas.
 - Elige el fondo general o una categoría. Sus alarmas y calendarios usarán el mismo fondo.
 - Elige un estilo, una foto o un GIF corto. Podrá verse en la pantalla bloqueada. Un GIF nuevo se anima solo. Desactiva Animar este GIF para dejarlo fijo.
-- Prueba cómo se ven la hora y el reto. Para quitar el fondo de una categoría, pulsa Usar fondo general.
+- Prueba cómo se ven la hora, el nombre y el reto. Para quitar el fondo de una categoría, pulsa Usar fondo general.
 
 ## Biblioteca de retos
 - Practica cada reto en silencio y elige cuál usarán por defecto tus alarmas y calendarios nuevos.

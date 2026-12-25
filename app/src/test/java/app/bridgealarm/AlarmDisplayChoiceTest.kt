@@ -40,7 +40,7 @@ class AlarmDisplayChoiceTest {
     }
 
     /**
-     * 0.5.8 and 0.5.9 can grant Display over other apps from the Bubble reminder screen without
+     * 0.5.8 and 0.5.9 can grant Display over other apps from the Bubble reminders screen without
      * storing an alarm choice. Bubbles on the phone screen must never turn alarms over apps on.
      */
     @Test

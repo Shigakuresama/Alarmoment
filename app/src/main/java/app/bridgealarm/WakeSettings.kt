@@ -81,8 +81,8 @@ internal fun TimeSettings(a: MainActivity, device: DeviceStatus) {
         )
         Hint(
             tr(
-                "Manual alarms keep their local time. Events follow their calendar time zone.",
-                "Las alarmas manuales conservan la hora local. Los eventos siguen la zona de su calendario.",
+                "Personal alarms keep their local time. Events follow their calendar time zone.",
+                "Las alarmas personales conservan la hora local. Los eventos siguen la zona de su calendario.",
             ),
         )
         SoftButton({ a.settings(Settings.ACTION_DATE_SETTINGS) }, Modifier.fillMaxWidth()) {

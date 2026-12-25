@@ -56,9 +56,9 @@ class HomeShortcutsFlowTest : ToolFlow() {
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
         }
-        ready("Manual alarm")
+        ready("Personal alarm")
         // One editor, in the same activity: the intent arrives through onNewIntent.
-        assertEquals(1, ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().size)
+        assertEquals(1, ui.onAllNodesWithText("Personal alarm").fetchSemanticsNodes().size)
         val resumed = ui.runOnUiThread {
             ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).toList()
         }
@@ -87,7 +87,7 @@ class HomeShortcutsFlowTest : ToolFlow() {
             overlay("default")
             store.update(on, BubbleRule(text = "Bring the water", enabled = true))
             store.update(off, BubbleRule(text = "Stretch", enabled = false))
-            // Without Display over other apps the tile only opens the Bubble reminder screen.
+            // Without Display over other apps the tile only opens the Bubble reminders screen.
             assertEquals(BubbleTileMode.SETUP, BubbleTile.mode(app))
             ui.runOnUiThread { assertFalse(BubbleTile.tap(app)) }
             assertTrue(store.current(on)!!.rule.enabled)
@@ -175,9 +175,9 @@ class HomeShortcutsFlowTest : ToolFlow() {
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
         }
-        ready("Manual alarm")
+        ready("Personal alarm")
         waitFor { countWhileResumed { ui.onAllNodesWithText("Exit practice") } == 0 }
-        assertEquals(1, ui.onAllNodesWithText("Manual alarm").fetchSemanticsNodes().size)
+        assertEquals(1, ui.onAllNodesWithText("Personal alarm").fetchSemanticsNodes().size)
     }
 
     /**

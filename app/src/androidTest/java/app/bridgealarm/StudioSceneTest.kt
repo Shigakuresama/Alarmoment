@@ -36,8 +36,23 @@ class StudioSceneTest : ToolFlow() {
             shot("scene-choices")
             choose("Preview full screen")
             ready("Exit practice")
+            // An invented name shows where the alarm's own goes.
+            ui.onNodeWithText("Morning walk").assertIsDisplayed()
             shot("dawn-scene")
             choose("Exit practice")
+            val names = hasText("Show the name on a locked phone") and isToggleable()
+            reveal(names)
+            ui.onNode(names).assertIsOn().performClick()
+            waitFor { !settings.read().nameWhenLocked }
+            ui.onNode(names).assertIsOff()
+            shot("name-switch")
+            choose("Preview full screen")
+            ready("Exit practice")
+            ui.onNodeWithText("Morning walk").assertDoesNotExist()
+            choose("Exit practice")
+            reveal(names)
+            ui.onNode(names).performClick()
+            waitFor { settings.read().nameWhenLocked }
             choose("Photo 1")
             waitFor { settings.read().face == AlarmFace.PHOTO }
             assertEquals(AlarmFace.PHOTO, settings.read().face)

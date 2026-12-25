@@ -104,20 +104,6 @@ class LiveChallengesTest : AlarmPhone() {
         }
     }
 
-    private fun button(label: String): AccessibilityNodeInfo? {
-        var node = liveNode {
-            it.text?.toString() == label || it.contentDescription?.toString() == label
-        }
-        while (node != null && !node.isClickable) node = node.parent
-        return node?.takeIf { it.isEnabled && it.isVisibleToUser }
-    }
-
-    private fun press(label: String) {
-        waitFor(18000, { "Missing action $label" }) {
-            button(label)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-        }
-    }
-
     private fun displayedCode(): String? = liveNode {
         code.matches(it.contentDescription?.toString().orEmpty().replace(" ", ""))
     }

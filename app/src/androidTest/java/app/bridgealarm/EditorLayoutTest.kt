@@ -27,7 +27,7 @@ class EditorLayoutTest : ToolFlow() {
             .performScrollTo()
             .assertIsDisplayed()
             .performClick()
-        ready("Manual alarm")
+        ready("Personal alarm")
         skipGuide()
     }
 
@@ -68,7 +68,7 @@ class EditorLayoutTest : ToolFlow() {
         monday.assertIsOn()
         assertEquals(originalColumn, friday.getUnclippedBoundsInRoot().left)
         choose(DayOfWeek.WEDNESDAY.shortName())
-        ui.onNodeWithText("Manual alarm").performScrollTo()
+        ui.onNodeWithText("Personal alarm").performScrollTo()
         shot("editor-clock")
         val name = "Swimming"
         val field = hasSetTextAction() and hasText("Label")
@@ -85,7 +85,7 @@ class EditorLayoutTest : ToolFlow() {
         ui.onNodeWithText("Challenge").performScrollTo()
         shot("editor-challenges")
         ui.activityRule.scenario.recreate()
-        ready("Manual alarm")
+        ready("Personal alarm")
         ui.onNode(field).assertTextContains(name)
         ui.onNodeWithText("Memory").assertIsSelected()
         ui.onNodeWithText(clock).assertExists()
@@ -131,7 +131,7 @@ class EditorLayoutTest : ToolFlow() {
             .performScrollTo()
             .assertIsDisplayed()
             .performClick()
-        ready("Alarma manual")
+        ready("Alarma personal")
         if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
         ready("Cambiar hora")
         shot("editor-es")

@@ -30,7 +30,7 @@ class StudioAssistantTest : ToolFlow() {
         assertEquals(original, engine.data.value.alarms.map { it.id }.toSet())
         shot("smart-draft")
         choose("Review alarm")
-        ready("Manual alarm")
+        ready("Personal alarm")
         fill("Label", "Wake up with friends")
         shot("review-date")
         assertEquals(original, engine.data.value.alarms.map { it.id }.toSet())

@@ -189,6 +189,7 @@ private fun AlarmHero(
     face: AlarmFace,
     time: String,
     count: Int,
+    name: String?,
     compact: Boolean,
     playback: @Composable () -> Unit,
 ) {
@@ -224,6 +225,7 @@ private fun AlarmHero(
                 else -> FontWeight.SemiBold
             },
         )
+        if (name != null) AlarmName(name, compact, face.fullImage)
         if (!compact)
             when (face) {
                 AlarmFace.HORIZON ->
@@ -250,6 +252,30 @@ private fun AlarmHero(
     }
 }
 
+/** What the alarm is for, right under its time. A dark edge keeps it readable [overPicture]. */
+@Composable
+private fun AlarmName(name: String, compact: Boolean, overPicture: Boolean) {
+    val style = if (compact) type.titleMedium else type.headlineSmall
+    val edge = with(LocalDensity.current) { 3.dp.toPx() }
+    // Thin letters cast a faint shadow, so it is drawn twice.
+    val twice = Modifier.drawWithContent {
+        drawContent()
+        drawContent()
+    }
+    WholeWords(
+        name,
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(top = if (compact) 2.dp else 4.dp)
+            .then(if (overPicture) twice else Modifier),
+        style = if (overPicture) style.copy(shadow = Shadow(Ink, blurRadius = edge)) else style,
+        color = colors.onBackground,
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+    )
+}
+
 @Composable
 internal fun rememberScenePause(scene: RingScene) =
     rememberSaveable(scene.face, scene.owner) { mutableStateOf(false) }
@@ -270,6 +296,7 @@ internal fun AlarmScene(
     time: String,
     count: Int,
     pause: MutableState<Boolean> = rememberScenePause(scene),
+    name: String? = null,
     typingPrompt: (@Composable (Dp) -> Unit)? = null,
     content: @Composable ColumnScope.(typingHeight: Dp?) -> Unit,
 ) {
@@ -332,7 +359,7 @@ internal fun AlarmScene(
                         Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                             if (beside != null)
                                 Box(Modifier.padding(start = 12.dp)) { beside(panelHeight) }
-                            else AlarmHero(face, time, count, height < 280.dp, playback)
+                            else AlarmHero(face, time, count, name, height < 280.dp, playback)
                         }
                         Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { form() }
                     }
@@ -350,7 +377,7 @@ internal fun AlarmScene(
                         // Leave room for the question, error and submit button above the IME.
                         // A single line still identifies a second simultaneous alarm.
                         if (!keyboardOpen && height >= 515.dp)
-                            AlarmHero(face, time, count, compact, playback)
+                            AlarmHero(face, time, count, name, compact, playback)
                         else if (height >= 340.dp || canMove) {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -369,6 +396,8 @@ internal fun AlarmScene(
                                 }
                                 playback()
                             }
+                            if (name != null && !keyboardOpen && height >= 340.dp)
+                                AlarmName(name, compact = true, face.fullImage)
                         }
                         form()
                     }

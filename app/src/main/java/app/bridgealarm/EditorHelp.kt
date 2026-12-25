@@ -3,7 +3,7 @@ package app.bridgealarm
 internal val alarmEditorHelp =
     PageHelp(
         page = Destination.ALARMS,
-        title = BilingualText("Manual alarm", "Alarma manual"),
+        title = BilingualText("Personal alarm", "Alarma personal"),
         summary =
             BilingualText(
                 "Choose the time, the days and what happens when it rings. Nothing changes until you tap Save.",

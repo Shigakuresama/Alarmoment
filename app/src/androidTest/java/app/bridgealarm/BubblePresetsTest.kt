@@ -27,7 +27,7 @@ class BubblePresetsTest : ToolFlow() {
         val store = ui.activity.bubbles
         val water = "Bring the water"
         try {
-            openTool("Bubble reminder")
+            openTool("Bubble reminders")
             skipGuide()
             startReminder("Create reminder", "Add reminder")
             fill("Reminder phrase", water)
@@ -114,10 +114,10 @@ class BubblePresetsTest : ToolFlow() {
     /** Runs with the 200 % font and narrow screen block of the emulator check. */
     @Test
     fun spanishPresetsFitWithLargeType() {
-        openTool("Bubble reminder")
+        openTool("Bubble reminders")
         skipGuide()
         switchLocale("es")
-        ready("Recordatorio flotante")
+        ready("Recordatorios flotantes")
         val store = ui.activity.bubbles
         val water = "Toma agua"
         try {
@@ -125,7 +125,7 @@ class BubblePresetsTest : ToolFlow() {
                 // The empty Bubbles tab: heading and buttons keep their words whole.
                 for (text in
                     listOf(
-                        "Recordatorio flotante",
+                        "Recordatorios flotantes",
                         "Repite una nota breve en pantalla",
                         "Crear recordatorio",
                         "Probar burbuja",

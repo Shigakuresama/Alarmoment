@@ -506,6 +506,13 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                             "Usa Ver a pantalla completa para comprobar cómo se ven la hora y el reto antes de mañana.",
                         ),
                     ),
+                    HelpFeature(
+                        Artwork.NAME_TAG,
+                        BilingualText(
+                            "The alarm’s name appears under the time. Turn off Show the name on a locked phone if nobody else should read it. It then shows once you unlock.",
+                            "El nombre de la alarma aparece debajo de la hora. Desactiva Mostrar el nombre con el teléfono bloqueado si nadie más debe leerlo. Entonces se ve al desbloquear.",
+                        ),
+                    ),
                 ),
             examples =
                 listOf(

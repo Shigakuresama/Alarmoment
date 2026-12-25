@@ -291,10 +291,11 @@ fun App(a: MainActivity) {
         if (target == Destination.TIPS && target !in trail) a.tipsTopic.value = null
         // The assistant opens empty. Coming back from a page it opened keeps its answer.
         if (target == Destination.ASSISTANT && target !in trail) retained.removeState("assistant")
+        val home = homeTab(page, trail)
         backwards =
             if (target == target.tab) {
-                target == page.tab ||
-                    Destination.tabs.indexOf(target) < Destination.tabs.indexOf(page.tab)
+                target == home ||
+                    Destination.tabs.indexOf(target) < Destination.tabs.indexOf(home)
             } else target in trail
         trail =
             when {
@@ -444,6 +445,7 @@ fun App(a: MainActivity) {
                         remember { e.phraseFor(saved) },
                         saved.challenge(),
                         view.category(saved)?.id.orEmpty(),
+                        givenName(saved.title),
                     ) {
                         rehearsal = null
                     }
@@ -585,6 +587,7 @@ fun App(a: MainActivity) {
         CompositionLocalProvider(LocalLockNow provides lockNow, LocalTwinkle provides sceneCanMove()) {
         AlarmScaffold(
             page,
+            homeTab(page, trail),
             backwards,
             snackbar,
             sharing.view?.pending() ?: 0,
