@@ -31,8 +31,8 @@ private fun Destination.steps(): List<String> =
                     "Elige hora, días y reto. Revisa cuándo sonará antes de guardar.",
                 ),
                 tr(
-                    "Look for Scheduled. Tap an alarm for options, including a silent practice run.",
-                    "Busca Programada. Toca una alarma para ver sus opciones y practicar en silencio.",
+                    "“Scheduled on this phone” means your next alarm is ready. Tap an alarm to edit, skip, pause, copy or delete it, or to practice in silence.",
+                    "«Programada en este teléfono» indica que tu próxima alarma está lista. Toca una alarma para editarla, omitirla, pausarla, duplicarla o eliminarla, o para practicar en silencio.",
                 ),
             )
         Destination.CALENDARS ->
@@ -161,6 +161,10 @@ private fun Destination.steps(): List<String> =
                     "Check for another alarm at the same time. Review the draft and tap Save to schedule it.",
                     "Comprueba si ya hay otra alarma a esa hora. Revisa el borrador y pulsa Guardar para programarla.",
                 ),
+                tr(
+                    "With AI suggestions on (Premium), also ask for a bubble reminder, or ask how something works.",
+                    "Con las sugerencias de IA (Premium), pide también una burbuja o pregunta cómo funciona algo.",
+                ),
             )
         Destination.BACKUP ->
             listOf(
@@ -189,6 +193,10 @@ private fun Destination.steps(): List<String> =
     }
 
 internal fun Destination.lesson() = Lesson(name, label, art, steps())
+
+/** The numbers stay on one line: "1 /" and "3" below it is hard to read. */
+internal fun guideStep(step: Int, all: Int) =
+    tr("Quick guide", "Guía rápida") + "  ·  $step\u00a0/\u00a0$all"
 
 internal fun LazyListScope.guideItem(a: MainActivity, feature: Destination) {
     if (feature.hasGuide) guideItem(a, feature.lesson())
@@ -237,7 +245,7 @@ internal fun GuideCard(a: MainActivity, lesson: Lesson, onClose: (() -> Unit)? =
                 Illustration(lesson.art, Modifier.size(48.dp))
                 Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
                     Text(
-                        tr("Quick guide", "Guía rápida") + "  ·  ${index+1} / ${steps.size}",
+                        guideStep(index + 1, steps.size),
                         style = type.labelLarge,
                         color = foreground,
                         fontWeight = FontWeight.Bold,
@@ -247,20 +255,22 @@ internal fun GuideCard(a: MainActivity, lesson: Lesson, onClose: (() -> Unit)? =
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // At a large text size the last two take their own line instead of breaking their words.
+            FlowRow(Modifier.fillMaxWidth()) {
                 PlainButton({ finish() }, colors = actions) { Text(tr("Skip", "Omitir")) }
-                Spacer(Modifier.weight(1f))
-                if (index > 0)
-                    PlainButton({ index-- }, colors = actions) { Text(tr("Back", "Atrás")) }
-                PlainButton(
-                    { if (index == steps.lastIndex) finish() else index++ },
-                    colors = actions,
-                ) {
-                    Text(
-                        if (index == steps.lastIndex) tr("Got it", "Entendido")
-                        else tr("Next", "Siguiente"),
-                        fontWeight = FontWeight.Bold,
-                    )
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                    if (index > 0)
+                        PlainButton({ index-- }, colors = actions) { Text(tr("Back", "Atrás")) }
+                    PlainButton(
+                        { if (index == steps.lastIndex) finish() else index++ },
+                        colors = actions,
+                    ) {
+                        Text(
+                            if (index == steps.lastIndex) tr("Got it", "Entendido")
+                            else tr("Next", "Siguiente"),
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         }

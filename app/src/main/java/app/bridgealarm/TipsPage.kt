@@ -215,6 +215,27 @@ internal fun tipTopics(): List<TipTopic> =
                     art = Artwork.AI_PEN,
                 ),
                 Tip(
+                    "ask",
+                    tr("Ask the assistant", "Pregunta al asistente"),
+                    tr(
+                        "With AI suggestions on, ask “What alarms do I have tomorrow?” or “How do I skip an alarm just once?”. It can also draft a bubble reminder for you to review.",
+                        "Con las sugerencias de IA, pregunta «¿Qué alarmas tengo mañana?» o «¿Cómo omito una alarma solo una vez?». También prepara el borrador de una burbuja para que lo revises.",
+                    ),
+                    jump = TipJump.ASSISTANT,
+                    art = Artwork.STARS,
+                    badge = "Premium",
+                ),
+                Tip(
+                    "spotify",
+                    tr("Wake up to Spotify", "Despierta con Spotify"),
+                    tr(
+                        "Edit an alarm, tap its sound, choose Spotify and paste the link of a song, playlist or podcast. With several links, a different one plays each time. If Spotify stays silent, your backup sound rings.",
+                        "Edita una alarma, toca su sonido, elige Spotify y pega el enlace de una canción, playlist o podcast. Con varios enlaces, cada vez suena uno distinto. Si Spotify no suena, lo hace tu sonido de respaldo.",
+                    ),
+                    art = Artwork.HEADPHONES,
+                    badge = tr("New", "Nuevo"),
+                ),
+                Tip(
                     "pause",
                     tr("Pause until a date", "Pausar hasta una fecha"),
                     tr(
