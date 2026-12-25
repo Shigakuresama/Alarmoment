@@ -8,6 +8,7 @@
   qa.py stop                turn off the phones that "test" left on
 
 The phones are disposable emulators with invented data. Nothing here touches a connected phone.
+They run Android 16. ALARMOMENT_ANDROID=37.0 in front of "test" or "all" uses Android 17.
 """
 
 from collections import Counter

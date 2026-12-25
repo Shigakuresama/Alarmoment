@@ -12,6 +12,7 @@
 #
 # ALARMOMENT_KEEP_PHONE=1 leaves the phone on afterwards, and the next run uses it again.
 # ALARMOMENT_RETRY=1 gives a failed class a second run, and says so. See run_cases.
+# ALARMOMENT_ANDROID=37.0 uses Android 17 instead of 16. Its image must be installed: see docs/verification.md.
 # Exit code 3: everything that ran passed, but a chosen test did not run. The output names it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -126,7 +127,8 @@ port=${ALARMOMENT_TEST_PORT_ANDROID:-$default_port}
 export ANDROID_SERIAL=emulator-$port
 abi=arm64-v8a
 if [[ $(uname -m) == x86_64 ]]; then abi=x86_64; fi
-image="system-images;android-36;google_apis;$abi"
+android=${ALARMOMENT_ANDROID:-36}
+image="system-images;android-$android;google_apis;$abi"
 apk=app/build/outputs/apk/debug/app-debug.apk
 tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 [[ -f "$apk" && -f "$tests" ]] || { echo 'Build debug and debugAndroidTest first.'; exit 2; }
@@ -157,6 +159,10 @@ is_ours() {
   [[ -d "$path" && "$path" -ef "$dir/$avd.avd" ]]
 }
 if [[ "$reused" == yes ]] && ! is_ours; then echo 'Test port is in use.'; exit 2; fi
+if [[ "$reused" == yes && "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" != "${android%.*}" ]]; then
+  echo "The phone that was left on runs another Android version. Run scripts/qa.py stop first."
+  exit 2
+fi
 emulator_child_running() {
   local child
   for child in $(jobs -p); do
@@ -207,6 +213,8 @@ start_phone() {
     camera="imagefile:$dir/camera.png"
   fi
   avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
+  # The command-line tools (19.0) write android-0 for Android 17, and the emulator then crashes.
+  sed -i.bak "s/^target=.*/target=android-$android/" "$dir/$avd.ini"
   local launch=(emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim
     -no-metrics -memory 2688 -cores 2 -gpu software -camera-back "$camera")
   # A phone that stays on needs its own session, or it ends together with this script.
@@ -917,5 +925,5 @@ if [[ "$missing" == yes ]]; then
   exit 3
 fi
 if [[ "$camera" == emulated ]]; then
-  echo "Android journeys passed on the disposable API 36 emulator: ${run[*]}."
+  echo "Android journeys passed on the disposable API $android emulator: ${run[*]}."
 fi

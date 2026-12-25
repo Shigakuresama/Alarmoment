@@ -13,6 +13,7 @@ description: Use when changing Alarmoment code and choosing what to build, test 
 | Do these phone tests pass? | `./scripts/qa.py test HomeViewsTest AlarmDisplayTest#turnedOnOpensTheChallengeOnce` | 1 min for one class, 2 min for three |
 | Which phone tests can this change break? | `./scripts/qa.py affected`, and `--run` to run them | 1 s, then as above |
 | Would every part on GitHub pass? | `./scripts/qa.py all` | 23 min, and twice that while the computer does something else. GitHub needs about 15 min for the same after a push |
+| Does it work on Android 17? | `ALARMOMENT_ANDROID=37.0 ./scripts/qa.py test …`, or `all` before a release. "Android 17" in `docs/verification.md` has the setup | as above |
 | Done with the phones | `./scripts/qa.py stop` | 20 s |
 
 ## The order

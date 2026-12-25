@@ -109,7 +109,16 @@ The offline emulator tests count active alarm players through [Android's playbac
 
 ## Android 17
 
-GitHub tests Android 16. Before a release, ring the alarms on an Android 17 emulator too: `SpotifyAlarmTest`, `AlarmDisplayTest`, `AudioSessionTest` and `DailyAlarmTest`. The [emulator skill](../.claude/skills/alarmoment-emulator-qa/SKILL.md) says how to start one.
+GitHub tests Android 16. Before a release, run the phone tests on Android 17 too. `sdkmanager` is only needed once.
+
+```sh
+source scripts/env.sh
+sdkmanager 'system-images;android-37.0;google_apis;arm64-v8a'   # about 5 GB
+./scripts/qa.py stop                                             # phones that run another version
+ALARMOMENT_ANDROID=37.0 ./scripts/qa.py all
+```
+
+`test` takes the same variable. Its phones stay on, so run `stop` again before you go back to Android 16.
 
 - Android 17 [ignores sound, sound focus and volume changes](https://developer.android.com/about/versions/17/changes/bg-audio) from an app without a visible page or a foreground service. Alarms play from `SoundService`, so they are not affected.
 - For an app that targets API 37 and has no visible page, that service must also have started from a tap or while the app was visible. Only sound of the alarm type is exempt, in an app with the exact alarm permission. Before changing the target, try two alarms on a locked phone: one through Bluetooth, which plays as media, and one with Spotify, which changes the media volume.
