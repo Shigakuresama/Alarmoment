@@ -158,13 +158,25 @@ def quick():
         scripts = [str(path) for path in sorted((ROOT / "scripts").glob("*.sh"))]
         if subprocess.run(["shellcheck", "-x", *scripts], cwd=ROOT).returncode:
             return False
-    if not gradle(":app:testDebugUnitTest", ":app:lintDebug", ":app:compileDebugAndroidTestKotlin"):
-        return False
-    if any(name.startswith("server/") for name in changed_files()):
-        if subprocess.run(["./scripts/test-server.sh"], cwd=ROOT, env=environment()).returncode:
+    # The server's tests need nothing from the app, so they run meanwhile.
+    with ThreadPoolExecutor(1) as beside:
+        server = beside.submit(server_tests) if any(name.startswith("server/") for name in changed_files()) else None
+        app = gradle(":app:testDebugUnitTest", ":app:lintDebug", ":app:compileDebugAndroidTestKotlin")
+        if not app or server and not server.result():
             return False
     PASSED.write_text(tree)
     return True
+
+
+def server_tests():
+    began = time.time()
+    done = subprocess.run(["./scripts/test-server.sh"], cwd=ROOT, env=environment(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if done.returncode:
+        print(done.stdout, flush=True)
+    else:
+        count = re.search(r"tests (\d+)", done.stdout)
+        print(f"Passed {count[1] if count else 'the'} server tests in {time.time() - began:.0f} s", flush=True)
+    return done.returncode == 0
 
 
 def segments_for(name):

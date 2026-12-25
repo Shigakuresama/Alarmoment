@@ -201,6 +201,11 @@ cleanup() {
 }
 trap cleanup EXIT
 start_phone() {
+  # Its own copy: a phone that stays on can outlive the folder this script runs in.
+  if [[ "$camera" == imagefile:* ]]; then
+    cp "${camera#imagefile:}" "$dir/camera.png"
+    camera="imagefile:$dir/camera.png"
+  fi
   avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
   local launch=(emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim
     -no-metrics -memory 2688 -cores 2 -gpu software -camera-back "$camera")
@@ -316,6 +321,8 @@ completed=" "
 # comes next, and the first test that runs changes it and waits until Android uses it.
 text=1.0
 text_in_use=1.0
+# On a phone that was used before, the size set above may not be in use yet.
+if [[ "$reused" == yes ]]; then text_in_use=''; fi
 use_text_size() {
   [[ "$text" != "$text_in_use" ]] || return 0
   adb shell settings put system font_scale "$text"
