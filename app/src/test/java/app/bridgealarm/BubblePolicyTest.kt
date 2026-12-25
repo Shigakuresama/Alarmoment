@@ -33,6 +33,15 @@ class BubblePolicyTest {
     }
 
     @Test
+    fun wholeHoursReadLikeHourlyAlarms() {
+        val labels =
+            listOf(45, 60, 90, 120, 1440).map {
+                rule.copy(frequency = BubbleFrequency.FIXED, every = it).cadence()
+            }
+        assertEquals(listOf("Every 45 min", "Every hour", "Every 90 min", "Every 2 h", "Every 24 h"), labels)
+    }
+
+    @Test
     fun fixedEveryMinuteDoesNotDriftOrHitACap() {
         val r = rule.copy(frequency = BubbleFrequency.FIXED, every = 1)
         var h = tick(r, BubbleHistory()).history

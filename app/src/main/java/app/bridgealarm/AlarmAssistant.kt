@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.util.UUID
 import org.json.JSONObject
 
 internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? {
@@ -47,6 +48,8 @@ internal fun ViewData.nextAssistantEvent(hidden: Set<String>, now: Long): Long? 
 internal fun AlarmAssistant(
     a: MainActivity,
     view: ViewData,
+    open: (Destination) -> Unit,
+    edit: (Alarm?) -> Unit,
     review: (AlarmIdea) -> Unit,
 ) {
     var input by rememberSaveable { mutableStateOf("") }
@@ -57,6 +60,11 @@ internal fun AlarmAssistant(
     // reuses the single-draft review and hands the result back to the list.
     var batch by rememberSaveable { mutableStateOf<AlarmBatch?>(null) }
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Reminders the AI drafted. Each one is saved on its own, and then stays as a saved card.
+    var bubbles by
+        rememberSaveable(stateSaver = BubbleDraftSaver) { mutableStateOf(emptyList<BubbleEntry>()) }
+    val savedBubbles by a.bubbles.reminders.collectAsStateWithLifecycle()
+    val unsaved = bubbles.filter { draft -> savedBubbles.none { it.id == draft.id } }
     // The engine owns an in-flight save and its result, so recreation can't strand them.
     // A finished batch navigates from MainActivity, which also offers Undo.
     val progress by a.engine().batchSave.collectAsStateWithLifecycle()
@@ -90,6 +98,10 @@ internal fun AlarmAssistant(
     var earlierMessage by rememberSaveable { mutableStateOf("") }
     var earlierReportable by rememberSaveable { mutableStateOf("") }
     var aiNote by rememberSaveable { mutableStateOf("") }
+    // What the note introduces: something saved on this phone, or the page to do it on.
+    var listed by rememberSaveable { mutableStateOf<SavedList?>(null) }
+    var listedDay by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var openPage by rememberSaveable { mutableStateOf<Destination?>(null) }
     // The AI words on screen, for Report. Empty for drafts made on this phone.
     var reportable by rememberSaveable { mutableStateOf("") }
     var reportKind by rememberSaveable { mutableStateOf("alarm") }
@@ -99,11 +111,22 @@ internal fun AlarmAssistant(
         if (a.has(Manifest.permission.READ_CALENDAR)) view.nextAssistantEvent(hidden, a.wallTime)
         else null
 
+    fun clearAnswer() {
+        aiNote = ""
+        listed = null
+        listedDay = null
+        openPage = null
+    }
+
+    // A draft on screen can still be reported after a request that brought nothing new.
+    fun keepReport() {
+        if (proposal != null || batch != null || bubbles.isNotEmpty()) reportable = earlierReportable
+    }
+
     fun sendOnPhone(text: String) {
         if (text.isBlank() || creating) return
         focus.clearFocus()
-        aiNote = ""
-        reportable = ""
+        clearAnswer()
         val now = ZonedDateTime.now()
         val usual = a.engine().defaultTask
         val before = proposal
@@ -131,26 +154,35 @@ internal fun AlarmAssistant(
         input = if (clarification && !ambiguous) text else ""
     }
 
-    fun show(ideas: List<AlarmIdea>, note: String, kind: String) {
-        aiNote = note
+    // Drafts replace the ones on screen. An answer without any leaves them alone.
+    fun show(reply: AiDrafts, kind: String) {
+        val ideas = reply.ideas
+        val answered = listOf(reply.list, reply.open).any { it != null }
+        aiNote = reply.note.ifEmpty { if (reply.empty && !answered) aiIssue("") else "" }
+        listed = reply.list
+        listedDay = reply.day
+        openPage = reply.open
         reportKind = kind
-        reportable =
-            ideas
-                .flatMap { listOf(it.title, it.phrase) }
-                .plus(note)
-                .filter { it.isNotEmpty() }
-                .joinToString("\n")
+        val words =
+            ideas.flatMap { listOf(it.title, it.phrase) } + reply.bubbles.map { it.text } + reply.note
+        // The other drafts of the list are the AI's too.
+        val others = if (editing != null) listOf(earlierReportable) else emptyList()
+        reportable = (words + others).filter { it.isNotEmpty() }.joinToString("\n")
         clarification = false
-        input = if (ideas.isEmpty()) message else ""
-        if (ideas.isEmpty()) return
-        if (editing != null || ideas.size == 1) {
-            proposal = ideas.first()
-            if (editing == null) batch = null
-        } else {
-            batch = AlarmBatch(ideas.map { BatchDraft(it) })
-            proposal = null
-            clearProblem()
+        // When the AI asks for something, the words go back to be completed.
+        val asks = reply.note.isEmpty() || '?' in reply.note
+        input = if (reply.empty && !answered && asks) message else ""
+        if (reply.empty) return
+        val floating = reply.bubbles.map { BubbleEntry(UUID.randomUUID().toString(), it) }
+        if (editing != null) {
+            ideas.firstOrNull()?.let { proposal = it }
+            bubbles = bubbles + floating
+            return
         }
+        bubbles = floating
+        proposal = ideas.singleOrNull()
+        batch = if (ideas.size > 1) AlarmBatch(ideas.map { BatchDraft(it) }) else null
+        if (batch != null) clearProblem()
     }
 
     fun currentDrafts(fresh: Boolean) =
@@ -165,11 +197,12 @@ internal fun AlarmAssistant(
         if (answer == null) {
             // The app restarted before the answer came.
             message = earlierMessage
-            reportable = earlierReportable
+            keepReport()
             if (askedKind != "day") input = askedText
             return
         }
         val reply = answer.reply
+        keepReport()
         when {
             askedKind == "day" -> {
                 val date = LocalDate.ofEpochDay(askedDay)
@@ -184,7 +217,7 @@ internal fun AlarmAssistant(
                 else {
                     batch = null
                     editing = null
-                    show(listOf(idea), "", "day")
+                    show(AiDrafts(listOf(idea), ""), "day")
                 }
             }
             reply != null -> {
@@ -196,21 +229,27 @@ internal fun AlarmAssistant(
                         askedLead,
                         a.engine().defaultTask,
                     )
-                show(result.ideas, result.note, "alarm")
+                show(result, "alarm")
             }
             // This phone can't change a list, and reading the words afresh would replace it.
-            askedKind == "change" && editing == null && batch != null -> {
+            askedKind == "change" && editing == null && (batch != null || unsaved.isNotEmpty()) -> {
                 message = earlierMessage
-                reportable = earlierReportable
                 input = askedText
                 aiNote = aiIssue(answer.issue)
             }
             else -> {
+                if (askedKind == "new") {
+                    bubbles = emptyList()
+                    reportable = ""
+                }
                 sendOnPhone(askedText)
                 aiNote =
                     aiIssue(answer.issue) +
                         if (clarification) ""
                         else " " + tr("Drafted on this phone.", "Borrador hecho en este teléfono.")
+                // This phone reads requests for alarms. Asking for a time is no answer to a question.
+                if ('?' in askedText && AlarmInterpreter.choices(askedText) == null)
+                    clarification = false
             }
         }
     }
@@ -223,7 +262,7 @@ internal fun AlarmAssistant(
         earlierReportable = reportable
         message = words
         input = ""
-        aiNote = ""
+        clearAnswer()
         reportable = ""
         clarification = false
         askedText = words
@@ -237,7 +276,7 @@ internal fun AlarmAssistant(
         a.groups().forget(asked)
         asked = 0L
         message = earlierMessage
-        reportable = earlierReportable
+        keepReport()
         if (askedKind != "day") input = askedText
     }
 
@@ -260,7 +299,7 @@ internal fun AlarmAssistant(
                 )
             message = text
             input = ""
-            aiNote = ""
+            clearAnswer()
             clarification = false
             clearProblem()
             return
@@ -272,8 +311,10 @@ internal fun AlarmAssistant(
                 AiAssist.events(view.alarms, view.sources, hidden, now)
             else emptyList()
         askedLead = advance?.seconds
+        // An open draft of a list is changed on its own.
+        val floating = if (fresh || editing != null) emptyList() else unsaved.map { it.rule }
         ask(
-            AiAssist.draftRequest(words, spanish, tone, now, events, currentDrafts(fresh)),
+            AiAssist.draftRequest(words, spanish, tone, now, events, currentDrafts(fresh), floating),
             text,
             if (fresh) "new" else "change",
         )
@@ -308,11 +349,12 @@ internal fun AlarmAssistant(
         proposal = null
         batch = null
         editing = null
+        bubbles = emptyList()
         clearProblem()
         message = ""
         input = ""
         clarification = false
-        aiNote = ""
+        clearAnswer()
         reportable = ""
     }
 
@@ -331,8 +373,7 @@ internal fun AlarmAssistant(
         clarification = false
         message = ""
         input = ""
-        aiNote = ""
-        reportable = ""
+        clearAnswer()
         if (edited != null) clearProblem()
     }
 
@@ -353,7 +394,7 @@ internal fun AlarmAssistant(
             message = ""
             input = ""
             clarification = false
-            aiNote = ""
+            clearAnswer()
             reportable = ""
         }
     }
@@ -373,7 +414,8 @@ internal fun AlarmAssistant(
                 Illustration(Artwork.NAP, Modifier.size(70.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        tr("When should I wake you?", "¿Cuándo te despierto?"),
+                        if (ai) tr("How can I help?", "¿En qué te ayudo?")
+                        else tr("When should I wake you?", "¿Cuándo te despierto?"),
                         style = type.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -395,7 +437,7 @@ internal fun AlarmAssistant(
             ) {
                 Text(message, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
             }
-        if (premium && message.isEmpty() && batch == null)
+        if (premium && message.isEmpty() && batch == null && bubbles.isEmpty())
             AiSwitch(
                 a,
                 aiOn,
@@ -435,6 +477,11 @@ internal fun AlarmAssistant(
                     )
                 }
             }
+        when (listed) {
+            SavedList.ALARMS -> SavedAlarms(a, view, listedDay, message, open, edit)
+            SavedList.BUBBLES -> SavedBubbles(a)
+            null -> openPage?.let { OpenPage(it, open) }
+        }
         if (clarification)
             Panel {
                 val choices = AlarmInterpreter.choices(message)
@@ -471,6 +518,7 @@ internal fun AlarmAssistant(
                     )
                 }
             }
+        if (editing == null) BubbleDrafts(a, bubbles, proposal != null || batch != null, open)
         val list = batch
         // A list, or one draft opened from it, stays on screen beside a clarification so the
         // person can go back to it. A lone draft keeps its earlier behavior and hides.
@@ -490,7 +538,7 @@ internal fun AlarmAssistant(
                         { closeEdit(null) },
                         Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
-                        Text(tr("Cancel changes", "Descartar cambios"))
+                        Text(tr("Cancel changes", "Cancelar cambios"))
                     }
                 }
             list != null ->
@@ -545,10 +593,14 @@ internal fun AlarmAssistant(
             modifier = Modifier.fillMaxWidth(),
             enabled = !creating && !asking,
             label = {
+                val changes = proposal != null && (!clarification || editing != null)
                 Text(
-                    if (proposal == null || (clarification && editing == null))
-                        tr("Describe an alarm", "Describe una alarma")
-                    else tr("Change my draft", "Cambiar mi borrador"),
+                    when {
+                        changes || unsaved.isNotEmpty() ->
+                            tr("Change my draft", "Cambiar mi borrador")
+                        ai -> tr("Your request", "Tu solicitud")
+                        else -> tr("Describe an alarm", "Describe una alarma")
+                    },
                 )
             },
             placeholder = { Text(tr("Tomorrow at 7 am", "Mañana a las 7:00")) },
@@ -565,51 +617,60 @@ internal fun AlarmAssistant(
         val examples =
             if (adjusting)
                 listOf(
-                    tr("15 minutes earlier", "15 minutos antes"),
-                    if (proposal?.leadSeconds == 0) tr("45 seconds early", "45 segundos antes")
-                    else tr("On time", "Sin anticipación"),
-                    tr("Use memory", "Usar memoria"),
-                    tr("Use math", "Usar cálculo"),
-                    tr("Use code + math", "Usar código y cálculo"),
-                )
+                        tr("15 minutes earlier", "15 minutos antes"),
+                        if (proposal?.leadSeconds == 0) tr("45 seconds early", "45 segundos antes")
+                        else tr("On time", "Sin anticipación"),
+                        tr("Use memory", "Usar memoria"),
+                        tr("Use math", "Usar cálculo"),
+                        tr("Use code + math", "Usar código y cálculo"),
+                    )
+                    .map { it to Artwork.PENCIL }
             else if (ai)
                 listOf(
                     tr(
-                        "Antibiotic every 8 hours from 7 am",
-                        "Antibiótico cada 8 horas desde las 7 de la mañana",
-                    ),
-                    tr(
                         "Wake me for a 9 am exam tomorrow",
                         "Despiértame mañana para un examen a las 9",
-                    ),
-                    tr("Weekdays 6:30 for the gym", "De lunes a viernes 6:30 para el gimnasio"),
+                    ) to Artwork.CLOCK,
+                    tr(
+                        "Antibiotic every 8 hours from 7 am",
+                        "Antibiótico cada 8 horas desde las 7 de la mañana",
+                    ) to Artwork.CLOCK,
+                    tr(
+                        "A bubble to drink water every hour",
+                        "Una burbuja para beber agua cada hora",
+                    ) to Artwork.BUBBLES,
+                    tr("What alarms do I have tomorrow?", "¿Qué alarmas tengo mañana?") to
+                        Artwork.EVENT,
+                    tr("How do I skip an alarm just once?", "¿Cómo omito una alarma solo una vez?") to
+                        Artwork.QUESTION,
                 )
             else
                 listOfNotNull(
-                    tr(
-                        "Weekdays at 7:15 am for work",
-                        "De lunes a viernes a las 7:15 para trabajar",
-                    ),
-                    tr("In 20 minutes with math", "En 20 minutos con cálculo"),
-                    tr(
-                        "Weekdays 6:00 with math and 6:15 with memory",
-                        "De lunes a viernes 6:00 con cálculo y 6:15 con memoria",
-                    ),
-                    tr(
-                        "Tomorrow at half past eight with memory",
-                        "Mañana a las ocho y media con memoria",
-                    ),
-                    if (next != null)
-                        tr("15 min before my next event", "15 min antes de mi próximo evento")
-                    else null,
-                )
+                        tr(
+                            "Weekdays at 7:15 am for work",
+                            "De lunes a viernes a las 7:15 para trabajar",
+                        ),
+                        tr("In 20 minutes with math", "En 20 minutos con cálculo"),
+                        tr(
+                            "Weekdays 6:00 with math and 6:15 with memory",
+                            "De lunes a viernes 6:00 con cálculo y 6:15 con memoria",
+                        ),
+                        tr(
+                            "Tomorrow at half past eight with memory",
+                            "Mañana a las ocho y media con memoria",
+                        ),
+                        if (next != null)
+                            tr("15 min before my next event", "15 min antes de mi próximo evento")
+                        else null,
+                    )
+                    .map { it to Artwork.CLOCK }
         val idle = !creating && !asking
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             if (!adjusting && planEvents.isNotEmpty())
                 IdeaRow(planLabel, Artwork.ROBOT, idle, ::planDay)
-            for (example in examples)
+            for ((example, art) in examples)
                 // The one-tap changes are exact, so they stay on this phone.
-                IdeaRow(example, if (adjusting) Artwork.PENCIL else Artwork.CLOCK, idle) {
+                IdeaRow(example, art, idle) {
                     if (adjusting) sendOnPhone(example) else send(example, fresh = true)
                 }
         }
@@ -618,7 +679,7 @@ internal fun AlarmAssistant(
         if ((message.isNotEmpty() || batch != null) && editing == null)
             PlainButton(::startOver, Modifier.heightIn(min = 48.dp), enabled = !creating) {
                 Text(
-                    if (batch != null && editing == null)
+                    if (batch != null || unsaved.isNotEmpty())
                         tr("Discard drafts", "Descartar borradores")
                     else tr("Start over", "Empezar de nuevo"),
                 )
@@ -626,8 +687,8 @@ internal fun AlarmAssistant(
         Hint(
             if (ai)
                 tr(
-                    "AI can be wrong. Everything stays a draft until you save it. Check the date, time and challenge.",
-                    "La IA puede equivocarse. Todo es borrador hasta que lo guardes. Revisa la fecha, la hora y el reto.",
+                    "AI can be wrong, also when it answers a question. Everything stays a draft until you save it. Check the date, time and challenge.",
+                    "La IA puede equivocarse, también al responder preguntas. Todo es borrador hasta que lo guardes. Revisa la fecha, la hora y el reto.",
                 )
             else
                 tr(

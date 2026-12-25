@@ -18,7 +18,25 @@ internal enum class AiTone {
 
 internal data class AiEvent(val title: String, val start: Long)
 
-internal data class AiDrafts(val ideas: List<AlarmIdea>, val note: String)
+/** What the assistant can list from this phone. The service never sees any of it. */
+internal enum class SavedList {
+    ALARMS,
+    BUBBLES,
+}
+
+internal data class AiDrafts(
+    val ideas: List<AlarmIdea>,
+    val note: String,
+    val bubbles: List<BubbleRule> = emptyList(),
+    /** What the note introduces: everything saved of that kind, or only the alarms on [day]. */
+    val list: SavedList? = null,
+    val day: LocalDate? = null,
+    /** The page where the person can do what the note explains. */
+    val open: Destination? = null,
+) {
+    val empty
+        get() = ideas.isEmpty() && bubbles.isEmpty()
+}
 
 /** What the service said, or why there is nothing. */
 internal data class AiAnswer(val reply: JSONObject?, val issue: String)
@@ -31,6 +49,10 @@ internal object AiAssist {
     private val moment = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm", Locale.ROOT)
     private val time = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
     private val clockPattern = Regex("""([01]\d|2[0-3]):[0-5]\d""")
+    /** From 2 on, the service also answers with reminders, saved lists and pages to open. */
+    private const val VERSION = 2
+    const val BUBBLES = 5
+    private const val NOTE = 600
     private val control = Regex("""[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+""")
 
     fun draftRequest(
@@ -40,8 +62,10 @@ internal object AiAssist {
         now: ZonedDateTime,
         next: List<AiEvent> = emptyList(),
         current: List<AlarmIdea> = emptyList(),
+        bubbles: List<BubbleRule> = emptyList(),
     ): JSONObject =
         request("aiAssist", spanish, tone).apply {
+            put("version", VERSION)
             put("text", clean(text, 500))
             put("now", moment.format(now))
             val events = JSONArray()
@@ -56,6 +80,11 @@ internal object AiAssist {
                 val drafts = JSONArray()
                 for (idea in current.take(AssistantBatch.LIMIT)) drafts.put(draft(idea))
                 put("current", drafts)
+            }
+            if (bubbles.isNotEmpty()) {
+                val drafts = JSONArray()
+                for (rule in bubbles.take(BUBBLES)) drafts.put(draft(rule))
+                put("bubbles", drafts)
             }
         }
 
@@ -144,7 +173,18 @@ internal object AiAssist {
                 if (made.explicitTask || before?.explicitTask != true) changed
                 else changed.copy(task = before.task, explicitTask = true)
             }
-        return AiDrafts(ideas, clean(reply.optString("note"), 200))
+        val floating = reply.optJSONArray("bubbles") ?: JSONArray()
+        // A service from before version 2 sends only alarms and a note.
+        return AiDrafts(
+            ideas,
+            clean(reply.optString("note"), NOTE),
+            (0 until minOf(floating.length(), BUBBLES)).mapNotNull { bubble(floating.optJSONObject(it)) },
+            SavedList.entries.firstOrNull { it.name.lowercase(Locale.ROOT) == reply.optString("list") },
+            runCatching { LocalDate.parse(reply.optString("day")) }.getOrNull(),
+            Destination.entries.firstOrNull {
+                it != Destination.ASSISTANT && it.name == reply.optString("open")
+            },
+        )
     }
 
     fun phrases(reply: JSONObject): List<String> = phrases(reply.optJSONArray("phrases")).take(3)
@@ -233,6 +273,35 @@ internal object AiAssist {
             "task" to idea.task.name,
             "phrase" to idea.phrase,
         )
+
+    private fun draft(rule: BubbleRule): JSONObject {
+        val fixed = rule.frequency == BubbleFrequency.FIXED
+        return payload(
+            "text" to clean(rule.text, 80),
+            "every" to if (fixed) rule.every else rule.minimum,
+            "upTo" to if (fixed) 0 else rule.maximum,
+            "from" to time.format(LocalTime.ofSecondOfDay(rule.from * 60L)),
+            "until" to time.format(LocalTime.ofSecondOfDay(rule.until * 60L)),
+        )
+    }
+
+    /** A reminder with the look every new one starts with. */
+    private fun bubble(row: JSONObject?): BubbleRule? {
+        fun minute(name: String) =
+            row?.optString(name)?.takeIf(clockPattern::matches)?.let {
+                LocalTime.parse(it).toSecondOfDay() / 60
+            }
+        val from = minute("from") ?: return null
+        val until = minute("until") ?: return null
+        val every = row!!.optInt("every")
+        val upTo = row.optInt("upTo")
+        val plain = newBubbleRule().copy(text = clean(row.optString("text"), 80), from = from, until = until)
+        val rule =
+            if (upTo > every)
+                plain.copy(frequency = BubbleFrequency.RANDOM, minimum = every, maximum = upTo)
+            else plain.copy(frequency = BubbleFrequency.FIXED, every = every)
+        return rule.takeIf { it.valid }
+    }
 
     private fun idea(row: JSONObject?, spanish: Boolean, usual: Task): AlarmIdea? {
         if (row == null) return null

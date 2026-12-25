@@ -283,10 +283,14 @@ fun App(a: MainActivity) {
     var page by rememberSaveable { mutableStateOf(Destination.ALARMS) }
     var trail by rememberSaveable { mutableStateOf(emptyList<Destination>()) }
     var backwards by remember { mutableStateOf(false) }
+    // A real alarm can temporarily take the whole window while a draft or the guide is open.
+    val retained = rememberSaveableStateHolder()
     fun navigate(target: Destination) {
         if (target == page) return
         // Tips opens on every topic. Coming back to it keeps the topic that was chosen.
         if (target == Destination.TIPS && target !in trail) a.tipsTopic.value = null
+        // The assistant opens empty. Coming back from a page it opened keeps its answer.
+        if (target == Destination.ASSISTANT && target !in trail) retained.removeState("assistant")
         backwards =
             if (target == target.tab) {
                 target == page.tab ||
@@ -306,8 +310,6 @@ fun App(a: MainActivity) {
         trail = trail.dropLast(1)
     }
     val sharing by a.groups().state.collectAsStateWithLifecycle()
-    // A real alarm can temporarily take the whole window while a draft or the guide is open.
-    val retained = rememberSaveableStateHolder()
     var guide by rememberSaveable { mutableStateOf<SetupStep?>(null) }
     var startPending by rememberSaveable { mutableStateOf(!e.prefs.getBoolean(SETUP_DONE, false)) }
     fun endGuide() {
@@ -453,7 +455,7 @@ fun App(a: MainActivity) {
         Challenge(
             testing,
             e.phrase,
-            a.time(System.currentTimeMillis()),
+            a.time(System.currentTimeMillis().wholeMinute()),
             exit = { practice = null },
             practiceGuide = { GuideCard(a, testing.lesson()) },
         ) {
@@ -573,6 +575,11 @@ fun App(a: MainActivity) {
                 editId = null
             }
     }
+    fun editAlarm(alarm: Alarm?) {
+        showAdd = true
+        editId = alarm?.id
+        reuseFire = alarm?.takeIf { it.reusable }?.fire
+    }
     val lockNow = rememberLockNow(a.wallTime, view.alarms)
     retained.SaveableStateProvider("main") {
         CompositionLocalProvider(LocalLockNow provides lockNow, LocalTwinkle provides sceneCanMove()) {
@@ -594,11 +601,7 @@ fun App(a: MainActivity) {
                         view,
                         large,
                         device,
-                        { alarm ->
-                            showAdd = true
-                            editId = alarm?.id
-                            reuseFire = alarm?.takeIf { it.reusable }?.fire
-                        },
+                        ::editAlarm,
                         {
                             calendarView = CalendarView.CATEGORIES
                             navigate(Destination.CALENDARS)
@@ -660,10 +663,14 @@ fun App(a: MainActivity) {
                         { guide = it },
                         trail.lastOrNull() ?: p.tab,
                         ::goBack,
-                        { draft ->
-                            suggestion = draft
-                            editId = null
-                            showAdd = true
+                        {
+                            retained.SaveableStateProvider("assistant") {
+                                AlarmAssistant(a, view, ::navigate, ::editAlarm) { draft ->
+                                    suggestion = draft
+                                    editId = null
+                                    showAdd = true
+                                }
+                            }
                         },
                         {
                             editId = null

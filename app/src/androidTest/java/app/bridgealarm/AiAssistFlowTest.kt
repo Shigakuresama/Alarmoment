@@ -82,7 +82,7 @@ open class StandInAi : ToolFlow() {
         engine.data.value.alarms.filter { it.id !in original }
 
     protected fun request(words: String) {
-        fill("Describe an alarm", words)
+        fill("Your request", words)
         ui.onNodeWithContentDescription("Send request").performClick()
     }
 }
@@ -100,7 +100,7 @@ class AiAssistFlowTest : StandInAi() {
         tap("Turn on")
         ready("With AI · English or Spanish")
         assertTrue("Nothing is sent before a request", sent.isEmpty())
-        fill("Describe an alarm", "Antibiotic every 8 hours from 7 am")
+        fill("Your request", "Antibiotic every 8 hours from 7 am")
         ui.onNodeWithContentDescription("Send request").performClick()
         ready("Review alarms (3)")
         val request = sent.single()
@@ -311,7 +311,7 @@ class AiAssistSpanishTest : StandInAi() {
             tab("Ajustes")
             reveal(hasText("Asistente de alarmas"))
             tap("Asistente de alarmas")
-            ready("¿Cuándo te despierto?")
+            ready("¿En qué te ayudo?")
             if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
             reveal(hasText("Sugerencias de IA"))
             shot("ai-es-switch")
@@ -321,13 +321,62 @@ class AiAssistSpanishTest : StandInAi() {
             shot("ai-es-phrasing-consent")
             tap("Ahora no")
             assertFalse(engine.aiRings)
-            fill("Describe una alarma", "Antibiótico a las 7 y a las 23")
+            fill("Tu solicitud", "Antibiótico a las 7 y a las 23")
             ui.onNodeWithContentDescription("Enviar solicitud").performClick()
             ready("Revisar alarmas (2)")
             reveal(hasText("Apagarla escribiendo «Toma el antibiótico ahora»"))
             shot("ai-es-drafts")
             reveal(hasText("Denunciar sugerencia"))
             shot("ai-es-report")
+        } finally {
+            switchLocale(locale)
+        }
+    }
+
+    @Test
+    fun spanishRemindersAndAnswersFitLargeText() {
+        val locale = AppLocale.selected(ui.activity)
+        val answers =
+            ArrayDeque(
+                listOf(
+                    standInAnswer(
+                        "Un vaso de agua cada hora mientras estás despierto.",
+                        bubbles =
+                            """[{"text":"Beber agua","every":60,"upTo":0,"from":"09:00","until":"21:00"}]""",
+                    ),
+                    standInAnswer(
+                        "Permite que las alarmas ocupen toda la pantalla. Configurar alarmas te dice qué falta.",
+                        open = "SETUP",
+                    ),
+                ),
+            )
+        try {
+            switchLocale("es")
+            ui.activity.aiOn = true
+            ui.activity.groups().suggest = { request, done ->
+                sent.add(request)
+                done(answers.removeFirst(), "")
+            }
+            tab("Ajustes")
+            reveal(hasText("Asistente de alarmas"))
+            tap("Asistente de alarmas")
+            ready("¿En qué te ayudo?")
+            if (ui.onAllNodesWithText("Omitir").fetchSemanticsNodes().isNotEmpty()) choose("Omitir")
+            val example = "Una burbuja para beber agua cada hora"
+            reveal(hasText(example))
+            shot("ai-es-examples")
+            tap(example)
+            ready("Borrador · sin guardar")
+            reveal(hasText("Guardar y activar"))
+            shot("ai-es-bubble")
+            reveal(hasText("Editar recordatorio"))
+            reveal(hasText("Probar burbuja"))
+            fill("Cambiar mi borrador", "¿Por qué mi alarma solo muestra una notificación?")
+            ui.onNodeWithContentDescription("Enviar solicitud").performClick()
+            reveal(hasText("Abrir Configurar alarmas"))
+            shot("ai-es-answer")
+            // An answer leaves the unsaved reminder where it was.
+            reveal(hasText("Borrador · sin guardar"))
         } finally {
             switchLocale(locale)
         }
