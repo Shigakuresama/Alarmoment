@@ -228,16 +228,27 @@ if [[ "$reused" == no ]]; then
 fi
 is_ours || { echo "Emulator path mismatch"; exit 1; }
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Boot timed out'; exit 1; }
-# On a busy computer Android can say that it has started and then restart its services once more.
+# The process of Android's System UI. Nothing while it is still starting.
+system_ui() {
+  timeout 20 adb shell dumpsys activity services com.android.systemui/.SystemUIService 2>/dev/null | tr -d '\r' | awk '
+    /^  \* ServiceRecord/ { mine = /SystemUIService/ }
+    mine && /^    app=/ { app = $2 }
+    mine && /executingStart=/ { busy = 1 }
+    END { if (!busy) print app }'
+}
+# On a busy computer Android can say that it has started and then restart its services once more. It
+# also ends a System UI that needs more than 20 seconds to start, and that closes the page that a test
+# has opened. So wait until everything answers, three times in a row, from the same System UI.
 settled() {
-  local answers=0
-  for _ in {1..90}; do
-    if adb shell 'cmd time_zone_detector is_auto_detection_enabled && pm path android' >/dev/null 2>&1; then
-      answers=$((answers + 1))
-      if (( answers == 3 )); then return 0; fi
-    else
-      answers=0
+  local answers=0 ui before='' until=$((SECONDS + 300))
+  while (( SECONDS < until )); do
+    ui=''
+    if timeout 20 adb shell 'cmd time_zone_detector is_auto_detection_enabled && pm path android' >/dev/null 2>&1; then
+      ui=$(system_ui) || ui=''
     fi
+    if [[ -n "$ui" && "$ui" == "$before" ]]; then answers=$((answers + 1)); else answers=0; fi
+    if (( answers == 2 )); then return 0; fi
+    before=$ui
     sleep 1
   done
   echo "Android's services did not start." >&2

@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +33,10 @@ WARM_PORTS = ["5580", "5582", "5586"]
 CAMERA_PORT = "5584"
 # 5594 belongs to another session, and 5600 is for a phone that someone started by hand.
 PORTS = [str(port) for port in range(5560, 5580, 2)]
+# Seconds between the starts of two phones. See wait_to_start.
+APART = 20
+starting = threading.Lock()
+last_start = 0.0
 
 
 def environment():
@@ -104,6 +109,14 @@ def kept_folder(port):
     return Path(os.environ.get("TMPDIR", "/tmp")) / f"alarmoment-phone-{port}"
 
 
+def wait_to_start():
+    """Phones that start together slow each other down, until Android ends its own screen and starts it again."""
+    global last_start
+    with starting:
+        time.sleep(max(0.0, last_start + APART - time.time()))
+        last_start = time.time()
+
+
 @contextmanager
 def phone(ports, reuse):
     """The first free phone of these. Waits when all are taken."""
@@ -119,6 +132,8 @@ def phone(ports, reuse):
         else:
             time.sleep(2)
     try:
+        if not (reuse and left_on(port, environment())):
+            wait_to_start()
         yield port
     finally:
         lock.close()
@@ -336,6 +351,21 @@ def stop():
     return True
 
 
+@contextmanager
+def awake():
+    """Keep the computer awake. A closed lid still puts it to sleep, and that stops its phones in the middle of a test."""
+    clock, running = time.time(), time.monotonic()
+    if sys.platform == "darwin":
+        subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    try:
+        yield
+    finally:
+        # Only the first of the two clocks goes on while the computer sleeps.
+        slept = (time.time() - clock) - (time.monotonic() - running)
+        if slept > 60:
+            print(f"The computer slept for {slept / 60:.0f} min meanwhile. Run what failed again before you look for a cause.", flush=True)
+
+
 def main():
     command, *rest = sys.argv[1:] or ["help"]
     if command == "quick" and not rest:
@@ -354,4 +384,6 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(0 if main() else 1)
+    with awake():
+        passed = main()
+    sys.exit(0 if passed else 1)

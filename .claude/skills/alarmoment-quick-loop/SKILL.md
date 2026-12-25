@@ -9,10 +9,10 @@ description: Use when changing Alarmoment code and choosing what to build, test 
 
 | Question | Command | Takes about |
 |---|---|---|
-| Do the unit tests, lint and scripts pass? | `./scripts/qa.py quick` | 40 s |
+| Do the unit tests, lint and scripts pass? | `./scripts/qa.py quick` | 30 to 90 s |
 | Do these phone tests pass? | `./scripts/qa.py test HomeViewsTest AlarmDisplayTest#turnedOnOpensTheChallengeOnce` | 1 min for one class, 2 min for three |
 | Which phone tests can this change break? | `./scripts/qa.py affected`, and `--run` to run them | 1 s, then as above |
-| Would every part on GitHub pass? | `./scripts/qa.py all` | 24 min. GitHub needs about 16 min for the same after a push |
+| Would every part on GitHub pass? | `./scripts/qa.py all` | 23 min, and twice that while the computer does something else. GitHub needs about 15 min for the same after a push |
 | Done with the phones | `./scripts/qa.py stop` | 20 s |
 
 ## The order
@@ -23,7 +23,7 @@ description: Use when changing Alarmoment code and choosing what to build, test 
 4. Commit everything, then push. A hook of Claude Code runs `qa.py quick` first and stops the push when it fails. It checks the files in the folder, so a fix that you forgot to commit makes it pass too. The result is remembered, so running it yourself first costs nothing twice.
 5. Start the next piece of work while GitHub tests. Run long commands in the background and let them report back.
 
-`qa.py test` works on a copy of the apps, so you can edit and build again while it runs.
+`qa.py` tests a copy of the apps, so you can edit while it runs, and also build beside `test`. Don't build beside `all`: its four phones already need the whole computer, and slower ones fail tests that wait for a real alarm.
 
 ## What GitHub repeats
 
@@ -40,5 +40,6 @@ description: Use when changing Alarmoment code and choosing what to build, test 
 | It passes with its whole segment and fails alone | It relies on an earlier test. Start it with `openHome()`, or `connectStudio()` |
 | It fails on GitHub only | "Flaky CI test triage" in `alarmoment-emulator-qa` |
 | `another session is testing` or a command that waits | Another session has the phones. It goes on by itself |
+| `The computer slept`, or a run that takes far longer than the table above | Nobody touched the code: closing the lid stops the phones. `pmset -g log \| grep -E ' (Sleep\|Wake) '` shows when. Run it again |
 
 Look at a phone by hand only for what a test can't tell you, such as how a page looks. Put `shot("name")` in the test instead of tapping your way to the page again.
