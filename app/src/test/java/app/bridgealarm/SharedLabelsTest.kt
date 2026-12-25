@@ -42,6 +42,18 @@ class SharedLabelsTest {
     }
 
     @Test
+    fun aNextRingOnAnotherDaySaysTheDay() {
+        val noon = LocalTime.NOON
+        fun noonIn(days: Long) =
+            LocalDate.now().plusDays(days).atTime(noon).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals("12:00 PM", nextLabel(noonIn(0), "12:00 PM"))
+        assertEquals("Tomorrow 12:00 PM", nextLabel(noonIn(1), "12:00 PM"))
+        assertEquals(LocalDate.now().plusDays(8).short() + " 12:00 PM", nextLabel(noonIn(8), "12:00 PM"))
+        spanish()
+        assertEquals("Mañana 12:00", nextLabel(noonIn(1), "12:00"))
+    }
+
+    @Test
     fun onlyAlarmsShowSeconds() {
         val minute = 1_798_000_020_000L
         assertEquals(minute, minute.wholeMinute())

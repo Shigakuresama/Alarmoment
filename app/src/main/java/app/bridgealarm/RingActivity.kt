@@ -233,7 +233,7 @@ class RingActivity : ComponentActivity() {
                                         if (a.repeats) {
                                             val next = a.nextRing(maxOf(System.currentTimeMillis(), a.fire), engine.options.hourlyWindow())
                                             Text(tr("Stop this ring", "Detener esta alarma") + (next?.let {
-                                                tr(" · Next: ", " · Siguiente: ") + time(it)
+                                                tr(" · Next: ", " · Siguiente: ") + nextLabel(it, time(it))
                                             } ?: tr(" · Last ring", " · Última alarma")))
                                         }
                                         if (!a.strictAccountability) SnoozeAction(a, options)

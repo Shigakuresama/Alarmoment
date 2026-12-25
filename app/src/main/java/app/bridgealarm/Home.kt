@@ -25,6 +25,10 @@ fun day(at: Long): String {
     }
 }
 
+/** A daily alarm's next time looks like right now, so a time on another day also says the day. */
+internal fun nextLabel(at: Long, clock: String) =
+    if (at.localDay() == LocalDate.now().toEpochDay()) clock else day(at) + " " + clock
+
 fun State.label() =
     when (this) {
         State.ARMED -> tr("Scheduled", "Programada")

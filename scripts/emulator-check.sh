@@ -317,7 +317,7 @@ save_pictures() {
 }
 # These prove that an alarm rings, opens and goes quiet when it should. One failure is a finding,
 # however rare, so they never get a second run.
-never_again=" AlarmDeliveryTest AlarmDisplayTest AudioSessionTest LiveChallengesTest RingLoadTest AllMigrationsTest SpotifyAlarmTest "
+never_again=" AlarmDeliveryTest AlarmDisplayTest AudioSessionTest LiveChallengesTest RingLoadTest AllMigrationsTest SpotifyAlarmTest DailyAlarmTest "
 failed=()
 unsteady=()
 # Where this shard starts and stops in the current segment. See the shards above.
@@ -598,6 +598,8 @@ segment_display() {
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
+  run_cases DailyAlarmTest aDailyAlarmSaysTomorrowAndWaitsForIt
+  screens daily-alarm
   # The whole class runs. overAppsAccessAloneOpensTheChallenge denies full-screen access itself and
   # restores it: Play installs on Android 14+ often lack it, and Display over other apps must suffice.
   run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge \
