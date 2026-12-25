@@ -45,6 +45,10 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
     val onBackup
         get() = phase == Phase.BACKUP
 
+    /** Whether the link was opened and Spotify is not in front yet. */
+    val leaving
+        get() = phase == Phase.OPENING && !covered
+
     val status
         get() =
             when (phase) {
@@ -58,10 +62,12 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
     val mayStartUntil
         get() = if (opened == 0L || phase == Phase.PLAYING) 0L else opened + LATE_MS
 
-    fun next(now: Long, music: Boolean, onScreen: Boolean): Step {
+    /** [window] is when the challenge opened its window. */
+    fun next(now: Long, music: Boolean, onScreen: Boolean, window: Long = now): Step {
         when (phase) {
             Phase.BEFORE ->
-                if (onScreen && !music) {
+                if (onScreen && now - window > WINDOW_MS) return backup(0L)
+                else if (onScreen && !music) {
                     phase = Phase.OPENING
                     since = now
                     opened = now
@@ -97,7 +103,7 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
         return Step.BACKUP
     }
 
-    /** Opening the link failed, so there is nothing to wait for. */
+    /** The link did not open, or no longer should, so there is nothing to wait for. */
     fun failed() {
         phase = Phase.BACKUP
         lateUntil = 0L
@@ -139,6 +145,11 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
         const val LATE_MS = 20_000L
         const val RETURN_MS = 4_000L
         const val RETURN_AGAIN_MS = 1_000L
+        /**
+         * Android lets an app cover another one only in the first ten seconds of a new window. From
+         * an older one, such as for the next alarm in a row, the challenge would stay behind Spotify.
+         */
+        const val WINDOW_MS = 10_000L - RETURN_MS - RETURN_AGAIN_MS
         const val RETURN_UNTIL_MS = 15_000L
         const val RETURNS = 4
 

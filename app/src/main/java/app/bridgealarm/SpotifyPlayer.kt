@@ -83,9 +83,12 @@ internal class SpotifyPlayer(private val app: Context) {
     ) {
         main.removeCallbacksAndMessages(null)
         val now = SystemClock.elapsedRealtime()
+        // The next alarm in a row with the same links goes on with what the last one started.
+        val goesOn = watch != null && asked == this.alarm && this.sound == sound
+        if (goesOn) asked = alarm
         val again = asked == alarm
-        val before = watch.takeIf { again && this.alarm == alarm }
-        if (this.alarm != alarm) played = false
+        val before = watch.takeIf { goesOn || this.alarm == alarm }
+        if (before == null && this.alarm != alarm) played = false
         this.alarm = alarm
         this.sound = sound
         this.ramp = ramp
@@ -93,7 +96,7 @@ internal class SpotifyPlayer(private val app: Context) {
         began = now
         bluetooth = output == AlarmAudioOutput.BLUETOOTH
         if (!available()) {
-            watch = before
+            watch = before ?: SpotifyWatch.start(now).apply { failed() }
             return missed()
         }
         // This also stops what another app plays, so that music afterwards can only be Spotify's.
@@ -101,6 +104,8 @@ internal class SpotifyPlayer(private val app: Context) {
         watch =
             when {
                 before?.onBackup == true -> before.also { ringer.backup() }
+                // Someone tapped the answer in the moment before Spotify covered it.
+                before?.leaving == true -> before
                 again -> SpotifyWatch.resume(now)
                 else -> SpotifyWatch.start(now)
             }
@@ -112,7 +117,8 @@ internal class SpotifyPlayer(private val app: Context) {
         ringer = null
         main.removeCallbacksAndMessages(null)
         val watch = watch ?: return releaseWake()
-        if (watch.askedSpotify) keepQuiet(watch.mayStartUntil)
+        // A link that is not open by now would open over a started answer.
+        if (watch.askedSpotify) keepQuiet(watch.mayStartUntil) else watch.failed()
         releaseWake()
     }
 
@@ -137,6 +143,8 @@ internal class SpotifyPlayer(private val app: Context) {
         watch = null
         status.value = null
         if (last?.askedSpotify != true) return finish()
+        // Android can ignore an app that is no longer in front, so this does not wait for the music.
+        restoreVolume()
         wake.acquire(SpotifyWatch.LATE_MS + 5_000L)
         // For good, unlike the pause while someone answers.
         takeFocus(AudioManager.AUDIOFOCUS_GAIN)
@@ -175,7 +183,7 @@ internal class SpotifyPlayer(private val app: Context) {
         val now = SystemClock.elapsedRealtime()
         // Before the link opens, any music counts. Afterwards, only music that can be heard here.
         val music = audio.isMusicActive && (!watch.askedSpotify || heard())
-        when (watch.next(now, music, RingActivity.front)) {
+        when (watch.next(now, music, RingActivity.front, RingActivity.openedAt)) {
             SpotifyWatch.Step.WAIT -> Unit
             SpotifyWatch.Step.OPEN -> open(watch)
             SpotifyWatch.Step.PLAY -> press(KeyEvent.KEYCODE_MEDIA_PLAY)
@@ -197,7 +205,7 @@ internal class SpotifyPlayer(private val app: Context) {
         raiseVolume()
         controls = app.engine().delivery.showing
         // A strict alarm must not count this as leaving, nor fight over the screen.
-        RingActivity.allowLeave(app, SpotifyWatch.RETURN_MS + 1_000L)
+        RingActivity.allowLeave(app, SpotifyWatch.RETURN_MS + 1_000L, once = true)
         try {
             app.startActivity(SpotifySound.open(app, checkNotNull(link)))
             asked = alarm
@@ -268,6 +276,7 @@ internal class SpotifyPlayer(private val app: Context) {
     private fun setVolume(index: Int) {
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0) }
         level = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        prefs.edit { putInt(RAISED, level) }
     }
 
     /** The media step that matches the alarm volume, or a softer one while it rises. */
@@ -292,17 +301,34 @@ internal class SpotifyPlayer(private val app: Context) {
             AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
         )
 
-    /** Also after a restart in the middle of an alarm. Waits until headphones are gone. */
-    fun restoreVolume() {
+    /** Waits until headphones are gone, because they have a volume of their own. */
+    private fun restoreVolume() {
         val before = prefs.getInt(BEFORE, -1)
         if (before < 0 || watch != null || elsewhere()) return
-        forgetVolume()
+        val now = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        // The last notes of an alarm must not get louder.
+        if (before > now && audio.isMusicActive) return
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, before, 0) }
+        // If Android ignored that, the next time counts.
+        if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == before) forgetVolume()
+    }
+
+    /**
+     * What an alarm could not put back, such as with headphones or when Android ended the app. By
+     * now, someone may have chosen another volume, and that stays.
+     */
+    fun restoreVolumeLater() {
+        if (!prefs.contains(BEFORE) || watch != null || elsewhere()) return
+        val now = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        if (now == prefs.getInt(RAISED, now)) restoreVolume() else forgetVolume()
     }
 
     fun forgetVolume() {
         level = 0
-        prefs.edit { remove(BEFORE) }
+        prefs.edit {
+            remove(BEFORE)
+            remove(RAISED)
+        }
     }
 
     /** The same request again only changes its kind, so there is always one to give back. */
@@ -343,6 +369,7 @@ internal class SpotifyPlayer(private val app: Context) {
         private const val TICK_MS = 500L
         private const val LAST = "lastSpotify"
         private const val BEFORE = "mediaBeforeSpotify"
+        private const val RAISED = "mediaForSpotify"
 
         /** When an alarm last had to use the backup sound, until Spotify plays again. */
         const val MISSED = "spotifyMissed"

@@ -1,7 +1,10 @@
 package app.bridgealarm
 
 import android.media.AudioManager
+import android.os.SystemClock
 import androidx.core.content.edit
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import kotlin.math.roundToInt
 import org.junit.Assert.*
 import org.junit.Test
@@ -22,11 +25,20 @@ class SpotifyAlarmTest : AlarmPhone() {
 
     private fun says(text: String) = liveNode { it.text?.toString() == text } != null
 
+    /** The alarm of this test, and the [next] ones right after it. */
+    private fun rows() = engine.data.value.alarms.filter { it.id.startsWith(id) }
+
     /**
      * Rings with a link that the stand-in treats by its [behavior], and answers after [check]. The
      * music has to end with the alarm, and leave the phone as loud as before.
      */
-    private fun ring(behavior: String, spotify: String = instrumentation.context.packageName, check: () -> Unit) {
+    private fun ring(
+        behavior: String,
+        spotify: String = instrumentation.context.packageName,
+        next: List<String> = emptyList(),
+        strict: Boolean = false,
+        check: () -> Unit,
+    ) {
         check(app.full() && manager.areNotificationsEnabled())
         val media = AudioManager.STREAM_MUSIC
         val levels = listOf(AudioManager.STREAM_ALARM, media).associateWith(audio::getStreamVolume)
@@ -50,18 +62,28 @@ class SpotifyAlarmTest : AlarmPhone() {
             audio.setStreamVolume(media, 2, 0)
             sleepBeforeScheduling()
             val at = System.currentTimeMillis() + 8000L
-            dao.put(
-                Alarm(id, title, at, Task.PHRASE, phrase = title, clock = "08:00", sound = link(behavior)),
-            )
+            for ((i, link) in (listOf(behavior) + next).map(::link).withIndex())
+                dao.put(
+                    Alarm(
+                        if (i == 0) id else "$id-$i",
+                        title,
+                        at + i,
+                        Task.PHRASE,
+                        phrase = title,
+                        clock = "08:00",
+                        sound = link,
+                        strictAccountability = strict,
+                    ),
+                )
             engine.refresh()
-            waitFor(6500) { row()?.state == State.ARMED }
+            waitFor(6500) { rows().size == 1 + next.size && rows().all { it.state == State.ARMED } }
             confirmSleepingAfterScheduling()
             waitFor(25_000) { row()?.state == State.RINGING }
             check()
             waitFor { liveNode { it.isEditable } != null }
             enterAnswer(title)
-            waitFor(16_000, { "state=${row()?.state}, alarm=${players()}, music=${songs()}" }) {
-                row()?.state == State.DONE && players() == 0 && songs() == 0 && !challengeVisible()
+            waitFor(16_000, { "states=${rows().map { it.state }}, alarm=${players()}, music=${songs()}" }) {
+                rows().all { it.state == State.DONE } && players() == 0 && songs() == 0 && !challengeVisible()
             }
             waitFor { audio.getStreamVolume(media) == 2 }
             assertFalse(engine.prefs.contains("mediaBeforeSpotify"))
@@ -69,13 +91,15 @@ class SpotifyAlarmTest : AlarmPhone() {
             runCatching { captureScreen("failed-spotify-$behavior") }
             throw failure
         } finally {
-            if (row()?.state == State.RINGING) engine.complete(id)
-            if (row()?.active == true) engine.enabled(id, false)
+            for (row in rows()) {
+                if (row.state == State.RINGING) engine.complete(row.id)
+                if (row.active) engine.enabled(row.id, false)
+            }
             engine.options.save(saved)
             shell("input keyevent 224")
             shell("wm dismiss-keyguard")
-            waitFor { row()?.state != State.RINGING && row()?.active != true && players() == 0 }
-            dao.get(id)?.let(dao::remove)
+            waitFor { rows().none { it.state == State.RINGING || it.active } && players() == 0 }
+            rows().forEach(dao::remove)
             engine.load()
             db.close()
             waitFor { songs() == 0 }
@@ -123,8 +147,19 @@ class SpotifyAlarmTest : AlarmPhone() {
 
     private fun frontPackage() = instrumentation.uiAutomation.rootInActiveWindow?.packageName
 
+    /** Someone can tap the answer in the moment before Spotify covers it. */
+    private fun tapWhileSpotifyOpens() {
+        waitFor(20_000) { RingActivity.leaveAllowedUntil > SystemClock.elapsedRealtime() }
+        instrumentation.runOnMainSync {
+            val shown = listOf(Stage.RESUMED, Stage.PAUSED)
+                .flatMap(ActivityLifecycleMonitorRegistry.getInstance()::getActivitiesInStage)
+            if (shown.any { it is RingActivity }) engine.audio.interact(id)
+        }
+    }
+
     @Test
     fun thePlayButtonStartsWhatTheLinkOnlyOpened() = ring("button") {
+        tapWhileSpotifyOpens()
         waitForRingingWindow(35_000, ::spotifyRings)
         assertFalse(engine.prefs.contains(SpotifyPlayer.MISSED))
     }
@@ -138,11 +173,104 @@ class SpotifyAlarmTest : AlarmPhone() {
         assertTrue(engine.prefs.contains(SpotifyPlayer.MISSED))
     }
 
+    /**
+     * Android refuses to bring an older window back over Spotify. So the next alarm goes on with the
+     * same music, and one with another link rings with the backup sound.
+     */
+    @Test
+    fun theNextAlarmsInARowKeepTheChallengeInFront() = ring("plays", next = listOf("plays", "button")) {
+        fun ringing() = rows().filter { it.state == State.RINGING }.minByOrNull { it.fire }?.id
+        waitForRingingWindow(30_000, ::spotifyRings)
+        waitFor { SystemClock.elapsedRealtime() - RingActivity.openedAt > SpotifyWatch.WINDOW_MS }
+        val shown = RingActivity.resumedAt
+        enterAnswer(title)
+        waitFor(8000, { "${ringing()}, alarm=${players()}, music=${songs()}" }) {
+            ringing() == "$id-1" && spotifyRings() && says("Sound: Spotify")
+        }
+        waitFor { liveNode { it.isEditable && it.text?.toString() != title } != null }
+        enterAnswer(title)
+        waitFor(8000, { "${ringing()}, alarm=${players()}, music=${songs()}" }) {
+            ringing() == "$id-2" && backupRings() && says("Spotify is silent · Backup sound")
+        }
+        Thread.sleep(SpotifyWatch.RETURN_MS)
+        assertTrue(backupRings() && challengeVisible())
+        assertEquals("Spotify opened again", shown, RingActivity.resumedAt)
+        waitFor { liveNode { it.isEditable && it.text?.toString() != title } != null }
+    }
+
+    /** Opening Spotify is no way out of a strict alarm. */
+    @Test
+    fun aStrictAlarmStaysOnceTheChallengeIsBack() = ring("plays", strict = true) {
+        waitFor(30_000) { spotifyRings() && challengeVisible() }
+        shell("wm dismiss-keyguard")
+        waitFor { challengeVisible() }
+        // The alarm's own return from Spotify is over once it has seen the challenge in front.
+        Thread.sleep(1_000L)
+        val shown = RingActivity.resumedAt
+        shell("input keyevent 3")
+        waitFor(6000) { RingActivity.resumedAt > shown && challengeVisible() }
+    }
+
     @Test
     fun withoutSpotifyTheBackupSoundRingsAtOnce() = ring("plays", "com.example.missing") {
         waitFor(SpotifyWatch.PRESS_MS) { players() == 1 }
         waitForRingingWindow(20_000, ::backupRings)
         assertEquals("Nothing to make louder", 2, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+    }
+
+    /** Once someone answers, a link that is not open yet stays closed, also when the alarm goes on. */
+    @Test
+    fun aStartedAnswerIsNeverCovered() {
+        val player = SpotifyPlayer(app)
+        val rang = mutableListOf<String>()
+        val ringer =
+            object : SpotifyPlayer.Ringer {
+                override fun music() {
+                    rang += "music"
+                }
+
+                override fun backup() {
+                    rang += "backup"
+                }
+            }
+        fun ring() = player.ring(id, link("plays"), null, AlarmAudioOutput.SYSTEM, ringer)
+        engine.prefs.edit(commit = true) { putString("debugSpotify", instrumentation.context.packageName) }
+        try {
+            instrumentation.runOnMainSync {
+                ring()
+                assertEquals(SpotifyWatch.Status.STARTING, player.status.value)
+                player.pause()
+                ring()
+                assertEquals(SpotifyWatch.Status.BACKUP, player.status.value)
+            }
+            assertEquals(listOf("backup"), rang)
+        } finally {
+            instrumentation.runOnMainSync(player::stop)
+            engine.prefs.edit(commit = true) { remove("debugSpotify") }
+        }
+    }
+
+    /** The speaker's volume has to wait for headphones to go. By then, someone may have changed it. */
+    @Test
+    fun aLateVolumeReturnRespectsANewerChoice() {
+        val media = AudioManager.STREAM_MUSIC
+        val saved = audio.getStreamVolume(media)
+        fun after(volume: Int): Int {
+            engine.prefs.edit(commit = true) {
+                putInt("mediaBeforeSpotify", 2)
+                putInt("mediaForSpotify", 9)
+            }
+            audio.setStreamVolume(media, volume, 0)
+            engine.refresh()
+            waitFor { !engine.prefs.contains("mediaBeforeSpotify") }
+            return audio.getStreamVolume(media)
+        }
+        try {
+            assertEquals("As the alarm left it", 2, after(9))
+            assertEquals("Chosen since", 5, after(5))
+        } finally {
+            audio.setStreamVolume(media, saved, 0)
+        }
     }
 
     /** Up to 0.5.14, the link opened after the alarm. An update moves it to the alarm once. */

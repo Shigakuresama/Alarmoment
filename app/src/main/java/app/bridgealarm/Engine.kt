@@ -340,7 +340,7 @@ class Engine internal constructor(private val app: Context) {
             upgradePrompts(now)
             moveSpotify()
             // Android can end the app in the middle of an alarm that raised the media volume.
-            Handler(Looper.getMainLooper()).post { spotify.restoreVolume() }
+            Handler(Looper.getMainLooper()).post { spotify.restoreVolumeLater() }
         }
 
     /** Up to 0.5.14, Spotify opened after the alarm. Now it is the alarm's sound. */

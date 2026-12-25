@@ -580,7 +580,9 @@ segment_journeys_b() {
   screens dnd-locked dnd-resumed
   # A small music app in the test package stands in for Spotify.
   run_cases SpotifyAlarmTest linksFromAfterTheAlarmBecomeItsSound spotifyPlaysBehindTheChallengeAndWaitsWhileSomeoneAnswers \
-    thePlayButtonStartsWhatTheLinkOnlyOpened theBackupSoundRingsWhileSpotifyStaysSilent withoutSpotifyTheBackupSoundRingsAtOnce
+    thePlayButtonStartsWhatTheLinkOnlyOpened theBackupSoundRingsWhileSpotifyStaysSilent withoutSpotifyTheBackupSoundRingsAtOnce \
+    theNextAlarmsInARowKeepTheChallengeInFront aStrictAlarmStaysOnceTheChallengeIsBack \
+    aStartedAnswerIsNeverCovered aLateVolumeReturnRespectsANewerChoice
   screens spotify-alarm spotify-backup
   for check in independentAlertRecoversOnce independentAlertClearsOnSnooze independentAlertClearsOnStop blockedNotificationsDoNotClaimBackupSound; do
     if [[ "$check" == blocked* ]]; then adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS; fi

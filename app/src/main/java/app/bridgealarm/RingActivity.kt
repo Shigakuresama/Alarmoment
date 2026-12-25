@@ -45,6 +45,9 @@ class RingActivity : ComponentActivity() {
         /** Elapsed-realtime of the last time a challenge became visible. */
         @Volatile var resumedAt = 0L
 
+        /** Elapsed-realtime when the challenge got its window. 0 when Android restored it. */
+        @Volatile var openedAt = 0L
+
         /** Whether the challenge is in front now, so it may open Spotify for its alarm. */
         @Volatile var front = false
 
@@ -55,6 +58,9 @@ class RingActivity : ComponentActivity() {
 
         /** Elapsed-realtime until which leaving the challenge is on purpose, such as the dialer. */
         @Volatile var leaveAllowedUntil = 0L
+
+        /** Whether that ends as soon as the challenge is back. */
+        private var leaveOnce = false
 
         private val leaveHandler by lazy {
             android.os.Handler(android.os.Looper.getMainLooper())
@@ -71,8 +77,9 @@ class RingActivity : ComponentActivity() {
             if (previousUntil <= android.os.SystemClock.elapsedRealtime()) cancelLeaveRecheck()
         }
 
-        fun allowLeave(context: Context? = null, ms: Long = 60_000L) {
+        fun allowLeave(context: Context? = null, ms: Long = 60_000L, once: Boolean = false) {
             leaveAllowedUntil = android.os.SystemClock.elapsedRealtime() + ms
+            leaveOnce = once
             cancelLeaveRecheck()
             val appCtx = context?.applicationContext ?: return
             val task = Runnable {
@@ -114,6 +121,8 @@ class RingActivity : ComponentActivity() {
             intent.removeExtra(ASSISTED)
         }
         if (intent.getBooleanExtra("direct", false)) engine().delivery.showControls(true)
+        if (leaveOnce) leaveAllowedUntil = 0L
+        leaveOnce = false
         // Back from Settings: access turned off during a strict lock counts as cheating.
         cancelLeaveRecheck()
         if (AccountabilityLock.isStrictLockActive(this)) {
@@ -156,6 +165,7 @@ class RingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openedAt = android.os.SystemClock.elapsedRealtime()
         // Only the live alarm consumes Back. Silent practice and preview remain dismissible.
         var solved: Alarm? = null
         fun closeIfIdle() {

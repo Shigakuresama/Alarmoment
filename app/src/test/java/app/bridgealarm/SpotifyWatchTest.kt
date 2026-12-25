@@ -14,10 +14,11 @@ class SpotifyWatchTest {
         val steps = mutableListOf<String>()
         val returns = mutableListOf<Double>()
 
-        fun until(seconds: Double, music: Boolean = false, front: Boolean = true) = apply {
+        /** The challenge opened its [window] so many seconds after the alarm started. */
+        fun until(seconds: Double, music: Boolean = false, front: Boolean = true, window: Double = 0.0) = apply {
             while (next / 2.0 < seconds) {
                 val now = start + next * 500L
-                val step = watch.next(now, music, front)
+                val step = watch.next(now, music, front, start + (window * 1_000).toLong())
                 if (step != Step.WAIT) steps += "$step ${next / 2.0}"
                 if (watch.returnNow(now, front)) returns += next / 2.0
                 next++
@@ -95,6 +96,36 @@ class SpotifyWatchTest {
         assertEquals(listOf(4.0, 5.0, 6.0, 7.0), scene.returns)
         // Spotify that opens only after a while is not followed for ever either.
         assertEquals(emptyList<Double>(), Scene().until(15.5).until(60.0, front = false).returns)
+    }
+
+    @Test fun behindSpotifyAnOldWindowCouldNotComeBack() {
+        val late = Scene().until(60.0, window = -5.5)
+        assertEquals(listOf("BACKUP 0.0"), late.steps)
+        assertEquals(emptyList<Double>(), late.until(90.0, front = false).returns)
+        assertEquals("Other music plays first", listOf("BACKUP 1.0"), Scene().until(60.0, music = true, window = -4.5).steps)
+        // The last moment for a return is still within Android's ten seconds.
+        val scene = Scene().until(0.5, window = -5.0).until(4.5, front = false)
+        assertEquals(listOf("OPEN 0.0"), scene.steps)
+        assertEquals(listOf(4.0), scene.returns)
+    }
+
+    @Test fun knowsWhenSpotifyIsStillOnItsWay() {
+        val watch = SpotifyWatch.start(start)
+        assertFalse(watch.leaving)
+        watch.next(start, music = false, onScreen = true)
+        assertTrue(watch.leaving)
+        assertFalse(watch.returnNow(start, onScreen = true))
+        assertTrue(watch.leaving)
+        assertFalse(watch.returnNow(start + 500L, onScreen = false))
+        assertFalse("It is in front", watch.leaving)
+        assertFalse(SpotifyWatch.resume(start).leaving)
+    }
+
+    @Test fun aStartedAnswerIsNotCovered() {
+        val watch = SpotifyWatch.start(start)
+        watch.failed()
+        assertEquals(emptyList<String>(), Scene(watch).until(60.0).until(90.0, music = true).steps)
+        assertTrue(watch.onBackup)
     }
 
     @Test fun nothingToWaitForWhenTheLinkFails() {
