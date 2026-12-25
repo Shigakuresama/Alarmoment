@@ -167,8 +167,9 @@ def quick():
     if PASSED.exists() and PASSED.read_text() == tree:
         print("These files already passed the quick checks.")
         return True
-    if subprocess.run([sys.executable, "scripts/check-emulator-shards.py"], cwd=ROOT).returncode:
-        return False
+    for check in (["check-emulator-shards.py"], ["app-guide.py", "--check"]):
+        if subprocess.run([sys.executable, "scripts/" + check[0], *check[1:]], cwd=ROOT).returncode:
+            return False
     if shutil.which("shellcheck"):
         scripts = [str(path) for path in sorted((ROOT / "scripts").glob("*.sh"))]
         if subprocess.run(["shellcheck", "-x", *scripts], cwd=ROOT).returncode:

@@ -161,10 +161,11 @@ test('a request for coming rings is bounded and counts once', async t => {
 
 test('assistant drafts are checked before the phone sees them', async t => {
   const { send, premium, calls } = await setup(t, { replies: [reply({ note: 'Three reminders drafted', alarms: [
-    { title: 'Antibiotic morning', time: '08:00', days: [1, 2, 3, 4, 5, 6, 7], date: '2026-12-22', task: 'MATH', phrase: 'Take the antibiotic.' },
-    { title: 'Antibiotic noon', time: '10:00', days: [], date: '2026-12-21', task: '', phrase: 'Don’t skip' },
-    { title: '  ', time: '25:00', days: [], date: '', task: '', phrase: '' },
-    { title: 'x'.repeat(90), time: '22:00', days: [8, 3, 3], date: '2024-01-01', task: 'DANCE', phrase: '' }
+    { title: 'Antibiotic morning', times: ['08:00'], days: [1, 2, 3, 4, 5, 6, 7], date: '2026-12-22', task: 'MATH', phrase: 'Take the antibiotic.' },
+    { title: 'Antibiotic noon', times: ['10:00'], days: [], date: '2026-12-21', task: '', phrase: 'Don’t skip' },
+    { title: '  ', times: ['07:00'], days: [], date: '', task: '', phrase: '' },
+    { title: 'No such time', times: ['25:00'], days: [], date: '', task: '', phrase: '' },
+    { title: 'x'.repeat(90), times: ['22:00'], days: [8, 3, 3], date: '2024-01-01', task: 'DANCE', phrase: '' }
   ] })] })
   await premium()
   const result = await send({ action: 'aiAssist', text: 'Three antibiotic alarms at 8, 10 and 22',
@@ -177,15 +178,94 @@ test('assistant drafts are checked before the phone sees them', async t => {
     { title: 'Antibiotic noon', time: '10:00', days: [], date: '', task: '', phrase: '' },
     { title: 'x'.repeat(70), time: '22:00', days: [3], date: '', task: '', phrase: '' }
   ])
-  assert.match(calls[0].system, /Monday/)
+  assert.match(calls[0].system, /12:00, .*Today is Monday 2026-12-21, and the next days are Tuesday 2026-12-22, /)
   assert.match(calls[0].content, /Studio review/)
   await assert.rejects(send({ action: 'aiAssist', text: ' ', lang: 'en', tone: 'gentle', now: '2026-12-21T12:00' }))
   await assert.rejects(send({ action: 'aiAssist', text: 'wake me', lang: 'fr', tone: 'gentle', now: '2026-12-21T12:00' }))
 })
 
+test('an alarm with several times becomes one draft for each', async t => {
+  const row = { title: 'Eye drops', days: [], date: '2026-12-21', task: '', phrase: 'Time for the eye drops' }
+  const hours = Array.from({ length: 12 }, (_, hour) => String(hour + 8).padStart(2, '0') + ':00')
+  const { send, premium } = await setup(t, { replies: [
+    reply({ note: '', alarms: [{ ...row, times: ['10:00', '22:00', '22:00', 'noon'] }] }),
+    reply({ note: '', alarms: [{ ...row, times: hours }, { ...row, times: ['23:00'] }] })
+  ] })
+  await premium()
+  const ask = { action: 'aiAssist', text: 'eye drops', lang: 'en', tone: 'gentle', now: '2026-12-21T12:00' }
+  // Ten in the morning has passed, so that one rings tomorrow and the other tonight.
+  assert.deepEqual((await send(ask)).alarms.map(it => [it.time, it.date, it.phrase]),
+    [['10:00', '', 'Time for the eye drops'], ['22:00', '2026-12-21', 'Time for the eye drops']])
+  assert.deepEqual((await send(ask)).alarms.map(it => it.time), hours.slice(0, 10))
+})
+
+const question = { action: 'aiAssist', text: 'What do I have tomorrow?', lang: 'en', tone: 'gentle',
+  now: '2026-12-21T12:00', version: 2 }
+const nothing = { alarms: [], bubbles: [], list: '', day: '', open: '', note: '' }
+
+test('bubble reminders are checked before the phone sees them', async t => {
+  const water = { text: 'Drink water', every: 60, upTo: 0, from: '09:00', until: '18:00' }
+  const { send, premium, calls } = await setup(t, { replies: [reply({ ...nothing, note: 'I used 9 to 6.', bubbles: [
+    water, { ...water, text: ' Sit up\nstraight ', every: 20, upTo: 40 }, { ...water, text: 'y'.repeat(90), upTo: 30 },
+    { ...water, text: '' }, { ...water, every: 0 }, { ...water, every: 1441 }, { ...water, until: '24:00' }
+  ] })] })
+  await premium()
+  const result = await send({ ...question, text: 'every hour', bubbles: [water] })
+  assert.deepEqual(result, { ...nothing, note: 'I used 9 to 6.', bubbles: [water,
+    { ...water, text: 'Sit up straight', every: 20, upTo: 40 }, { ...water, text: 'y'.repeat(80) }] })
+  assert.deepEqual(JSON.parse(calls[0].content).currentBubbles, [water])
+  await assert.rejects(send({ ...question, bubbles: [{ ...water, every: 0 }] }))
+  await assert.rejects(send({ ...question, bubbles: Array(6).fill(water) }))
+  assert.equal(calls.length, 1)
+})
+
+test('an answer can show what is saved or lead to a page', async t => {
+  const alarm = { title: 'Gym', times: ['07:00'], days: [1], date: '', task: '', phrase: '' }
+  const { send, premium, calls } = await setup(t, { replies: [
+    reply({ ...nothing, list: 'alarms', day: '2026-12-22', open: 'Alarms', note: 'These are your alarms for tomorrow.' }),
+    reply({ ...nothing, list: 'bubbles', day: '2026-12-22', note: 'word '.repeat(200) }),
+    reply({ ...nothing, list: 'alarms', day: '2026-12-20' }),
+    reply({ ...nothing, open: 'Alarm setup', note: 'Open Alarm setup.' }),
+    reply({ ...nothing, open: 'Alarm assistant', list: 'friends', note: 'Here.' }),
+    // What is saved would push the draft away.
+    reply({ ...nothing, alarms: [alarm], list: 'alarms', day: '2026-12-22', open: 'Alarms' }),
+    reply({ ...nothing, open: 'Configurar alarmas', note: 'Abre Configurar alarmas.' })
+  ] })
+  await premium()
+  assert.deepEqual(await send(question), { ...nothing, list: 'alarms', day: '2026-12-22',
+    note: 'These are your alarms for tomorrow.' })
+  const long = await send(question)
+  assert.deepEqual([long.list, long.day], ['bubbles', ''])
+  assert.ok(long.note.length > 500 && long.note.length <= 600 && long.note.endsWith('word'))
+  assert.deepEqual(await send(question), { ...nothing, list: 'alarms' })
+  assert.deepEqual(await send(question), { ...nothing, open: 'SETUP', note: 'Open Alarm setup.' })
+  assert.deepEqual(await send(question), { ...nothing, note: 'Here.' })
+  const drafted = await send(question)
+  assert.deepEqual([drafted.alarms.length, drafted.list, drafted.day, drafted.open], [1, '', '', ''])
+  assert.equal((await send({ ...question, lang: 'es' })).open, 'SETUP')
+  assert.match(calls[0].system, /THE GUIDE\n## Alarms\n/)
+  assert.match(calls[6].system, /THE GUIDE\n## Alarmas\n/)
+  assert.ok(calls[6].schema.properties.open.enum.includes('Burbujas'))
+})
+
+test('apps from before 0.5.15 get alarms and a short note', async t => {
+  const { send, premium, calls } = await setup(t, { replies: [
+    reply({ ...nothing, list: 'alarms', note: 'word '.repeat(200) }), reply({ ...nothing, list: 'alarms' }) ] })
+  await premium()
+  const { version, ...old } = question
+  const result = await send(old)
+  assert.deepEqual(Object.keys(result), ['alarms', 'note'])
+  assert.ok(result.note.length <= 200)
+  assert.deepEqual(Object.keys(calls[0].schema.properties), ['alarms', 'note'])
+  assert.doesNotMatch(calls[0].system, /GUIDE|BUBBLE/)
+  assert.equal('currentBubbles' in JSON.parse(calls[0].content), false)
+  await assert.rejects(send(old), /ai_unavailable/)
+  await assert.rejects(send({ ...question, version: 'new' }))
+})
+
 test('a change request carries the drafts on screen', async t => {
   const { send, premium, calls } = await setup(t, { replies: [reply({ note: '', alarms: [
-    { title: 'Antibiotic', time: '07:45', days: [], date: '', task: 'MATH', phrase: 'Take it early' }
+    { title: 'Antibiotic', times: ['07:45'], days: [], date: '', task: 'MATH', phrase: 'Take it early' }
   ] })] })
   await premium()
   const draft = { title: 'Antibiotic', time: '08:00', days: [1, 2], date: '', task: 'MATH', phrase: 'Take it now' }
@@ -216,8 +296,8 @@ test('the wake-up suggestion stays before the first event', async t => {
 
 test('a draft dated more than a year ahead is dropped, not rung next', async t => {
   const { send, premium } = await setup(t, { replies: [reply({ note: 'Drafted', alarms: [
-    { title: 'Far off', time: '08:00', days: [], date: '2028-06-01', task: '', phrase: '' },
-    { title: 'Soon', time: '08:00', days: [], date: '2026-12-23', task: '', phrase: '' }
+    { title: 'Far off', times: ['08:00'], days: [], date: '2028-06-01', task: '', phrase: '' },
+    { title: 'Soon', times: ['08:00'], days: [], date: '2026-12-23', task: '', phrase: '' }
   ] })] })
   await premium()
   const result = await send({ action: 'aiAssist', text: 'two alarms', lang: 'en', tone: 'gentle', now: '2026-12-21T12:00' })
