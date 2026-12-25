@@ -445,6 +445,7 @@ fun App(a: MainActivity) {
                         remember { e.phraseFor(saved) },
                         saved.challenge(),
                         view.category(saved)?.id.orEmpty(),
+                        givenName(saved.title),
                     ) {
                         rehearsal = null
                     }
@@ -586,8 +587,8 @@ fun App(a: MainActivity) {
         CompositionLocalProvider(LocalLockNow provides lockNow, LocalTwinkle provides sceneCanMove()) {
         AlarmScaffold(
             page,
-            backwards,
             homeTab(page, trail),
+            backwards,
             snackbar,
             sharing.view?.pending() ?: 0,
             ::navigate,

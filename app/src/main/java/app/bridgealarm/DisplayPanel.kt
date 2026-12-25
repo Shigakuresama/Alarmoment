@@ -39,7 +39,17 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
         } else update(options.copy(face = face ?: AlarmFace.DAWN))
     }
 
-    if (show && valid) ChallengePreview(a, engine.phrase, categoryId = owner) { show = false }
+    if (show && valid)
+        ChallengePreview(
+            a,
+            engine.phrase,
+            categoryId = owner,
+            // An invented name shows where it goes, and that it goes when the switch is off.
+            name =
+                tr("Morning walk", "Caminata de la mañana").takeIf { options.nameWhenLocked },
+        ) {
+            show = false
+        }
 
     val defaultName =
         remember(options.face, revision, library) { RingScene(options.face).label(engine.options) }
@@ -115,6 +125,18 @@ fun DisplayPanel(a: MainActivity, options: WakeOptions, update: (WakeOptions) ->
             tr(
                 "Your GIFs move even in Battery Saver. Aurora and Coast pause then, and with Android’s animations off.",
                 "Tus GIF se mueven incluso con el ahorro de batería. Aurora y Costa se detienen entonces, y también sin las animaciones de Android.",
+            ),
+        )
+        Toggle(
+            tr("Show the name on a locked phone", "Mostrar el nombre con el teléfono bloqueado"),
+            options.nameWhenLocked,
+        ) {
+            update(options.copy(nameWhenLocked = it))
+        }
+        Hint(
+            tr(
+                "The alarm screen says what the alarm is for. A locked phone never shows a name that may hold a code, or the name of an alarm whose phrase is Private or By topic.",
+                "La pantalla de alarma dice para qué es la alarma. Con el teléfono bloqueado nunca muestra un nombre que pueda tener un código, ni el de una alarma cuya frase sea Privada o Por tema.",
             ),
         )
         Toggle(

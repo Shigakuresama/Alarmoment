@@ -221,6 +221,7 @@ class RingActivity : ComponentActivity() {
                             val engine = engine()
                             val options = engine.options.read()
                             val pause by engine.audio.pause.collectAsStateWithLifecycle()
+                            val locked = phoneLocked()
                             val phrase = remember(a.fire) { engine.phraseFor(a) }
                             if (a.friend) FriendRing(this@RingActivity, a, view.ringing.size)
                             else
@@ -229,6 +230,7 @@ class RingActivity : ComponentActivity() {
                                     phrase,
                                     time(a.fire),
                                     view.ringing.size,
+                                    name = a.nameOnScreen(locked, options.nameWhenLocked, view.sources),
                                     shared = a.shared,
                                     repeating = a.repeats,
                                     interact = { if (options.quiet) engine.audio.interact(a.id, a.task) },
@@ -282,6 +284,7 @@ internal fun Challenge(
     exit: () -> Unit = {},
     practiceGuide: @Composable () -> Unit = {},
     repeating: Boolean = false,
+    name: String? = null,
     onSolved: () -> Unit,
 ) {
     val stages = rememberSaveable(task) { ArrayList(task.stages()) }
@@ -303,7 +306,7 @@ internal fun Challenge(
             else -> RingRoute.TEXT_PUZZLE
         }
         if (route == RingRoute.SIMPLE_DISMISS) {
-            AlarmScene(scene, time, count, pause) {
+            AlarmScene(scene, time, count, pause, name) {
                 if (count == 0) practiceGuide()
                 Panel {
                     RingStatus(count, shared)
@@ -342,7 +345,7 @@ internal fun Challenge(
                 ChallengeFooter(count, exit, footer)
             }
         } else if (route == RingRoute.INTERACTIVE_PUZZLE) {
-            AlarmScene(scene, time, count, pause) {
+            AlarmScene(scene, time, count, pause, name) {
                 if (count == 0) practiceGuide()
                 Panel {
                     RingStatus(count, shared)
@@ -373,6 +376,7 @@ internal fun Challenge(
                 quiet,
                 scene,
                 pause,
+                name,
                 footer,
                 if (fallback) ({}) else practiceGuide,
                 ::finishStep,
@@ -397,6 +401,7 @@ private fun Solve(
     quiet: Boolean?,
     scene: RingScene,
     pause: MutableState<Boolean>,
+    name: String?,
     footer: @Composable () -> Unit,
     practiceGuide: @Composable () -> Unit,
     onSolved: () -> Unit,
@@ -450,6 +455,8 @@ private fun Solve(
         time,
         count,
         pause,
+        // Many calendars ask for the title itself. Don't say it twice.
+        name.takeUnless { task == Task.PHRASE && it != null && TypedPhrase.text(it) == puzzle.question },
         typingPrompt = { height ->
             // Keeping the question outside the focused column lets long phrases scroll
             // independently of the cursor and the on-screen keyboard.

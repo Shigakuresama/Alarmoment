@@ -150,6 +150,8 @@ data class WakeOptions(
     val fadeStartPercent: Int = 1,
     val backgroundMotion: Boolean = true,
     val audioOutput: AlarmAudioOutput = AlarmAudioOutput.SYSTEM,
+    /** Whether the alarm screen may say an alarm's name on a locked phone. */
+    val nameWhenLocked: Boolean = true,
 ) {
     fun defer(alarm: Alarm, now: Long): Alarm? {
         if (alarm.state != State.RINGING || alarm.snoozes >= limit || minutes <= 0) return null
@@ -300,6 +302,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             start.takeIf { it in AlarmRamp.starts } ?: 1,
             prefs.getBoolean("backgroundMotion", true),
             AlarmAudioOutput.entries.find { it.name == output } ?: AlarmAudioOutput.SYSTEM,
+            prefs.getBoolean("nameWhenLocked", true),
         )
     }
 
@@ -315,6 +318,7 @@ class OptionStore(private val prefs: SharedPreferences) {
             putBoolean("backgroundMotion", o.backgroundMotion)
             putBoolean("keepScreenOn", o.keepScreenOn)
             putString("audioOutput", o.audioOutput.name)
+            putBoolean("nameWhenLocked", o.nameWhenLocked)
         }
     }
 }

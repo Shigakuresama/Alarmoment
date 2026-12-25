@@ -331,7 +331,7 @@ after_failure() {
 }
 # These prove that an alarm rings, opens and goes quiet when it should. One failure is a finding,
 # however rare, so they never get a second run.
-never_again=" AlarmDeliveryTest AlarmDisplayTest AudioSessionTest LiveChallengesTest RingLoadTest AllMigrationsTest SpotifyAlarmTest DailyAlarmTest "
+never_again=" AlarmDeliveryTest AlarmDisplayTest AudioSessionTest LiveChallengesTest RingLoadTest AllMigrationsTest SpotifyAlarmTest DailyAlarmTest RingNameTest "
 failed=()
 unsteady=()
 # Where this shard starts and stops in the current segment. See the shards above.
@@ -617,6 +617,8 @@ segment_display() {
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
   run_cases DailyAlarmTest aDailyAlarmSaysTomorrowAndWaitsForIt
   screens daily-alarm
+  run_cases RingNameTest aLockedPhoneShowsTheNameOnlyWhileItsSwitchIsOn
+  screens name-hidden name-unlocked name-locked
   # The whole class runs. overAppsAccessAloneOpensTheChallenge denies full-screen access itself and
   # restores it: Play installs on Android 14+ often lack it, and Display over other apps must suffice.
   run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge \
@@ -777,7 +779,7 @@ segment_studio_b1a() {
   screens smart-overlap smart-early smart-saved
   run_cases SmartDraftTest previewMovesToTomorrowWhenTheAdvanceExpiresWithoutSaving
   run_cases StudioSceneTest dawnAndImportedPhotoCanBePreviewedAndRemoved
-  screens dawn-scene scene-choices photo-scene
+  screens dawn-scene scene-choices photo-scene name-switch
   run_cases LandscapePacingTest slowLandscapeLeavesRoomForInput
   run_cases AnimatedSceneTest bothLandscapesMovePauseAndRespectAStoredOptOut androidRemoveAnimationsPausesAnOpenScene
   screens aurora coast motion
@@ -797,6 +799,9 @@ segment_studio_b1b() {
     solveVisibleCalculation randomPicksOneKeyboardChallenge combinationKeepsItsSecondStepAcrossRecreation \
     matchAllAnimalPairs
   screens challenge-phrase challenge-letters challenge-combo
+  run_cases SceneNameTest aLongNameLeavesTheTimeAndStopOnEveryBackground aPhraseThatIsTheNameIsNotSaidTwice
+  screens name-horizon name-midnight name-focus name-classic name-aurora name-coast name-dawn name-photo
+  screens name-horizon-large name-midnight-large name-focus-large name-classic-large name-aurora-large name-coast-large name-dawn-large name-photo-large
   run_cases CameraPracticeTest photoCanSwitchToMathWithoutCameraAccess
   run_cases CameraPracticeTest denyingCameraKeepsMathAvailableWithoutAnotherPrompt
   screens camera-denied
