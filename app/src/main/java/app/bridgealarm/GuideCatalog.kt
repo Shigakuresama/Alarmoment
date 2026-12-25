@@ -93,13 +93,13 @@ internal fun Task.lesson() =
             when (this) {
                 Task.PHRASE ->
                     tr(
-                        "Include accents and spaces. If a letter is wrong, the cursor goes there so you can fix it.",
-                        "Incluye las tildes y los espacios. Si te equivocas, el cursor te indica dónde corregir.",
+                        "Each letter turns green when it is right and red when it is wrong. Include accents and spaces.",
+                        "Cada letra se pone verde si aciertas y roja si te equivocas. Incluye las tildes y los espacios.",
                     )
                 Task.CODE ->
                     tr(
-                        "Copy the characters in order. Pay attention to uppercase letters.",
-                        "Copia los caracteres en orden. Fíjate en las mayúsculas.",
+                        "Copy the characters in order. Each one turns green when it is right and red when it is wrong.",
+                        "Copia los caracteres en orden. Cada uno se pone verde si aciertas y rojo si te equivocas.",
                     )
                 Task.MATH ->
                     tr(
@@ -208,7 +208,7 @@ internal fun TutorialCatalog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Illustration(lesson.art, Modifier.size(42.dp))
-                        Text(lesson.title, Modifier.weight(1f), style = type.titleMedium)
+                        WholeWords(lesson.title, Modifier.weight(1f), style = type.titleMedium)
                         val replay = tr("Replay ", "Repetir ") + lesson.title
                         Illustration(
                             Artwork.PLAY,

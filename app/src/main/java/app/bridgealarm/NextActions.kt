@@ -150,14 +150,14 @@ internal fun NextActions(
 internal class AlarmScheduleSummary(alarm: Alarm, a: MainActivity) {
     val text = alarm.repeatLabel() + " · " + a.stamp(alarm.fire) +
         (a.engine().options.hourlyWindow()?.takeIf { alarm.isHourly && !alarm.bypassQuiet }?.let {
-            tr(" · Quiet ", " · Silencio ") + minuteLabel(it.from) + "–" + minuteLabel(it.until)
+            tr(" · Quiet ", " · Silencio ") + a.windowLabel(it.from, it.until)
         } ?: "")
 }
 
 internal fun Alarm.skipLabel(a: MainActivity): String {
     if (!isHourly) return tr("Skip next alarm", "Omitir la próxima alarma")
     val ring = a.time(fire)
-    val next = nextRing(fire, a.engine().options.hourlyWindow())?.let { a.time(it) }
+    val next = nextRing(fire, a.engine().options.hourlyWindow())?.let { nextLabel(it, a.time(it)) }
         ?: tr("None", "Ninguna")
     return tr("Skip $ring ring · Next: $next", "Omitir $ring · Siguiente: $next")
 }

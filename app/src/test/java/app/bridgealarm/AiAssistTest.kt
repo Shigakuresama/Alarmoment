@@ -69,6 +69,73 @@ class AiAssistTest {
     }
 
     @Test
+    fun remindersBecomeDraftsWithTheUsualLook() {
+        fun bubble(text: String, every: Int, upTo: Int, from: String = "09:00", until: String = "18:00") =
+            """{"text":"$text","every":$every,"upTo":$upTo,"from":"$from","until":"$until"}"""
+        val rows =
+            listOf(
+                bubble("Drink water", 60, 0),
+                bubble("Rest your eyes", 20, 40, "00:00", "00:00"),
+                bubble("", 60, 0),
+                bubble("Too often", 0, 0),
+                bubble("Too late", 60, 0, until = "24:00"),
+                bubble("Stretch", 90, 90),
+                bubble("Stand up", 45, 0),
+                bubble("One too many", 45, 0),
+            )
+        val result =
+            AiAssist.drafts(
+                JSONObject("""{"alarms":[],"note":"Every hour","bubbles":[${rows.take(6).joinToString(",")}]}"""),
+                spanish = false,
+            )
+        val look = newBubbleRule()
+        // Only the first five rows are read, and three of them could never be shown.
+        assertEquals(
+            listOf(
+                look.copy(text = "Drink water", from = 540, until = 1080, frequency = BubbleFrequency.FIXED, every = 60),
+                look.copy(
+                    text = "Rest your eyes",
+                    from = 0,
+                    until = 0,
+                    frequency = BubbleFrequency.RANDOM,
+                    minimum = 20,
+                    maximum = 40,
+                ),
+            ),
+            result.bubbles,
+        )
+        assertFalse(result.empty)
+        assertFalse("A draft is never on by itself", result.bubbles.any { it.enabled })
+        val all =
+            AiAssist.drafts(
+                JSONObject("""{"alarms":[],"bubbles":[${(rows.take(2) + rows.drop(5)).joinToString(",")}]}"""),
+                spanish = false,
+            )
+        assertEquals(
+            listOf("Drink water", "Rest your eyes", "Stretch", "Stand up", "One too many"),
+            all.bubbles.map { it.text },
+        )
+        assertEquals(BubbleFrequency.FIXED, all.bubbles[2].frequency)
+    }
+
+    @Test
+    fun answersCanListWhatIsSavedOrOpenAPage() {
+        fun read(fields: String) = AiAssist.drafts(JSONObject("""{"alarms":[],$fields}"""), spanish = false)
+        val tomorrow = read(""""note":"These are your alarms for tomorrow.","list":"alarms","day":"2026-12-22"""")
+        assertEquals(SavedList.ALARMS, tomorrow.list)
+        assertEquals(LocalDate.of(2026, 12, 22), tomorrow.day)
+        assertTrue(tomorrow.empty)
+        assertEquals(SavedList.BUBBLES, read(""""note":"Here they are.","list":"bubbles"""").list)
+        assertEquals(Destination.SOUNDS, read(""""note":"${"a ".repeat(400)}","open":"SOUNDS"""").open)
+        assertEquals(599, read(""""note":"${"a ".repeat(400)}"""").note.length)
+        // Words this version doesn't know are left out, and so is the page it is on.
+        val odd = read(""""note":"Hello","list":"groups","day":"soon","open":"ASSISTANT"""")
+        assertEquals(AiDrafts(emptyList(), "Hello"), odd)
+        // A service from before 0.5.15 sends only alarms and a note.
+        assertEquals(AiDrafts(emptyList(), "I set alarms"), read(""""note":"I set alarms""""))
+    }
+
+    @Test
     fun draftsWithoutAPhraseUseTheDefaultChallengeAndBadTimesAreDropped() {
         fun read(usual: Task) =
             AiAssist.drafts(
@@ -128,8 +195,21 @@ class AiAssistTest {
                 now = at(21, 12, 5),
                 next = listOf(AiEvent("Studio review", millis(22, 9))),
                 current = listOf(AlarmIdea("Pills", "07:00", 5, Task.MATH, true, phrase = "Pills first")),
+                bubbles =
+                    listOf(
+                        newBubbleRule().copy(text = "Bebe agua", frequency = BubbleFrequency.FIXED, every = 90),
+                        newBubbleRule().copy(text = "Camina", from = 0, until = 0, minimum = 15, maximum = 45),
+                    ),
             )
         assertEquals("aiAssist", request.getString("action"))
+        assertEquals(2, request.getInt("version"))
+        fun floating(index: Int) =
+            request.getJSONArray("bubbles").getJSONObject(index).let { row ->
+                listOf("text", "every", "upTo", "from", "until").map { row.get(it) }
+            }
+        assertEquals(listOf<Any>("Bebe agua", 90, 0, "09:00", "18:00"), floating(0))
+        assertEquals(listOf<Any>("Camina", 15, 45, "00:00", "00:00"), floating(1))
+        assertEquals("The look of a reminder stays on the phone", 5, request.getJSONArray("bubbles").getJSONObject(0).length())
         assertEquals("es", request.getString("lang"))
         assertEquals("funny", request.getString("tone"))
         assertEquals("2026-12-21T12:05", request.getString("now"))

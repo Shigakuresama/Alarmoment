@@ -60,12 +60,14 @@ internal fun Alarm.cardDetails(quiet: LocalMinuteWindow?, source: String?): Stri
 
 /** The moment the alarm is about. [time] writes a clock time the way this phone does. */
 private fun Alarm.targetText(time: (Long) -> String): String {
-    val target =
-        if (fire.localDay() == start.localDay()) time(start) else day(start) + " · " + time(start)
+    val clock = time(start)
+    val sameDay = fire.localDay() == start.localDay()
+    val target = if (sameDay) clock else day(start) + " · " + clock
     return when {
         manual -> tr("Target ", "Hora elegida ") + target
         shared -> tr("Group time ", "Hora del grupo ") + target
-        else -> tr("Event at ", "Evento a las ") + target
+        sameDay -> tr("Event at $clock", "Evento a ${las(clock)}")
+        else -> tr("Event", "Evento") + " · " + target
     }
 }
 
@@ -542,8 +544,8 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
                 alarm.manual -> alarm.pattern().label() + " · $at · " + ZoneId.systemDefault().id
                 alarm.shared && alarm.custom && !alarm.atStartInsteadOfLead ->
                     tr(
-                        "This phone rings at $at. The group time is $event.",
-                        "Este teléfono sonará a las $at. La hora del grupo es $event.",
+                        "Rings on this phone · $at. The group time is $event.",
+                        "Suena en este teléfono · $at. La hora del grupo es $event.",
                     )
                 alarm.shared && alarm.leadSeconds == 0 ->
                     tr(
@@ -558,7 +560,7 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
                 alarm.leadSeconds > 0 ->
                     tr(
                         "The event starts at $event. Your rule sets the alarm $advance earlier.",
-                        "Tu regla programa la alarma $advance antes de la cita de las $event.",
+                        "Tu regla programa la alarma $advance antes de la cita de ${las(event)}.",
                     )
                 else ->
                     tr(
@@ -580,7 +582,7 @@ internal fun TimeReason(a: MainActivity, alarm: Alarm) {
             CalendarReceipt(a, alarm, view)
             Hint(
                 tr("Last updated from your calendar · ", "Última actualización desde tu calendario · ") +
-                    a.stamp(alarm.detected),
+                    a.stamp(alarm.detected.wholeMinute()),
             )
         }
     }

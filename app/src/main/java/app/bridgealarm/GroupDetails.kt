@@ -78,7 +78,7 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
                             )
                         r.state == "permission" ->
                             tr("Allow exact alarms", "Permite alarmas exactas")
-                        r.state == "queued" -> tr("Waiting for space", "Esperando espacio")
+                        r.state == "queued" -> State.QUEUED.label()
                         connection.offline && r.state == "armed" ->
                             tr("Last set for ", "Última hora ") +
                                 a.memberTime(g, person, r.at, true)
@@ -363,7 +363,7 @@ internal fun LazyListScope.groupDetails(
                         " · " +
                         tr("Checked", "Revisado") +
                         " " +
-                        a.stamp(f.checked),
+                        a.stamp(f.checked.wholeMinute()),
                 )
                 if (f.id in state.paused)
                     Hint(
@@ -385,11 +385,10 @@ internal fun LazyListScope.groupDetails(
                     )
                 if (grant != null)
                     Hint(
-                        grant.mode.label() +
-                            (if (grant.mode == Mode.PREFIX)
-                                " · " + (grant.prefix ?: "Alarmoment / Alarma Reto")
-                            else "") +
-                            " · ${f.lead} min",
+                        ruleLabel(grant.mode, grant.prefix) +
+                            " · " +
+                            if (f.lead == 0) tr("At event time", "Al empezar")
+                            else earlyLabel(f.lead * 60),
                     )
                 for (alert in entries.take(if (showAll) 60 else 1)) {
                     SharedTimeLabel(a, alert)
@@ -487,7 +486,7 @@ internal fun LazyListScope.groupDetails(
                                 else ->
                                     tr("Updated a friend check-in", "Actualizó un reto con amigo")
                             }
-                        Text("@${item.by} · $kind\n${a.stamp(item.at)}", style = type.bodyMedium)
+                        Text("@${item.by} · $kind\n${a.stamp(item.at.wholeMinute())}", style = type.bodyMedium)
                     }
             }
         }

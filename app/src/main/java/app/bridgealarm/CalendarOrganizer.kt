@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -33,11 +35,19 @@ internal fun CategorySheet(
     var name by rememberSaveable { mutableStateOf(original?.name.orEmpty()) }
     var tone by rememberSaveable { mutableIntStateOf(original?.tone ?: 0) }
     var glyph by rememberSaveable {
-        mutableStateOf(original?.glyph ?: if (onCreated == null) "calendar" else "clock")
+        mutableStateOf(original?.glyph ?: if (onCreated == null) "stars" else "clock")
     }
     var invalidEmoji by rememberSaveable { mutableStateOf(false) }
     var sources by rememberSaveable {
         mutableStateOf<List<String>>(v.links.filterValues { it == id }.keys.toList())
+    }
+    // A finished alarm is not on offer, and keeps the category it had.
+    val personal =
+        v.alarms
+            .filter { it.manual && (it.active || it.state == State.PAUSED) }
+            .sortedWith(compareBy({ it.state == State.PAUSED }, Alarm::fire, Alarm::id))
+    var alarms by rememberSaveable {
+        mutableStateOf<List<String>>(v.alarms.filter { it.manual && it.categoryId == id }.map { it.id })
     }
     var remove by rememberSaveable { mutableStateOf(false) }
     val entry = Category(id, name.trim(), tone, glyph)
@@ -69,8 +79,15 @@ internal fun CategorySheet(
     }
     AlertDialog(
         onDismissRequest = close,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 446.dp).fillMaxWidth(),
+        // Save stays above the keyboard while the name is typed.
+        properties =
+            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        modifier =
+            Modifier.safeDrawingPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 446.dp)
+                .fillMaxWidth(),
         title = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -79,11 +96,9 @@ internal fun CategorySheet(
                 CategoryBadge(entry)
                 BoxWithConstraints(Modifier.weight(1f)) {
                     val compact = maxWidth / LocalDensity.current.fontScale < 133.dp
-                    Text(
+                    WholeWords(
                         name.trim().ifBlank { tr("New category", "Nueva categoría") },
                         style = if (compact) type.titleMedium else type.titleLarge,
-                        maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -103,36 +118,69 @@ internal fun CategorySheet(
                 )
                 if (!unique)
                     Text(tr("Choose a different name", "Elige otro nombre"), color = colors.error)
-                CategoryStylePicker(entry, { tone = it }, { glyph = it }) { invalidEmoji = it }
                 if (onCreated == null) {
-                    HorizontalDivider()
-                    Text(tr("Calendars", "Calendarios"), style = type.titleMedium)
-                    Hint(
-                        tr(
-                            "Choose calendars for this category. Times and alarm rules stay the same.",
-                            "Elige calendarios para esta categoría. Se mantienen horas y reglas.",
-                        ),
-                    )
-                    if (v.choices.isEmpty())
+                    if (personal.isEmpty())
                         Hint(
                             tr(
-                                "You can assign calendars later.",
-                                "Puedes asignar calendarios más tarde.",
+                                "A category works with or without a calendar. Choose it when you create an alarm.",
+                                "Una categoría funciona con o sin calendario. Elígela al crear una alarma.",
                             ),
                         )
-                    v.choices.forEach { choice ->
-                        val old = v.category(choice.id)
-                        val label = v.labelFor(choice)
-                        ToggleLine(
-                            label.title + if (old != null && old.id != id) " · " + old.name else "",
-                            choice.id in sources,
-                            detail = label.account,
-                            leading = { CalendarMark(choice, old) },
-                        ) { on ->
-                            sources = if (on) sources + choice.id else sources - choice.id
+                    else
+                        MemberFold(
+                            tr("Your alarms", "Tus alarmas"),
+                            Artwork.CLOCK,
+                            personal.filter { it.id in alarms }.map { it.title },
+                            tr("None chosen", "Ninguna elegida"),
+                            tr(
+                                "Optional. Times and alarm rules stay the same.",
+                                "Opcional. Se mantienen horas y reglas.",
+                            ),
+                        ) {
+                            personal.forEach { alarm ->
+                                val old = v.category(alarm)
+                                ToggleLine(
+                                    alarm.title +
+                                        if (old != null && old.id != id) " · " + old.name else "",
+                                    alarm.id in alarms,
+                                    detail = a.time(alarm.fire) + " · " + alarm.repeatLabel(),
+                                    leading = {
+                                        if (old != null) CategoryBadge(old)
+                                        else Illustration(Artwork.CLOCK, Modifier.size(46.dp))
+                                    },
+                                ) { on ->
+                                    alarms = if (on) alarms + alarm.id else alarms - alarm.id
+                                }
+                            }
                         }
-                    }
+                    if (v.choices.isNotEmpty())
+                        MemberFold(
+                            tr("Calendars", "Calendarios"),
+                            Artwork.CALENDAR,
+                            v.choices.filter { it.id in sources }.map { v.labelFor(it).title },
+                            tr("None chosen", "Ninguno elegido"),
+                            tr(
+                                "Optional. Their events keep their times and alarm rules.",
+                                "Opcional. Sus eventos mantienen horas y reglas.",
+                            ),
+                        ) {
+                            v.choices.forEach { choice ->
+                                val old = v.category(choice.id)
+                                val label = v.labelFor(choice)
+                                ToggleLine(
+                                    label.title +
+                                        if (old != null && old.id != id) " · " + old.name else "",
+                                    choice.id in sources,
+                                    detail = label.account,
+                                    leading = { CalendarMark(choice, old) },
+                                ) { on ->
+                                    sources = if (on) sources + choice.id else sources - choice.id
+                                }
+                            }
+                        }
+                    HorizontalDivider()
                 }
+                CategoryStylePicker(entry, { tone = it }, { glyph = it }) { invalidEmoji = it }
                 if (original != null)
                     PlainButton({ remove = true }) {
                         Text(tr("Remove category", "Quitar categoría"), color = colors.error)
@@ -142,7 +190,12 @@ internal fun CategorySheet(
         confirmButton = {
             PlainButton(
                 {
-                    engine.saveCategory(entry, sources.toSet())
+                    val chosen = if (onCreated == null) personal else emptyList()
+                    engine.saveCategory(
+                        entry,
+                        sources.toSet(),
+                        chosen.associate { it.id to (it.id in alarms) },
+                    )
                     onCreated?.invoke(entry)
                     close()
                 },
@@ -153,6 +206,37 @@ internal fun CategorySheet(
         },
         dismissButton = { PlainButton(close) { Text(tr("Cancel", "Cancelar")) } },
     )
+}
+
+/** One kind of thing a category can hold. Closed, it names the ones already in it. */
+@Composable
+private fun MemberFold(
+    title: String,
+    picture: Artwork,
+    chosen: List<String>,
+    none: String,
+    hint: String,
+    choices: @Composable () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    FoldButton(
+        title,
+        if (chosen.isEmpty()) none
+        else
+            chosen.take(2).joinToString(", ") +
+                if (chosen.size > 2) " +" + (chosen.size - 2) else "",
+        picture,
+        open,
+    ) {
+        // The keyboard would cover the list that opens.
+        focus.clearFocus()
+        open = !open
+    }
+    if (open) {
+        Hint(hint)
+        choices()
+    }
 }
 
 @Composable
@@ -181,7 +265,7 @@ fun ToggleLine(
         Checkbox(on, null, enabled = enabled)
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(label, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
+            WholeWords(label, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
             if (detail != null)
                 Text(detail, style = type.bodySmall, color = colors.onSurfaceVariant)
         }
@@ -206,14 +290,10 @@ internal fun CalendarHeading(
 fun AddCategory(a: MainActivity, v: ViewData) {
     var adding by rememberSaveable { mutableStateOf(false) }
     if (adding) CategorySheet(a, v, null) { adding = false }
-    PlainButton({ adding = true }) {
-        val label = tr("Add category", "Añadir categoría")
-        Illustration(
-            Artwork.PAINT,
-            Modifier.size(28.dp).semantics { contentDescription = label },
-        )
+    SoftButton({ adding = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Illustration(Artwork.PAINT, Modifier.size(28.dp))
         Spacer(Modifier.width(8.dp))
-        Text(tr("Create a category", "Crear una categoría"))
+        Text(tr("Create a category", "Crear una categoría"), Modifier.weight(1f, fill = false))
     }
 }
 
@@ -266,7 +346,8 @@ fun LazyListScope.groupedCalendars(a: MainActivity, v: ViewData, browse: (String
             item(key = "category-" + category.id) {
                 var editing by rememberSaveable { mutableStateOf(false) }
                 if (editing) CategorySheet(a, v, category) { editing = false }
-                val active = v.alarms.comingUp().filter { v.links[it.source] == category.id }
+                val active = v.alarms.comingUp().filter { v.category(it)?.id == category.id }
+                val own = active.filter { it.manual }.map { it.title }.distinct()
                 val summary =
                     if (active.isEmpty()) tr("No upcoming alarms", "Sin alarmas próximas")
                     else
@@ -288,8 +369,18 @@ fun LazyListScope.groupedCalendars(a: MainActivity, v: ViewData, browse: (String
                 ) {
                     CategoryBadge(category)
                     Column(Modifier.weight(1f)) {
-                        Text(category.name, style = type.titleMedium, fontWeight = FontWeight.Bold)
+                        WholeWords(
+                            category.name,
+                            style = type.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
                         Hint(summary)
+                        if (own.isNotEmpty())
+                            Hint(
+                                tr("Your alarms: ", "Tus alarmas: ") +
+                                    own.take(3).joinToString(", ") +
+                                    if (own.size > 3) " +" + (own.size - 3) else "",
+                            )
                     }
                     val edit = tr("Edit category", "Editar categoría")
                     Illustration(
@@ -299,7 +390,7 @@ fun LazyListScope.groupedCalendars(a: MainActivity, v: ViewData, browse: (String
                 }
             }
         } else if (entries.isNotEmpty() && v.categories.isNotEmpty())
-            item { Section(tr("Uncategorized", "Sin categoría")) }
+            item { Section(tr("No category", "Sin categoría")) }
         items(entries, key = { it.id }) { calendar -> CalendarSettings(a, v, calendar, browse) }
     }
 }
@@ -376,7 +467,7 @@ internal fun CalendarHeader(
     ) {
         CalendarMark(choice, category, connected)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
+            WholeWords(title, fontWeight = FontWeight.SemiBold)
             Hint(description)
         }
         end()

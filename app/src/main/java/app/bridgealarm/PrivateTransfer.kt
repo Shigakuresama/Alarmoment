@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.DialogProperties
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
@@ -263,6 +264,8 @@ internal fun PrivateTransferDialog(
     val shareTitle = tr("Share privately", "Compartir en privado")
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.safeDrawingPadding().imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(tr("Private message / profile", "Mensaje o perfil privado")) },
         text = {
             Column(
@@ -380,7 +383,7 @@ internal fun PrivateTransferDialog(
                             maxLines = 3,
                             color = colors.onSurfaceVariant,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SoftButton({
                                 copyText(a, encoded)
                                 copied = true
@@ -446,7 +449,7 @@ internal fun PrivateTransferDialog(
                     ) {
                         Illustration(Artwork.PADLOCK, Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(tr("Decrypt locally", "Descifrar en este teléfono"))
+                        Text(tr("Decrypt on this phone", "Descifrar en este teléfono"))
                     }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (failed)
@@ -471,7 +474,7 @@ internal fun PrivateTransferDialog(
                                 ) {
                                     ProfileAvatar(card, e.senderHandle, 48.dp)
                                     Column {
-                                        Text(
+                                        WholeWords(
                                             e.displayName.ifBlank { "@" + e.senderHandle },
                                             fontWeight = FontWeight.SemiBold,
                                         )
@@ -479,7 +482,7 @@ internal fun PrivateTransferDialog(
                                     }
                                 }
                                 if (e.message.isNotEmpty()) Text(e.message)
-                                Hint(a.stamp(e.createdAt))
+                                Hint(a.stamp(e.createdAt.wholeMinute()))
                             }
                         }
                         val matches =
@@ -512,8 +515,8 @@ internal fun PrivateTransferDialog(
                                 ) {
                                     Text(
                                         tr(
-                                            "Save friend’s name & avatar locally",
-                                            "Guardar nombre y avatar del amigo en este teléfono",
+                                            "Save your friend’s name and picture on this phone",
+                                            "Guardar el nombre y la imagen de tu amigo en este teléfono",
                                         ),
                                     )
                                 }

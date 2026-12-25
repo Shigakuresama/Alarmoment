@@ -42,7 +42,7 @@ internal fun AlarmCategoryPicker(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Text(label, style = type.labelMedium)
-                Text(current?.name ?: none, style = type.titleSmall)
+                WholeWords(current?.name ?: none, style = type.titleSmall)
             }
             Icon(Icons.Outlined.ExpandMore, null)
         }
@@ -65,7 +65,7 @@ internal fun AlarmCategoryPicker(
             )
             for (entry in view.categories) {
                 DropdownMenuItem(
-                    text = { Text(entry.name) },
+                    text = { WholeWords(entry.name) },
                     leadingIcon = { CategoryBadge(entry) },
                     trailingIcon = {
                         if (current?.id == entry.id) Icon(Icons.Outlined.Check, null)
@@ -89,19 +89,22 @@ internal fun CompletionNote(a: MainActivity, alarm: Alarm) {
                 day(alarm.fire) +
                 " " +
                 a.time(alarm.fire)
-        else tr("Completed today at ", "Completada hoy a las ") + a.time(alarm.completedAt)
+        else {
+            val clock = a.time(alarm.completedAt.wholeMinute())
+            tr("Completed today at $clock", "Completada hoy a ${las(clock)}")
+        }
     NoteLine(Artwork.DONE, text)
 }
 
 /** The exact minute a repeating alarm locks again after it was answered. */
 @Composable
 internal fun EditGraceNote(a: MainActivity, alarm: Alarm) {
-    val until = alarm.editGraceUntil(LocalLockNow.current) ?: return
+    val until = a.time((alarm.editGraceUntil(LocalLockNow.current) ?: return).wholeMinute())
     NoteLine(
         Artwork.PENCIL,
         tr(
-            "You can edit until ${a.time(until)}",
-            "Puedes editarla hasta ${a.spanishAt(until).removePrefix("a ")}",
+            "You can edit until $until",
+            "Puedes editarla hasta ${las(until)}",
         ),
     )
 }

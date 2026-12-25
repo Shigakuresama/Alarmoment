@@ -63,7 +63,7 @@ class StudioBackupTest : ToolFlow() {
         ready("Optional online tools")
         assertFalse(access.allowed)
         choose("Enable account tools")
-        ready("Quick guide  ·  1 / 2")
+        ready(guideStep(1, 2))
         skipGuide()
         ready("Encrypted backup")
         shot("backup-tools")
@@ -103,6 +103,8 @@ class StudioBackupTest : ToolFlow() {
             choose("Save encrypted file")
             ready("Protect your backup")
             ui.onNodeWithText("Encrypt & save").assertIsNotEnabled()
+            // Android keeps this window out of pictures.
+            staysAboveKeyboard("Backup passphrase", "Encrypt & save", "Cancel")
             tap("Cancel")
         } finally {
             a.contentResolver.delete(uri, null, null)

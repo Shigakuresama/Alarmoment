@@ -28,6 +28,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
@@ -44,6 +45,12 @@ class RingActivity : ComponentActivity() {
         /** Elapsed-realtime of the last time a challenge became visible. */
         @Volatile var resumedAt = 0L
 
+        /** Elapsed-realtime when the challenge got its window. 0 when Android restored it. */
+        @Volatile var openedAt = 0L
+
+        /** Whether the challenge is in front now, so it may open Spotify for its alarm. */
+        @Volatile var front = false
+
         /** Elapsed-realtime of the last resume caused by the assisted over-apps start. */
         @Volatile var assistResumedAt = 0L
 
@@ -51,6 +58,9 @@ class RingActivity : ComponentActivity() {
 
         /** Elapsed-realtime until which leaving the challenge is on purpose, such as the dialer. */
         @Volatile var leaveAllowedUntil = 0L
+
+        /** Whether that ends as soon as the challenge is back. */
+        private var leaveOnce = false
 
         private val leaveHandler by lazy {
             android.os.Handler(android.os.Looper.getMainLooper())
@@ -67,8 +77,9 @@ class RingActivity : ComponentActivity() {
             if (previousUntil <= android.os.SystemClock.elapsedRealtime()) cancelLeaveRecheck()
         }
 
-        fun allowLeave(context: Context? = null, ms: Long = 60_000L) {
+        fun allowLeave(context: Context? = null, ms: Long = 60_000L, once: Boolean = false) {
             leaveAllowedUntil = android.os.SystemClock.elapsedRealtime() + ms
+            leaveOnce = once
             cancelLeaveRecheck()
             val appCtx = context?.applicationContext ?: return
             val task = Runnable {
@@ -102,6 +113,7 @@ class RingActivity : ComponentActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
+        front = true
         resumedAt = android.os.SystemClock.elapsedRealtime()
         // Consumed once, so a later return to the challenge is never credited to the assist.
         if (intent.getBooleanExtra(ASSISTED, false)) {
@@ -109,6 +121,8 @@ class RingActivity : ComponentActivity() {
             intent.removeExtra(ASSISTED)
         }
         if (intent.getBooleanExtra("direct", false)) engine().delivery.showControls(true)
+        if (leaveOnce) leaveAllowedUntil = 0L
+        leaveOnce = false
         // Back from Settings: access turned off during a strict lock counts as cheating.
         cancelLeaveRecheck()
         if (AccountabilityLock.isStrictLockActive(this)) {
@@ -126,6 +140,11 @@ class RingActivity : ComponentActivity() {
                 hide(WindowInsetsCompat.Type.systemBars())
             }
         }
+    }
+
+    override fun onPause() {
+        front = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -146,6 +165,7 @@ class RingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openedAt = android.os.SystemClock.elapsedRealtime()
         // Only the live alarm consumes Back. Silent practice and preview remain dismissible.
         var solved: Alarm? = null
         fun closeIfIdle() {
@@ -223,7 +243,7 @@ class RingActivity : ComponentActivity() {
                                         if (a.repeats) {
                                             val next = a.nextRing(maxOf(System.currentTimeMillis(), a.fire), engine.options.hourlyWindow())
                                             Text(tr("Stop this ring", "Detener esta alarma") + (next?.let {
-                                                tr(" · Next: ", " · Siguiente: ") + time(it)
+                                                tr(" · Next: ", " · Siguiente: ") + nextLabel(it, time(it))
                                             } ?: tr(" · Last ring", " · Última alarma")))
                                         }
                                         if (!a.strictAccountability) SnoozeAction(a, options)
@@ -439,6 +459,7 @@ private fun Solve(
                 Question(
                     task,
                     puzzle,
+                    input,
                     if (largeText) type.titleMedium.copy(lineHeight = 19.sp) else type.titleLarge,
                 )
             }
@@ -447,11 +468,11 @@ private fun Solve(
         val promptBeside = typingHeight != null
         if (count == 0 && stage == 0) practiceGuide()
         Panel(compactHeight = typingHeight) {
-            RingStatus(count, shared)
+            RingStatus(count, shared, compact = promptBeside)
             if (!promptBeside) {
                 if (step != null) Text(step, color = colors.primary)
                 TypingPrompt(task)
-                Question(task, puzzle, type.headlineMedium)
+                Question(task, puzzle, input, type.headlineMedium)
             } else if (soundPaused != null) SoundStatus(soundPaused, largeText)
             val keyboard = LocalSoftwareKeyboardController.current
             // Restoring a partly typed answer refocuses the field without a tap. Only the
@@ -545,9 +566,12 @@ private fun Solve(
 }
 
 @Composable
-private fun Question(task: Task, puzzle: Puzzle, style: TextStyle) {
+private fun Question(task: Task, puzzle: Puzzle, typed: String, style: TextStyle) {
+    val tones = letterColors(colors.surface)
     Text(
-        puzzle.question,
+        // Text to copy lights up as it is typed. A calculation must never hint at its answer.
+        if (task == Task.MATH) AnnotatedString(puzzle.question)
+        else remember(puzzle, typed, tones) { markedText(typed, puzzle.question, tones) },
         modifier =
             if (task == Task.CODE)
                 Modifier.semantics {
@@ -598,23 +622,23 @@ internal fun SoundStatus(paused: Boolean, short: Boolean = false) {
             if (paused) colors.primary else colors.onSurfaceVariant,
             label = "Challenge sound",
         )
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Crossfade(paused, Modifier.size(18.dp), label = "Challenge sound icon") { quiet ->
-            Icon(
-                if (quiet) Icons.AutoMirrored.Outlined.VolumeOff
-                else Icons.AutoMirrored.Outlined.VolumeUp,
-                contentDescription = null,
-                tint = tint,
-            )
+    val style = type.bodyMedium
+    // The icon belongs to the first line, also while the shorter label leaves the second one empty.
+    val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.heightIn(min = line), contentAlignment = Alignment.Center) {
+            Crossfade(paused, Modifier.size(18.dp), label = "Challenge sound icon") { quiet ->
+                Icon(
+                    if (quiet) Icons.AutoMirrored.Outlined.VolumeOff
+                    else Icons.AutoMirrored.Outlined.VolumeUp,
+                    contentDescription = null,
+                    tint = tint,
+                )
+            }
         }
         // Reserve the taller translation at this width and font scale. Only the current
         // status reaches accessibility services and neither state moves the controls.
         BoxWithConstraints(Modifier.weight(1f)) {
-            val style = type.bodyMedium
             val measure = rememberTextMeasurer()
             val lines =
                 maxOf(
@@ -633,9 +657,12 @@ internal fun SoundStatus(paused: Boolean, short: Boolean = false) {
 }
 
 @Composable
-private fun RingStatus(count: Int, shared: Boolean) {
+private fun RingStatus(count: Int, shared: Boolean, compact: Boolean = false) {
     if (count > 0) {
-        val failed by LocalContext.current.engine().delivery.failed.collectAsStateWithLifecycle()
+        val engine = LocalContext.current.engine()
+        val spotify by engine.spotify.status.collectAsStateWithLifecycle()
+        if (!compact) spotify?.let { SpotifyStatus(it) }
+        val failed by engine.delivery.failed.collectAsStateWithLifecycle()
         if (failed)
             Text(
                 tr(
@@ -653,6 +680,22 @@ private fun RingStatus(count: Int, shared: Boolean) {
                 "Alarma de grupo · Solo se detendrá este teléfono",
             ),
         )
+}
+
+/** Spotify can take a few seconds. This line stays until the end, so no button below it moves. */
+@Composable
+private fun SpotifyStatus(status: SpotifyWatch.Status) {
+    Text(
+        when (status) {
+            SpotifyWatch.Status.STARTING -> tr("Opening Spotify…", "Abriendo Spotify…")
+            SpotifyWatch.Status.MUSIC -> tr("Sound: Spotify", "Sonido: Spotify")
+            SpotifyWatch.Status.BACKUP ->
+                tr("Spotify is silent · Backup sound", "Spotify no suena · Sonido de respaldo")
+        },
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = type.bodyMedium,
+        color = colors.onSurfaceVariant,
+    )
 }
 
 @Composable

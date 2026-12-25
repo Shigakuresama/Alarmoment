@@ -12,6 +12,7 @@
 #
 # ALARMOMENT_KEEP_PHONE=1 leaves the phone on afterwards, and the next run uses it again.
 # ALARMOMENT_RETRY=1 gives a failed class a second run, and says so. See run_cases.
+# ALARMOMENT_ANDROID=37.0 uses Android 17 instead of 16. Its image must be installed: see docs/verification.md.
 # Exit code 3: everything that ran passed, but a chosen test did not run. The output names it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,25 +32,25 @@ order=(setup journeys_a journeys_b display studio_a1 studio_a2 studio_b1a studio
 # GitHub's free plan runs 20 jobs at a time. These 19 and "Tests, lint and build" just fit.
 shards=(
   ""
-  "setup group_reminder category_fold" # 330
-  "journeys_a" # 307
-  "journeys_a:BubbleTest studio_a2:EmojiPickerTest" # 309
-  "journeys_a:BridgeFlowsTest" # 304
-  "journeys_b" # 307
-  "display" # 377
-  "studio_a1" # 341
-  "studio_a1:EditorLayoutTest" # 317
-  "studio_a1:AiAssistFlowTest" # 384
-  "studio_a2" # 368
-  "studio_a2:AlarmAdvanceTest" # 371
-  "studio_a2:HomeCardsTest studio_b1a:AnimatedSceneTest" # 313
-  "studio_b1a" # 339
-  "studio_b1a:BubbleFeaturesDeviceTest" # 278
-  "studio_b1b" # 320
-  "studio_b1b:CompleteChallengeTest spanish_welcome bubble_overlay" # 318
-  "studio_b2" # 243
-  "studio_b2:StudioCalendarsTest" # 287
-  "challenges" # 381
+  "setup studio_a2" # 372
+  "journeys_a studio_a1:MultiAlarmAssistantTest" # 368
+  "journeys_a:NavigationTest spanish_welcome" # 358
+  "journeys_a:BridgeFlowsTest" # 374
+  "journeys_b studio_a1:AiRingsTest" # 371
+  "journeys_b:FirstWeekTest" # 366
+  "display" # 344
+  "studio_a1 studio_b2:ChallengeLibraryTest" # 368
+  "studio_a1:EditorLayoutTest" # 335
+  "studio_a1:AiAssistFlowTest" # 323
+  "studio_a2:FindAlarmTest" # 376
+  "studio_a2:AlarmVolumeTest" # 370
+  "studio_a2:HomeCardsTest studio_b1a:BubbleMotionTest" # 376
+  "studio_b1a group_reminder" # 376
+  "studio_b1a:HomeShortcutsFlowTest" # 376
+  "studio_b1b category_fold" # 368
+  "studio_b1b:CompleteChallengeTest bubble_overlay" # 340
+  "studio_b2" # 370
+  "challenges" # 376
 )
 
 usage() {
@@ -126,7 +127,8 @@ port=${ALARMOMENT_TEST_PORT_ANDROID:-$default_port}
 export ANDROID_SERIAL=emulator-$port
 abi=arm64-v8a
 if [[ $(uname -m) == x86_64 ]]; then abi=x86_64; fi
-image="system-images;android-36;google_apis;$abi"
+android=${ALARMOMENT_ANDROID:-36}
+image="system-images;android-$android;google_apis;$abi"
 apk=app/build/outputs/apk/debug/app-debug.apk
 tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 [[ -f "$apk" && -f "$tests" ]] || { echo 'Build debug and debugAndroidTest first.'; exit 2; }
@@ -157,6 +159,10 @@ is_ours() {
   [[ -d "$path" && "$path" -ef "$dir/$avd.avd" ]]
 }
 if [[ "$reused" == yes ]] && ! is_ours; then echo 'Test port is in use.'; exit 2; fi
+if [[ "$reused" == yes && "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" != "${android%.*}" ]]; then
+  echo "The phone that was left on runs another Android version. Run scripts/qa.py stop first."
+  exit 2
+fi
 emulator_child_running() {
   local child
   for child in $(jobs -p); do
@@ -201,7 +207,14 @@ cleanup() {
 }
 trap cleanup EXIT
 start_phone() {
+  # Its own copy: a phone that stays on can outlive the folder this script runs in.
+  if [[ "$camera" == imagefile:* ]]; then
+    cp "${camera#imagefile:}" "$dir/camera.png"
+    camera="imagefile:$dir/camera.png"
+  fi
   avdmanager create avd --name "$avd" --package "$image" --device pixel_6 <<<no
+  # The command-line tools (19.0) write android-0 for Android 17, and the emulator then crashes.
+  sed -i.bak "s/^target=.*/target=android-$android/" "$dir/$avd.ini"
   local launch=(emulator -avd "$avd" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim
     -no-metrics -memory 2688 -cores 2 -gpu software -camera-back "$camera")
   # A phone that stays on needs its own session, or it ends together with this script.
@@ -223,16 +236,27 @@ if [[ "$reused" == no ]]; then
 fi
 is_ours || { echo "Emulator path mismatch"; exit 1; }
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Boot timed out'; exit 1; }
-# On a busy computer Android can say that it has started and then restart its services once more.
+# The process of Android's System UI. Nothing while it is still starting.
+system_ui() {
+  timeout 20 adb shell dumpsys activity services com.android.systemui/.SystemUIService 2>/dev/null | tr -d '\r' | awk '
+    /^  \* ServiceRecord/ { mine = /SystemUIService/ }
+    mine && /^    app=/ { app = $2 }
+    mine && /executingStart=/ { busy = 1 }
+    END { if (!busy) print app }'
+}
+# On a busy computer Android can say that it has started and then restart its services once more. It
+# also ends a System UI that needs more than 20 seconds to start, and that closes the page that a test
+# has opened. So wait until everything answers, three times in a row, from the same System UI.
 settled() {
-  local answers=0
-  for _ in {1..90}; do
-    if adb shell 'cmd time_zone_detector is_auto_detection_enabled && pm path android' >/dev/null 2>&1; then
-      answers=$((answers + 1))
-      if (( answers == 3 )); then return 0; fi
-    else
-      answers=0
+  local answers=0 ui before='' until=$((SECONDS + 300))
+  while (( SECONDS < until )); do
+    ui=''
+    if timeout 20 adb shell 'cmd time_zone_detector is_auto_detection_enabled && pm path android' >/dev/null 2>&1; then
+      ui=$(system_ui) || ui=''
     fi
+    if [[ -n "$ui" && "$ui" == "$before" ]]; then answers=$((answers + 1)); else answers=0; fi
+    if (( answers == 2 )); then return 0; fi
+    before=$ui
     sleep 1
   done
   echo "Android's services did not start." >&2
@@ -299,9 +323,15 @@ save_pictures() {
     echo "The screen at that moment: $out/${name%.png}-$port.png"
   done
 }
+# A failed test can leave Android's notification panel open, which would cover every test after it.
+after_failure() {
+  tail -55 "$1"
+  save_pictures
+  adb shell cmd statusbar collapse || true
+}
 # These prove that an alarm rings, opens and goes quiet when it should. One failure is a finding,
 # however rare, so they never get a second run.
-never_again=" AlarmDeliveryTest AlarmDisplayTest AudioSessionTest LiveChallengesTest RingLoadTest AllMigrationsTest "
+never_again=" AlarmDeliveryTest AlarmDisplayTest AudioSessionTest LiveChallengesTest RingLoadTest AllMigrationsTest SpotifyAlarmTest DailyAlarmTest "
 failed=()
 unsteady=()
 # Where this shard starts and stops in the current segment. See the shards above.
@@ -316,6 +346,8 @@ completed=" "
 # comes next, and the first test that runs changes it and waits until Android uses it.
 text=1.0
 text_in_use=1.0
+# On a phone that was used before, the size set above may not be in use yet.
+if [[ "$reused" == yes ]]; then text_in_use=''; fi
 use_text_size() {
   [[ "$text" != "$text_in_use" ]] || return 0
   adb shell settings put system font_scale "$text"
@@ -354,8 +386,7 @@ run_cases() {
   # Two phones can run the same class at the same time on one computer.
   log="$out/$suite-$1-$port.txt"
   if ! run_once "$suite" "$selector" "$log" "$@"; then
-    tail -55 "$log"
-    save_pictures
+    after_failure "$log"
     if [[ -z "${ALARMOMENT_RETRY:-}" || "$never_again" == *" $suite "* ]]; then
       # Go on with the rest, so that one run finds every failure.
       failed+=("$suite")
@@ -365,8 +396,7 @@ run_cases() {
     echo "Running $suite once more."
     adb shell am force-stop "$app"
     if ! run_once "$suite" "$selector" "$log" "$@"; then
-      tail -55 "$log"
-      save_pictures
+      after_failure "$log"
       failed+=("$suite")
       return 0
     fi
@@ -452,6 +482,9 @@ segment_qr() {
 }
 
 segment_live() {
+  # Also when it runs without the segment before it.
+  adb shell cmd connectivity airplane-mode enable
+  adb shell pm grant "$app" android.permission.CAMERA
   access allow
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   run_cases LiveChallengesTest liveCode livePhrase liveMath liveCombo liveRandom livePhoto liveQr liveMemory liveSimple liveGif liveAiPhrases
@@ -560,6 +593,12 @@ segment_journeys_b() {
   screens silent-locked silent-resumed
   run_cases AlarmDeliveryTest alarmsOnlyDoNotDisturbAllowsTheChallenge
   screens dnd-locked dnd-resumed
+  # A small music app in the test package stands in for Spotify.
+  run_cases SpotifyAlarmTest linksFromAfterTheAlarmBecomeItsSound spotifyPlaysBehindTheChallengeAndWaitsWhileSomeoneAnswers \
+    thePlayButtonStartsWhatTheLinkOnlyOpened theBackupSoundRingsWhileSpotifyStaysSilent withoutSpotifyTheBackupSoundRingsAtOnce \
+    theNextAlarmsInARowKeepTheChallengeInFront aStrictAlarmStaysOnceTheChallengeIsBack \
+    aStartedAnswerIsNeverCovered aLateVolumeReturnRespectsANewerChoice
+  screens spotify-alarm spotify-backup
   for check in independentAlertRecoversOnce independentAlertClearsOnSnooze independentAlertClearsOnStop blockedNotificationsDoNotClaimBackupSound; do
     if [[ "$check" == blocked* ]]; then adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS; fi
     run_cases AlarmDeliveryTest "$check"
@@ -576,6 +615,8 @@ segment_display() {
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   adb shell appops set "$app" SYSTEM_ALERT_WINDOW allow
+  run_cases DailyAlarmTest aDailyAlarmSaysTomorrowAndWaitsForIt
+  screens daily-alarm
   # The whole class runs. overAppsAccessAloneOpensTheChallenge denies full-screen access itself and
   # restores it: Play installs on Android 14+ often lack it, and Display over other apps must suffice.
   run_cases AlarmDisplayTest turnedOffLeavesTheAlertInFront undecidedLeavesTheAlertInFrontEvenWithAccess turnedOnOpensTheChallengeOnce visibleAppAlwaysOpensTheChallenge overAppsAccessAloneOpensTheChallenge \
@@ -649,12 +690,14 @@ segment_studio_a1() {
   adb shell pm revoke "$app" android.permission.READ_CONTACTS
   run_cases AiAssistFlowTest consentThenTitledDraftsWithPhrasesToCreate failuresKeepTheDraftListAndTheReportButton anAnswerStillArrivesAfterTheScreenIsRebuilt writeWithAiFillsAPhraseForANewAlarm ideasAreForTheNameAndToneOnScreen planningTomorrowDraftsAWakeUpFromEvents
   screens ai-consent ai-drafts ai-phrases ai-phrases-kept ai-plan
+  run_cases AiAnswersTest aReminderIsADraftUntilItsOwnButtonSavesIt alarmsAndRemindersFromOneRequestAreSavedApart savedAlarmsAndRemindersAreListedAndNeverSent anAnswerOpensItsPageAndIsThereAfterBack aQuestionWithoutConnectionComesBackToTheField
+  screens ai-bubble-draft ai-bubble-saved ai-mixed-drafts ai-list-tomorrow ai-list-all ai-answer ai-question-offline
   run_cases AiRingsTest anAlarmHasItsNextPhraseReadyUntilAiPhrasingIsOff examplesSayWhyThereAreNone repeatedCalendarEventsGetAnotherPhraseEachTime \
     aDraftsOwnPhraseCountsOnceItsAlarmIsSaved onlyCreatedDraftsBringTheirPhrases theLastPhraseCanBeReportedWhenNoneIsWaiting anotherToneRingsOnceItsPhrasesArrive anAnswerFromBeforeTurningItOffIsNotKept aRingsPhraseIsForgottenWhenItsAlarmIsDone
   screens ai-phrasing-off ai-phrasing-consent ai-phrasing-alarm ai-phrasing-next ai-phrasing-last ai-phrasing-offline ai-phrasing-calendar ai-phrasing-report
   text=2.0
-  run_cases AiAssistSpanishTest spanishAiScreensFitLargeText spanishNewPhrasesAndTheBadgeFitLargeText
-  screens ai-es-switch ai-es-phrasing-consent ai-es-drafts ai-es-report ai-es-phrasing-off ai-es-phrasing ai-es-phrasing-next account-premium-es
+  run_cases AiAssistSpanishTest spanishAiScreensFitLargeText spanishRemindersAndAnswersFitLargeText spanishNewPhrasesAndTheBadgeFitLargeText
+  screens ai-es-switch ai-es-phrasing-consent ai-es-drafts ai-es-report ai-es-examples ai-es-bubble ai-es-answer ai-es-phrasing-off ai-es-phrasing ai-es-phrasing-next account-premium-es
   text=1.0
   adb shell pm revoke "$app" android.permission.READ_CALENDAR
 }
@@ -676,9 +719,11 @@ segment_studio_a2() {
   run_cases FindAlarmTest spanishSearchCanBeClearedAndCancelled
   screens find-keyboard find-empty
   run_cases BubblePresetsTest spanishPresetsFitWithLargeType
-  screens bubbles-es-empty bubble-presets-es-large bubble-presets-es-custom bubble-editor-es-controls bubbles-es-list
+  screens bubbles-es-empty bubble-presets-es-large bubble-customize-es bubble-presets-es-custom bubble-editor-es-controls bubbles-es-list
   run_cases ChallengeLibraryTest spanishCardsAndDefaultsStayReachableWithLargeType
   screens library-spanish
+  run_cases SpotifyPickerTest spanishSpotifySoundFitsLargeText
+  screens spotify-es-short-link spotify-es-playlist
   adb shell settings put secure show_ime_with_hard_keyboard 0
   text=1.0
   adb shell wm size reset
@@ -689,8 +734,12 @@ segment_studio_a2() {
   screens gradual-volume alarm-muted challenge-pause sound-checklist
   run_cases AudioOutputSettingsTest outputSurvivesRecreationInEnglishAndSpanish
   screens audio-output-en audio-output-es
+  run_cases SpotifyPickerTest pastedLinksBecomeTheSoundOfAnAlarm
+  screens spotify-links
   run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation anOldByEventViewMovesToCalendarsWithANoticeShownOnce
   screens color-picker category-icons personal-category home-compact home-categories home-filter home-filtered home-cards-categories events-moved-notice calendars-by-event
+  run_cases CategoryPageTest aCategoryHoldsAPersonalAlarmWithoutACalendar
+  screens category-button category-own-alarms category-with-alarm
   run_cases HomeCardsTest aHeldCategoryMovesAndEveryListKeepsItsNewPlace recentFoldsAndStaysFolded theNextAlarmShowsTheScreenItWillRingWith
   screens home-view-options category-held category-moving category-moved category-folded recent-open recent-folded home-help
   screens next-midnight next-hero-horizon next-hero-midnight next-hero-focus next-hero-classic next-hero-aurora next-hero-coast next-hero-dawn
@@ -712,7 +761,7 @@ segment_studio_b1a() {
   run_cases StudioBubblesTest independentMessagesStylesPauseAndRemoval
   screens bubbles-list bubbles-style bubbles-minimum bubbles-opaque bubbles-faded-text bubbles-speed bubble-preview
   run_cases BubblePresetsTest presetsChangeOnlyTheLookAndCustomSurvivesRelaunch
-  screens bubble-preset-high_contrast bubble-preset-playful bubble-preset-soft_pill bubble-preset-minimal_corner bubble-preset-custom
+  screens bubble-preset-high_contrast bubble-preset-playful bubble-preset-soft_pill bubble-preset-minimal_corner bubble-customize bubble-preset-custom
   run_cases BubbleMotionTest liveAndPreviewCrossTheSameFractionAtEachSpeed textOpacityFadesOutlineAndLettersTogether
   run_cases BubbleLightingTest switchingLightTargetsRestoresEachOriginalOpacity
   run_cases BubbleFeaturesDeviceTest directionPadSelectsEveryPath safeTextRectangleStaysInsideEveryPath widgetShowsTotalAndOverflowAtDoubleFontSize widgetNamesEachReminderWithItsCountDayAndNight burstFitsTheLongestReminderAtDoubleFontSize
@@ -744,9 +793,10 @@ segment_studio_b1b() {
     aClipKeepsPlayingInBatterySaver aClipPlaysWithAndroidAnimationsOff addingAStillClipAgainPlaysIt anAnimatedWebpPlays aClipWithTheWrongFileTypeStillPlays
   screens gif-settings gif-live gif-option
   run_cases CompleteChallengeTest copyCodeAfterAnIncorrectAttempt copyPhraseAfterCorrectingOneCharacter \
+    copiedLettersTurnGreenOrRedWhileTyping \
     solveVisibleCalculation randomPicksOneKeyboardChallenge combinationKeepsItsSecondStepAcrossRecreation \
     matchAllAnimalPairs
-  screens challenge-phrase challenge-combo
+  screens challenge-phrase challenge-letters challenge-combo
   run_cases CameraPracticeTest photoCanSwitchToMathWithoutCameraAccess
   run_cases CameraPracticeTest denyingCameraKeepsMathAvailableWithoutAnotherPrompt
   screens camera-denied
@@ -764,8 +814,8 @@ segment_studio_b2() {
   run_cases AccountabilityFlowTest aLockedAlarmCannotBeEditedPausedOrDeleted theCheatBannerShowsTheExactMessageAndHasNoClose theGuardExplainsItselfBeforeAndroidSettingsOpen
   screens edit-lock cheat-banner guard-disclosure
   run_cases StrictCheckEditorTest intervalAndWindowAreValidatedInEnglish intervalAndWindowAreValidatedInSpanish
-  run_cases AccountProfileFlowTest ownAndFriendProfilesStayOnThisPhoneAndClearOnDelete importedPhotoIsSquareSmallAndWithoutLocation privateCardRoundTripsOnThisPhone editorSavesDisplayNameAndIllustration accountShowsLocalNameAndEditButton onlyPremiumAccountsShowTheBadge transferDialogSendsAndOpensAFriendCard spanishLabelsForProfileAndPrivateTools
-  screens profile-editor private-card profile-editor-es private-transfer-es account-premium groups-premium
+  run_cases AccountProfileFlowTest ownAndFriendProfilesStayOnThisPhoneAndClearOnDelete importedPhotoIsSquareSmallAndWithoutLocation privateCardRoundTripsOnThisPhone editorSavesDisplayNameAndIllustration accountShowsLocalNameAndEditButton onlyPremiumAccountsShowTheBadge transferDialogSendsAndOpensAFriendCard spanishLabelsForProfileAndPrivateTools typingWindowsKeepTheirButtonsAboveTheKeyboard
+  screens profile-editor private-card profile-editor-es private-transfer-es account-premium groups-premium keyboard-profile keyboard-private keyboard-color keyboard-phone
   # Add two synthetic calendars from independent on-device accounts. The emulator is discarded.
   tables='content://com.android.calendar'
   start=$(date +%s)
@@ -875,5 +925,5 @@ if [[ "$missing" == yes ]]; then
   exit 3
 fi
 if [[ "$camera" == emulated ]]; then
-  echo "Android journeys passed on the disposable API 36 emulator: ${run[*]}."
+  echo "Android journeys passed on the disposable API $android emulator: ${run[*]}."
 fi

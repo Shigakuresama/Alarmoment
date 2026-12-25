@@ -99,8 +99,7 @@ class AlarmDisplayConsentTest : ToolFlow() {
             tap("Cancel test")
             waitFor { engine.data.value.alarms.none { it.soundTest } }
         } finally {
-            engine.cancelSoundTest()
-            waitFor { engine.data.value.alarms.none { it.soundTest } }
+            endSoundTest()
         }
     }
 
@@ -205,9 +204,9 @@ class StudioTest : ToolFlow() {
     fun firstGuideCanBeSkippedCompletedAndReplayed() {
         engine.prefs.edit().remove("guide.v1.BUBBLES").apply()
         openTool("Bubble reminder")
-        ready("Quick guide  ·  1 / 3")
+        ready(guideStep(1, 3))
         tap("Next")
-        ready("Quick guide  ·  2 / 3")
+        ready(guideStep(2, 3))
         shot("tool-tip")
         tap("Skip")
         ui.onNodeWithText("Skip").assertDoesNotExist()
@@ -224,7 +223,7 @@ class StudioTest : ToolFlow() {
         ready("Replay a guide, then try the feature.")
         reveal(replay)
         ui.onNode(replay).performClick()
-        ready("Quick guide  ·  1 / 3")
+        ready(guideStep(1, 3))
         choose("Next")
         choose("Next")
         ready("Got it")
@@ -232,7 +231,7 @@ class StudioTest : ToolFlow() {
         choose("Got it")
         ui.onNodeWithText("Got it").assertDoesNotExist()
         ui.onNode(replay).performScrollTo().performClick()
-        ready("Quick guide  ·  1 / 3")
+        ready(guideStep(1, 3))
         choose("Open Bubble reminder")
         ready("Bubble reminder")
         ui.onNodeWithText("Skip").assertDoesNotExist()

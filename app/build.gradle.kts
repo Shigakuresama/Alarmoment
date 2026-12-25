@@ -32,9 +32,9 @@ android {
         buildConfigField("boolean", "STRICT_DEVICE_GUARD", "false")
         minSdk = 28
         targetSdk = 36
-        versionCode = 25
+        versionCode = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.5.14"
+        versionName = "0.5.15"
         buildConfigField("String", "PLAY_KEY", "\"\"")
         buildConfigField("boolean", "CHECKOUT", "false")
         buildConfigField("boolean", "PRO_PREVIEW", "false")
@@ -125,7 +125,7 @@ dependencies {
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.12.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

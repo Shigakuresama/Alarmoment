@@ -14,6 +14,8 @@ esac
 
 # Every emulator test case must belong to exactly one CI part.
 python3 scripts/check-emulator-shards.py
+# The assistant answers from the app's own help.
+python3 scripts/app-guide.py --check
 
 ./gradlew --no-daemon --console=plain "${tasks[@]}"
 

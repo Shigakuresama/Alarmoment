@@ -386,7 +386,7 @@ private fun Afterwards(a: MainActivity, look: AiLook, shown: List<String>) {
     if (look.issue.isNotEmpty())
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             Hint(aiIssue(look.issue))
-            PlainButton(look.again) { Text(tr("Try again", "Volver a intentar")) }
+            PlainButton(look.again) { Text(tr("Try again", "Reintentar")) }
         }
     if (shown.isNotEmpty()) AiReport(a, "phrase", shown.joinToString("\n"))
 }

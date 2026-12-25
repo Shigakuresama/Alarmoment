@@ -13,11 +13,25 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 data class Sound(val id: String, val name: String, val seconds: Int, val raw: Int = 0) {
     val imported
-        get() = raw == 0 && id.isNotBlank()
+        get() = SoundFiles.valid(id)
 
     val length
-        get() = if (seconds < 60) "$seconds s" else "%d:%02d".format(seconds / 60, seconds % 60)
+        get() =
+            when {
+                SpotifySound.owns(id) -> SpotifySound.kind(id)
+                seconds < 60 -> "$seconds s"
+                else -> "%d:%02d".format(seconds / 60, seconds % 60)
+            }
+
+    /** Every Spotify sound has the same name, so say what it plays. */
+    val title
+        get() = if (SpotifySound.owns(id)) "$name · $length" else name
 }
+
+/** A sound that is gone rings as the first one, Sunrise. */
+internal fun List<Sound>.named(id: String): Sound =
+    if (SpotifySound.links(id).isNotEmpty()) Sound(id, "Spotify", 0)
+    else find { it.id == id } ?: first()
 
 const val DEFAULT_SOUND = "sunrise"
 
@@ -115,8 +129,10 @@ class SoundLibrary(private val device: Context) {
 
     fun available() = builtInSounds() + custom()
 
-    fun sound(id: String): Sound =
-        available().firstOrNull { it.id == id } ?: builtInSounds().first()
+    fun sound(id: String): Sound = available().named(id)
+
+    /** What rings when Spotify does not. */
+    fun backup(): Sound = sound(defaultId.takeUnless(SpotifySound::owns) ?: DEFAULT_SOUND)
 
     fun file(id: String): File? = if (SoundFiles.valid(id)) File(folder, id) else null
 

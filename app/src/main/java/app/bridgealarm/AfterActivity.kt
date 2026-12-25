@@ -14,7 +14,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.core.app.NotificationCompat
-import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -72,6 +71,8 @@ class AfterActivity : ComponentActivity() {
         if (actions.volume >= 0 && clearToRun()) runCatching {
             val audio = getSystemService(AudioManager::class.java)
             val stream = AudioManager.STREAM_MUSIC
+            // An alarm that played Spotify would otherwise put back the volume from before it.
+            engine().spotify.forgetVolume()
             audio.setStreamVolume(stream, (audio.getStreamMaxVolume(stream) * actions.volume / 100f).roundToInt(), 0)
         }
         if (actions.flash && clearToRun()) runCatching { torchForMinute() }
@@ -81,9 +82,7 @@ class AfterActivity : ComponentActivity() {
             withTimeoutOrNull(8000) { announce() }
         }.also { stopSpeech() }
         if (!clearToRun()) return finish()
-        val last = engine().prefs.getString("lastAfterMusic", null)
-        val link = actions.pick(last)
-        target = AfterActions(listOfNotNull(link), app = actions.app, site = actions.site)
+        target = AfterActions(app = actions.app, site = actions.site)
         if (target == AfterActions()) return finish()
         val lock = getSystemService(KeyguardManager::class.java)
         if (!lock.isKeyguardLocked) return open()
@@ -110,7 +109,7 @@ class AfterActivity : ComponentActivity() {
             override fun onError(id: String?) { done.complete(Unit) }
         })
         val title = intent.getStringExtra("title").orEmpty().ifBlank { "Alarmoment" }
-        val text = time(System.currentTimeMillis() / 60_000 * 60_000) + ". " + title
+        val text = time(System.currentTimeMillis().wholeMinute()) + ". " + title
         if (voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "after") == TextToSpeech.SUCCESS) done.await()
     }
 
@@ -127,28 +126,20 @@ class AfterActivity : ComponentActivity() {
 
     private fun open() {
         if (!clearToRun()) return finish()
-        val music = target.links.firstOrNull()
         fun launch(i: Intent) = clearToRun() && runCatching {
             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
-        fun web(url: String) = launch(Intent(Intent.ACTION_VIEW, url.toUri()))
         val opened = runCatching {
-            when {
-                music != null ->
-                    launch(Intent(Intent.ACTION_VIEW, "$music:play".toUri()).setPackage("com.spotify.music")) ||
-                        web("https://open.spotify.com/" + music.removePrefix("spotify:").replace(':', '/'))
-                target.site.isNotEmpty() -> web(target.site)
-                else -> {
-                    val app = target.app
-                    @Suppress("DEPRECATION")
-                    val entry = packageManager.queryIntentActivities(launcherQuery().setPackage(app), 0)
-                        .firstOrNull { it.activityInfo.exported && it.activityInfo.packageName == app }
-                    entry != null && app != packageName &&
-                        launch(launcherQuery().setClassName(app, entry.activityInfo.name))
-                }
+            if (target.site.isNotEmpty()) launch(Intent(Intent.ACTION_VIEW, target.site.toUri()))
+            else {
+                val app = target.app
+                @Suppress("DEPRECATION")
+                val entry = packageManager.queryIntentActivities(launcherQuery().setPackage(app), 0)
+                    .firstOrNull { it.activityInfo.exported && it.activityInfo.packageName == app }
+                entry != null && app != packageName &&
+                    launch(launcherQuery().setClassName(app, entry.activityInfo.name))
             }
         }.getOrDefault(false)
-        if (opened && music != null) engine().prefs.edit { putString("lastAfterMusic", music) }
         // Trying again would fail the same way, so say what to change instead.
         if (!opened && clearToRun())
             notice(

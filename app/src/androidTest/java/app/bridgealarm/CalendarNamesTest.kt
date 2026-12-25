@@ -27,6 +27,7 @@ class CalendarNamesTest : ToolFlow() {
         ready("New category")
         val one = hasText(river.account) and hasText("Plans") and isToggleable()
         val other = hasText(forest.account) and hasText("Plans") and isToggleable()
+        unfold("Calendars")
         ui.onNode(one).performScrollTo().assertIsOff().performClick()
         ui.onNode(other).performScrollTo().assertIsOff()
         ui.onNode(one).assertIsOn()

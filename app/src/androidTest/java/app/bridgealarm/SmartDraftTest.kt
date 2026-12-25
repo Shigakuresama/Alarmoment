@@ -85,7 +85,7 @@ class SmartDraftTest : ToolFlow() {
             assertEquals(tomorrow.toEpochDay(), saved.scheduledDay)
             assertEquals(3930, saved.leadSeconds)
             assertEquals(fixture.fire - earlier, saved.fire)
-            assertEquals("trabajar", saved.title)
+            assertEquals("Trabajar", saved.title)
             assertEquals(Task.COMBO, saved.task)
             assertEquals(fixture.fire, existing()?.fire)
             val manager = ui.activity.getSystemService(AlarmManager::class.java)

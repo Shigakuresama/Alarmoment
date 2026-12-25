@@ -110,8 +110,8 @@ internal fun AiConsent(agree: () -> Unit, close: () -> Unit) {
             ) {
                 Text(
                     tr(
-                        "When you ask for a suggestion, your request, the alarm title or your calendar event titles and times go through Alarmoment’s service to Anthropic, the maker of Claude.",
-                        "Cuando pides una sugerencia, tu petición, el nombre de la alarma o los títulos y horas de tus citas pasan por el servicio de Alarmoment a Anthropic, la empresa de Claude.",
+                        "When you ask for a suggestion or an answer, your request, the alarm title or your calendar event titles and times go through Alarmoment’s service to Anthropic, the maker of Claude.",
+                        "Cuando pides una sugerencia o una respuesta, tu petición, el nombre de la alarma o los títulos y horas de tus citas pasan por el servicio de Alarmoment a Anthropic, la empresa de Claude.",
                     ),
                 )
                 Text(

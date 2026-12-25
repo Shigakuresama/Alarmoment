@@ -42,8 +42,8 @@ internal val alarmEditorHelp =
                 HelpFeature(
                     Artwork.ROUTINE,
                     BilingualText(
-                        "After the alarm runs once you turn it off: open Spotify or another app, say the time or turn on the flashlight.",
-                        "Después de la alarma actúa cuando la apagas: abre Spotify u otra app, dice la hora o prende la linterna.",
+                        "After the alarm runs once you turn it off: open an app or a website, say the time or turn on the flashlight.",
+                        "Después de la alarma actúa cuando la apagas: abre una app o una web, dice la hora o prende la linterna.",
                     ),
                 ),
                 HelpFeature(
@@ -59,8 +59,8 @@ internal val alarmEditorHelp =
                 HelpExample(
                     BilingualText("Weekday mornings", "Mañanas entre semana"),
                     BilingualText(
-                        "Choose 6:30 AM, Mon–Fri and Math. Under After the alarm, add your morning playlist.",
-                        "Elige las 6:30, Lun–vie y Cálculo. En Después de la alarma, agrega tu playlist de la mañana.",
+                        "Choose 6:30 AM, Mon–Fri and Math. Tap the sound, pick Spotify and paste the link of your morning playlist.",
+                        "Elige las 6:30, Lun–vie y Cálculo. Toca el sonido, elige Spotify y pega el enlace de tu playlist de la mañana.",
                     ),
                 ),
                 HelpExample(

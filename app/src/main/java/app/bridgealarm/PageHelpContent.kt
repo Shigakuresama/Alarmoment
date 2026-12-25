@@ -78,15 +78,15 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                     HelpFeature(
                         Artwork.CLOCK,
                         BilingualText(
-                            "After the alarm can open Spotify, another app or a website, say the time, turn on the flashlight, set the volume or start a phone routine.",
-                            "Después de la alarma puede abrir Spotify, otra app o un sitio web, decir la hora, prender la linterna, ajustar el volumen o iniciar una rutina del teléfono.",
+                            "After the alarm can open an app or a website, say the time, turn on the flashlight, set the volume or start a phone routine.",
+                            "Después de la alarma puede abrir una app o un sitio web, decir la hora, prender la linterna, ajustar el volumen o iniciar una rutina del teléfono.",
                         ),
                     ),
                     HelpFeature(
                         Artwork.BUBBLES,
                         BilingualText(
                             "See today’s bubble tally at the top, or add the Bubbles today widget to your home screen.",
-                            "Mira el conteo de burbujas de hoy arriba o agrega el widget Burbujas de hoy a tu pantalla de inicio.",
+                            "Mira el conteo de burbujas de hoy arriba o añade el widget Burbujas de hoy a tu pantalla de inicio.",
                         ),
                     ),
                 ),
@@ -107,10 +107,10 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         ),
                     ),
                     HelpExample(
-                        BilingualText("Music right after waking", "Música apenas despiertas"),
+                        BilingualText("Wake up to your music", "Despierta con tu música"),
                         BilingualText(
-                            "Set After the alarm to open Spotify or turn on the flashlight once you stop your 7:00 AM alarm.",
-                            "Configura Después de la alarma para abrir Spotify o prender la linterna al apagar tu alarma de las 7:00.",
+                            "Edit your 7:00 AM alarm, tap its sound, pick Spotify and paste the link of a playlist.",
+                            "Edita tu alarma de las 7:00, toca su sonido, elige Spotify y pega el enlace de una playlist.",
                         ),
                     ),
                 ),
@@ -200,8 +200,8 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                     HelpFeature(
                         Artwork.WORK,
                         BilingualText(
-                            "Organize calendars into categories and pick built-in pictures or an emoji for each category.",
-                            "Organiza tus calendarios en categorías y elige dibujos integrados o un emoji para cada una.",
+                            "Create a category at the top of the page. It can hold your own alarms, calendars or both, with a picture or an emoji.",
+                            "Crea una categoría en la parte de arriba. Puede tener tus alarmas, calendarios o ambos, con un dibujo o un emoji.",
                         ),
                     ),
                     HelpFeature(
@@ -218,7 +218,7 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         BilingualText("Add an alarm by voice", "Crea una alarma por voz"),
                         BilingualText(
                             "Connect your Google calendar with Prefix, then ask your assistant to add “Alarmoment Pick up the cake” at 5:00 PM.",
-                            "Conecta tu calendario de Google con Prefijo y pide a tu asistente agregar «Alarmoment Recoger el pastel» a las 17:00.",
+                            "Conecta tu calendario de Google con Prefijo y pide a tu asistente añadir «Alarmoment Recoger el pastel» a las 17:00.",
                         ),
                     ),
                     HelpExample(
@@ -231,8 +231,8 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                     HelpExample(
                         BilingualText("Check your next days", "Revisar tus próximos días"),
                         BilingualText(
-                            "Switch to Agenda to see upcoming calendar alarms in order, or Events to adjust one event at a time.",
-                            "Cambia a Agenda para ver las próximas alarmas en orden o a Eventos para ajustar una cita puntual.",
+                            "Switch to Agenda to see upcoming calendar alarms in order, or to By event to adjust one event at a time.",
+                            "Cambia a Agenda para ver las próximas alarmas en orden o a Por evento para ajustar una cita puntual.",
                         ),
                     ),
                 ),
@@ -259,7 +259,7 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         Artwork.LOCK,
                         BilingualText(
                             "Add local names, photos and encrypted private notes that stay only on your phones.",
-                            "Agrega nombres locales, fotos y notas privadas cifradas que se quedan solo en sus teléfonos.",
+                            "Añade nombres locales, fotos y notas privadas cifradas que se quedan solo en sus teléfonos.",
                         ),
                     ),
                     HelpFeature(
@@ -404,7 +404,7 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         BilingualText("Do Not Disturb & Samsung", "No molestar y Samsung"),
                         BilingualText(
                             "Allow Alarms inside Do Not Disturb or Bedtime mode. On Galaxy phones, add Alarmoment to Never sleeping apps.",
-                            "Permite Alarmas dentro de No molestar o Descanso. En teléfonos Galaxy, agrega Alarmoment a Aplicaciones sin suspensión.",
+                            "Permite Alarmas dentro de No molestar o Descanso. En teléfonos Galaxy, añade Alarmoment a Aplicaciones sin suspensión.",
                         ),
                     ),
                 ),
@@ -422,7 +422,14 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         Artwork.NOTES,
                         BilingualText(
                             "Preview built-in tones or add your own audio file saved privately on this phone.",
-                            "Escucha tonos integrados o agrega tu propio audio guardado de forma privada en este teléfono.",
+                            "Escucha tonos integrados o añade tu propio audio guardado de forma privada en este teléfono.",
+                        ),
+                    ),
+                    HelpFeature(
+                        Artwork.HEADPHONES,
+                        BilingualText(
+                            "Wake up to Spotify: paste the link of a song, playlist or podcast. If it doesn’t start, your backup sound rings.",
+                            "Despierta con Spotify: pega el enlace de una canción, playlist o podcast. Si no empieza, suena tu sonido de respaldo.",
                         ),
                     ),
                     HelpFeature(
@@ -461,7 +468,7 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
             extraTips =
                 listOf(
                     HelpExtraTip(
-                        BilingualText("Pause sound during challenges", "Pausar sonido durante el reto"),
+                        BilingualText("Pause sound during challenges", "Pausar el sonido durante el reto"),
                         BilingualText(
                             "With this switch on, the alarm quiets as soon as you start answering and comes back if you leave the challenge.",
                             "Con esta opción activa, el sonido se pausa en cuanto empiezas a responder y vuelve si sales del reto.",
@@ -489,7 +496,7 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         Artwork.STARS,
                         BilingualText(
                             "Add photos or short GIFs. Your GIFs play automatically, even in Battery Saver, unless you pause them.",
-                            "Agrega fotos o GIF cortos. Tus GIF se animan solos, incluso con ahorro de batería, salvo que los pauses.",
+                            "Añade fotos o GIF cortos. Tus GIF se animan solos, incluso con ahorro de batería, salvo que los pauses.",
                         ),
                     ),
                     HelpFeature(
@@ -600,8 +607,8 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
             page = Destination.ASSISTANT,
             summary =
                 BilingualText(
-                    "Type the alarm you want in plain words, review the draft and save when it looks right.",
-                    "Escribe la alarma que necesitas en tus palabras, revisa el borrador y guarda cuando esté listo.",
+                    "Say what you need in your own words. You review every draft before it is saved.",
+                    "Di lo que necesitas con tus palabras. Revisas cada borrador antes de guardarlo.",
                 ),
             features =
                 listOf(
@@ -610,6 +617,20 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         BilingualText(
                             "Turn one sentence into one alarm or a full set of alarms with times, days and challenges.",
                             "Convierte una frase en una alarma o en varias con horas, días y retos distintos.",
+                        ),
+                    ),
+                    HelpFeature(
+                        Artwork.BUBBLES,
+                        BilingualText(
+                            "With AI suggestions (Premium), ask for a bubble reminder too, such as “Remind me to drink water every hour”.",
+                            "Con las sugerencias de IA (Premium), pide también una burbuja, como «Recuérdame beber agua cada hora».",
+                        ),
+                    ),
+                    HelpFeature(
+                        Artwork.NOTEBOOK,
+                        BilingualText(
+                            "Ask it how something works, or what you have saved, such as “What alarms do I have tomorrow?”",
+                            "Pregúntale cómo funciona algo o qué tienes guardado, como «¿Qué alarmas tengo mañana?»",
                         ),
                     ),
                     HelpFeature(
@@ -644,10 +665,10 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         ),
                     ),
                     HelpExample(
-                        BilingualText("Ring a little early", "Avisar un poco antes"),
+                        BilingualText("Ask a question", "Haz una pregunta"),
                         BilingualText(
-                            "Add “45 seconds early” so Alarmoment keeps your target time and rings ahead of it.",
-                            "Agrega «45 segundos antes» para mantener tu hora objetivo y sonar con ese adelanto.",
+                            "With AI suggestions on, type “How do I skip an alarm just once?” The answer can take you to the right page.",
+                            "Con las sugerencias de IA, escribe «¿Cómo omito una alarma solo una vez?». La respuesta puede llevarte a la página.",
                         ),
                     ),
                 ),
@@ -659,6 +680,20 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                         BilingualText(
                             "Basic alarm text works right on this phone without internet. Nothing is scheduled until you confirm.",
                             "El texto básico funciona en este teléfono sin internet. No se programa nada hasta que lo confirmes.",
+                        ),
+                    ),
+                    HelpExtraTip(
+                        BilingualText("What Premium includes", "Qué incluye Premium"),
+                        BilingualText(
+                            "The AI alarm assistant, AI phrasing for alarms and calendars, your own calendar phrases and wake-up planning. Alarms ring without it.",
+                            "El asistente de alarmas con IA, las frases con IA para alarmas y calendarios, tus propias frases de calendario y la ayuda para planear cuándo despertar. Las alarmas suenan sin Premium.",
+                        ),
+                    ),
+                    HelpExtraTip(
+                        BilingualText("Your list stays here", "Tu lista se queda aquí"),
+                        BilingualText(
+                            "When you ask what you have saved, this phone makes the list. The AI only gets your question and your next calendar events.",
+                            "Cuando preguntas qué tienes guardado, este teléfono hace la lista. La IA solo recibe tu pregunta y tus próximas citas del calendario.",
                         ),
                     ),
                 ),
@@ -749,8 +784,8 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                     HelpFeature(
                         Artwork.PUZZLE,
                         BilingualText(
-                            "Walk through every challenge type—including Memory, Photo and QR—before practicing.",
-                            "Repasa cada tipo de reto —incluidos Memoria, Foto y QR— antes de practicar.",
+                            "Walk through every challenge type, including Memory, Photo and QR, before practicing.",
+                            "Repasa cada tipo de reto, incluidos Memoria, Foto y QR, antes de practicar.",
                         ),
                     ),
                     HelpFeature(
@@ -817,8 +852,8 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                     HelpFeature(
                         Artwork.SUN,
                         BilingualText(
-                            "Filter tips by topic—Calendars, Alarms, Bubbles or Friends—or browse All together.",
-                            "Filtra los consejos por tema —Calendarios, Alarmas, Burbujas o Amigos— o míralos todos juntos.",
+                            "Filter tips by topic (Calendars, Alarms, Bubbles or Friends) or browse All together.",
+                            "Filtra los consejos por tema (Calendarios, Alarmas, Burbujas o Amigos) o míralos todos juntos.",
                         ),
                     ),
                     HelpFeature(

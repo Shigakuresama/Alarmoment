@@ -470,7 +470,7 @@ internal fun BubblePreview(rule: BubbleRule, close: () -> Unit) {
                 SoftButton({ run++ }, Modifier.weight(1f).heightIn(min = 50.dp)) {
                     Illustration(Artwork.PLAY, Modifier.size(24.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(tr("Replay", "Repetir"))
+                    WholeWords(tr("Replay", "Repetir"))
                 }
                 MainButton(close, Modifier.weight(1f).heightIn(min = 50.dp)) {
                     Text(tr("Done", "Listo"))

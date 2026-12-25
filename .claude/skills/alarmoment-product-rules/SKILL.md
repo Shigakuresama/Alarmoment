@@ -22,8 +22,8 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 
 ## Look and help (0.5.14)
 
-- **No pill or chip buttons and no stock icons.** The owner has asked for this more than once. Use `MainButton`, `SoftButton`, `PlainButton`, `Choices` and `ChoiceTile`, and pictures from `Artwork`. Material icons stay only for small standard controls, such as back, close, expand, play, send and show password.
-- **A "?" explains every page**, both editors and an open group, with examples and tips. A new page needs its own help in `PageHelpContent.kt`, and a new editor in `EditorHelp.kt`.
+- **No pill or chip buttons and no stock icons.** The owner has asked for this more than once. Use `MainButton`, `SoftButton`, `PlainButton`, `Choices` and `ChoiceTile`, `FoldButton` for options that start folded (0.5.15: it lists what is inside, because a bare title was easy to miss), and pictures from `Artwork`. Material icons stay only for small standard controls, such as back, close, expand, play, send and show password.
+- **A "?" explains every page**, both editors and an open group, with examples and tips. A new page needs its own help in `PageHelpContent.kt`, and a new editor in `EditorHelp.kt`. The AI assistant answers from the same texts: after changing help, tips or tutorials run `python3 scripts/app-guide.py`. The quick checks fail until you do. Name buttons exactly as the screen does.
 - The next alarm on Home uses the background it will ring with, so its text must stay readable on any picture.
 - **Settings → Appearance** has phone setting, light and dark. Check new screens in both. Widgets follow the phone.
 - Premium stands out in gold, but what makes an alarm work is never behind it.
@@ -51,7 +51,10 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 - **Simple dismiss is the default challenge (0.5.14)**, also for the assistant and new calendars. Someone who starred another one keeps it.
 - **AI phrasing (0.5.14, premium).** One option, with a different phrase each ring that names what the alarm is for. Never call it smart or show a phrase that would fit any alarm. Its examples come from the person's own next events or the alarm's name. It has its own switch and consent because titles are sent without a tap. An alarm never waits for the network: phrases wait on the phone, and its own suggestions are the fallback. The phrase on screen is the one that will ring.
 - **What the AI may read.** Every title goes through `PhraseNeeds.topic` or `TitleWords.mayHoldCode` first: one that may hold a code or password stays on the phone. Groups, friends and contact birthdays are never sent.
-- **After an alarm (0.5.14).** Spotify, an app, a website and phone actions start only after a confirmed stop, from a visible screen. Never on snooze, while another alarm rings, or for group and friend alarms. Turning or unlocking the phone must not cut them off, and a missing app is explained, not offered again. Spotify has no official way to turn on its shuffle, so several links are opened in turn.
+- **The AI assistant (0.5.15, premium)** drafts alarms and bubble reminders and answers questions. It never acts on its own: a draft is saved only with its button. It answers from the app's help, and says so when the help doesn't cover something. Saved alarms and reminders are listed by the phone and never sent. Without AI the built-in assistant stays as it was. The server must keep answering the version that testers have, so deploy it before the app.
+- **Copied letters light up (0.5.15).** In phrases and codes, green for right, red and underlined for wrong. Never for math, which would give the answer away.
+- **Spotify is an alarm sound (0.5.15)**, not something that opens after an alarm. Only links, no SDK or API: Spotify's policy bans alarm functions built on its platform without written approval. The link opens once per alarm, while the challenge is in front, and the challenge comes back over Spotify. The alarm only vibrates for up to about 10 seconds, the screen says what is happening, and the backup sound rings if no music plays or nobody could hear it. Media volume follows the alarm volume and returns afterwards. Android can't confirm that Spotify plays, so never promise it on a locked phone.
+- **After an alarm (0.5.14).** An app, a website and phone actions start only after a confirmed stop, from a visible screen. Never on snooze, while another alarm rings, or for group and friend alarms. Turning or unlocking the phone must not cut them off, and a missing app is explained, not offered again.
 - **Sound & snooze** routes alarms and previews. Default and Speaker use alarm volume. Bluetooth uses audible media output and falls back to speaker at alarm volume when unavailable or disconnected. Test audibility on hardware.
 
 ## Strict accountability and sharing (0.5.10)
@@ -73,6 +76,7 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 
 ## Calendar
 
+- **Categories (0.5.15).** **Create a category** sits at the top of Calendars in every state, also without calendar access. A category can hold personal alarms, calendars or both.
 - A failed or partial read never erases alarms. Time-only edits keep dates that are already scheduled. A daily alarm completed today stays editable.
 - **All-day events (0.5.10, Room schema 13):** off by default (`Source.allDayMinutes = -1`). Each calendar can opt in to ring all-day events at a chosen local time (default 9:00 AM, extracted from UTC midnight first before applying the phone timezone). Multi-day events ring once on day 1, and shared feeds exclude all-day events (including `Mode.SELECT` picks).
 

@@ -115,7 +115,11 @@ internal fun AssistantPreview(
             Column(Modifier.weight(1f)) {
                 Text(idea.task.label(), style = type.titleMedium)
                 val switchSaysIt = idea.offersTyping(a.engine().defaultTask)
-                Hint(idea.phraseHint?.takeUnless { switchSaysIt } ?: idea.reason())
+                WholeWords(
+                    idea.phraseHint?.takeUnless { switchSaysIt } ?: idea.reason(),
+                    style = type.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
             }
         }
         TypeAiPhrase(a, idea, change)

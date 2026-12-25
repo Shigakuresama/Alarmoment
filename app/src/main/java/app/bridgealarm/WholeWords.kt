@@ -12,13 +12,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.isSpecified
 
-/** True when a line ends inside a word instead of at a space or hyphen. */
+/** True when a line ends inside a word instead of at a space, hyphen or dash. */
 internal fun TextLayoutResult.splitsAWord(text: String): Boolean =
     (0 until lineCount - 1).any { line ->
         val end = getLineEnd(line)
         end in 1 until text.length &&
             !text[end - 1].isWhitespace() &&
-            text[end - 1] != '-' &&
+            text[end - 1] !in "-–—" &&
             !text[end].isWhitespace()
     }
 
@@ -26,7 +26,8 @@ internal fun TextLayoutResult.splitsAWord(text: String): Boolean =
  * A heading or button label that wraps only between words. With very large text on a narrow
  * phone a single long word ("recordatorio") can be wider than the space; Compose would then break
  * it in the middle. This shrinks the text in small steps, down to [minScale], until every word
- * fits whole, and draws nothing until it has settled so the broken version never flashes.
+ * fits whole, and draws nothing until it has settled so the broken version never flashes. A word
+ * that can't fit even then, such as an address, keeps the size the person asked for.
  */
 @Composable
 internal fun WholeWords(
@@ -57,8 +58,13 @@ internal fun WholeWords(
         textAlign = textAlign,
         style = sized,
         onTextLayout = { result ->
+            val longest = result.multiParagraph.intrinsics.minIntrinsicWidth / scale
+            val room = result.layoutInput.constraints.maxWidth
             if (
-                style.fontSize.isSpecified && scale > minScale && result.splitsAWord(text)
+                style.fontSize.isSpecified &&
+                    scale > minScale &&
+                    longest * minScale <= room &&
+                    result.splitsAWord(text)
             )
                 scale = (scale - .05f).coerceAtLeast(minScale)
             else settled = true

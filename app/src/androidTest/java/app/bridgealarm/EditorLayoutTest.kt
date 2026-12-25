@@ -2,11 +2,8 @@ package app.bridgealarm
 
 import android.view.View
 import android.widget.TimePicker
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
@@ -147,39 +144,8 @@ class EditorLayoutTest : ToolFlow() {
         ui.onNode(label).performTextReplacement("Caminar")
         ui.onNode(label).assertIsFocused()
         readyToSave("Guardar")
-        val field = ui.onNode(label)
-        val actions = listOf(ui.onNodeWithText("Guardar"), ui.onNodeWithText("Cancelar"))
-        // The editor is a separate edge-to-edge window. Read its IME insets, not the activity's.
-        fun keyboardTop(): Int? {
-            val root = field.fetchSemanticsNode().root as? ViewRootForTest ?: return null
-            return ui.runOnUiThread {
-                val decor = root.view.rootView
-                val insets = ViewCompat.getRootWindowInsets(decor) ?: return@runOnUiThread null
-                val ime = WindowInsetsCompat.Type.ime()
-                val height = insets.getInsets(ime).bottom
-                if (insets.isVisible(ime) && height > 0) decor.height - height else null
-            }
-        }
-
-        fun editorVisible(): Boolean {
-            val top = keyboardTop() ?: return false
-            val input = field.fetchSemanticsNode()
-            val bounds = input.boundsInWindow
-            if (!field.isDisplayed() || bounds.top < 0 || bounds.height + 1 < input.size.height)
-                return false
-            return actions.all { action ->
-                val node = action.fetchSemanticsNode()
-                val button = node.boundsInWindow
-                action.isDisplayed() &&
-                    bounds.bottom <= button.top &&
-                    button.bottom <= top + 1 &&
-                    button.height + 1 >= node.size.height
-            }
-        }
-        ui.waitUntil("Alarm editor opens the on-screen keyboard", 10000) { keyboardTop() != null }
-        ui.waitUntil("Name, Save and Cancel are clear of the keyboard", 5000) { editorVisible() }
+        staysAboveKeyboard("Nombre", "Guardar", "Cancelar")
         shot("editor-keyboard")
-        assertTrue("Keep both actions and the name above the open keyboard", editorVisible())
         ui.onNode(label).performImeAction()
         ui.onNode(label).assertTextContains("Caminar")
         ui.onNodeWithText("Categoría").performScrollTo().assertIsDisplayed()

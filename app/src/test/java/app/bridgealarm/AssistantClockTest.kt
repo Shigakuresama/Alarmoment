@@ -126,7 +126,7 @@ class AssistantClockTest {
                 "in twenty minutes for work" to "19:25",
                 "En quince minutos para caminar" to "19:20",
             )) assertEquals(text, expected, parse(text)?.clock)
-        assertEquals("la escuela", parse("A las siete de la mañana para la escuela")?.title)
+        assertEquals("La escuela", parse("A las siete de la mañana para la escuela")?.title)
         assertEquals("Mi alarma", parse("Para las seis y cuarto de la tarde")?.title)
         assertNull(parse("en una hora y veintisiete minutos"))
         assertNull(parse("In one hour and seventy minutes"))
@@ -140,7 +140,7 @@ class AssistantClockTest {
         val morning = checkNotNull(parse(choices.first))
         assertEquals("07:30", morning.clock)
         assertEquals(31, morning.days)
-        assertEquals("el trabajo", morning.title)
+        assertEquals("El trabajo", morning.title)
         assertEquals(Task.MEMORY, morning.task)
         assertEquals(morning.copy(clock = "19:30"), parse(choices.second))
         val english = checkNotNull(AlarmInterpreter.choices("At quarter to nine for school"))

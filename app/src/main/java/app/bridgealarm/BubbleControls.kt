@@ -24,6 +24,16 @@ private fun Float.displayNumber() = toString().removeSuffix(".0").replace(".", t
 
 internal fun BubbleRule.speedLabel() = (speedPercent / 100f).displayNumber() + "×"
 
+/** What someone made fainter, slower or faster, by the names the editor uses. */
+internal fun BubbleRule.changedLook(): String? =
+    listOfNotNull(
+            (tr("Text opacity ", "Opacidad del texto ") + "$shownTextOpacity%")
+                .takeIf { shownTextOpacity != 100 },
+            (tr("Speed ", "Velocidad ") + speedLabel()).takeIf { speedPercent != 100 },
+        )
+        .joinToString(" · ")
+        .ifEmpty { null }
+
 @Composable
 internal fun BubbleControls(
     draft: BubbleRule,

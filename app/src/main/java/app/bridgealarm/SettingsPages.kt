@@ -153,7 +153,7 @@ internal fun SettingsLink(art: Artwork, label: String, summary: String, onClick:
     ) {
         Illustration(art, Modifier.size(43.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+            WholeWords(label, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(summary, style = type.bodySmall, color = colors.onSurfaceVariant)
         }
         Icon(Icons.Outlined.ChevronRight, null, tint = colors.onSurfaceVariant)
@@ -169,7 +169,7 @@ internal fun LazyListScope.settingsPage(
     guide: (SetupStep) -> Unit,
     previous: Destination,
     back: () -> Unit,
-    review: (AlarmIdea) -> Unit,
+    assistant: @Composable () -> Unit,
     manual: () -> Unit,
     calendar: (CalendarView) -> Unit,
     practice: (Task) -> Unit,
@@ -183,7 +183,7 @@ internal fun LazyListScope.settingsPage(
                     else tr("Back to ", "Volver a ") + previous.label,
                 )
             }
-            Text(
+            WholeWords(
                 page.label,
                 Modifier.weight(1f).semantics { heading() },
                 style = type.headlineSmall,
@@ -195,7 +195,7 @@ internal fun LazyListScope.settingsPage(
     // The backup guide belongs to the enabled state, never to the date form.
     if (page != Destination.BACKUP) guideItem(a, page)
     when (page) {
-        Destination.ASSISTANT -> item(key = "alarm-assistant") { AlarmAssistant(a, view, review) }
+        Destination.ASSISTANT -> item(key = "alarm-assistant") { assistant() }
         Destination.BACKUP -> item(key = "backup") { BackupScreen(a, view, open) }
         Destination.GUIDES -> {
             item(key = "catalog") { TutorialCatalog(
@@ -290,11 +290,18 @@ private fun DeviceAccess(a: MainActivity, device: DeviceStatus, guide: (SetupSte
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(title, Modifier.weight(1f))
-                Text(
-                    if (on) tr("On", "Activo") else tr("Off", "Inactivo"),
-                    color = if (on) colors.primary else colors.onSurfaceVariant,
-                )
+                // With large text the answer goes below the question instead of cutting its words.
+                FlowRow(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    WholeWords(title, Modifier.padding(end = 10.dp))
+                    Text(
+                        if (on) tr("On", "Activo") else tr("Off", "Inactivo"),
+                        color = if (on) colors.primary else colors.onSurfaceVariant,
+                    )
+                }
                 Icon(Icons.Outlined.ChevronRight, null)
             }
         }

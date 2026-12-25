@@ -145,7 +145,7 @@ class CameraPracticeTest : ToolFlow() {
     fun practiceGuideActionsAreReadableOnAlarmBackground() {
         engine.prefs.edit().remove(Task.MEMORY.lesson().key).apply()
         practice(Task.MEMORY)
-        ready("Quick guide  ·  1 / 2")
+        ready(guideStep(1, 2))
         ui.onNodeWithText("Skip").performScrollTo()
         ui.waitForIdle()
         shot("memory-guide")

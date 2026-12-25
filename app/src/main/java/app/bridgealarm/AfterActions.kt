@@ -1,23 +1,7 @@
 package app.bridgealarm
 
 import java.net.URI
-import org.json.JSONArray
 import org.json.JSONObject
-
-private val spotifyId = Regex("(playlist|track|album|artist|show|episode):[a-zA-Z0-9]{22}")
-private val spotifyPath = Regex("/(?:intl-[a-zA-Z]{2}/)?([a-z]+)/([a-zA-Z0-9]{22})/?")
-
-internal fun spotifyLink(raw: String): String? {
-    val text = raw.trim()
-    val key = if (text.startsWith("spotify:")) text.removePrefix("spotify:")
-    else {
-        val uri = runCatching { URI(text) }.getOrNull() ?: return null
-        if (uri.scheme != "https" || uri.rawAuthority != "open.spotify.com") return null
-        val (_, type, id) = spotifyPath.matchEntire(uri.rawPath)?.groupValues ?: return null
-        "$type:$id"
-    }
-    return if (spotifyId.matches(key)) "spotify:$key" else null
-}
 
 internal fun validSite(text: String) = text.length in 1..2048 && runCatching {
     val uri = URI(text)
@@ -25,8 +9,6 @@ internal fun validSite(text: String) = text.length in 1..2048 && runCatching {
 }.getOrDefault(false)
 
 internal data class AfterActions(
-    val links: List<String> = emptyList(),
-    val random: Boolean = false,
     val app: String = "",
     val site: String = "",
     val speak: Boolean = false,
@@ -34,13 +16,8 @@ internal data class AfterActions(
     val volume: Int = -1,
     val routine: String = "",
 ) {
-    fun pick(previous: String?) = if (random && links.size > 1)
-        links.filterNot { it == previous }.random() else links.firstOrNull()
-
     private fun valid() =
-        listOf(links.isNotEmpty(), app.isNotEmpty(), site.isNotEmpty()).count { it } <= 1 &&
-            links.size <= 20 && links.distinct() == links && links.all { spotifyLink(it) == it } &&
-            (!random || links.size > 1) && (site.isEmpty() || validSite(site)) &&
+        (app.isEmpty() || site.isEmpty()) && (site.isEmpty() || validSite(site)) &&
             (app.isEmpty() || app.length <= 255 && app.matches(Regex("[a-zA-Z]\\w*(\\.[a-zA-Z]\\w*)*"))) &&
             volume in -1..100 && routine.length <= 60 && routine == routine.trim() &&
             routine.none { it.isISOControl() }
@@ -49,8 +26,6 @@ internal data class AfterActions(
         if (this == AfterActions() || !valid()) return ""
         return JSONObject().apply {
             put("v", 1)
-            if (links.isNotEmpty()) put("links", JSONArray(links))
-            if (random) put("random", true)
             if (app.isNotEmpty()) put("app", app)
             if (site.isNotEmpty()) put("site", site)
             if (speak) put("speak", true)
@@ -66,11 +41,7 @@ internal data class AfterActions(
             return runCatching {
                 val json = JSONObject(raw)
                 require(json.get("v") == 1)
-                val array = (json.opt("links") ?: JSONArray()) as JSONArray
-                require(array.length() <= 20)
                 AfterActions(
-                    List(array.length()) { array.get(it) as String },
-                    (json.opt("random") ?: false) as Boolean,
                     (json.opt("app") ?: "") as String,
                     (json.opt("site") ?: "") as String,
                     (json.opt("speak") ?: false) as Boolean,
@@ -82,6 +53,24 @@ internal data class AfterActions(
         }
     }
 }
+
+/**
+ * Up to 0.5.14, Spotify opened after the alarm. The links saved for that, as an alarm sound: all of
+ * them when a different one played each time, and otherwise the first, which was the only one used.
+ */
+internal fun spotifyAfter(raw: String): String? = runCatching {
+    val json = JSONObject(raw)
+    val links = json.getJSONArray("links")
+    val used = if (json.optBoolean("random")) links.length() else 1
+    SpotifySound.read(List(used) { links.getString(it) }.joinToString("\n"))
+}.getOrNull()
+
+/** The same alarm with its Spotify links as its sound, or null when it has none to move. */
+internal fun Alarm.withSpotifySound(): Alarm? =
+    spotifyAfter(after)?.let { copy(sound = it, after = AfterActions.read(after).encode()) }
+
+internal fun Source.withSpotifySound(): Source? =
+    spotifyAfter(after)?.let { copy(sound = it, after = AfterActions.read(after).encode()) }
 
 internal fun Alarm.afterStopActions(otherRinging: Boolean): AfterActions? {
     if (otherRinging || state != State.RINGING || shared || soundTest || awakeRecheck) return null

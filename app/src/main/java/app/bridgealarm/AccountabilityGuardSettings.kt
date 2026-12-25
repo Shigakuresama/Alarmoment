@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -101,14 +102,15 @@ internal fun AccountabilityGuardSettings(a: MainActivity) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Illustration(Artwork.PADLOCK, Modifier.size(43.dp))
+            if (LocalDensity.current.fontScale <= 1.3f)
+                Illustration(Artwork.PADLOCK, Modifier.size(43.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
+                WholeWords(
                     tr("Accountability Guard", "Guardia de responsabilidad"),
                     style = type.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Text(
+                WholeWords(
                     tr(
                         "Optional · Only during a strict accountability alarm",
                         "Opcional · Solo durante una alarma con responsabilidad estricta",

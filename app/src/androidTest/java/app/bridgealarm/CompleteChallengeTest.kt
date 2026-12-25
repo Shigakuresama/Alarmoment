@@ -44,6 +44,11 @@ class CompleteChallengeTest : ToolFlow() {
             }
         if (expected != null) assertEquals(expected, task)
         val solution = if (task == Task.MATH) solveEquation(prompt) else prompt
+        if (task == Task.MATH) {
+            // A sum must not give its answer away while it is typed.
+            fill("Your answer", solution.take(solution.length - 1))
+            assertEquals(".".repeat(prompt.length), colorsOf(prompt))
+        }
         if (checkError) {
             val incorrect = if (task == Task.PHRASE) prompt.dropLast(1) + "!" else "0"
             fill("Your answer", incorrect)
@@ -64,6 +69,40 @@ class CompleteChallengeTest : ToolFlow() {
     @Test
     fun copyPhraseAfterCorrectingOneCharacter() =
         practice(Task.PHRASE) { solveText(Task.PHRASE, true) }
+
+    /** The letters of [prompt] by the color they show: "gg.r" is right, right, waiting, wrong. */
+    private fun colorsOf(prompt: String): String {
+        val shown =
+            ui.onNodeWithText(prompt).fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        val tones = letterColors(androidx.compose.ui.graphics.Color.Black)
+        return prompt.indices.joinToString("") { at ->
+            when (shown.spanStyles.singleOrNull { at in it.start until it.end }?.item?.color) {
+                null -> "."
+                tones.right -> "g"
+                tones.wrong -> "r"
+                else -> "?"
+            }
+        }
+    }
+
+    @Test
+    fun copiedLettersTurnGreenOrRedWhileTyping() =
+        practice(Task.PHRASE) {
+            val prompt = question()
+            val rest = ".".repeat(prompt.length - 4)
+            assertEquals("....$rest", colorsOf(prompt))
+            fill("Your answer", prompt.take(3))
+            ui.waitUntil(5000) { colorsOf(prompt) == "ggg.$rest" }
+            fill("Your answer", prompt.take(3) + "#")
+            ui.waitUntil(5000) { colorsOf(prompt) == "gggr$rest" }
+            // The phrase, the answer and the button all have to fit while someone types.
+            staysAboveKeyboard("Your answer", "Check answer")
+            ui.onNodeWithText(prompt).assertIsDisplayed()
+            shot("challenge-letters")
+            fill("Your answer", prompt.take(4))
+            ui.waitUntil(5000) { colorsOf(prompt) == "gggg$rest" }
+            fill("Your answer", prompt)
+        }
 
     @Test fun solveVisibleCalculation() = practice(Task.MATH) { solveText(Task.MATH, true) }
 

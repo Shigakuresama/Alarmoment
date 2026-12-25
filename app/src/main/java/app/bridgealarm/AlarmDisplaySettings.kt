@@ -232,7 +232,8 @@ internal fun OverAppsPrompt(a: MainActivity) {
                     "Este teléfono no pudo abrir Mostrar sobre otras apps. Toca Abrir reto en el aviso de alarma.",
                 ),
             )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // At a large text size the second button takes its own line instead of breaking its words.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MainButton({
                 if (AlarmDisplay.granted(a)) {
                     AlarmDisplay.choose(a, true)
@@ -266,32 +267,32 @@ private fun LastOverApps(at: Long, outcome: AlarmDisplay.Outcome) {
     val text =
         when (outcome) {
             AlarmDisplay.Outcome.OPENED ->
-                tr("Last alarm in use ($time): opened full screen.", "Última alarma en uso ($time): se abrió a pantalla completa.")
+                tr("Last alarm while you used the phone ($time): opened full screen.", "Última alarma mientras usabas el teléfono ($time): se abrió a pantalla completa.")
             AlarmDisplay.Outcome.ASSISTED ->
                 tr(
-                    "Last alarm in use ($time): opened full screen on the second try.",
-                    "Última alarma en uso ($time): se abrió a pantalla completa al segundo intento.",
+                    "Last alarm while you used the phone ($time): opened full screen on the second try.",
+                    "Última alarma mientras usabas el teléfono ($time): se abrió a pantalla completa al segundo intento.",
                 )
             AlarmDisplay.Outcome.BLOCKED ->
                 tr(
-                    "Last alarm in use ($time): Android kept it as a notification.",
-                    "Última alarma en uso ($time): Android la dejó como notificación.",
+                    "Last alarm while you used the phone ($time): Android kept it as a notification.",
+                    "Última alarma mientras usabas el teléfono ($time): Android la dejó como notificación.",
                 )
             AlarmDisplay.Outcome.CALL ->
                 tr(
-                    "Last alarm in use ($time): stayed a notification during a call or voice chat.",
-                    "Última alarma en uso ($time): se quedó como notificación durante una llamada o chat de voz.",
+                    "Last alarm while you used the phone ($time): stayed a notification during a call or voice chat.",
+                    "Última alarma mientras usabas el teléfono ($time): se quedó como notificación durante una llamada o chat de voz.",
                 )
             AlarmDisplay.Outcome.NOTIFICATIONS,
             AlarmDisplay.Outcome.CHANNEL ->
                 tr(
-                    "Last alarm in use ($time): alarm alerts were turned down.",
-                    "Última alarma en uso ($time): los avisos de alarma estaban desactivados.",
+                    "Last alarm while you used the phone ($time): alarm alerts were turned down.",
+                    "Última alarma mientras usabas el teléfono ($time): los avisos de alarma estaban desactivados.",
                 )
             AlarmDisplay.Outcome.NO_ACCESS ->
                 tr(
-                    "Last alarm in use ($time): Display over other apps was off.",
-                    "Última alarma en uso ($time): Mostrar sobre otras apps estaba desactivado.",
+                    "Last alarm while you used the phone ($time): Display over other apps was off.",
+                    "Última alarma mientras usabas el teléfono ($time): Mostrar sobre otras apps estaba desactivado.",
                 )
         }
     Text(text, style = MaterialTheme.typography.bodySmall)

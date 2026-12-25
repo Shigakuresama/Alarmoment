@@ -48,6 +48,9 @@ fun Context.time(at: Long): String {
     return java.text.SimpleDateFormat(pattern, locale).format(Date(at))
 }
 
+/** For what already happened or runs out. Only an alarm needs the exact second. */
+internal fun Long.wholeMinute() = this - mod(60_000L)
+
 fun Context.unlocked() = getSystemService(UserManager::class.java).isUserUnlocked
 
 fun Context.engine() = (applicationContext as BridgeApp).engine
@@ -158,6 +161,7 @@ class Engine internal constructor(private val app: Context) {
 
     val smart = SmartText { app.assets.open(it) }
     val audio = AudioSession()
+    internal val spotify by lazy { SpotifyPlayer(app) }
     internal val delivery = BackupAlert(app)
     private val db by lazy { Store.open(device) }
     private val dao by lazy { db.records() }
@@ -334,7 +338,22 @@ class Engine internal constructor(private val app: Context) {
             // Existing alarms are armed before any optional text work. Android's
             // alarm receiver only loads the finished answer and never runs inference.
             upgradePrompts(now)
+            moveSpotify()
+            // Android can end the app in the middle of an alarm that raised the media volume.
+            Handler(Looper.getMainLooper()).post { spotify.restoreVolumeLater() }
         }
+
+    /** Up to 0.5.14, Spotify opened after the alarm. Now it is the alarm's sound. */
+    private fun moveSpotify() {
+        if (prefs.getBoolean(SPOTIFY_MOVED, false)) return
+        val alarms = dao.alarms()
+        val waiting = alarms.any { it.state == State.RINGING && spotifyAfter(it.after) != null }
+        db.runInTransaction {
+            dao.sources().mapNotNull(Source::withSpotifySound).forEach { dao.put(it) }
+            alarms.filter { it.state != State.RINGING }.mapNotNull(Alarm::withSpotifySound).forEach { dao.put(it) }
+        }
+        if (!waiting) prefs.edit { putBoolean(SPOTIFY_MOVED, true) }
+    }
 
     private fun upgradePrompts(now: Long) {
         val spanish = BridgeLanguage.spanish
@@ -491,7 +510,12 @@ class Engine internal constructor(private val app: Context) {
     fun include(sourceId: String, item: Occurrence) =
         beforeScan(ScanRequest(selection = EventSelection(sourceId, item.eventKey())))
 
-    fun saveCategory(entry: Category, selected: Set<String>) = work {
+    /** [alarms] tells of each personal alarm on offer whether it belongs here. Others stay put. */
+    fun saveCategory(
+        entry: Category,
+        selected: Set<String>,
+        alarms: Map<String, Boolean> = emptyMap(),
+    ) = work {
         if (
             !validText(entry.name, 28) ||
                 dao.categories().any { it.id != entry.id && it.name.equals(entry.name, true) }
@@ -501,6 +525,8 @@ class Engine internal constructor(private val app: Context) {
             dao.put(entry)
             dao.detachCategory(entry.id)
             selected.forEach { dao.put(CategoryLink(it, entry.id)) }
+            for ((id, belongs) in alarms)
+                if (belongs) dao.group(id, entry.id) else dao.ungroup(id, entry.id)
         }
     }
 

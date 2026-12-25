@@ -1,5 +1,8 @@
 package app.bridgealarm
 
+import android.content.ClipboardManager
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -22,22 +25,35 @@ import androidx.lifecycle.*
 import androidx.lifecycle.compose.*
 import kotlinx.coroutines.flow.MutableStateFlow
 
-private class Preview(context: MainActivity) {
+private class Preview(private val context: MainActivity) {
     private val chime = Chime(context)
     val playing = MutableStateFlow<String?>(null)
-    val error = MutableStateFlow(false)
+    val error = MutableStateFlow("")
 
     fun toggle(sound: Sound) {
         val same = playing.value == sound.id
         stop()
-        error.value = false
+        error.value = ""
+        if (SpotifySound.owns(sound.id)) return openSpotify(sound.id)
         if (!same) {
             playing.value = sound.id
             chime.preview(sound) { success ->
-                error.value = !success
+                if (!success)
+                    error.value =
+                        tr(
+                            "This sound is unavailable. Alarms will use Sunrise.",
+                            "Este sonido no está disponible. Las alarmas usarán Amanecer.",
+                        )
                 playing.value = null
             }
         }
+    }
+
+    /** Only Spotify can play its links, so a try opens it. */
+    private fun openSpotify(sound: String) {
+        val link = SpotifySound.pick(sound, null) ?: return
+        if (runCatching { context.startActivity(SpotifySound.open(context, link)) }.isFailure)
+            error.value = tr("Spotify did not open.", "Spotify no se abrió.")
     }
 
     fun stop() {
@@ -66,15 +82,7 @@ private fun preview(a: MainActivity): Preview {
 @Composable
 private fun SoundError(player: Preview) {
     val error by player.error.collectAsStateWithLifecycle()
-    if (error)
-        Text(
-            tr(
-                "This sound is unavailable. Alarms will use Sunrise.",
-                "Este sonido no está disponible. Las alarmas usarán Amanecer.",
-            ),
-            style = type.bodyMedium,
-            color = colors.error,
-        )
+    if (error.isNotEmpty()) Text(error, style = type.bodyMedium, color = colors.error)
 }
 
 @Composable
@@ -89,7 +97,7 @@ fun SoundPanel(a: MainActivity) {
     val player = preview(a)
     val playing by player.playing.collectAsStateWithLifecycle()
     val (id, sounds) = soundSnapshot(a)
-    val chosen = sounds.find { it.id == id } ?: sounds.first()
+    val chosen = sounds.named(id)
     var open by rememberSaveable { mutableStateOf(false) }
     if (open)
         SoundPicker(a, chosen.id, false, { open = false }) {
@@ -106,8 +114,9 @@ fun SoundPanel(a: MainActivity) {
             FilledTonalIconButton({ player.toggle(chosen) }, Modifier.size(48.dp)) {
                 Icon(
                     if (playing == null) Icons.Outlined.PlayArrow else Icons.Outlined.Stop,
-                    if (playing == null) tr("Preview sound", "Probar sonido")
-                    else tr("Stop preview", "Detener prueba"),
+                    if (playing != null) tr("Stop preview", "Detener prueba")
+                    else if (SpotifySound.owns(id)) tr("Open in Spotify", "Abrir en Spotify")
+                    else tr("Preview sound", "Probar sonido"),
                 )
             }
         }
@@ -127,7 +136,7 @@ fun SoundPanel(a: MainActivity) {
 @Composable
 fun SoundChoice(a: MainActivity, selection: String, onSelect: (String) -> Unit) {
     val (id, sounds) = soundSnapshot(a)
-    val chosen = sounds.find { it.id == selection.ifBlank { id } } ?: sounds.first()
+    val chosen = sounds.named(selection.ifBlank { id })
     var open by rememberSaveable { mutableStateOf(false) }
     if (open)
         SoundPicker(a, selection, true, { open = false }) {
@@ -144,12 +153,15 @@ fun SoundChoice(a: MainActivity, selection: String, onSelect: (String) -> Unit) 
         Spacer(Modifier.width(8.dp))
         Text(
             (if (selection.isBlank()) tr("Default · ", "Por defecto · ")
-            else tr("Sound · ", "Sonido · ")) + chosen.name,
+            else tr("Sound · ", "Sonido · ")) + chosen.title,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
+
+/** The choice in the picker while its link can still change. */
+private const val SPOTIFY = "spotify:"
 
 @Composable
 private fun SoundPicker(
@@ -161,7 +173,11 @@ private fun SoundPicker(
 ) {
     val e = a.engine()
     val (defaultId, sounds) = soundSnapshot(a)
-    var choice by rememberSaveable { mutableStateOf(selected) }
+    var choice by rememberSaveable {
+        mutableStateOf(if (SpotifySound.owns(selected)) SPOTIFY else selected)
+    }
+    var links by rememberSaveable { mutableStateOf(SpotifySound.text(selected)) }
+    val spotify = SpotifySound.read(links)
     var remove by remember { mutableStateOf<Sound?>(null) }
     val current = sounds.find { it.id == choice } ?: sounds.first()
     val player = preview(a)
@@ -187,8 +203,8 @@ private fun SoundPicker(
                     )
                 val index = sounds.indexOfFirst { it.id == choice }
                 if (index < 0) return@LaunchedEffect
-                // Two section labels, import button and optional default row.
-                list.animateScrollToItem(index + 3 + if (allowDefault) 1 else 0)
+                // Spotify, two section labels, import button and optional default row.
+                list.animateScrollToItem(index + 4 + if (allowDefault) 1 else 0)
             }
         }
         e.imported.compareAndSet(result, null)
@@ -274,8 +290,7 @@ private fun SoundPicker(
                     ) {
                         if (allowDefault)
                             item("default") {
-                                val defaultSound =
-                                    sounds.find { it.id == defaultId } ?: sounds.first()
+                                val defaultSound = sounds.named(defaultId)
                                 SoundRow(
                                     defaultSound.copy(
                                         name =
@@ -291,6 +306,21 @@ private fun SoundPicker(
                                     null,
                                 )
                             }
+                        item("spotify") {
+                            SpotifyChoice(
+                                a,
+                                Sound(spotify ?: SPOTIFY, "Spotify", 0),
+                                choice == SPOTIFY,
+                                links,
+                                {
+                                    choice = SPOTIFY
+                                    player.stop()
+                                },
+                                { player.toggle(Sound(spotify ?: SPOTIFY, "Spotify", 0)) },
+                            ) {
+                                links = it
+                            }
+                        }
                         item("builtlabel") { Text("Alarmoment", style = type.titleMedium) }
                         items(sounds.filterNot { it.imported }, key = { it.id }) { sound ->
                             SoundRow(
@@ -368,10 +398,16 @@ private fun SoundPicker(
                     MainButton(
                         {
                             player.stop()
-                            pick(if (allowDefault && choice.isEmpty()) "" else current.id)
+                            pick(
+                                when {
+                                    choice == SPOTIFY -> spotify.orEmpty()
+                                    allowDefault && choice.isEmpty() -> ""
+                                    else -> current.id
+                                },
+                            )
                         },
                         Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                        enabled = !importing,
+                        enabled = !importing && (choice != SPOTIFY || spotify != null),
                     ) {
                         Text(tr("Use sound", "Usar sonido"))
                     }
@@ -382,6 +418,131 @@ private fun SoundPicker(
 }
 
 @Composable
+private fun SpotifyChoice(
+    a: MainActivity,
+    sound: Sound,
+    selected: Boolean,
+    links: String,
+    choose: () -> Unit,
+    play: () -> Unit,
+    change: (String) -> Unit,
+) {
+    val valid = SpotifySound.links(sound.id)
+    val backup = remember(a) { a.engine().sounds.backup().name }
+    var problem by rememberSaveable { mutableStateOf("") }
+    val stopTyping = stopTyping()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SoundRow(sound, selected, false, choose, play, null, playable = valid.isNotEmpty())
+        if (!selected) return@Column
+        OutlinedTextField(
+            links,
+            {
+                problem = ""
+                change(it.take(4096))
+            },
+            Modifier.fillMaxWidth(),
+            label = { Text(tr("Spotify link", "Enlace de Spotify")) },
+            maxLines = 5,
+            isError = links.isNotBlank() && valid.isEmpty(),
+        )
+        if (valid.size < SpotifySound.LIMIT)
+            SoftButton(
+                {
+                    stopTyping()
+                    val copied = a.copiedText()
+                    val pasted = SpotifySound.read(copied)
+                    problem = if (pasted != null) "" else SpotifySound.problem(copied)
+                    val kept = if (valid.isEmpty()) "" else sound.id
+                    if (pasted != null)
+                        change(SpotifySound.text(SpotifySound.read("$kept $pasted") ?: pasted))
+                },
+                Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    if (valid.isEmpty()) tr("Paste link", "Pegar enlace")
+                    else tr("Paste another link", "Pegar otro enlace"),
+                )
+            }
+        val wrong =
+            problem.ifEmpty {
+                if (links.isBlank() || valid.isNotEmpty()) "" else SpotifySound.problem(links)
+            }
+        if (wrong.isNotEmpty())
+            Text(
+                wrong,
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = type.bodyMedium,
+                color = colors.error,
+            )
+        Hint(
+            when (valid.size) {
+                0 ->
+                    tr(
+                        "In Spotify, tap Share and then Copy link. Paste it here.",
+                        "En Spotify, toca Compartir y luego Copiar enlace. Pégalo aquí.",
+                    )
+                1 ->
+                    tr(
+                        "Add more links to hear a different one each time.",
+                        "Añade más enlaces para oír uno distinto cada vez.",
+                    )
+                else -> tr("A different one plays each time.", "Cada vez suena uno distinto.")
+            },
+        )
+        Hint(
+            tr(
+                "Plays at your alarm volume. If Spotify stays silent for about 10 seconds, $backup rings.",
+                "Suena con el volumen de alarma. Si Spotify sigue en silencio unos 10 segundos, suena $backup.",
+            ),
+        )
+        // Read again on return from Android's settings or its app store.
+        var installed by remember { mutableStateOf(true) }
+        var fullScreen by remember { mutableStateOf(true) }
+        LifecycleResumeEffect(Unit) {
+            installed = SpotifySound.installed(a)
+            fullScreen = a.full()
+            onPauseOrDispose {}
+        }
+        val warning =
+            when {
+                !installed ->
+                    tr(
+                        "Spotify is not on this phone. Until you install it, $backup rings.",
+                        "Spotify no está en este teléfono. Hasta que lo instales, suena $backup.",
+                    )
+                !fullScreen ->
+                    tr(
+                        "While your phone is locked, Spotify only plays if alarms can open full screen.",
+                        "Con el teléfono bloqueado, Spotify solo suena si las alarmas pueden abrirse a pantalla completa.",
+                    )
+                a.engine().prefs.contains(SpotifyPlayer.MISSED) ->
+                    tr(
+                        "Spotify did not play for your last alarm, so the backup sound rang.",
+                        "Spotify no sonó en tu última alarma, así que sonó el sonido de respaldo.",
+                    )
+                else -> ""
+            }
+        if (warning.isNotEmpty()) Text(warning, style = type.bodyMedium, color = colors.error)
+        if (installed && !fullScreen && Build.VERSION.SDK_INT >= 34)
+            SoftButton(
+                { a.settings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT) },
+                Modifier.fillMaxWidth(),
+            ) {
+                Text(tr("Allow full-screen alarms", "Permitir pantalla completa"))
+            }
+    }
+}
+
+private fun MainActivity.copiedText(): String =
+    getSystemService(ClipboardManager::class.java)
+        ?.primaryClip
+        ?.takeIf { it.itemCount > 0 }
+        ?.getItemAt(0)
+        ?.coerceToText(this)
+        ?.toString()
+        .orEmpty()
+
+@Composable
 private fun SoundRow(
     sound: Sound,
     selected: Boolean,
@@ -389,6 +550,7 @@ private fun SoundRow(
     choose: () -> Unit,
     play: () -> Unit,
     remove: (() -> Unit)?,
+    playable: Boolean = true,
 ) {
     Surface(
         color = if (selected) colors.secondaryContainer else colors.surface,
@@ -398,12 +560,14 @@ private fun SoundRow(
             Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(play, Modifier.size(48.dp)) {
+            IconButton(play, Modifier.size(48.dp), enabled = playable) {
                 Icon(
                     if (playing) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
-                    (if (playing) tr("Stop preview", "Detener prueba")
-                    else tr("Preview", "Probar")) + " · " + sound.name,
-                    tint = colors.primary,
+                    if (SpotifySound.owns(sound.id)) tr("Open in Spotify", "Abrir en Spotify")
+                    else
+                        (if (playing) tr("Stop preview", "Detener prueba")
+                        else tr("Preview", "Probar")) + " · " + sound.name,
+                    tint = if (playable) colors.primary else colors.onSurfaceVariant,
                 )
             }
             Row(

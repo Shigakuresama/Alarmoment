@@ -554,7 +554,11 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                         Text(tr("Use backup phrase", "Usar frase alternativa"))
                     }
             } else {
-                Text(row.phrase, style = type.titleLarge)
+                val tones = letterColors(colors.surface)
+                Text(
+                    remember(row.phrase, answer, tones) { markedText(answer, row.phrase, tones) },
+                    style = type.titleLarge,
+                )
                 Hint(
                     tr(
                         "Type this phrase to record Backup used.",

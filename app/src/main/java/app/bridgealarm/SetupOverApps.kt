@@ -135,8 +135,8 @@ internal fun OverAppsPage(a: MainActivity, status: DeviceStatus, advance: () -> 
                 Choice(
                     tr("Bubble reminders on screen", "Recordatorios flotantes en pantalla"),
                     tr(
-                        "Small silent reminders float over your apps, never inside Alarmoment. Write them in Bubble reminder.",
-                        "Pequeños recordatorios sin sonido flotan sobre tus apps, nunca dentro de Alarmoment. Escríbelos en Recordatorio flotante.",
+                        "Small silent reminders float over your apps, never inside Alarmoment. Write them in the Bubbles tab.",
+                        "Pequeños recordatorios sin sonido flotan sobre tus apps, nunca dentro de Alarmoment. Escríbelos en la pestaña Burbujas.",
                     ),
                     bubbleOn,
                 ) { on ->

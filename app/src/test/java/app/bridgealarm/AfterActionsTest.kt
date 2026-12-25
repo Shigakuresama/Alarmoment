@@ -4,29 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AfterActionsTest {
-    private val id = "0123456789ABCDEFGHIJKL"
-    private val track = "spotify:track:$id"
-
-    @Test fun links() {
-        assertEquals(track, spotifyLink("https://open.spotify.com/intl-es/track/$id?si=abc"))
-        assertEquals(track, spotifyLink(track))
-        for (bad in listOf("https://open.spotify.com.fake/track/$id", "$track!", "spotify:user:$id", "spotify:playlist:short"))
-            assertNull(spotifyLink(bad))
-    }
-
     @Test fun untrustedSettings() {
-        val actions = AfterActions(links = listOf(track), speak = true, volume = 42)
+        val site = "https://example.org/today"
+        val actions = AfterActions(site = site, speak = true, volume = 42)
         assertEquals(actions, AfterActions.read(actions.encode().replace("{", "{\"future\":true,")))
-        for (bad in listOf("", "{}", actions.encode().replace("42", "142"), actions.encode().replace(track, "intent:bad")))
+        for (bad in listOf(
+            "", "{}", actions.encode().replace("42", "142"),
+            """{"v":1,"site":"intent:bad","speak":true}""",
+            """{"v":1,"site":"$site","app":"org.example"}""",
+        ))
             assertEquals(AfterActions(), AfterActions.read(bad))
         assertEquals("", AfterActions(site = "http://example.org").encode())
-        assertEquals("", AfterActions(links = List(21) { track }).encode())
     }
 
-    @Test fun noRepeatAndOnlyLocal() {
-        val second = "spotify:playlist:$id"
-        val actions = AfterActions(links = listOf(track, second), random = true)
-        repeat(20) { assertEquals(second, actions.pick(track)) }
+    @Test fun onlyLocal() {
+        val actions = AfterActions(speak = true)
         val alarm = Alarm("local", "Read", 123, Task.MATH, state = State.RINGING, after = actions.encode())
         assertEquals(actions, alarm.afterStopActions(false))
         assertNull(alarm.afterStopActions(true))

@@ -3,6 +3,7 @@ package app.bridgealarm
 import android.content.res.Configuration
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -21,6 +22,19 @@ class DisplayTest : PhoneFlow() {
         ui.waitForIdle()
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
         ui.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+    }
+
+    /** Two rows of buttons follow each other and end inside the window, whatever their labels need. */
+    private fun buttonsStandApart(vararg labels: String) {
+        val window = ui.onNode(isDialog()).getUnclippedBoundsInRoot()
+        val buttons =
+            labels.map {
+                ui.onNode(hasText(it) and hasClickAction() and hasAnyAncestor(isDialog()))
+                    .getUnclippedBoundsInRoot()
+            }
+        for ((above, below) in buttons.zipWithNext())
+            assertTrue("$above, then $below", below.top - above.bottom in 0.dp..16.dp)
+        assertTrue("${buttons.last()} in $window", buttons.last().bottom <= window.bottom - 16.dp)
     }
 
     @Test
@@ -55,9 +69,9 @@ class DisplayTest : PhoneFlow() {
         tab("Calendarios")
         labels()
         ui.onNode(hasScrollToIndexAction())
-            .performScrollToNode(hasContentDescription("Añadir categoría"))
+            .performScrollToNode(hasText("Crear una categoría"))
         shot("es-calendars")
-        ui.onNodeWithContentDescription("Añadir categoría").performScrollTo().performClick()
+        ui.onNodeWithText("Crear una categoría").performScrollTo().performClick()
         shot("es-category")
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
             .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
@@ -74,7 +88,31 @@ class DisplayTest : PhoneFlow() {
         labels()
         reach("Configurar alarmas")
         shot("es-settings")
+        // No title on the page is cut inside a word. The list ends where the next tap is.
+        val pages =
+            listOf(
+                Destination.SOUNDS,
+                Destination.FACE,
+                Destination.CHALLENGES,
+                Destination.ASSISTANT,
+                Destination.BACKUP,
+                Destination.TIPS,
+                Destination.GUIDES,
+                Destination.ABOUT,
+            )
+        val sections =
+            listOf("Al sonar y retos", "Asistente y copia", "Preferencias", "Ayuda y legal")
+        for (title in sections + pages.map { it.label } + "Configurar alarmas") {
+            reach(title)
+            wholeWords(title)
+        }
         choose("Configurar alarmas")
+        reach("Abrir sobre otras apps")
+        choose("Abrir sobre otras apps")
+        // Here the second label takes two lines.
+        buttonsStandApart("Abrir ajustes", "Mantener desactivado")
+        shot("es-window")
+        ui.onNodeWithText("Mantener desactivado").performClick()
         // Five stacked tabs take three rows at 200%; the guide button starts below the fold.
         reach("Abrir la guía")
         choose("Abrir la guía")

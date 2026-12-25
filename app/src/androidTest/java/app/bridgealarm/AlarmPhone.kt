@@ -36,10 +36,10 @@ abstract class AlarmPhone {
             .use { it.readText() }
 
     // A pending AudioHandler message can repeat a live player in dumpsys audio.
-    protected fun players() =
-        audio.activePlaybackConfigurations.count {
-            it.audioAttributes.usage == AudioAttributes.USAGE_ALARM
-        }
+    protected fun players(usage: Int = AudioAttributes.USAGE_ALARM) =
+        audio.activePlaybackConfigurations.count { it.audioAttributes.usage == usage }
+
+    protected fun songs() = players(AudioAttributes.USAGE_MEDIA)
 
     private var restoreWindowFlags: Int? = null
 
@@ -189,8 +189,13 @@ abstract class AlarmPhone {
      * not use up the time the alarm has to settle. On a fresh CI emulator the alarm took 5.4 s to
      * appear and the tutorial then held focus for 2.4 s, leaving 1.5 s of the 2 s needed.
      * A tutorial that never closes still fails: the whole wait never exceeds twice the timeout.
+     *
+     * [heard] says what has to play meanwhile, which is the alarm's own sound unless told otherwise.
      */
-    protected fun waitForRingingWindow(timeout: Long = 12000) {
+    protected fun waitForRingingWindow(
+        timeout: Long = 12000,
+        heard: () -> Boolean = { players() == 1 },
+    ) {
         var stable = 0
         var since = 0L
         var focus = ""
@@ -202,9 +207,9 @@ abstract class AlarmPhone {
         fun details() =
             "focus=$focus, visible=$visible, stablePolls=$stable, " +
                 "stableMs=${if (since == 0L) 0 else SystemClock.elapsedRealtime() - since}, " +
-                "power=${wakefulness()}, state=${row()?.state}, streams=${players()}"
+                "power=${wakefulness()}, state=${row()?.state}, streams=${players()}, songs=${songs()}"
         fun steady(): Boolean {
-            if (row()?.state != State.RINGING || players() != 1) {
+            if (row()?.state != State.RINGING || !heard()) {
                 stable = 0
                 since = 0L
                 return false

@@ -8,17 +8,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 internal data class ReceiptText(val title: String, val line: String, val event: String?)
 
 /** Never "Today" or "Tomorrow": the notification can still be on screen after midnight. */
 internal fun receiptDate(at: Long, zone: ZoneId = ZoneId.systemDefault()): String =
-    DateTimeFormatter.ofPattern(
-            if (BridgeLanguage.spanish) "EEE d MMM" else "EEE, MMM d",
-            BridgeLanguage.locale,
-        )
-        .format(Instant.ofEpochMilli(at).atZone(zone))
+    Instant.ofEpochMilli(at).atZone(zone).toLocalDate().short()
 
 /**
  * The first alarm's ring time comes first and the batch count right after it, so a one-line

@@ -220,7 +220,7 @@ internal fun CheckInCard(
     FirstWeekSurface(
         tr(
             "Did your $time alarm ring the way you expected?",
-            "¿Tu alarma de las $time sonó como esperabas?",
+            "¿Tu alarma de ${las(time)} sonó como esperabas?",
         ),
         heading = true,
         dismiss = { week.update { it.dismissed(stop) } },

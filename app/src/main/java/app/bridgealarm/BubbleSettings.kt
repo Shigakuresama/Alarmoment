@@ -32,7 +32,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-private fun MainActivity.readableMinute(value: Int) =
+/** A time of day the way this phone shows the clock: "10:00 PM" or "22:00". */
+internal fun MainActivity.readableMinute(value: Int) =
     time(
         LocalDate.now()
             .atTime(value / 60, value % 60)
@@ -41,7 +42,7 @@ private fun MainActivity.readableMinute(value: Int) =
             .toEpochMilli(),
     )
 
-private fun MainActivity.windowLabel(from: Int, until: Int) =
+internal fun MainActivity.windowLabel(from: Int, until: Int) =
     if (from == until) tr("All day", "Todo el día")
     else "${readableMinute(from)} – ${readableMinute(until)}"
 
@@ -49,9 +50,8 @@ private fun MainActivity.windowLabel(from: Int, until: Int) =
 fun BubbleSettings(a: MainActivity) {
     val store = a.bubbles
     val items by store.reminders.collectAsStateWithLifecycle()
-    var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-    var preview by remember { mutableStateOf<BubbleRule?>(null) }
+    var adding by rememberSaveable { mutableStateOf<String?>(null) }
+    var sample by remember { mutableStateOf(false) }
     var guide by rememberSaveable { mutableStateOf(false) }
     // The tab shows its own guide card until it is skipped or finished. Follow that preference so
     // the replay button appears as soon as the card closes, not on the next visit.
@@ -94,12 +94,9 @@ fun BubbleSettings(a: MainActivity) {
                         ),
                 )
                 Action(tr("Create reminder", "Crear recordatorio"), Artwork.BUBBLES) {
-                    editing = java.util.UUID.randomUUID().toString()
+                    adding = java.util.UUID.randomUUID().toString()
                 }
-                SoftButton(
-                    { preview = newBubbleRule().withSample() },
-                    Modifier.fillMaxWidth(),
-                ) {
+                SoftButton({ sample = true }, Modifier.fillMaxWidth()) {
                     WholeWords(tr("Test bubble", "Probar burbuja"))
                 }
                 if (!guide && seen)
@@ -119,34 +116,39 @@ fun BubbleSettings(a: MainActivity) {
                     Modifier.align(Alignment.CenterVertically).padding(end = 10.dp),
                     style = type.titleMedium,
                 )
-                MainButton({ editing = java.util.UUID.randomUUID().toString() }) {
+                MainButton({ adding = java.util.UUID.randomUUID().toString() }) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     WholeWords(tr("Add reminder", "Añadir recordatorio"))
                 }
             }
-            items.forEach { entry ->
-                key(entry.id) {
-                    ReminderCard(
-                        a,
-                        entry,
-                        { editing = entry.id },
-                        { preview = entry.rule },
-                        { deleting = entry.id },
-                    )
-                }
-            }
+            ReminderCards(a, items)
             Panel {
                 BubbleAccessSettings(a, (items.firstOrNull { it.active } ?: items.first()).rule)
             }
         }
     }
-    editing?.let { id ->
-        key(id) {
-            BubbleEditor(a, id, items.find { it.id == id }?.rule ?: newBubbleRule()) {
-                editing = null
-            }
-        }
+    adding?.let { id -> key(id) { BubbleEditor(a, id, newBubbleRule()) { adding = null } } }
+    if (sample) BubblePreview(newBubbleRule().withSample()) { sample = false }
+}
+
+/** Saved reminders, with the editor, the preview and the question before deleting one. */
+@Composable
+internal fun ReminderCards(a: MainActivity, items: List<BubbleEntry>) {
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var preview by remember { mutableStateOf<BubbleRule?>(null) }
+    for (entry in items) key(entry.id) {
+        ReminderCard(
+            a,
+            entry,
+            { editing = entry.id },
+            { preview = entry.rule },
+            { deleting = entry.id },
+        )
+    }
+    items.find { it.id == editing }?.let {
+        key(it.id) { BubbleEditor(a, it.id, it.rule) { editing = null } }
     }
     preview?.let { BubblePreview(it) { preview = null } }
     deleting?.let { id ->
@@ -157,7 +159,7 @@ fun BubbleSettings(a: MainActivity) {
             dismissButton = { PlainButton({ deleting = null }) { Text(tr("Cancel", "Cancelar")) } },
             confirmButton = {
                 PlainButton({
-                    store.delete(id)
+                    a.bubbles.delete(id)
                     deleting = null
                 }) {
                     Text(tr("Delete", "Eliminar"), color = colors.error)
@@ -180,9 +182,7 @@ private fun ReminderCard(
     Panel {
         BubbleSwatch(rule)
         Hint(rule.cadence() + " · " + a.windowLabel(rule.from, rule.until))
-        if (rule.shownTextOpacity != 100 || rule.speedPercent != 100) {
-            Hint(tr("Text ", "Texto ") + "${rule.shownTextOpacity}%  ·  " + rule.speedLabel())
-        }
+        rule.changedLook()?.let { Hint(it) }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
                 rule.enabled,
@@ -196,19 +196,19 @@ private fun ReminderCard(
                 WholeWords(tr("Show reminders", "Mostrar recordatorios"))
                 if (!rule.enabled) Hint(tr("Paused", "En pausa"))
                 else if (next > 0) {
-                    val day =
+                    val date =
                         Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault()).toLocalDate()
                     val today =
                         Instant.ofEpochMilli(a.wallTime)
                             .atZone(ZoneId.systemDefault())
                             .toLocalDate()
                     val label =
-                        when (day) {
+                        when (date) {
                             today -> tr("Next", "Siguiente")
                             today.plusDays(1) -> tr("Tomorrow", "Mañana")
-                            else -> day.toString()
+                            else -> date.short()
                         }
-                    Hint("$label · ${a.time(next)}")
+                    Hint("$label · ${a.time(next.wholeMinute())}")
                 }
             }
             Switch(rule.enabled, null)
@@ -256,7 +256,7 @@ private fun MinuteField(
 }
 
 @Composable
-private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: () -> Unit) {
+internal fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(rule.text) }
     var from by rememberSaveable { mutableIntStateOf(rule.from) }
     var until by rememberSaveable { mutableIntStateOf(rule.until) }
@@ -524,10 +524,8 @@ private fun BubbleEditor(a: MainActivity, id: String, rule: BubbleRule, close: (
                         else
                             Hint(
                                 if (fixed)
-                                    tr(
-                                        "Repeats every $every min during active hours.",
-                                        "Se repite cada $every min durante el horario.",
-                                    )
+                                    everyLabel(draft.every) +
+                                        tr(" during active hours.", " durante el horario.")
                                 else
                                     tr(
                                         "Each new wait is between $minimum and $maximum min.",

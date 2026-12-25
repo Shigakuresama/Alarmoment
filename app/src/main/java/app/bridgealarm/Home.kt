@@ -15,28 +15,29 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import java.time.*
-import java.time.format.DateTimeFormatter
 
 fun day(at: Long): String {
     val date = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
     return when (date) {
         LocalDate.now() -> tr("Today", "Hoy")
         LocalDate.now().plusDays(1) -> tr("Tomorrow", "Mañana")
-        else ->
-            date.format(
-                DateTimeFormatter.ofPattern(
-                    if (BridgeLanguage.spanish) "EEE d MMM" else "EEE, MMM d",
-                    BridgeLanguage.locale,
-                ),
-            )
+        else -> date.short()
     }
 }
+
+/** A daily alarm's next time looks like right now, so a time on another day also says the day. */
+internal fun nextLabel(at: Long, clock: String) =
+    if (at.localDay() == LocalDate.now().toEpochDay()) clock else day(at) + " " + clock
+
+/** An alert can ring the evening before its event. Beside the event's date, it then says its own day. */
+internal fun otherDay(at: Long, event: Long) =
+    if (at.localDay() == event.localDay()) "" else " · " + day(at)
 
 fun State.label() =
     when (this) {
         State.ARMED -> tr("Scheduled", "Programada")
         State.ERROR -> tr("Permission or scheduling error", "Error de permiso o programación")
-        State.QUEUED -> tr("Waiting for a local slot", "En espera de espacio")
+        State.QUEUED -> tr("Waiting for earlier alarms", "En espera de las anteriores")
         State.DETECTED -> tr("Detected", "Detectada")
         State.SKIP -> tr("Excluded", "Excluida")
         State.MISSED -> tr("Time passed", "Hora pasada")

@@ -2,15 +2,12 @@ package app.bridgealarm
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,7 +20,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** Short description of the current look for the collapsed Customize row. */
+/** Short description of a look that is not one of the ready-made ones. */
 internal fun BubbleRule.lookSummary() =
     listOf(color.label(), size.label(), direction.label()).joinToString(" · ")
 
@@ -67,10 +64,12 @@ internal fun BubbleAppearance(
         }
         Hint(
             if (current == null)
-                tr(
-                    "Your own mix. Pick a style to start from it.",
-                    "Tu propia combinación. Elige un estilo para partir de él.",
-                )
+                tr("Your own mix: ", "Tu propia combinación: ") +
+                    draft.lookSummary() +
+                    tr(
+                        ". Pick a style to start from it.",
+                        ". Elige un estilo para partir de él.",
+                    )
             else
                 tr(
                     "Styles change only the look, never the text, schedule or position.",
@@ -101,28 +100,16 @@ internal fun BubbleAppearance(
                 }
             }
         }
-        val state = if (customize) tr("Expanded", "Abierto") else tr("Collapsed", "Cerrado")
-        Row(
-            Modifier.fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(
-                    onClickLabel =
-                        if (customize) tr("Hide details", "Ocultar detalles")
-                        else tr("Show details", "Mostrar detalles"),
-                ) {
-                    toggle(!customize)
-                }
-                .semantics(mergeDescendants = true) { stateDescription = state }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        FoldButton(
+            tr("Customize", "Personalizar"),
+            tr(
+                "Shape, color, size, font, effects, opacity and movement",
+                "Forma, color, tamaño, letra, efectos, opacidad y movimiento",
+            ),
+            Artwork.PAINT,
+            customize,
         ) {
-            Column(Modifier.weight(1f)) {
-                WholeWords(tr("Customize", "Personalizar"), style = type.titleMedium)
-                Hint(draft.lookSummary())
-            }
-            Icon(if (customize) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+            toggle(!customize)
         }
     }
 }

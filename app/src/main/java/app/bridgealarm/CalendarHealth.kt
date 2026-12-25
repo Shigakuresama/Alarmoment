@@ -171,11 +171,11 @@ fun EventsSheet(
                                     ),
                                 )
                             } else {
+                                val checked = a.time(report.checkedAt.wholeMinute())
                                 Hint(
-                                    tr("On this phone at ", "En el teléfono a las ") +
-                                        a.time(report.checkedAt) +
+                                    tr("On this phone at $checked", "En el teléfono a ${las(checked)}") +
                                         "  ·  " +
-                                        src.mode.label(),
+                                        src.ruleLabel(),
                                 )
                                 if (src.allDayMinutes in 0..1439) Hint(src.allDayLabel(a))
                                 if (report.allDay > 0 || report.declined > 0)
@@ -298,8 +298,8 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
     val reason =
         when {
             scheduled ->
-                tr("Scheduled for ", "Programada a las ") +
-                    a.time(alarm.fire) +
+                a.time(alarm.fire).let { tr("Scheduled for $it", "Programada a ${las(it)}") } +
+                    otherDay(alarm.fire, item.start) +
                     " · " +
                     alarm.challenge().label()
             alarm?.state == State.SKIP && alarm.custom -> tr("Excluded by you", "Excluido por ti")
@@ -336,9 +336,13 @@ private fun EventStatus(a: MainActivity, source: Source, item: Occurrence, alarm
         if (unscheduled) {
             val fire =
                 CalendarTiming.alertAt(item.start, source.leadSeconds, System.currentTimeMillis())
-            val whenText = if (fire <= System.currentTimeMillis()) time else a.time(fire)
+            val ring = if (fire <= System.currentTimeMillis()) item.start else fire
+            val whenText = a.time(ring)
             SoftButton({ e.include(source.id, item) }, Modifier.fillMaxWidth()) {
-                Text(tr("Set alarm for $whenText", "Activar alarma a las $whenText"))
+                Text(
+                    tr("Set alarm for $whenText", "Activar alarma a ${las(whenText)}") +
+                        otherDay(ring, item.start),
+                )
             }
         } else if (scheduled) {
             var editing by rememberEventEditing(alarm)

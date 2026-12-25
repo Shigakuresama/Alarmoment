@@ -3,11 +3,14 @@ package app.bridgealarm
 import android.content.res.Configuration
 import android.os.Build
 import android.view.inspector.WindowInspector
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -95,6 +98,11 @@ open class PhoneFlow {
         ui.onNodeWithContentDescription(description).performScrollTo().performClick()
     }
 
+    /** Opens a list in the window on top. The page behind it can have the same title. */
+    fun unfold(title: String) {
+        ui.onNode(hasText(title) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+    }
+
     fun readyToAct(description: String, timeout: Long = 10000) =
         telling("the action “$description”") {
             ui.waitUntil(timeout) {
@@ -121,10 +129,68 @@ open class PhoneFlow {
         }
     }
 
+    /**
+     * Opens the keyboard for a field. The field and these buttons have to stay whole above it. A
+     * window has its own insets, and the page behind it can have the same buttons, so this only
+     * looks at the window that holds the field.
+     */
+    fun staysAboveKeyboard(label: String, vararg buttons: String) {
+        val field = ui.onNode(hasSetTextAction() and hasText(label))
+        field.performScrollTo().performClick()
+        field.assertIsFocused()
+        fun keyboardTop(): Int? {
+            val root = field.fetchSemanticsNode().root as? ViewRootForTest ?: return null
+            return ui.runOnUiThread {
+                val decor = root.view.rootView
+                val insets = ViewCompat.getRootWindowInsets(decor) ?: return@runOnUiThread null
+                val ime = WindowInsetsCompat.Type.ime()
+                val height = insets.getInsets(ime).bottom
+                if (insets.isVisible(ime) && height > 0) decor.height - height else null
+            }
+        }
+        fun clear(): Boolean {
+            val top = keyboardTop() ?: return false
+            val input = field.fetchSemanticsNode()
+            val bounds = input.boundsInWindow
+            if (!field.isDisplayed() || bounds.top < 0 || bounds.height + 1 < input.size.height)
+                return false
+            val here = SemanticsMatcher("is in the same window") { it.root === input.root }
+            return buttons.all { text ->
+                val action = ui.onNode(hasText(text) and here)
+                val node = action.fetchSemanticsNode()
+                val button = node.boundsInWindow
+                action.isDisplayed() &&
+                    bounds.bottom <= button.top &&
+                    button.bottom <= top + 1 &&
+                    button.height + 1 >= node.size.height
+            }
+        }
+        ui.waitUntil("“$label” opens the on-screen keyboard", 10000) { keyboardTop() != null }
+        ui.waitUntil("“$label” and ${buttons.toList()} are clear of the keyboard", 5000) { clear() }
+    }
+
     // Keep the Compose test clock moving while wall-clock work (Room, alarms,
     // calendar reads) finishes. A result may need another UI frame to be applied.
     fun waitFor(timeout: Long = 10000, match: () -> Boolean) = telling {
         ui.waitUntil(timeout, match)
+    }
+
+    /**
+     * Takes the test alarm away. The app only cancels one that still waits, because a ringing one has
+     * its own stop button. A slow phone can reach this line after it rang.
+     */
+    fun endSoundTest() {
+        engine.cancelSoundTest()
+        var handled: State? = null
+        waitFor {
+            val state = engine.data.value.alarms.firstOrNull { it.soundTest }?.state
+            if (state != handled) {
+                handled = state
+                if (state == State.RINGING) engine.complete(TEST_ALARM_ID)
+                if (state == State.DONE || state == State.MISSED) engine.finishSoundTest(false)
+            }
+            state == null
+        }
     }
 
     fun ready(what: String, timeout: Long = 10000) =
@@ -196,7 +262,7 @@ open class PhoneFlow {
     fun readyHome(timeout: Long = 10000) {
         val add = tr("Add alarm", "Añadir alarma")
         ui.waitUntil("Alarms header with $add", timeout) {
-            ui.onAllNodesWithContentDescription(add).fetchSemanticsNodes().isNotEmpty()
+            (countWhileResumed { ui.onAllNodesWithContentDescription(add) } ?: 0) > 0
         }
     }
 
@@ -269,12 +335,21 @@ open class PhoneFlow {
             .ifEmpty { "No focus line in dumpsys window" }
     }
 
+    private val cutWords = linkedSetOf<String>()
+
     fun shot(name: String) {
         ui.waitForIdle()
         Thread.sleep(380)
         captureScreen(name)
+        // Another app can be on the screen, and a test can't read that one.
+        cutWords += runCatching { brokenWords() }.getOrDefault(emptyList()).map { "$name: $it" }
         viewFor(1100)
     }
+
+    /** Large text cuts long words first. The picture shows it, but only to someone who looks. */
+    @After
+    fun noPictureShowsACutWord() =
+        assertEquals("Lines that end inside a word", emptyList<String>(), cutWords.toList())
 
     @Before
     fun onlyIsolatedTests() {
@@ -295,11 +370,12 @@ class BridgeFlowsTest : PhoneFlow() {
         ready("Categories")
         viewFor()
         if (engine.data.value.categories.none { it.name == "Projects" }) {
-            ui.onNodeWithContentDescription("Add category").performClick()
+            ui.onNodeWithText("Create a category").performClick()
             viewFor()
             fill("Category name", "Projects")
             ui.onNodeWithContentDescription("Leaf").performScrollTo().performClick()
             ui.onNodeWithContentDescription("Mint").performScrollTo().performClick()
+            unfold("Calendars")
             ui.onNode(hasText("Studio") and isToggleable()).performScrollTo().performClick()
             shot("category")
             tap("Save category")

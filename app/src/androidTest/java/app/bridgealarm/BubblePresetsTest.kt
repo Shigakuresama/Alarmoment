@@ -52,8 +52,11 @@ class BubblePresetsTest : ToolFlow() {
                 card(preset).performScrollTo()
                 shot("bubble-preset-" + preset.name.lowercase())
             }
-            ui.onNodeWithText("Customize").performScrollTo().assertIsDisplayed()
-            ui.onNodeWithText("Sunset · Small · Still").assertExists()
+            // The closed button already says what can change.
+            ui.onNode(hasText("Customize") and hasText("Shape, color, size", substring = true))
+                .performScrollTo()
+                .assertIsDisplayed()
+            shot("bubble-customize")
             // Changing any detail shows Custom and selects no preset.
             choose("Customize")
             choose("XL")
@@ -89,7 +92,7 @@ class BubblePresetsTest : ToolFlow() {
             ready("Appearance")
             ui.onNodeWithText("Custom").performScrollTo().assertIsDisplayed()
             onlySelected(null)
-            ui.onNodeWithText("Sunset · XL · Still").assertExists()
+            ui.onNodeWithText("Sunset · XL · Still", substring = true).assertExists()
             ui.onNodeWithContentDescription("Cancel").performClick()
             ready("Edit reminder")
             assertEquals(saved.rule, store.current(saved.id)!!.rule)
@@ -97,29 +100,6 @@ class BubblePresetsTest : ToolFlow() {
             ui.runOnIdle {
                 store.reminders.value.filter { it.rule.text == water }.forEach { store.delete(it.id) }
             }
-        }
-    }
-
-    /** Every drawn copy of [text] wraps only between words. */
-    private fun wholeWords(text: String) {
-        val nodes = ui.onAllNodes(hasText(text), useUnmergedTree = true)
-        val count = nodes.fetchSemanticsNodes().size
-        assertTrue("$text is missing", count > 0)
-        for (i in 0 until count) {
-            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-            nodes[i].performSemanticsAction(
-                androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult,
-            ) {
-                it(results)
-            }
-            val layout = results.single()
-            assertFalse(
-                "$text breaks inside a word: " +
-                    (0 until layout.lineCount).joinToString(" / ") {
-                        text.substring(layout.getLineStart(it), layout.getLineEnd(it))
-                    },
-                layout.splitsAWord(text),
-            )
         }
     }
 
@@ -178,6 +158,8 @@ class BubblePresetsTest : ToolFlow() {
             card(BubblePreset.HIGH_CONTRAST).performScrollTo()
             shot("bubble-presets-es-large")
             card(BubblePreset.PLAYFUL).performScrollTo().performClick().assertIsSelected()
+            visible("Forma, color, tamaño, letra, efectos, opacidad y movimiento")
+            shot("bubble-customize-es")
             choose("Personalizar")
             choose("Brillo")
             ui.onNodeWithText("Personalizado").performScrollTo().assertIsDisplayed()

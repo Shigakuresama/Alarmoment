@@ -73,11 +73,10 @@ class OpeningTipsTest : ToolFlow() {
             ui.activity.tips.save(readyForTip.copy(next = 3))
             launch()
             ready("Say it in one line")
-            engine.startSoundTest()
+            engine.startSoundTest(SOUND_TEST_DEEP_MS)
             waitFor { engine.data.value.alarms.any { it.soundTest && it.state == State.ARMED } }
             waitFor { ui.onAllNodesWithText("Quick tip").fetchSemanticsNodes().isEmpty() }
-            engine.cancelSoundTest()
-            waitFor { engine.data.value.alarms.none { it.soundTest } }
+            endSoundTest()
             ui.onNodeWithText("Quick tip").assertDoesNotExist()
             ui.activity.tips.save(readyForTip.copy(next = 2))
             launch()
@@ -101,7 +100,7 @@ class OpeningTipsTest : ToolFlow() {
             assertEquals(fixture.fire, alarm.fire)
             assertEquals(State.ARMED, alarm.state)
         } finally {
-            engine.cancelSoundTest()
+            endSoundTest()
             ui.activity.tips.enable(enabled)
             ui.activity.tips.save(original)
             engine.modify(id, true)

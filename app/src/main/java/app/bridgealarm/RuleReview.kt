@@ -169,10 +169,7 @@ fun ReviewCalendarRule(
                     Text(localName, style = type.titleMedium)
                     if (updated.task.canAskForText && updated.phraseStyle.showsLiteralText)
                         Hint(updated.phraseStyle.lockScreenNotice())
-                    Hint(
-                        updated.mode.label() +
-                            if (updated.mode == Mode.PREFIX) " · " + updated.prefixLabel() else "",
-                    )
+                    Hint(updated.ruleLabel())
                     if (updated.allDayMinutes in 0..1439) Hint(updated.allDayLabel(a))
                     if (checking) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (changed)
@@ -199,7 +196,7 @@ fun ReviewCalendarRule(
         confirmButton = {
             PlainButton({ recheck() }, enabled = !checking) {
                 Text(
-                    if (proposal == null) tr("Retry", "Reintentar")
+                    if (proposal == null) tr("Try again", "Reintentar")
                     else tr("Confirm rule", "Confirmar regla"),
                 )
             }

@@ -243,7 +243,7 @@ internal fun SceneGallery(
                     Text(
                         tr(
                             "Your original file will stay where it is.",
-                            "Se conservará el archivo original.",
+                            "Se conserva el archivo original.",
                         ),
                     )
                 }

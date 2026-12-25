@@ -31,7 +31,7 @@ enum class BubbleDirection(val x: Int = 0, val y: Int = 0) {
 
     fun label() =
         when (this) {
-            MIX -> tr("Any direction", "Cualquiera")
+            MIX -> tr("Any direction", "Cualquier dirección")
             DOWN -> tr("Down", "Abajo")
             UP -> tr("Up", "Arriba")
             RIGHT -> tr("Right", "Derecha")
@@ -224,13 +224,21 @@ data class BubbleRule(
 
     fun cadence() =
         when (frequency) {
-            BubbleFrequency.FIXED -> tr("Every $every min", "Cada $every min")
+            BubbleFrequency.FIXED -> everyLabel(every)
             BubbleFrequency.RANDOM ->
                 tr("Random · $minimum–$maximum min", "Al azar · $minimum–$maximum min")
         }
 
     fun inWindow(minute: Int) = LocalMinuteWindow.contains(from, until, minute)
 }
+
+/** Whole hours read like the hourly alarms: "Every hour", "Every 2 h". */
+internal fun everyLabel(minutes: Int) =
+    when {
+        minutes == 60 -> tr("Every hour", "Cada hora")
+        minutes % 60 == 0 -> tr("Every ${minutes / 60} h", "Cada ${minutes / 60} h")
+        else -> tr("Every $minutes min", "Cada $minutes min")
+    }
 
 data class BubbleHistory(
     val next: Long = 0,

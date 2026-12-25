@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 
 private sealed interface PreviewResult {
@@ -25,14 +24,6 @@ private sealed interface PreviewResult {
 
     data class Ready(val preview: AllDayPreview) : PreviewResult
 }
-
-private fun LocalDate.previewLabel(): String =
-    format(
-        DateTimeFormatter.ofPattern(
-            if (BridgeLanguage.spanish) "EEE d MMM yyyy" else "EEE, MMM d, yyyy",
-            BridgeLanguage.locale,
-        ),
-    )
 
 /** Opens the sheet. The screen keeps the sheet, so changes to the list don't close it. */
 @Composable
@@ -301,8 +292,8 @@ private fun PreviewRange(
     preview: AllDayPreview,
     browse: (String) -> Unit,
 ) {
-    val from = preview.fromDate.previewLabel()
-    val to = preview.toDate.previewLabel()
+    val from = preview.fromDate.shortWithYear()
+    val to = preview.toDate.shortWithYear()
     val count = preview.entries.size
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(
@@ -366,7 +357,7 @@ private fun PreviewEntry(a: MainActivity, view: ViewData, calendar: CalendarChoi
             Text(entry.title, style = type.titleSmall)
             Hint(
                 listOfNotNull(
-                        entry.date.previewLabel(),
+                        entry.date.shortWithYear(),
                         tr("Repeats", "Se repite").takeIf { entry.repeats },
                         tr("Declined", "Rechazado").takeIf { entry.declined },
                     )
@@ -399,7 +390,7 @@ private fun PreviewEntry(a: MainActivity, view: ViewData, calendar: CalendarChoi
                 it.slot == (if (entry.repeats) entry.begin else 0L) && it.active }
             if (saved != null) Hint(tr("Alarm set · ", "Alarma programada · ") + a.stamp(saved.fire))
             PlainButton({ a.pickMinute(minute) { minute = it } }) {
-                Text(tr("Local time · ", "Hora local · ") + minuteLabel(minute))
+                Text(tr("Local time · ", "Hora local · ") + a.readableMinute(minute))
             }
             if (first > now) SoftButton({ a.engine().pickDate(calendar, entry, minute, false) }) {
                 Text(tr("Set only this date · ", "Solo esta fecha · ") + a.stamp(first))
@@ -408,7 +399,8 @@ private fun PreviewEntry(a: MainActivity, view: ViewData, calendar: CalendarChoi
                 val next = RepeatRule(first, endDay = entry.spanEnd).next(now, zone)
                 if (next != null) SoftButton({ a.engine().pickDate(calendar, entry, minute, true) }) {
                     Text(tr("Every day of this event", "Cada día de este evento") +
-                        " (${entry.date} – ${LocalDate.ofEpochDay(entry.spanEnd)}) · " + a.stamp(next))
+                        " (${entry.date.short()} – ${LocalDate.ofEpochDay(entry.spanEnd).short()}) · " +
+                        a.stamp(next))
                 }
             }
         }

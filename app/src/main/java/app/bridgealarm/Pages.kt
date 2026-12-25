@@ -25,13 +25,16 @@ internal fun LazyListScope.calendars(
     select: (CalendarView) -> Unit,
 ) {
     val e = a.engine()
+    val visible = v.calendarDisplay(hidden)
     item(key = "calendar-heading") { CalendarHeading(a, mode, select) }
+    // A category can hold personal alarms alone, so this never waits for a calendar.
+    if (mode == CalendarView.CATEGORIES)
+        item(key = "calendar-category") { AddCategory(a, visible) }
     when (mode) {
         CalendarView.AGENDA -> guideItem(a, agendaLesson())
         CalendarView.EVENTS -> guideItem(a, eventsLesson())
         CalendarView.CATEGORIES -> guideItem(a, Destination.CALENDARS)
     }
-    val visible = v.calendarDisplay(hidden)
     if (device.calendar && v.calendarReady && v.choices.isNotEmpty()) {
         item(key = "calendar-visibility") { CalendarVisibility(a, v, hidden, setHidden) }
         if (visible.choices.isEmpty())
@@ -94,12 +97,13 @@ internal fun LazyListScope.calendars(
             }
         item(key = "calendar-birthdays") { BirthdayButton(birthdayAlarms) }
         item(key = "calendar-tip") { CalendarTipLink(openTips) }
-    } else if (!v.calendarReady)
+    } else if (!v.calendarReady) {
         item {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Hint(tr("Checking calendars on this phone…", "Revisando los calendarios del teléfono…"))
         }
-    else {
+        groupedCalendars(a, visible.copy(choices = emptyList()), browse)
+    } else {
         if (v.error.isNotBlank()) item { Text(v.error, color = colors.error) }
         if (v.choices.none { it.sync })
             item {
@@ -131,7 +135,6 @@ internal fun LazyListScope.calendars(
             }
         groupedCalendars(a, visible, browse)
         item(key = "calendar-birthdays") { BirthdayButton(birthdayAlarms) }
-        item(key = "calendar-category") { AddCategory(a, visible) }
         item(key = "calendar-tip") { CalendarTipLink(openTips) }
         if (v.sources.isNotEmpty())
             item {

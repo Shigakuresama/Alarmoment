@@ -125,11 +125,11 @@ fun Hint(text: String) {
 
 @Composable
 fun Section(title: String) {
-    Text(
+    WholeWords(
         title,
+        Modifier.padding(top = 8.dp),
         style = type.titleLarge,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 8.dp),
     )
 }
 
@@ -183,7 +183,7 @@ internal fun Info(
             else -> Illustration(art, Modifier.size(54.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
+            WholeWords(title, fontWeight = FontWeight.SemiBold)
             Hint(description)
         }
         end()
