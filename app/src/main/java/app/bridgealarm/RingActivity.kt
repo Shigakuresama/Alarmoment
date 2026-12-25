@@ -28,6 +28,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
@@ -448,6 +449,7 @@ private fun Solve(
                 Question(
                     task,
                     puzzle,
+                    input,
                     if (largeText) type.titleMedium.copy(lineHeight = 19.sp) else type.titleLarge,
                 )
             }
@@ -460,7 +462,7 @@ private fun Solve(
             if (!promptBeside) {
                 if (step != null) Text(step, color = colors.primary)
                 TypingPrompt(task)
-                Question(task, puzzle, type.headlineMedium)
+                Question(task, puzzle, input, type.headlineMedium)
             } else if (soundPaused != null) SoundStatus(soundPaused, largeText)
             val keyboard = LocalSoftwareKeyboardController.current
             // Restoring a partly typed answer refocuses the field without a tap. Only the
@@ -554,9 +556,12 @@ private fun Solve(
 }
 
 @Composable
-private fun Question(task: Task, puzzle: Puzzle, style: TextStyle) {
+private fun Question(task: Task, puzzle: Puzzle, typed: String, style: TextStyle) {
+    val tones = letterColors(colors.surface)
     Text(
-        puzzle.question,
+        // Text to copy lights up as it is typed. A calculation must never hint at its answer.
+        if (task == Task.MATH) AnnotatedString(puzzle.question)
+        else remember(puzzle, typed, tones) { markedText(typed, puzzle.question, tones) },
         modifier =
             if (task == Task.CODE)
                 Modifier.semantics {
