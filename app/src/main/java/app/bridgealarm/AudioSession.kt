@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.asStateFlow
 interface AlarmAudio {
     fun ring(elapsedMillis: Long)
 
+    /** Quiet while the person answers. [ring] or [stop] always follows. */
+    fun pause() = stop()
+
     fun stop()
 }
 
@@ -55,7 +58,7 @@ class AudioSession {
         if (!task.isChallenge) return
         if (!accepts(id) || pausedFor(id)) return
         paused.value = Pause(id, saving = false)
-        output?.stop()
+        output?.pause()
     }
 
     fun leftChallenge() {
@@ -68,7 +71,7 @@ class AudioSession {
         // Only a completed answer gets a short guard while the database records it.
         // If saving fails and the service is still active, the alarm must not remain silent.
         paused.value = completion
-        output?.stop()
+        output?.pause()
         protectCompletion()
         main.postDelayed(completionTimeout, 5000L)
     }

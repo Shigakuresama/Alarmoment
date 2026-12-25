@@ -44,6 +44,9 @@ class RingActivity : ComponentActivity() {
         /** Elapsed-realtime of the last time a challenge became visible. */
         @Volatile var resumedAt = 0L
 
+        /** Whether the challenge is in front now, so it may open Spotify for its alarm. */
+        @Volatile var front = false
+
         /** Elapsed-realtime of the last resume caused by the assisted over-apps start. */
         @Volatile var assistResumedAt = 0L
 
@@ -102,6 +105,7 @@ class RingActivity : ComponentActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
+        front = true
         resumedAt = android.os.SystemClock.elapsedRealtime()
         // Consumed once, so a later return to the challenge is never credited to the assist.
         if (intent.getBooleanExtra(ASSISTED, false)) {
@@ -126,6 +130,11 @@ class RingActivity : ComponentActivity() {
                 hide(WindowInsetsCompat.Type.systemBars())
             }
         }
+    }
+
+    override fun onPause() {
+        front = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -447,7 +456,7 @@ private fun Solve(
         val promptBeside = typingHeight != null
         if (count == 0 && stage == 0) practiceGuide()
         Panel(compactHeight = typingHeight) {
-            RingStatus(count, shared)
+            RingStatus(count, shared, compact = promptBeside)
             if (!promptBeside) {
                 if (step != null) Text(step, color = colors.primary)
                 TypingPrompt(task)
@@ -633,9 +642,12 @@ internal fun SoundStatus(paused: Boolean, short: Boolean = false) {
 }
 
 @Composable
-private fun RingStatus(count: Int, shared: Boolean) {
+private fun RingStatus(count: Int, shared: Boolean, compact: Boolean = false) {
     if (count > 0) {
-        val failed by LocalContext.current.engine().delivery.failed.collectAsStateWithLifecycle()
+        val engine = LocalContext.current.engine()
+        val spotify by engine.spotify.status.collectAsStateWithLifecycle()
+        if (!compact) spotify?.let { SpotifyStatus(it) }
+        val failed by engine.delivery.failed.collectAsStateWithLifecycle()
         if (failed)
             Text(
                 tr(
@@ -653,6 +665,22 @@ private fun RingStatus(count: Int, shared: Boolean) {
                 "Alarma de grupo · Solo se detendrá este teléfono",
             ),
         )
+}
+
+/** Spotify can take a few seconds. This line stays until the end, so no button below it moves. */
+@Composable
+private fun SpotifyStatus(status: SpotifyWatch.Status) {
+    Text(
+        when (status) {
+            SpotifyWatch.Status.STARTING -> tr("Opening Spotify…", "Abriendo Spotify…")
+            SpotifyWatch.Status.MUSIC -> tr("Sound: Spotify", "Sonido: Spotify")
+            SpotifyWatch.Status.BACKUP ->
+                tr("Spotify is silent · Backup sound", "Spotify no suena · Sonido de respaldo")
+        },
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = type.bodyMedium,
+        color = colors.onSurfaceVariant,
+    )
 }
 
 @Composable

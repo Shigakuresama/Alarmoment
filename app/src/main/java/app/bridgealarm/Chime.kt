@@ -28,15 +28,53 @@ class Chime(private val c: Context) : AlarmAudio {
     private var vibrating = false
     private var finished: ((Boolean) -> Unit)? = null
 
+    /** Whether this alarm uses Spotify. A preview must never stop the music of an alarm. */
+    private var spotify = false
+
     override fun ring(elapsedMillis: Long) {
-        stop()
+        silence()
         val engine = c.engine()
-        val requested =
-            engine.data.value.ringing.firstOrNull()?.sound.orEmpty().ifBlank { library.defaultId }
+        val alarm = engine.data.value.ringing.firstOrNull()
+        val requested = alarm?.sound.orEmpty().ifBlank { library.defaultId }
         val options = engine.options.read()
         if (options.vibrate) vibrate()
         val ramp = AlarmRamp.from(options.fadeSeconds, options.fadeStartPercent, elapsedMillis)
+        if (alarm != null && SpotifySound.owns(requested))
+            return ringSpotify(alarm, requested, ramp, options.audioOutput)
+        stopSpotify()
         prepare(library.sound(requested), true, ramp, options.audioOutput)
+    }
+
+    private fun ringSpotify(
+        alarm: Alarm,
+        sound: String,
+        ramp: AlarmRamp?,
+        output: AlarmAudioOutput,
+    ) {
+        spotify = true
+        val began = SystemClock.elapsedRealtime()
+        val ringer =
+            object : SpotifyPlayer.Ringer {
+                override fun music() = silence(vibration = false)
+
+                override fun backup() {
+                    silence(vibration = false)
+                    prepare(
+                        library.backup(),
+                        true,
+                        ramp?.after(SystemClock.elapsedRealtime() - began),
+                        // At media volume, it would pass for the music that is missing.
+                        if (output == AlarmAudioOutput.BLUETOOTH) AlarmAudioOutput.SPEAKER
+                        else output,
+                    )
+                }
+            }
+        c.engine().spotify.ring("${alarm.id}@${alarm.fire}", sound, ramp, output, ringer)
+    }
+
+    private fun stopSpotify() {
+        if (spotify) c.engine().spotify.stop()
+        spotify = false
     }
 
     fun preview(sound: Sound, completed: (Boolean) -> Unit) {
@@ -226,13 +264,24 @@ class Chime(private val c: Context) : AlarmAudio {
         shaper = null
     }
 
-    override fun stop() {
+    private fun silence(vibration: Boolean = true) {
         finished = null
         releaseMedia()
         runCatching { fallback?.stop() }
         fallback = null
+        if (!vibration) return
         if (vibrating) runCatching { vibrator.cancel() }
         vibrating = false
+    }
+
+    override fun pause() {
+        silence()
+        if (spotify) c.engine().spotify.pause()
+    }
+
+    override fun stop() {
+        silence()
+        stopSpotify()
     }
 }
 

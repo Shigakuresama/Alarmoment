@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A music app for SpotifyAlarmTest, because the test phones have no Spotify. It opens Spotify's
+     links and obeys its Play button from the test package, in a process of its own. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <application>
+        <activity
+            android:name="app.bridgealarm.music.MusicApp$Screen"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.bridgealarm.music">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="spotify" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name="app.bridgealarm.music.MusicApp$Buttons"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name="app.bridgealarm.music.MusicApp$Player"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+    </application>
+</manifest>

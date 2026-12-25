@@ -108,6 +108,8 @@ internal object BackupArchive {
                     "mode" to a.phraseMode.name,
                 ).apply {
                     AfterActions.read(a.after).encode().takeIf { it.isNotEmpty() }?.let { put("after", it) }
+                    // Other sounds stay on the phone, but a link works on any.
+                    if (SpotifySound.links(a.sound).isNotEmpty()) put("sound", a.sound)
                     if (a.anchor != 0L || a.isHourly || a.ticks > 0 || a.endDay > 0) {
                         val bound = if (a.ticks > 0) -a.ticks.toLong() else a.endDay
                         put("r", listOf(a.anchor, a.hours.toLong(), bound, if (a.bypassQuiet) 1L else 0L)
@@ -183,6 +185,8 @@ internal object BackupArchive {
                             ?: throw UnsupportedBackupVersionException()
                     }
                 require(task.allowedWithStrictLock || !row.optBoolean("strictAccountability"))
+                val after = row.opt("after") as? String ?: ""
+                val spotify = (row.opt("sound") as? String)?.takeIf { SpotifySound.links(it).isNotEmpty() }
                 val parts = row.optString("r", "0.0.0.0").split(".").map { it.toLong(36) }
                 require(parts.size == 4 && parts[0] in 0L..253402300799999L &&
                     parts[1] in 0..Int.MAX_VALUE.toLong() && parts[2] in -2147483647L..2932896L &&
@@ -203,7 +207,8 @@ internal object BackupArchive {
                     clock = clock,
                     scheduledDay = date,
                     state = State.PAUSED,
-                    after = AfterActions.read(row.opt("after") as? String ?: "").encode(),
+                    sound = spotify ?: spotifyAfter(after).orEmpty(),
+                    after = AfterActions.read(after).encode(),
                     phraseMode = ManualPhrase.valueOf(row.getString("mode")),
                     phrase = phrase,
                 )

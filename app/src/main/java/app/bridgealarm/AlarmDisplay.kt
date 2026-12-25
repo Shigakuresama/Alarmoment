@@ -251,13 +251,21 @@ internal object AlarmDisplay {
         return true
     }
 
-    private fun launch(context: Context, assisted: Boolean = false) {
+    /**
+     * An alarm opened its Spotify link in front of the challenge. Android lets the app that just
+     * opened it come back. [direct] says how the challenge was opened before.
+     */
+    fun backFromSpotify(context: Context, direct: Boolean) {
+        runCatching { launch(context, direct = direct) }
+    }
+
+    private fun launch(context: Context, assisted: Boolean = false, direct: Boolean = true) {
         // Open the normal alarm activity once. Not a user action: a video app in front must not
         // jump to picture-in-picture and float over the challenge.
         // Log a refused start and rethrow it, so callers keep handling it as before.
         try {
             context.startActivity(
-                RingActivity.intent(context, direct = true)
+                RingActivity.intent(context, direct)
                     .putExtra(RingActivity.ASSISTED, assisted)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION),
             )

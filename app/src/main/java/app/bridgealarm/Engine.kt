@@ -158,6 +158,7 @@ class Engine internal constructor(private val app: Context) {
 
     val smart = SmartText { app.assets.open(it) }
     val audio = AudioSession()
+    internal val spotify by lazy { SpotifyPlayer(app) }
     internal val delivery = BackupAlert(app)
     private val db by lazy { Store.open(device) }
     private val dao by lazy { db.records() }
@@ -334,7 +335,22 @@ class Engine internal constructor(private val app: Context) {
             // Existing alarms are armed before any optional text work. Android's
             // alarm receiver only loads the finished answer and never runs inference.
             upgradePrompts(now)
+            moveSpotify()
+            // Android can end the app in the middle of an alarm that raised the media volume.
+            Handler(Looper.getMainLooper()).post { spotify.restoreVolume() }
         }
+
+    /** Up to 0.5.14, Spotify opened after the alarm. Now it is the alarm's sound. */
+    private fun moveSpotify() {
+        if (prefs.getBoolean(SPOTIFY_MOVED, false)) return
+        val alarms = dao.alarms()
+        val waiting = alarms.any { it.state == State.RINGING && spotifyAfter(it.after) != null }
+        db.runInTransaction {
+            dao.sources().mapNotNull(Source::withSpotifySound).forEach { dao.put(it) }
+            alarms.filter { it.state != State.RINGING }.mapNotNull(Alarm::withSpotifySound).forEach { dao.put(it) }
+        }
+        if (!waiting) prefs.edit { putBoolean(SPOTIFY_MOVED, true) }
+    }
 
     private fun upgradePrompts(now: Long) {
         val spanish = BridgeLanguage.spanish

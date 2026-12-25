@@ -32,21 +32,18 @@ import kotlinx.coroutines.withContext
 
 private enum class AfterDestination(val picture: Artwork) {
     NONE(Artwork.DONE),
-    MUSIC(Artwork.HEADPHONES),
     APP(Artwork.APP),
     WEB(Artwork.GLOBE);
 
     fun label() =
         when (this) {
             NONE -> tr("Nothing", "Nada")
-            MUSIC -> tr("Spotify", "Spotify")
             APP -> tr("An app", "Una app")
             WEB -> tr("A website", "Una web")
         }
 }
 
 private fun AfterActions.summary() = buildList {
-    if (links.isNotEmpty()) add(tr("Opens Spotify", "Abre Spotify"))
     if (app.isNotEmpty()) add(tr("Opens an app", "Abre una app"))
     if (site.isNotEmpty()) add(tr("Opens a website", "Abre una web"))
     if (speak) add(tr("Says the time", "Dice la hora"))
@@ -93,15 +90,12 @@ internal fun AfterRow(a: MainActivity, raw: String, title: String, change: (Stri
     var target by rememberSaveable {
         mutableStateOf(
             when {
-                saved.links.isNotEmpty() -> AfterDestination.MUSIC
                 saved.app.isNotEmpty() -> AfterDestination.APP
                 saved.site.isNotEmpty() -> AfterDestination.WEB
                 else -> AfterDestination.NONE
             },
         )
     }
-    var music by rememberSaveable { mutableStateOf(saved.links.joinToString("\n")) }
-    var random by rememberSaveable { mutableStateOf(saved.random) }
     var app by rememberSaveable { mutableStateOf(saved.app) }
     var site by rememberSaveable { mutableStateOf(saved.site) }
     var speak by rememberSaveable { mutableStateOf(saved.speak) }
@@ -113,13 +107,8 @@ internal fun AfterRow(a: MainActivity, raw: String, title: String, change: (Stri
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             flash = it
         }
-    val items = music.split(Regex("\\s+")).filter { it.isNotEmpty() }
-    val links = items.mapNotNull(::spotifyLink).distinct()
-    val musicOk = links.size in 1..20 && links.size == items.size
     val draft =
         AfterActions(
-            links = if (target == AfterDestination.MUSIC) links else emptyList(),
-            random = target == AfterDestination.MUSIC && random && links.size > 1,
             site = if (target == AfterDestination.WEB) site.trim() else "",
             app = if (target == AfterDestination.APP) app else "",
             speak = speak,
@@ -134,7 +123,6 @@ internal fun AfterRow(a: MainActivity, raw: String, title: String, change: (Stri
             when (target) {
                 AfterDestination.NONE -> true
                 AfterDestination.APP -> app.isNotBlank()
-                AfterDestination.MUSIC -> musicOk
                 AfterDestination.WEB -> validSite(site.trim())
             }
     FormSheet(
@@ -163,38 +151,6 @@ internal fun AfterRow(a: MainActivity, raw: String, title: String, change: (Stri
             target = it
         }
         when (target) {
-            AfterDestination.MUSIC -> {
-                OutlinedTextField(
-                    music,
-                    { music = it.take(8192) },
-                    Modifier.fillMaxWidth(),
-                    label = { Text(tr("Spotify links", "Enlaces de Spotify")) },
-                    maxLines = 6,
-                    isError = music.isNotBlank() && !musicOk,
-                )
-                Hint(
-                    tr(
-                        "Paste up to 20 different Spotify links, one per line. Spotify may ask you to tap Play.",
-                        "Pega hasta 20 enlaces distintos de Spotify, uno por línea. Quizá tengas que tocar Reproducir.",
-                    ),
-                )
-                if (links.size > 1) {
-                    SwitchCell(
-                        tr("Play a different one each time", "Reproducir uno distinto cada vez"),
-                        random,
-                        Artwork.DICE,
-                    ) {
-                        random = it
-                    }
-                    if (!random) Hint(tr("Opens the first link.", "Se abre el primer enlace."))
-                }
-                Hint(
-                    tr(
-                        "Spotify keeps shuffle as you left it.",
-                        "Spotify mantiene la reproducción aleatoria como la dejaste.",
-                    ),
-                )
-            }
             AfterDestination.APP -> AfterAppPicker(a, app) { app = it }
             AfterDestination.WEB ->
                 OutlinedTextField(
