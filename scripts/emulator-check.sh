@@ -315,6 +315,12 @@ save_pictures() {
     echo "The screen at that moment: $out/${name%.png}-$port.png"
   done
 }
+# A failed test can leave Android's notification panel open, which would cover every test after it.
+after_failure() {
+  tail -55 "$1"
+  save_pictures
+  adb shell cmd statusbar collapse || true
+}
 # These prove that an alarm rings, opens and goes quiet when it should. One failure is a finding,
 # however rare, so they never get a second run.
 never_again=" AlarmDeliveryTest AlarmDisplayTest AudioSessionTest LiveChallengesTest RingLoadTest AllMigrationsTest SpotifyAlarmTest DailyAlarmTest "
@@ -372,8 +378,7 @@ run_cases() {
   # Two phones can run the same class at the same time on one computer.
   log="$out/$suite-$1-$port.txt"
   if ! run_once "$suite" "$selector" "$log" "$@"; then
-    tail -55 "$log"
-    save_pictures
+    after_failure "$log"
     if [[ -z "${ALARMOMENT_RETRY:-}" || "$never_again" == *" $suite "* ]]; then
       # Go on with the rest, so that one run finds every failure.
       failed+=("$suite")
@@ -383,8 +388,7 @@ run_cases() {
     echo "Running $suite once more."
     adb shell am force-stop "$app"
     if ! run_once "$suite" "$selector" "$log" "$@"; then
-      tail -55 "$log"
-      save_pictures
+      after_failure "$log"
       failed+=("$suite")
       return 0
     fi

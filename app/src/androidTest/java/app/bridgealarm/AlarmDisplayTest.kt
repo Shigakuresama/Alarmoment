@@ -4,6 +4,7 @@ import android.app.Notification
 import android.media.AudioManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.core.content.edit
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -18,11 +19,29 @@ class AlarmDisplayTest : AlarmPhone() {
     private fun alert() =
         manager.activeNotifications.singleOrNull { it.id == Notices.RINGING_ID }?.notification
 
+    /**
+     * Opens Android's notification panel and taps the alert's button. A slow phone that is still
+     * coming back from the alarm can put the first request aside until the next alert, so this asks
+     * again, like someone who swipes down a second time. Android 17 can show the alert as one line,
+     * and its button only once it is unfolded.
+     */
     private fun pressChallenge() {
-        shell("cmd statusbar expand-notifications")
-        waitFor(8000, { "Open challenge missing from the alarm alert" }) {
-            var action = liveNode { it.text?.toString() == "Open challenge" }
+        var asked = 0L
+        waitFor(20000, { "Open challenge missing from the alarm alert: ${describeWindows()}" }) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - asked >= 3000) {
+                asked = now
+                shell("cmd statusbar expand-notifications")
+            }
+            // Android 9 writes it in capitals.
+            var action = liveNode { it.text?.toString().equals("Open challenge", ignoreCase = true) }
             while (action != null && !action.isClickable) action = action.parent
+            if (action == null) {
+                var folded = liveNode { it.text?.startsWith("Alarm ringing") == true }
+                while (folded != null && AccessibilityAction.ACTION_EXPAND !in folded.actionList)
+                    folded = folded.parent
+                folded?.performAction(AccessibilityNodeInfo.ACTION_EXPAND)
+            }
             action?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         }
     }
@@ -209,6 +228,8 @@ class AlarmDisplayTest : AlarmPhone() {
                     !challengeVisible()
             }
         } finally {
+            // A panel left open would cover the next test.
+            shell("cmd statusbar collapse")
             if (call) {
                 runCatching { audio.mode = mode }
                 instrumentation.uiAutomation.dropShellPermissionIdentity()

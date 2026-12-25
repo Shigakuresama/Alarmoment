@@ -107,6 +107,14 @@ On a disposable emulator, the volume test changes the Android alarm slider while
 
 The offline emulator tests count active alarm players through [Android's playback API](https://developer.android.com/reference/android/media/AudioManager#getActivePlaybackConfigurations()). A control starts two players and checks the count as it rises to two and returns to zero. The remaining cases disable the sound service to check a single backup alert, recovery, snooze, stop and blocked notifications. A person must still confirm the sound on a physical phone.
 
+## Android 17
+
+GitHub tests Android 16. Before a release, ring the alarms on an Android 17 emulator too: `SpotifyAlarmTest`, `AlarmDisplayTest`, `AudioSessionTest` and `DailyAlarmTest`. The [emulator skill](../.claude/skills/alarmoment-emulator-qa/SKILL.md) says how to start one.
+
+- Android 17 [ignores sound, sound focus and volume changes](https://developer.android.com/about/versions/17/changes/bg-audio) from an app without a visible page or a foreground service. Alarms play from `SoundService`, so they are not affected.
+- For an app that targets API 37 and has no visible page, that service must also have started from a tap or while the app was visible. Only sound of the alarm type is exempt, in an app with the exact alarm permission. Before changing the target, try two alarms on a locked phone: one through Bluetooth, which plays as media, and one with Spotify, which changes the media volume.
+- The alarm’s alert can be folded to one line. Its **Open challenge** button shows once it is unfolded. A tap on the alert opens the challenge too.
+
 ## Family controls
 
 On a new install, open Groups. No date should be preselected. Skip the question, restart, then reopen Groups. Confirm that only personal tools are available. On a fresh instance repeat for a child and for someone turning 18 tomorrow. The date must stay on the phone and disappear after submission. With a secure device lock, reset the choice in Settings and complete the adult path. Check that Back from the safety notice stays offline. Disable Groups, cancel the device credential prompt and verify that the choice remains locked. An unlocked, reset phone must ask the neutral question again. Test a signed-in handover with no pending personal alarm on a disposable phone first.
