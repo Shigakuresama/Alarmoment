@@ -98,6 +98,11 @@ open class PhoneFlow {
         ui.onNodeWithContentDescription(description).performScrollTo().performClick()
     }
 
+    /** Opens a list in the window on top. The page behind it can have the same title. */
+    fun unfold(title: String) {
+        ui.onNode(hasText(title) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+    }
+
     fun readyToAct(description: String, timeout: Long = 10000) =
         telling("the action “$description”") {
             ui.waitUntil(timeout) {
@@ -338,11 +343,12 @@ class BridgeFlowsTest : PhoneFlow() {
         ready("Categories")
         viewFor()
         if (engine.data.value.categories.none { it.name == "Projects" }) {
-            ui.onNodeWithContentDescription("Add category").performClick()
+            ui.onNodeWithText("Create a category").performClick()
             viewFor()
             fill("Category name", "Projects")
             ui.onNodeWithContentDescription("Leaf").performScrollTo().performClick()
             ui.onNodeWithContentDescription("Mint").performScrollTo().performClick()
+            unfold("Calendars")
             ui.onNode(hasText("Studio") and isToggleable()).performScrollTo().performClick()
             shot("category")
             tap("Save category")

@@ -48,6 +48,9 @@ fun Context.time(at: Long): String {
     return java.text.SimpleDateFormat(pattern, locale).format(Date(at))
 }
 
+/** For what already happened or runs out. Only an alarm needs the exact second. */
+internal fun Long.wholeMinute() = this - mod(60_000L)
+
 fun Context.unlocked() = getSystemService(UserManager::class.java).isUserUnlocked
 
 fun Context.engine() = (applicationContext as BridgeApp).engine
@@ -507,7 +510,12 @@ class Engine internal constructor(private val app: Context) {
     fun include(sourceId: String, item: Occurrence) =
         beforeScan(ScanRequest(selection = EventSelection(sourceId, item.eventKey())))
 
-    fun saveCategory(entry: Category, selected: Set<String>) = work {
+    /** [alarms] tells of each personal alarm on offer whether it belongs here. Others stay put. */
+    fun saveCategory(
+        entry: Category,
+        selected: Set<String>,
+        alarms: Map<String, Boolean> = emptyMap(),
+    ) = work {
         if (
             !validText(entry.name, 28) ||
                 dao.categories().any { it.id != entry.id && it.name.equals(entry.name, true) }
@@ -517,6 +525,8 @@ class Engine internal constructor(private val app: Context) {
             dao.put(entry)
             dao.detachCategory(entry.id)
             selected.forEach { dao.put(CategoryLink(it, entry.id)) }
+            for ((id, belongs) in alarms)
+                if (belongs) dao.group(id, entry.id) else dao.ungroup(id, entry.id)
         }
     }
 

@@ -32,6 +32,12 @@ interface Records {
 
     @Query("UPDATE Alarm SET categoryId = '' WHERE categoryId = :id") fun ungroupAlarms(id: String)
 
+    @Query("UPDATE Alarm SET categoryId = :category WHERE id = :id AND source = ''")
+    fun group(id: String, category: String)
+
+    @Query("UPDATE Alarm SET categoryId = '' WHERE id = :id AND categoryId = :category")
+    fun ungroup(id: String, category: String)
+
     @Query("UPDATE Alarm SET completedAt = 0 WHERE completedAt > 0 AND completedAt < :before")
     fun forgetCompletions(before: Long)
 
