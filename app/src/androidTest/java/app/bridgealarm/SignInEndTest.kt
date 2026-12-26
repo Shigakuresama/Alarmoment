@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -91,6 +94,30 @@ class SignInEndTest : StandInGroups() {
     }
 
     @Test
+    fun closingAnotherMessageLeavesTheAnnouncement() {
+        signInWithAnAlarm()
+        refusal = "slow"
+        sync()
+        assertEquals("slow", service.state.value.issue)
+        // Someone closes that message while the phone asks again. This time the sign-in has ended.
+        refusal = "session"
+        hold = CountDownLatch(1)
+        val asked = sent.size
+        val over = CountDownLatch(1)
+        service.refresh(scheduleChanged = true) { over.countDown() }
+        waitFor { sent.size > asked }
+        service.dismiss()
+        hold.countDown()
+        check(over.await(20, TimeUnit.SECONDS))
+        sync()
+        assertEquals("session", service.state.value.issue)
+        assertNotNull("Nobody has read this one yet", notice())
+        manager.cancelAll()
+        service.remind()
+        assertNotNull(notice())
+    }
+
+    @Test
     fun theAnnouncementIsInSpanishToo() {
         signInWithoutNotice()
         refusal = "session"
@@ -127,5 +154,30 @@ class SignInEndTest : StandInGroups() {
         manager.cancel(GroupNotices.GROUP)
         sync()
         assertNull("Said once", notification(GroupNotices.GROUP))
+    }
+
+    @Test
+    fun aGroupThatIsGoneIsAnnouncedAfterTheAlarmThatRings() {
+        signInWithAnAlarm()
+        val walk = walk()
+        ring(walk)
+        finish { engine.refresh(done = it) }
+        waitFor { engine.data.value.ringing.isNotEmpty() }
+        groups = emptyList()
+        sync()
+        assertNull("Nothing covers an alarm", notification(GroupNotices.GROUP))
+        // Android often ends an app that nobody is looking at. The next one knows what is left to say.
+        service.connection = { throw IOException() }
+        engine.complete(walk.id)
+        waitFor { engine.data.value.ringing.isEmpty() }
+        settle()
+        fun restarted() =
+            GroupService(ui.activity.applicationContext).apply { connection = standIn }
+        sync(restarted())
+        assertNotNull(notification(GroupNotices.GROUP))
+        manager.cancel(GroupNotices.GROUP)
+        sync(restarted())
+        assertNull("Said once", notification(GroupNotices.GROUP))
+        service.connection = standIn
     }
 }

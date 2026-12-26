@@ -265,6 +265,14 @@ data class SharedView(
                     group.alarms.any { alarm ->
                         (alarm.days != 0 || alarm.at > now) &&
                             same.alarms.none { it.id == alarm.id }
+                    } ||
+                    // A shared calendar moves its own times. Only its end or another selection is news.
+                    group.events.any { time ->
+                        val feed = group.feeds.find { it.id == time.feed }
+                        feed != null &&
+                            time.at > now &&
+                            same.feeds.none { it.id == feed.id && it.rule == feed.rule } &&
+                            same.events.none { it.id == time.id }
                     })
         }
 

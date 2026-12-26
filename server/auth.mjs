@@ -19,8 +19,8 @@ async function keySet() {
 
 export const termsVersion = '2026-12-15-adults'
 
-// How long a sign-in lasts without being used.
-const lifetime = 90 * day
+// A sign-in ends after 90 days without use. The last use can be up to a day later than its last write.
+const lifetime = 91 * day
 
 export function googleVerifier(store, clientId, getKeys = keySet) {
   let cached = [], expiry = 0, refresh = null

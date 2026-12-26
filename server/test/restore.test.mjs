@@ -46,7 +46,7 @@ test('Android transfer rotates sign-in once, stays valid while used and requires
   assert.equal((await first.request({ action: 'sync' }, next.token)).restored, true)
   await invalid(first.request({ action: 'closeAccount', confirm: true }, next.token), 'recent_login')
   const replacement = await provision(next.token)
-  tick(90 * day)
+  tick(91 * day)
   await invalid(move(replacement), 'restore_expired')
   await invalid(first.request({ action: 'sync' }, next.token), 'session')
 })

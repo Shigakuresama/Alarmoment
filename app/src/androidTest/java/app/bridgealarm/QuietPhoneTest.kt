@@ -16,27 +16,11 @@ import org.junit.Test
 class QuietPhoneTest : StandInGroups() {
     private val hour = 3_600_000L
 
-    /** Rings as on the alarm screen, without four hours of waiting. */
-    private fun ring(alarm: Alarm) {
-        val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
-        db.records().put(alarm.copy(state = State.RINGING))
-        db.close()
-    }
-
     private fun stop(alarm: Alarm) {
         ring(alarm)
         engine.complete(alarm.id)
         waitFor { engine.data.value.alarms.find { it.id == alarm.id }?.state == State.DONE }
     }
-
-    private fun walk() =
-        Alarm(
-            "test-quiet-walk",
-            "Morning walk",
-            System.currentTimeMillis(),
-            Task.MATH,
-            phrase = "Ready for my walk",
-        )
 
     @Test
     fun aPhoneWithoutNewsAsksNothing() {

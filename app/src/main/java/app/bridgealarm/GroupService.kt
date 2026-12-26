@@ -11,6 +11,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
@@ -46,6 +47,8 @@ private class Login(
     var exits: Map<String, String> = emptyMap(),
     var contacts: Map<String, String> = emptyMap(),
     var pending: PendingReview? = null,
+    // A group alarm is gone and nobody has said so yet, because another alarm was ringing.
+    var lost: Boolean = false,
     var memory: SyncMemory = SyncMemory(),
 ) {
     /** The memory as the phone has stored it. */
@@ -70,6 +73,7 @@ private class Login(
                         for ((id, op) in exits) put(payload("group" to id, "op" to op))
                     },
                 "grants" to JSONArray().apply { for (g in grants) put(g.encode()) },
+                "lost" to lost,
                 "memory" to memory.encode(),
             )
             .also { if (snapshot != null) it.put("view", snapshot) }
@@ -91,6 +95,7 @@ private class Login(
                     o.items("contacts") { it.getString("group") to it.getString("number") }.toMap()
                 else emptyMap(),
                 o.optJSONObject("pending")?.let(PendingReview::parse),
+                o.optBoolean("lost"),
                 SyncMemory.parse(o.optJSONObject("memory")),
             )
     }
@@ -289,7 +294,9 @@ class GroupService internal constructor(private val app: Context) {
     }
 
     fun dismiss() {
-        state.update { it.copy(issue = "") }
+        val closed = state.getAndUpdate { it.copy(issue = "") }.issue
+        // The sign-in can end while someone closes another message. That one is still unread.
+        if (closed != "session") return
         serial.execute {
             if (loaded && login == null && vault.ended) {
                 vault.clear()
@@ -977,12 +984,15 @@ class GroupService internal constructor(private val app: Context) {
             if (!changed) break
             report = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
         }
-        val news = view.notices.filter { it.seq > session.last }
-        // The service keeps its news for a week, and a restricted account gets none.
-        if (checking && news.isEmpty() && state.value.view?.lostAlarms(view, now) == true)
-            GroupNotices.update(app, Incoming(0L, "ended", "", now))
+        if (checking && state.value.view?.lostAlarms(view, now) == true) session.lost = true
+        val news =
+            view.notices
+                .filter { it.seq > session.last }
+                // The service keeps its news for a week, and a restricted account gets none.
+                .ifEmpty { listOfNotNull(Incoming(0L, "ended", "", now).takeIf { session.lost }) }
         val quiet = app.engine().data.value.ringing.isEmpty()
         val notifications = if (quiet) news else emptyList()
+        if (notifications.isNotEmpty()) session.lost = false
         notifications
             .lastOrNull { it.kind == "invitation" || it.kind == "check_invite" }
             ?.let { GroupNotices.update(app, it) }

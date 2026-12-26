@@ -79,9 +79,9 @@ open class StandInGroups : ToolFlow() {
 
                 override fun send(body: JSONObject, token: String?): JSONObject {
                     sent.add(body)
+                    hold.await(60, TimeUnit.SECONDS)
                     if (offline) throw IOException()
                     if (refusal.isNotEmpty()) throw RemoteError(refusal)
-                    hold.await(60, TimeUnit.SECONDS)
                     return answer(body)
                 }
             }
@@ -195,6 +195,22 @@ open class StandInGroups : ToolFlow() {
         start { done.countDown() }
         check(done.await(30, TimeUnit.SECONDS))
     }
+
+    /** Rings as on the alarm screen, without hours of waiting. */
+    protected fun ring(alarm: Alarm) {
+        val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
+        db.records().put(alarm.copy(state = State.RINGING))
+        db.close()
+    }
+
+    protected fun walk() =
+        Alarm(
+            "test-quiet-walk",
+            "Morning walk",
+            System.currentTimeMillis(),
+            Task.MATH,
+            phrase = "Ready for my walk",
+        )
 
     /** The alarm worker can give work to the one for the service, and the other way round. */
     protected fun settle() =
