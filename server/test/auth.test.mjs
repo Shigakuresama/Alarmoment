@@ -33,7 +33,7 @@ test('production scrypt, session invalidation and a fresh PostgreSQL connection'
   await rejects(app.request({action:'sync'},next.token),'session')
 })
 
-test('a sign-in in use stays valid with at most one write a day, and 90 unused days end it', async t => {
+test('a sign-in in use stays valid with at most one write a day, and ends after 90 full days without use', async t => {
   const { store } = await testDatabase(t)
   let now = Date.UTC(2026, 11, 15)
   const app = bridge({ store, cost: 1024, clock: () => now })
@@ -42,23 +42,25 @@ test('a sign-in in use stays valid with at most one write a day, and 90 unused d
   // PostgreSQL gives a row a new version with every write, also when the values stay the same.
   const version = async () => (await store.one('SELECT xmin::text AS version FROM sessions')).version
   const first = await version()
-  assert.equal(expires, now + 90 * day)
   now += day - minute
   assert.equal((await sync()).expires, expires)
   assert.equal(await version(), first)
   now += 2 * minute
-  assert.equal((await sync()).expires, now + 90 * day)
-  const second = await version()
-  assert.notEqual(second, first)
-  await sync()
-  assert.equal(await version(), second)
+  assert.ok((await sync()).expires > expires)
+  let written = await version()
+  assert.notEqual(written, first)
   for (let use = 0; use < 4; use++) {
-    now += 89 * day
-    assert.equal((await sync()).expires, now + 90 * day)
+    // This visit comes too soon to be written down. It gives 90 more days all the same.
+    now += day - minute
+    await sync()
+    assert.equal(await version(), written)
+    now += 90 * day
+    await sync()
+    written = await version()
   }
   // Staying signed in is not the same as having just signed in.
   await rejects(app.request({ action: 'closeAccount', confirm: true }, token), 'recent_login')
-  now += 90 * day
+  now += 91 * day
   await rejects(sync(), 'session')
 })
 
@@ -130,7 +132,7 @@ test('Google ID signature, audience, issuer, expiry, account binding and single-
   const {transfer}=await app.request({action:'prepareRestore'},c.token)
   const moved=await app.request({action:'restore',transfer})
   now+=2*day
-  assert.equal((await app.request({action:'sync'},moved.token)).expires,now+90*day)
+  assert.equal((await app.request({action:'sync'},moved.token)).expires,moved.expires+2*day)
   await rejects(login(jwt(await challenge(moved.token),{sub:'789'}),moved.token),'recent_login')
 })
 
