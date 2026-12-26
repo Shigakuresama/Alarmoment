@@ -47,7 +47,7 @@ private class Login(
     var exits: Map<String, String> = emptyMap(),
     var contacts: Map<String, String> = emptyMap(),
     var pending: PendingReview? = null,
-    // A group alarm is gone and nobody has said so yet, because another alarm was ringing.
+    // A group alarm is gone, and the phone has not been able to say so yet.
     var lost: Boolean = false,
     var memory: SyncMemory = SyncMemory(),
 ) {
@@ -425,7 +425,7 @@ class GroupService internal constructor(private val app: Context) {
             val routine = active.memory.lookDue(clock())
             state.update { it.copy(syncing = true) }
             val snapshot = fetch(active)
-            update(active, snapshot, checking = true)
+            update(active, snapshot)
             if (routine) push.keep()
         } catch (e: Exception) {
             failure(e)
@@ -680,7 +680,7 @@ class GroupService internal constructor(private val app: Context) {
             prior.change.grant?.let { grant ->
                 s.grants = s.grants.filterNot { it.rule == grant.rule } + grant
             }
-        update(s, status)
+        update(s, status, prior.change.body.takeIf { applied })
         rememberPending(s, null)
         if (!applied && prior.evidenceExpired(status.getLong("now")))
             throw RemoteError("unknown_save")
@@ -921,8 +921,12 @@ class GroupService internal constructor(private val app: Context) {
         return reply
     }
 
-    /** [checking] is a look at what others did. The person's own changes need no notification. */
-    private fun update(session: Login, initial: JSONObject, checking: Boolean = false) {
+    /** [change] is what the person has just asked for. Nobody has to tell them what it ends. */
+    private fun update(
+        session: Login,
+        initial: JSONObject,
+        change: JSONObject? = session.pending?.change?.body,
+    ) {
         var reply = initial
         fun read(): SharedView =
             SharedView.parse(reply)
@@ -985,20 +989,22 @@ class GroupService internal constructor(private val app: Context) {
             if (!changed) break
             report = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
         }
-        if (checking && state.value.view?.lostAlarms(view, now) == true) session.lost = true
-        val news =
-            view.notices
-                .filter { it.seq > session.last }
-                // The service keeps its news for a week, and a restricted account gets none.
-                .ifEmpty { listOfNotNull(Incoming(0L, "ended", "", now).takeIf { session.lost }) }
+        // The phone looks for itself: the service forgets its news after a week, and a restricted
+        // account gets none.
+        val known = state.value.view
+        if (known?.excluding(known.endedBy(change))?.lostAlarms(view, now) == true)
+            session.lost = true
         val quiet = app.engine().data.value.ringing.isEmpty()
-        val notifications = if (quiet) news else emptyList()
-        if (notifications.isNotEmpty()) session.lost = false
-        notifications
+        val news = if (quiet) view.notices.filter { it.seq > session.last } else emptyList()
+        // Only a notification that Android really shows settles it.
+        val told = quiet && session.lost && GroupNotices.lost(app)
+        if (told) session.lost = false
+        val others = if (told) news.filterNot { it.kind in GroupNotices.losses } else news
+        others
             .lastOrNull { it.kind == "invitation" || it.kind == "check_invite" }
             ?.let { GroupNotices.update(app, it) }
-            ?: notifications.lastOrNull()?.let { GroupNotices.update(app, it) }
-        session.last = maxOf(session.last, notifications.maxOfOrNull { it.seq } ?: 0L)
+            ?: others.lastOrNull()?.let { GroupNotices.update(app, it) }
+        session.last = maxOf(session.last, news.maxOfOrNull { it.seq } ?: 0L)
         GroupNotices.sync(app, view)
         session.contacts = session.contacts.filterKeys { view.group(it)?.joined == true }
         session.grants =
@@ -1007,7 +1013,9 @@ class GroupService internal constructor(private val app: Context) {
             }
         // A confirmed restriction ends all memberships. Never replay an older invitation.
         if (view.restricted && session.pending != null) rememberPending(session, null)
-        session.memory = session.memory.copy(held = !quiet && news.isNotEmpty())
+        // Only an alarm holds them back. Without notifications, asking again would change nothing.
+        val waiting = session.lost || view.notices.any { it.seq > session.last }
+        session.memory = session.memory.copy(held = !quiet && waiting)
         // What a visit could not settle won't be settled by the next one right away.
         val behind = news(session, view, report)
         val due = minOf(session.memory.due, view.answerDue(clock()) ?: Long.MAX_VALUE)
@@ -1019,7 +1027,8 @@ class GroupService internal constructor(private val app: Context) {
                 view.restricted != state.value.view?.restricted ||
                 view.restored != state.value.view?.restored ||
                 view.groups != state.value.view?.groups ||
-                notifications.isNotEmpty() ||
+                news.isNotEmpty() ||
+                told ||
                 view.linked != state.value.view?.linked ||
                 view.muted != state.value.view?.muted ||
                 view.premium != state.value.view?.premium ||

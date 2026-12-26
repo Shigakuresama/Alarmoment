@@ -877,15 +877,15 @@ segment_group_service() {
   run_cases SignInEndTest aSignInThatEndsIsAnnouncedAndExplained \
     aRestartRepeatsTheAnnouncementUntilSomeoneHasSeenIt \
     closingAnotherMessageLeavesTheAnnouncement theAnnouncementIsInSpanishToo \
-    signingOutOnPurposeIsNotAnnounced aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService \
-    aGroupThatIsGoneIsAnnouncedAfterTheAlarmThatRings
+    signingOutOnPurposeIsNotAnnounced
   screens signed-out
   adb shell pm grant "$app" android.permission.READ_CALENDAR
   run_cases QuietPhoneTest aPhoneWithoutNewsAsksNothing aStoppedGroupAlarmIsToldOnce \
     aVisitThatFailedIsRepeatedOnceThereIsAConnection aRetryThatAndroidCutsShortIsRepeatedToo \
     aSlowServiceDoesNotKeepAndroidWaiting theDailyLookComesOnTimeAndOnlyOnce \
     aSharedCalendarIsSentAgainOnlyWhenItsTimesChange newsWaitsForAnAlarmToStop \
-    onlyThePageForGroupsKeepsAsking aQuietPhoneShowsWhenItLastConfirmed \
+    aLossWaitsForAnAlarmToStop onlyThePageForGroupsKeepsAsking \
+    aQuietPhoneShowsWhenItLastConfirmed \
     anAnswerThatNeverArrivedIsAskedForBeforeTheAlarm \
     aHelperIsRemindedOfEveryCheckInWithoutAskingTheService
   screens quiet-phone quiet-phone-missing quiet-phone-es
@@ -896,6 +896,13 @@ segment_group_service() {
     aGoodbyeThatWasInterruptedIsFinishedLater \
     nothingStartsBeforeSomeoneSignsInAndWrongSettingsDoNoHarm
   screens push-reachable push-reachable-es
+  run_cases LostGroupTest aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService \
+    theAnnouncementIsInSpanishToo theServicesWordOfTheSameLossIsNotRepeated \
+    itWaitsForTheAlarmThatRingsAndForNobodyElse \
+    aLossThatComesWithTheAnswerToSomethingElseIsAnnounced whatAPersonTakesOutIsNotAnnounced
+  # Without notifications there is nothing to see yet, so the loss waits until they are allowed.
+  adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS
+  run_cases UnseenLossTest aLossIsAnnouncedOnceNotificationsAreAllowed
 }
 
 segment_category_fold() {

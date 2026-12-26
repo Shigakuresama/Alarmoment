@@ -94,11 +94,12 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
       FROM sessions s JOIN accounts a ON a.name = s.name
       WHERE s.hash = $1 AND s.expires > $2`, hash, now)
     requireThat(row, 'session', 401)
-    // Every use counts from now again, with one write a day at most. The date of the sign-in stays as it is,
-    // because deleting the account asks for a recent one.
-    if (row.expires < now + lifetime - day) {
+    // Every use counts from now again, with one write a day at most, also when two requests come at once.
+    // The date of the sign-in stays as it is, because deleting the account asks for a recent one.
+    const due = now + lifetime - day
+    if (row.expires < due) {
       row.expires = now + lifetime
-      await tx.run('UPDATE sessions SET expires=$1 WHERE hash=$2', row.expires, hash)
+      await tx.run('UPDATE sessions SET expires=$1 WHERE hash=$2 AND expires<$3', row.expires, hash, due)
     }
     return row
   }

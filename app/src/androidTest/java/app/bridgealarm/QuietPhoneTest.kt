@@ -232,28 +232,41 @@ class QuietPhoneTest : StandInGroups() {
         }
     }
 
-    @Test
-    fun newsWaitsForAnAlarmToStop() {
+    /** [change] is something that a person has to hear about, in the message [id]. */
+    private fun waitsForAnAlarmToStop(id: Int, change: () -> Unit) {
         signInWithAnAlarm()
         ring(walk())
         finish { engine.refresh(done = it) }
         waitFor { engine.data.value.ringing.isNotEmpty() }
-        notices =
-            listOf(
-                payload(
-                    "seq" to 1L,
-                    "kind" to "join",
-                    "gid" to "00000000-0000-4000-8000-000000000003",
-                    "at" to System.currentTimeMillis(),
-                ),
-            )
+        change()
         sync()
-        assertNull("Nothing covers an alarm", notification(GroupNotices.GROUP))
+        assertNull("Nothing covers an alarm", notification(id))
         val asked = sentAfter { engine.complete(walk().id) }
         assertTrue("Nobody came back for the news", asked.isNotEmpty())
-        assertNotNull(notification(GroupNotices.GROUP))
+        assertNotNull(notification(id))
         assertQuiet("Read") {}
     }
+
+    @Test
+    fun newsWaitsForAnAlarmToStop() =
+        waitsForAnAlarmToStop(GroupNotices.GROUP) {
+            notices =
+                listOf(
+                    payload(
+                        "seq" to 1L,
+                        "kind" to "join",
+                        "gid" to "00000000-0000-4000-8000-000000000003",
+                        "at" to System.currentTimeMillis(),
+                    ),
+                )
+        }
+
+    @Test
+    fun aLossWaitsForAnAlarmToStop() =
+        waitsForAnAlarmToStop(GroupNotices.LOST) {
+            // The service says nothing about it, as after a long time without a connection.
+            groups = emptyList()
+        }
 
     @Test
     fun onlyThePageForGroupsKeepsAsking() {
