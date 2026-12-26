@@ -19,6 +19,9 @@ async function keySet() {
 
 export const termsVersion = '2026-12-15-adults'
 
+// How long a sign-in lasts without being used.
+const lifetime = 90 * day
+
 export function googleVerifier(store, clientId, getKeys = keySet) {
   let cached = [], expiry = 0, refresh = null
   const requireEnabled = () => requireThat(clientId, 'google_off', 403)
@@ -85,11 +88,18 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
 
   async function user(tx, token, now) {
     requireThat(typeof token === 'string' && token.length === 43, 'session', 401)
+    const hash = digest(token)
     const row = await tx.one(`SELECT a.name, a.uid, a.google IS NOT NULL AS linked, a.restricted_since IS NOT NULL AS restricted,
       a.cheated_until AS "cheatedUntil", s.created AS "signedIn", s.expires, s.restored
       FROM sessions s JOIN accounts a ON a.name = s.name
-      WHERE s.hash = $1 AND s.expires > $2`, digest(token), now)
+      WHERE s.hash = $1 AND s.expires > $2`, hash, now)
     requireThat(row, 'session', 401)
+    // Every use counts from now again, with one write a day at most. The date of the sign-in stays as it is,
+    // because deleting the account asks for a recent one.
+    if (row.expires < now + lifetime - day) {
+      row.expires = now + lifetime
+      await tx.run('UPDATE sessions SET expires=$1 WHERE hash=$2', row.expires, hash)
+    }
     return row
   }
 
@@ -101,7 +111,7 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
     requireThat(account, 'name_used', 409)
   }
 
-  async function issue(tx, name, now, confirm, restoreExpiry = null) {
+  async function issue(tx, name, now, confirm, restored = false) {
     const active = await tx.one('SELECT 1 FROM sessions WHERE name=$1 AND expires>$2', name, now)
     requireThat(!active || confirm === true, 'replacement', 409)
     const token = random()
@@ -109,7 +119,7 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
     await tx.run(`INSERT INTO sessions(hash,name,expires,created,restored) VALUES($1,$2,$3,$4,$5)
       ON CONFLICT(name) DO UPDATE SET hash=excluded.hash, expires=excluded.expires, created=excluded.created,
         restored=excluded.restored, restore_hash=NULL`,
-      digest(token), name, restoreExpiry ?? now + 90 * day, now, restoreExpiry !== null)
+      digest(token), name, now + lifetime, now, restored)
     return { token, user: await user(tx, token, now) }
   }
 
@@ -118,7 +128,7 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
   async function prepare(input, token, now) {
     switch (input.action) {
       // Android's encrypted Restore Credential carries a single-use transfer value.
-      // It cannot authorize ordinary requests. Its lifetime is bounded by the original login.
+      // It cannot authorize ordinary requests, and it ends together with the sign-in it came from.
       case 'prepareRestore':
         return async tx => {
           await user(tx, token, now)
@@ -132,9 +142,9 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
           'restore_expired', 401)
         return async tx => {
           const current = await tx.one(`UPDATE sessions SET restore_hash=NULL
-            WHERE restore_hash=$1 AND expires>$2 RETURNING name, expires`, digest('restore/' + transfer), now)
+            WHERE restore_hash=$1 AND expires>$2 RETURNING name`, digest('restore/' + transfer), now)
           requireThat(current, 'restore_expired', 401)
-          return issue(tx, current.name, now, true, current.expires)
+          return issue(tx, current.name, now, true, true)
         }
       }
       case 'register': {
