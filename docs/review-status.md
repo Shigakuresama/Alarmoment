@@ -1,5 +1,15 @@
 # Android review coverage
 
+## Android changes for 0.5.16
+
+The [release notes](releases/0.5.16-alarmoment.md) describe the next version. Until its release is prepared, [Gradle](../app/build.gradle.kts) still declares 0.5.15 (26). The Room schema stays at version 15. Apply [migration 006](../server/migrations/006-push-messages.sql) and deploy the service before the app, with the updated privacy policy. It answers versions up to 0.5.15 as before.
+
+| Area | Automated coverage | Separate verification |
+| --- | --- | --- |
+| Signed out | The server's `auth.test.mjs` and `restore.test.mjs` renew a sign-in while it is used, also after changing phones, and still ask for a fresh one to delete an account. `SignInEndTest` and `LostAlarmsTest` cover the notification, a restart, Spanish, signing out on purpose and a group that is gone. | Use two phones and one account against the deployed service. |
+| Quiet phones | The server's `quiet.test.mjs` covers when each phone looks again and how long its report counts. `quiet-contract.test.mjs` compares the examples that `QuietPhonesTest` reads with real answers. `QuietPhoneTest` counts requests on an emulator: none without news, one for each result, one a day, and another try once there is a connection. | Leave two physical phones alone for two days and count how often the database wakes. |
+| Group news | The server's `quiet.test.mjs` checks who gets a message and when an address ends. `push.test.mjs` checks that a message says nothing else, and that Google being slow, out of reach or refusing never fails a change. `PushMessagesTest` hands messages and addresses to Google's library on an emulator, and covers phones without Google Play services and signing out offline. Google's side is a stand-in in both. | Send real messages to two physical phones, overnight and in Battery Saver. |
+
 ## Android changes for 0.5.15
 
 The [release notes](releases/0.5.15-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.15 (26) (demo preview 2601). The Room schema stays at version 15. Answers and bubble reminders from the assistant, and the updated privacy policy, need the service deployed from the same version. Deploy it before the app: it still answers 0.5.14 as before.
