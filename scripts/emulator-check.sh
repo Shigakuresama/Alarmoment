@@ -875,8 +875,10 @@ segment_group_service() {
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
   access allow
   run_cases SignInEndTest aSignInThatEndsIsAnnouncedAndExplained \
-    aRestartRepeatsTheAnnouncementUntilSomeoneHasSeenIt theAnnouncementIsInSpanishToo \
-    signingOutOnPurposeIsNotAnnounced aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService
+    aRestartRepeatsTheAnnouncementUntilSomeoneHasSeenIt \
+    closingAnotherMessageLeavesTheAnnouncement theAnnouncementIsInSpanishToo \
+    signingOutOnPurposeIsNotAnnounced aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService \
+    aGroupThatIsGoneIsAnnouncedAfterTheAlarmThatRings
   screens signed-out
 }
 

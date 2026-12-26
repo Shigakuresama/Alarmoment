@@ -25,6 +25,9 @@ open class StandInGroups : ToolFlow() {
     /** Why the service refuses every request, such as "session". Empty when it answers. */
     @Volatile protected var refusal = ""
 
+    /** The service takes its time, until someone counts this down. */
+    @Volatile protected var hold = CountDownLatch(0)
+
     /** The groups that the service has for sam. */
     @Volatile protected var groups = listOf<JSONObject>()
 
@@ -40,6 +43,7 @@ open class StandInGroups : ToolFlow() {
 
                 override fun send(body: JSONObject, token: String?): JSONObject {
                     sent.add(body)
+                    hold.await(60, TimeUnit.SECONDS)
                     if (refusal.isNotEmpty()) throw RemoteError(refusal)
                     return answer(body)
                 }
@@ -55,6 +59,7 @@ open class StandInGroups : ToolFlow() {
     @After
     fun leaveNothing() {
         refusal = ""
+        hold.countDown()
         signOut()
         service.connection = real
         service.access.disable()
@@ -132,6 +137,28 @@ open class StandInGroups : ToolFlow() {
     }
 
     protected fun Notification.text(field: String) = extras.getCharSequence(field)?.toString()
+
+    protected fun finish(start: (done: () -> Unit) -> Unit) {
+        val done = CountDownLatch(1)
+        start { done.countDown() }
+        check(done.await(30, TimeUnit.SECONDS))
+    }
+
+    /** Rings as on the alarm screen, without hours of waiting. */
+    protected fun ring(alarm: Alarm) {
+        val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
+        db.records().put(alarm.copy(state = State.RINGING))
+        db.close()
+    }
+
+    protected fun walk() =
+        Alarm(
+            "test-quiet-walk",
+            "Morning walk",
+            System.currentTimeMillis(),
+            Task.MATH,
+            phrase = "Ready for my walk",
+        )
 
     companion object {
         const val ORIGIN = "https://service.example.invalid"
