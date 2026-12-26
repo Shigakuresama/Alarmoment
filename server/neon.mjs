@@ -1,7 +1,8 @@
 import { database } from './store.mjs'
 import { handler, json } from './http.mjs'
-import { hostedOptions } from './host.mjs'
+import { hostedOptions, pushOptions } from './host.mjs'
 import { anthropicModel } from './model.mjs'
+import { firebase } from './push.mjs'
 
 const apiRoutes = new Map([['/health', 'health'], ['/v1', 'v1'], ['/api/deletion', 'deletion']])
 const headers = {
@@ -46,7 +47,8 @@ function connect() {
   const { connection, clientId } = hostedOptions(process.env)
   // Without a key, everything else works and the AI actions answer that they are off.
   const key = process.env.ANTHROPIC_API_KEY?.trim()
-  return { store: database(connection), clientId, model: key ? anthropicModel(key) : undefined }
+  return { store: database(connection), clientId, model: key ? anthropicModel(key) : undefined,
+    push: firebase(pushOptions(process.env)) }
 }
 
 // Serve only the generated public files. Even the privacy page of a sleeping

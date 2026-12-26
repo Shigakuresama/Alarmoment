@@ -1,0 +1,199 @@
+{
+  "offer": {
+    "protocol": 1,
+    "now": 1797350400000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "cheatedUntil": 0,
+    "expires": 1805126400000,
+    "next": 1797361200000,
+    "push": {
+      "project": "sample-project",
+      "key": "fictional-public-key-0001",
+      "apps": {
+        "app.bridgealarm.dev": "1:123456789012:android:abcdef0123456789"
+      }
+    },
+    "muted": false,
+    "groups": [],
+    "notices": []
+  },
+  "slept": {
+    "protocol": 1,
+    "now": 1797357600000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "cheatedUntil": 0,
+    "expires": 1805126400000,
+    "next": 1797361200000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Studio",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "by": "alex",
+            "title": "Meet at the studio",
+            "at": 1797609600000,
+            "zone": "UTC",
+            "days": 0,
+            "others": 0,
+            "revision": 3,
+            "skipped": []
+          }
+        ],
+        "feeds": [],
+        "checks": [],
+        "history": [
+          {
+            "by": "sam",
+            "kind": "join",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "add",
+            "at": 1797350400000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "sam",
+        "rev": 3,
+        "events": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005/once",
+            "at": 1797609600000,
+            "date": "once",
+            "title": "Meet at the studio",
+            "alarm": "00000000-0000-4000-8000-000000000005",
+            "revision": 3,
+            "lead": 0
+          }
+        ],
+        "receipts": [
+          {
+            "name": "alex",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 3,
+            "at": 1797609600000,
+            "state": "armed",
+            "seen": 1797350400000,
+            "until": 1797368400000
+          },
+          {
+            "name": "sam",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 3,
+            "at": 1797609600000,
+            "state": "armed",
+            "seen": 1797350400000,
+            "until": 1797368400000
+          }
+        ],
+        "expires": null,
+        "zones": {}
+      }
+    ],
+    "notices": []
+  },
+  "missed": {
+    "protocol": 1,
+    "now": 1797372000000,
+    "name": "alex",
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "restored": false,
+    "restricted": false,
+    "linked": false,
+    "google": false,
+    "cheatedUntil": 0,
+    "expires": 1805126400000,
+    "next": 1797447600000,
+    "muted": false,
+    "groups": [
+      {
+        "name": "Studio",
+        "grants": 0,
+        "joined": true,
+        "invited": 1797350400000,
+        "alarms": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "by": "alex",
+            "title": "Meet at the studio",
+            "at": 1797609600000,
+            "zone": "UTC",
+            "days": 0,
+            "others": 0,
+            "revision": 3,
+            "skipped": []
+          }
+        ],
+        "feeds": [],
+        "checks": [],
+        "history": [
+          {
+            "by": "sam",
+            "kind": "join",
+            "at": 1797350400000
+          },
+          {
+            "by": "alex",
+            "kind": "add",
+            "at": 1797350400000
+          }
+        ],
+        "id": "00000000-0000-4000-8000-000000000003",
+        "owner": "alex",
+        "guest": "sam",
+        "rev": 3,
+        "events": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005/once",
+            "at": 1797609600000,
+            "date": "once",
+            "title": "Meet at the studio",
+            "alarm": "00000000-0000-4000-8000-000000000005",
+            "revision": 3,
+            "lead": 0
+          }
+        ],
+        "receipts": [
+          {
+            "name": "alex",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 3,
+            "at": 1797609600000,
+            "state": "armed",
+            "seen": 1797350400000,
+            "until": 1797454800000
+          },
+          {
+            "name": "sam",
+            "event": "00000000-0000-4000-8000-000000000005/once",
+            "revision": 3,
+            "at": 1797609600000,
+            "state": "armed",
+            "seen": 1797350400000,
+            "until": 1797368400000
+          }
+        ],
+        "expires": null,
+        "zones": {}
+      }
+    ],
+    "notices": []
+  }
+}

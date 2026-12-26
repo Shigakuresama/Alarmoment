@@ -6,12 +6,12 @@ The Android client starts with Groups disconnected. It checks a date locally and
 
 ## Hosting and cost
 
-[Neon Free](https://neon.com/pricing) includes 100 compute unit hours per project per month. Continuous activity at 0.25 compute units for 30 days would use 180 hours. Keep scale to zero enabled and check the project's compute, storage, transfer and function limits before expanding a test. Many background refreshes can keep a database active. If capacity runs out, codes and updates can be delayed. Previously registered alarms can still ring on each phone. Do not upgrade the project automatically.
+[Neon Free](https://neon.com/pricing) includes 100 compute unit hours per project per month. Continuous activity at 0.25 compute units for 30 days would use 180 hours. Keep scale to zero enabled and check the project's compute, storage, transfer and function limits before expanding a test. What counts is how often the database wakes, not how many requests arrive, because it stays active for five minutes after the last one. Phones with nothing to report therefore look for changes within the same ten minutes: once a day with [messages](#messages-when-something-changes), every three hours without. Versions up to 0.5.15 keep asking every 15 minutes. If capacity runs out, codes and updates can be delayed. Previously registered alarms can still ring on each phone. Do not upgrade the project automatically.
 
 ## Connect a hosted environment
 
 1. Select the intended project, branch, database and role in Neon. Give staging its own data. In an **empty** database, run [001-init.sql](migrations/001-init.sql) once. The transaction creates the schema and the private value used for friend codes. Never replay it in an initialized database or on cold start.
-   Apply [002-cloud-backups.sql](migrations/002-cloud-backups.sql) for account-owned encrypted backups, [003-accountability.sql](migrations/003-accountability.sql) for the account’s `cheated_until` timestamp and [004-premium-ai.sql](migrations/004-premium-ai.sql) for premium AI before deploying this version. Existing databases need only the outstanding migrations in order. Never re-run the bootstrap on existing accounts.
+   Apply [002-cloud-backups.sql](migrations/002-cloud-backups.sql) for account-owned encrypted backups, [003-accountability.sql](migrations/003-accountability.sql) for the account’s `cheated_until` timestamp, [004-premium-ai.sql](migrations/004-premium-ai.sql) for premium AI and [006-push-messages.sql](migrations/006-push-messages.sql) for the time and address of each signed-in phone before deploying this version. Existing databases need only the outstanding migrations in order. Never re-run the bootstrap on existing accounts.
 2. Use Node.js 24 from this directory. Set `ALARMOMENT_SUPPORT` to the public support address. Leave `GOOGLE_CLIENT_ID` unset for password-only access. The bundle contains the public pages and function code. It excludes the database connection, operator tool and tests.
 
    ```sh
@@ -30,6 +30,8 @@ The Android client starts with Groups disconnected. It checks a date locally and
 | `ALARMOMENT_SUPPORT` | Function build and Android build | The same public address in both languages. |
 | `GOOGLE_CLIENT_ID` | Optional function build and runtime | The public Web OAuth client ID. Leave unset to disable Google. |
 | `ANTHROPIC_API_KEY` | Optional function runtime only | Private Claude API key for premium AI. Without it the AI actions answer that they are off. Give it its own workspace with a spend limit. |
+| `FIREBASE_ACCOUNT` | Optional function runtime only | Private service account key, as JSON, that may send messages. Without it phones look for changes more often. |
+| `FIREBASE_APPS` | Optional function runtime only | The public values a phone needs to register with that project. See [Messages](#messages-when-something-changes). |
 | `ALARMOMENT_ORIGIN` | Android build | Exact public HTTPS origin, lowercase with no path, port or trailing slash. Leave blank for a personal preview. |
 
 Android also accepts `-PalarmomentOrigin` and `-PalarmomentSupport`. Keep database credentials, signing keys and OAuth secrets out of Android and public assets.
@@ -50,6 +52,20 @@ Android uses [Restore Credentials](https://developer.android.com/identity/sign-i
 
 This extension requires Google Play services 26.43 or newer on Android 9 or later. Check an actual phone-to-phone transfer and an encrypted cloud restore for both sign-in methods. Confirm ordinary login still works with unavailable services, an old transfer or an expired session. Check that a signed-out account stays signed out and that no calendar permission or personal alarm transfers through the service.
 
+## Messages when something changes
+
+With a Firebase Cloud Messaging key, the service tells the phones of the other members that something changed ([push.mjs](push.mjs)). The message holds no name, title, time or code. The phone then asks this service what is new. A message that cannot be sent never fails the change behind it. Cloud Messaging is free and needs no billing account.
+
+1. Use a Firebase project without Google Analytics, and check that its Firebase Cloud Messaging API (V1) is on.
+2. Add an Android app for each package that should get messages: `com.alarmoment.myapp` and `com.alarmoment.myapp.preview`. No `google-services.json` belongs in the app or in this repository. A signed-in phone receives the public values from the service, so nothing contacts Firebase before an adult signs in.
+3. Create a service account with only the role **Firebase Cloud Messaging API Admin**, and a JSON key for it. Set the whole JSON as `FIREBASE_ACCOUNT` in the function environment.
+4. Set `FIREBASE_APPS` to the public Android API key and app IDs of that project: `{"key":"…","apps":{"com.alarmoment.myapp":"1:…:android:…","com.alarmoment.myapp.preview":"1:…:android:…"}}`.
+5. Redeploy. A mistake in either value turns messages off and leaves a line in the function log.
+
+The service keeps one address for each signed-in phone. It ends at sign-out, when the account moves to another phone, and with the account. An address that Firebase no longer knows is removed too, and its phone receives the settings again.
+
+A phone that sends `next: true` learns when to look for changes again. Its reports count as scheduled until two hours after that time, and replies carry this as `until`. Versions up to 0.5.15 do not ask. They count a report for 30 minutes, so for them a phone that keeps its times always looks recent.
+
 ## Sharing an alarm
 
 An organizer can invite up to nine other adults by username. Each person uses a separate account, accepts the terms and decides whether to join. An invitation alone schedules nothing. In a larger group the organizer controls the alarms and sees each response. A guest sees the organizer and their own status. Guests can leave independently. The organizer can remove a guest. Each phone registers the time with Android, then reports the outcome. Check the count of scheduled phones for the same time and revision before relying on the alarm. Each person controls their own snooze and stop. A disconnected phone may keep an earlier alarm until it reconnects.
@@ -57,7 +73,7 @@ An organizer can invite up to nine other adults by username. Each person uses a 
 - **Two-person groups.** The creator controls Add, Connect, Edit and Delete permissions. Either person can leave. Wait for **Scheduled on both**. Shared calendar feeds send matching times, lead intervals and group-specific keys. Calendar titles, names, locations, participants and challenge answers stay on the device.
 - **Standard friend check-in.** Only the requesting phone rings. The helper accepts ahead of time and can send the six-digit code when due. The code expires after use or 30 minutes. Five verification attempts are allowed. The backup challenge opens after two minutes and the safety exit remains available.
 - **Strict friend check-in (protocol 1).** A two-person group can opt in with `strict: true`, `checkinIntervalMs`, `responseWindowMs` and optional `lockEditsBeforeMs` on `requestCheck`. The partner can reset the interval with `confirmPartner`, share the code or cancel. A missed response window releases the requester without penalty. The check lasts at most 72 hours. The standard backup and skip actions are unavailable. A requester’s `reportCheat` shares the reason with the partner and sets the requester's own `cheatedUntil` to at least seven days after the report. Account snapshots include this epoch timestamp in milliseconds, initially zero.
-- **Delivery.** Open Groups on both phones to refresh invitations, times and status. The foreground checks frequently during a due check-in and slows down to about once a minute on an idle screen. The app also requests periodic background refresh subject to Android power and network conditions. There is no remote push provider. Do not rely on instant delivery, particularly for last-minute changes.
+- **Delivery.** A phone with Google Play services gets a message when something changes, usually within a minute, if [messages](#messages-when-something-changes) are set up. Any other phone looks every three hours. Both depend on Android power and network conditions. Open Groups on both phones to refresh invitations, times and status at once. That page checks frequently during a due check-in and slows down to about once a minute on an idle screen. Do not rely on instant delivery, particularly for last-minute changes.
 
 ## Premium AI
 
@@ -84,7 +100,7 @@ node operator.mjs list
 node operator.mjs inspect "$CASE_ID"
 ```
 
-Only after an individual decision, `review CASE_ID dismiss --apply` records dismissal or `review CASE_ID restrict --apply` restricts the account and ends its active groups. These are arguments to `node operator.mjs`. Keep case information private. For an approved appeal, `restore ACCOUNT_ID SINCE_MS --apply` checks the matching restriction timestamp. It never reopens closed groups. Personal alarms, sign-in and account deletion remain available.
+Only after an individual decision, `review CASE_ID dismiss --apply` records dismissal or `review CASE_ID restrict --apply` restricts the account and ends its active groups. These are arguments to `node operator.mjs`. Keep case information private. For an approved appeal, `restore ACCOUNT_ID SINCE_MS --apply` checks the matching restriction timestamp. It never reopens closed groups. Personal alarms, sign-in and account deletion remain available. With `FIREBASE_ACCOUNT` and `FIREBASE_APPS` in the environment as well, the phones concerned hear about a decision or a premium grant at once. Otherwise they see it the next time they look.
 
 ## Isolated verification
 
