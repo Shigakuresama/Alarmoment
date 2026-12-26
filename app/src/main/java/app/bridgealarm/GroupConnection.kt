@@ -54,14 +54,18 @@ internal fun serviceFailure(body: String): IOException {
     return if (kind.startsWith("ai_")) RemoteError(kind) else IOException()
 }
 
-internal class GroupConnection(
+internal open class GroupConnection(
     private val server: String,
     private val access: SharingAccess,
     private val wait: Int = 15000,
 ) {
+    /** Whether this is the service of this build. An account of an earlier one is never moved. */
+    open val pinned
+        get() = pinned(server)
+
     fun check() = ServiceHealth.read(exchange("/health", null, null))
 
-    fun send(body: JSONObject, token: String? = null) = exchange("/v1", body, token)
+    open fun send(body: JSONObject, token: String? = null) = exchange("/v1", body, token)
 
     private fun exchange(path: String, body: JSONObject?, token: String?): JSONObject {
         if (!access.allowed) throw RemoteError("personal")
@@ -157,11 +161,20 @@ internal class SessionVault(context: Context) {
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val packet = cipher.iv + cipher.doFinal(data.toString().toByteArray())
         check(
-            prefs.edit().putString("state", Base64.encodeToString(packet, Base64.NO_WRAP)).commit(),
+            prefs
+                .edit()
+                .putString("state", Base64.encodeToString(packet, Base64.NO_WRAP))
+                .remove("ended")
+                .commit(),
         )
     }
 
-    fun clear() {
-        check(prefs.edit().clear().commit())
+    /** The service ended the last sign-in, and nobody has put the message about it away. */
+    val ended
+        get() = prefs.getBoolean("ended", false)
+
+    fun clear(ended: Boolean = false) {
+        val empty = prefs.edit().clear()
+        check((if (ended) empty.putBoolean("ended", true) else empty).commit())
     }
 }

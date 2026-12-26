@@ -164,6 +164,40 @@ data class AlarmGroup(
         }
     }
 
+    /**
+     * Whether something that was still to ring on the phone of [who] is missing from [next]. The
+     * alarms of that phone, [rows], know first what was stopped on it.
+     */
+    fun lostAlarms(next: AlarmGroup, who: String, now: Long, rows: List<Alarm>): Boolean {
+        // An alarm can ring long before its time. Nobody misses one that they have stopped.
+        fun ahead(time: SharedTime) =
+            time.at > now &&
+                receipt(who, time)?.state != "stopped" &&
+                rows.none {
+                    it.source == "group:$id" && it.event == time.id && it.state == State.DONE
+                }
+        val alarm = alarms.any { alarm ->
+            next.alarms.none { it.id == alarm.id } &&
+                (alarm.days != 0 || events.any { it.alarm == alarm.id && ahead(it) })
+        }
+        // A shared calendar moves its own times. Only its end or another selection is news, and
+        // someone's own calendar rings on their phone with or without the group.
+        val calendar = feeds.any { feed ->
+            feed.by != who &&
+                next.feeds.none { it.id == feed.id && it.rule == feed.rule } &&
+                events.any { time ->
+                    time.feed == feed.id && ahead(time) && next.events.none { it.id == time.id }
+                }
+        }
+        val check = checks.any { check ->
+            check.by == who &&
+                check.state == "accepted" &&
+                check.at > now &&
+                next.checks.none { it.id == check.id && it.state == "accepted" }
+        }
+        return alarm || calendar || check
+    }
+
     /** Freeze the revision while the review dialog is on screen. */
     fun action(kind: String, vararg fields: Pair<String, Any>) =
         groupAction(kind, "group" to id, "rev" to rev, *fields).apply {
@@ -201,6 +235,37 @@ data class SharedView(
             )
 
     fun group(id: String) = groups.firstOrNull { it.id == id }
+
+    /** The same groups without what a person's own [change] takes out. Nobody has to tell them. */
+    fun without(change: JSONObject?): SharedView {
+        val group = change?.let { group(it.optString("group")) } ?: return this
+        fun named(field: String) = change.optString(field)
+        val left =
+            when (named("action")) {
+                // Skipping one date keeps the alarm.
+                "remove" ->
+                    if (named("scope") == "date") group
+                    else group.copy(alarms = group.alarms.filterNot { it.id == named("alarm") })
+                "disconnect" ->
+                    group.copy(feeds = group.feeds.filterNot { it.id == named("feed") })
+                "cancelCheck" ->
+                    group.copy(checks = group.checks.filterNot { it.id == named("check") })
+                "block" -> {
+                    // It ends every group with that person.
+                    val name = named("member").ifEmpty { group.other(me) }
+                    return copy(groups = groups.filterNot { name in it.activePhones })
+                }
+                else -> group
+            }
+        return copy(groups = groups.map { if (it.id == group.id) left else it })
+    }
+
+    /** Whether an alarm that was still to ring, or its whole group, is missing from [next]. */
+    fun lostAlarms(next: SharedView, now: Long, rows: List<Alarm>) =
+        groups.any { group ->
+            val same = next.group(group.id)
+            group.joined && (same?.joined != true || group.lostAlarms(same, me, now, rows))
+        }
 
     fun pending() =
         groups.count { !it.joined && it.guest == me } +

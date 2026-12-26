@@ -46,7 +46,7 @@ Use one Google Cloud project for the Android and Web clients. If the cloud proje
 
 ### When someone changes phones
 
-Android uses [Restore Credentials](https://developer.android.com/identity/sign-in/restore-credentials-implementation) for a supported device transfer or encrypted backup. The app writes a single-use transfer credential using the `largeBlob` extension. The service stores a fingerprint. Redemption cannot extend the original session and does not replace a fresh login for account deletion. An offline former phone can keep an old schedule. Sign out while online before handing over a device.
+Android uses [Restore Credentials](https://developer.android.com/identity/sign-in/restore-credentials-implementation) for a supported device transfer or encrypted backup. The app writes a single-use transfer credential using the `largeBlob` extension. The service stores a fingerprint. It can be redeemed only while the original session is valid. The new session is renewed by use like any other, but it does not replace a fresh login for deleting the account, linking Google or the online backup. An offline former phone can keep an old schedule. Sign out while online before handing over a device.
 
 This extension requires Google Play services 26.43 or newer on Android 9 or later. Check an actual phone-to-phone transfer and an encrypted cloud restore for both sign-in methods. Confirm ordinary login still works with unavailable services, an old transfer or an expired session. Check that a signed-out account stays signed out and that no calendar permission or personal alarm transfers through the service.
 
@@ -73,7 +73,7 @@ Adults can save one current encrypted copy per account or choose a file provider
 
 ## Operating the service
 
-Native clients use `POST /v1` with JSON and an opaque bearer session after login. The same-origin browser form uses `/api/deletion` and fresh credentials. Password accounts use a username of 3–24 characters starting with a letter, followed by letters, digits or underscores, and a 12–128 character password. Password verifiers use salted scrypt. There is no email reset flow. A confirmed new login replaces a previous phone session. A session lasts up to 90 days. In-app deletion requires a login within the preceding ten minutes.
+Native clients use `POST /v1` with JSON and an opaque bearer session after login. The same-origin browser form uses `/api/deletion` and fresh credentials. Password accounts use a username of 3–24 characters starting with a letter, followed by letters, digits or underscores, and a 12–128 character password. Password verifiers use salted scrypt. There is no email reset flow. A confirmed new login replaces a previous phone session. Each use renews a session, with one write a day at most, and it ends 90 to 91 days after the last one. In-app deletion requires a login within the preceding ten minutes.
 
 The service keeps operation IDs and fingerprints for seven days. Reconcile a lost response before replay. Retry only the identical request with the same ID while still within that window. A stale revision requires a new review. Rescheduling cannot undo a recorded stop. Limit access to database records, logs and backups. Never log request bodies, authorization headers, passwords or friend codes. See the [privacy text](legal/privacy-en.txt) and [group terms](legal/terms-en.txt) for retention and member controls.
 

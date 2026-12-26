@@ -1321,6 +1321,10 @@ class Engine internal constructor(private val app: Context) {
             }
     }
 
+    /** Every alarm on this phone, once the changes that wait before this are saved. */
+    internal fun savedAlarms() =
+        java.util.concurrent.CompletableFuture.supplyAsync({ dao.alarms() }, executor)
+
     // Run all schedule changes on the same serial queue as local edits and alarm broadcasts.
     // Callers wait on their own network worker. Ringing never waits for the network.
     internal fun useGroups(
