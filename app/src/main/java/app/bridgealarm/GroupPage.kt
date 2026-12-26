@@ -255,8 +255,8 @@ internal fun GroupPage(
                         Hint(
                             if (state.reachable)
                                 tr(
-                                    "Changes arrive on their own, usually within a minute. For urgent ones, open Groups on every phone.",
-                                    "Los cambios llegan solos, normalmente en un minuto. Para los urgentes, abre Grupos en cada teléfono.",
+                                    "Changes arrive on their own. For urgent ones, open Groups on every phone.",
+                                    "Los cambios llegan solos. Para los urgentes, abre Grupos en cada teléfono.",
                                 )
                             else
                                 tr(

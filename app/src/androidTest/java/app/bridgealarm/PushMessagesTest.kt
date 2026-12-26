@@ -85,11 +85,11 @@ class PushMessagesTest : StandInGroups() {
         }
         tab("Groups")
         skipGuide()
-        reveal(hasText("Changes arrive on their own, usually within a minute.", substring = true))
+        reveal(hasText("Changes arrive on their own.", substring = true))
         shot("push-reachable")
         try {
             switchLocale("es")
-            reveal(hasText("Los cambios llegan solos, normalmente en un minuto.", substring = true))
+            reveal(hasText("Los cambios llegan solos.", substring = true))
             shot("push-reachable-es")
         } finally {
             switchLocale("")
