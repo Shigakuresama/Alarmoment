@@ -168,6 +168,8 @@ class PushService : FirebaseMessagingService() {
 
     // Android may put the phone back to sleep once this returns. The library allows 20 seconds.
     private fun look() {
+        // It can also end the app before the answer is here. A visit that worked cancels this job.
+        GroupJob.retry(this)
         val done = CountDownLatch(1)
         groups().catchUp { done.countDown() }
         done.await(18, TimeUnit.SECONDS)

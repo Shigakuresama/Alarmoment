@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -167,7 +168,14 @@ class SignInEndTest : StandInGroups() {
         sync()
         assertNull("Nothing covers an alarm", notification(GroupNotices.GROUP))
         // Android often ends an app that nobody is looking at. The next one knows what is left to say.
-        service.connection = { throw IOException() }
+        service.connection = { server ->
+            object : GroupConnection(server, service.access) {
+                override val pinned = true
+
+                override fun send(body: JSONObject, token: String?): JSONObject =
+                    throw IOException()
+            }
+        }
         engine.complete(walk.id)
         waitFor { engine.data.value.ringing.isEmpty() }
         settle()

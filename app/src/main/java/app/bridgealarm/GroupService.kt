@@ -407,7 +407,8 @@ class GroupService internal constructor(private val app: Context) {
         if (s.memory != s.stored) runCatching { save(s) }
         plan(s)
         // Another visit can't help a phone with a wrong clock. Setting it right starts one.
-        if ((error as? RemoteError)?.kind != "clock") GroupJob.retry(app)
+        if ((error as? RemoteError)?.kind == "clock") GroupJob.settled(app)
+        else GroupJob.retry(app)
     }
 
     private fun syncNow(reach: Reach) {

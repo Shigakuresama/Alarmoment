@@ -890,7 +890,8 @@ segment_group_service() {
     aHelperIsRemindedOfEveryCheckInWithoutAskingTheService
   screens quiet-phone quiet-phone-missing quiet-phone-es
   run_cases PushMessagesTest aPhoneTellsOnceHowGoogleReachesIt \
-    aMessageBringsAChangeWhileNobodyLooks anAddressThatGoogleDroppedIsReplaced \
+    aMessageBringsAChangeWhileNobodyLooks aMessageIsNotLostWhenAndroidEndsTheApp \
+    aWrongClockEndsTheRetries anAddressThatGoogleDroppedIsReplaced \
     withoutGooglePlayServicesThePhoneSaysSo aPhoneThatLeavesOfflineIsForgottenOnceItIsBack \
     aGoodbyeThatWasInterruptedIsFinishedLater \
     nothingStartsBeforeSomeoneSignsInAndWrongSettingsDoNoHarm

@@ -58,6 +58,9 @@ open class StandInGroups : ToolFlow() {
     /** The service takes its time, until someone counts this down. */
     @Volatile protected var hold = CountDownLatch(0)
 
+    /** How far the clock of the service is ahead of this phone. */
+    @Volatile protected var ahead = 0L
+
     /** The groups that the service has for sam. */
     @Volatile protected var groups = listOf<JSONObject>()
 
@@ -99,6 +102,7 @@ open class StandInGroups : ToolFlow() {
     fun leaveNothing() {
         refusal = ""
         offline = false
+        ahead = 0
         hold.countDown()
         google.online = true
         signOut()
@@ -112,7 +116,7 @@ open class StandInGroups : ToolFlow() {
     protected open fun answer(body: JSONObject): JSONObject =
         payload(
                 "protocol" to 1,
-                "now" to System.currentTimeMillis(),
+                "now" to System.currentTimeMillis() + ahead,
                 "name" to "sam",
                 "uid" to "00000000-0000-4000-8000-000000000002",
                 "google" to false,

@@ -5,7 +5,9 @@ import androidx.compose.ui.test.*
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FcmBroadcastProcessor
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -116,6 +118,33 @@ class PushMessagesTest : StandInGroups() {
         assertEquals("One look and one report", 2, asked.size)
         assertEquals(listOf("armed"), asked.reports())
         waitFor { groupAlarm()?.start == later }
+    }
+
+    @Test
+    fun aMessageIsNotLostWhenAndroidEndsTheApp() {
+        signInWithAnAddress()
+        assertNull("Nothing to repeat", jobs.getPendingJob(retryJob))
+        hold = CountDownLatch(1)
+        val before = sent.size
+        val visit = thread { message() }
+        waitFor { sent.size > before }
+        assertNotNull("Without the app, only this job still knows", jobs.getPendingJob(retryJob))
+        hold.countDown()
+        visit.join(30_000)
+        assertNull("The answer arrived after all", jobs.getPendingJob(retryJob))
+    }
+
+    @Test
+    fun aWrongClockEndsTheRetries() {
+        signInWithAnAddress()
+        offline = true
+        message()
+        assertNotNull("Once there is a connection", jobs.getPendingJob(retryJob))
+        offline = false
+        ahead = hour
+        message()
+        assertEquals("clock", service.state.value.issue)
+        assertNull("Only setting the clock helps", jobs.getPendingJob(retryJob))
     }
 
     @Test
