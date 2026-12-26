@@ -34,6 +34,7 @@
     "cheatedUntil": 0,
     "expires": 1805126400000,
     "next": 1797361200000,
+    "push": true,
     "muted": false,
     "groups": [
       {
@@ -121,6 +122,7 @@
     "cheatedUntil": 0,
     "expires": 1805126400000,
     "next": 1797447600000,
+    "push": true,
     "muted": false,
     "groups": [
       {

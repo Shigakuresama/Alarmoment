@@ -28,7 +28,7 @@ export function pushOptions(env) {
     const known = Object.entries(ids)
     const fits = (value, pattern) => typeof value === 'string' && pattern.test(value)
     if (!fits(project, /^[a-z][a-z0-9-]{4,29}$/) || !fits(email, /^[\w.-]+@[\w.-]+\.gserviceaccount\.com$/) ||
-        !fits(publicKey, /^[\w-]{20,60}$/) || !known.length ||
+        !fits(publicKey, /^A[\w-]{38}$/) || !known.length ||
         !known.every(([name, id]) => fits(name, /^[a-z][\w.]+$/) && fits(id, /^1:\d+:android:[0-9a-f]+$/))) throw new Error()
     return { project, email, keyId, key: createPrivateKey(pem),
       settings: { project, key: publicKey, apps: Object.fromEntries(known) } }

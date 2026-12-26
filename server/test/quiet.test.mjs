@@ -112,11 +112,12 @@ test('settings for messages go to a phone that asks, until the service knows its
     assert.deepEqual(reply.push, push.settings)
     assert.equal(reply.next, nextCheck(a.uid, at(), false))
   }
+  // From then on the phone can say that changes arrive on their own.
   const known = await a.sync({ push: address('alex') })
-  assert.equal(known.push, undefined)
+  assert.equal(known.push, true)
   assert.equal(known.next, nextCheck(a.uid, at(), true))
   assert.equal((await a.session()).push, address('alex'))
-  assert.equal((await a.sync()).push, undefined)
+  assert.equal((await a.sync()).push, true)
   // A phone that lost Google Play services says so, and looks more often again.
   const without = await a.sync({ push: '' })
   assert.deepEqual(without.push, push.settings)
@@ -124,12 +125,17 @@ test('settings for messages go to a phone that asks, until the service knows its
 })
 
 test('without a key for messages, phones look every three hours and hear nothing about Google', async t => {
-  const { person, at } = await setup(t, { push: null })
+  const { person, at, store } = await setup(t, { push: null })
   const a = await person('alex')
   const reply = await a.sync({ push: address('alex') })
   assert.equal(reply.push, undefined)
   assert.equal(reply.next, nextCheck(a.uid, at(), false))
   assert.equal((await a.session()).push, null)
+  // The key is gone, and the address from before does not help without it.
+  await store.run('UPDATE sessions SET push=$1', address('alex'))
+  const later = await a.sync()
+  assert.equal(later.push, undefined)
+  assert.equal(later.next, nextCheck(a.uid, at(), false))
 })
 
 test('a change is told once to everyone else it concerns, and never to who made it', async t => {

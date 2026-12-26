@@ -82,7 +82,8 @@ export async function follow(tx, push, user, input, now) {
   if (due !== user.due || address !== user.push)
     await tx.run('UPDATE sessions SET due=$1, push=$2 WHERE name=$3', due, address, user.name)
   user.due = due
-  return { next: due, ...(push && !address ? { push: push.settings } : {}) }
+  // Either how to register, or a plain yes: changes reach this phone on their own.
+  return { next: due, ...(push ? { push: address ? true : push.settings } : {}) }
 }
 
 // Runs once a change is saved, so nothing that goes wrong here can undo it.

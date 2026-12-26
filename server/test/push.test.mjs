@@ -9,7 +9,7 @@ const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 20
 const account = { type: 'service_account', project_id: 'sample-project', private_key_id: 'first-key',
   private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
   client_email: 'messages@sample-project.iam.gserviceaccount.com' }
-const apps = { key: 'fictional-public-key-0001', apps: { 'com.example.alarm': '1:123456789012:android:abcdef0123456789' } }
+const apps = { key: 'A-fictional-public-key-for-these-tests0', apps: { 'com.example.alarm': '1:123456789012:android:abcdef0123456789' } }
 const env = { FIREBASE_ACCOUNT: JSON.stringify(account), FIREBASE_APPS: JSON.stringify(apps) }
 const phones = ['first-phone-00000000001', 'second-phone-0000000002']
 
@@ -142,6 +142,8 @@ test('without a key there are no messages, and a wrong one never stops the servi
     change('FIREBASE_ACCOUNT', { ...account, project_id: 'sample/../other' }),
     change('FIREBASE_ACCOUNT', { ...account, project_id: undefined }),
     change('FIREBASE_ACCOUNT', { ...account, client_email: undefined }),
+    // The app's library accepts only one form of key. One letter less, and phones would fail in silence.
+    change('FIREBASE_APPS', { ...apps, key: apps.key.slice(0, -1) }),
     change('FIREBASE_APPS', { ...apps, key: '' }), change('FIREBASE_APPS', { key: apps.key, apps: {} }),
     change('FIREBASE_APPS', { ...apps, apps: { 'com.example.alarm': 'something else' } })
   ]
