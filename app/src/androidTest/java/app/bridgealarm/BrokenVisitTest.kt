@@ -1,7 +1,10 @@
 package app.bridgealarm
 
 import android.app.job.JobInfo
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -161,12 +164,17 @@ class BrokenVisitTest : StandInGroups() {
         assertEquals("armed", sent.reports().last())
     }
 
-    @Test
-    fun aProtectedCheckInStaysWhenTheConnectionBreaks() {
+    private fun checkIn() = engine.data.value.alarms.singleOrNull { it.friend && it.active }
+
+    private fun protectedCheck(state: String) =
+        check("sam", state, System.currentTimeMillis() + 2 * hour)
+            .put("strict", true)
+            .put("lockEditsBeforeMs", hour)
+
+    /** Someone leaves without a connection, and the service hears of it when it is too late. */
+    private fun leaveTooLate() {
         signInWithAnAlarm()
-        fun checkIn() = engine.data.value.alarms.singleOrNull { it.friend && it.active }
-        val at = System.currentTimeMillis() + 2 * hour
-        checked(check("sam", "accepted", at).put("strict", true).put("lockEditsBeforeMs", hour))
+        checked(protectedCheck("accepted"))
         sync()
         waitFor { checkIn() != null }
         val group = checkNotNull(service.state.value.view).groups.single()
@@ -174,8 +182,8 @@ class BrokenVisitTest : StandInGroups() {
         offline = true
         finish { done -> service.confirm(ReviewChange("Leave", "", leave)) { done() } }
         assertNull("They may still leave", checkIn())
-        // The service only hears of it with their next change, when the alarm is protected already.
-        // The phone also has something new to confirm, but then the connection breaks again.
+        // It hears of it with their next change. The phone also has something new to confirm, but
+        // then the connection breaks again.
         offline = false
         locked = true
         swimInstead()
@@ -183,18 +191,77 @@ class BrokenVisitTest : StandInGroups() {
         finish { done -> service.mutate(groupAction("invitations", "muted" to true)) { done() } }
         assertNotNull("The service refused", checkIn())
         assertEquals("Nothing is wrong with the change", "offline", service.state.value.issue)
+    }
+
+    @Test
+    fun aProtectedCheckInStaysWhenTheConnectionBreaks() {
+        leaveTooLate()
         run(routineJob)
         Thread.sleep(2000)
         settle()
         assertNotNull("It left all the same", checkIn())
         answers = Int.MAX_VALUE
-        val restarted = restarted()
-        sync(restarted)
-        assertFalse(restarted.state.value.offline)
-        assertEquals("Nobody says why it is back", "locked", restarted.state.value.issue)
+        sync()
+        assertFalse(service.state.value.offline)
+        assertEquals("Nobody says why it is back", "locked", service.state.value.issue)
+    }
+
+    @Test
+    fun whyACheckInIsBackWaitsForAReader() {
+        leaveTooLate()
+        answers = Int.MAX_VALUE
+        // The phone finds out while nobody looks, and the connection breaks once more.
+        sync()
+        offline = true
+        sync()
+        assertEquals("offline", service.state.value.issue)
+        offline = false
+        sync()
+        assertEquals("Nobody has read it", "locked", service.state.value.issue)
+        // Android ends the app. The next one says it without asking the service.
+        fun GroupService.opened() = apply { finish { tell(scheduleChanged = false, it) } }
+        val restarted = restarted().opened()
+        assertEquals("Nobody has read it", "locked", restarted.state.value.issue)
         restarted.dismiss()
         sync(restarted)
-        assertEquals("Said once", "", restarted.state.value.issue)
+        assertEquals("Someone has read it", "", restarted.state.value.issue)
+        assertEquals("Someone has read it", "", restarted().opened().state.value.issue)
+    }
+
+    @Test
+    fun whoIsNoLongerKeptReadsNoReason() {
+        leaveTooLate()
+        // Before the phone comes back, the friend takes the check-in back.
+        checked(protectedCheck("cancelled"))
+        answers = Int.MAX_VALUE
+        sync()
+        assertNull(checkIn())
+        assertEquals("They can leave", "", service.state.value.issue)
+        // The next one has nothing to do with it.
+        checked(protectedCheck("accepted"))
+        sync()
+        assertEquals("Nobody tried to leave", "", service.state.value.issue)
+    }
+
+    @Test
+    fun aRingingCheckInDoesNotRepeatWhyNobodyCouldLeave() {
+        signInWithAnAlarm()
+        checked(check("sam", "accepted", System.currentTimeMillis() + 2 * hour))
+        sync()
+        waitFor { checkIn() != null }
+        val alarm = checkNotNull(checkIn())
+        ring(alarm)
+        finish { engine.refresh(done = it) }
+        fun say(issue: String) = service.state.update { it.copy(issue = issue) }
+        say("unavailable")
+        ui.runOnUiThread { ui.activity.startActivity(RingActivity.intent(ui.activity, false)) }
+        ready("This item is no longer available. Check the latest group details.")
+        say("locked")
+        waitFor { ui.onAllNodesWithText("no longer available", true).fetchSemanticsNodes().isEmpty() }
+        ui.onNodeWithText("Friend code").assertExists()
+        ui.onNodeWithText("This check-in is locked", substring = true).assertDoesNotExist()
+        engine.complete(alarm.id)
+        waitFor { engine.data.value.ringing.isEmpty() }
     }
 
     @Test

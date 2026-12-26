@@ -892,7 +892,9 @@ segment_group_service() {
   run_cases BrokenVisitTest aVisitThatFailedIsRepeatedOnceThereIsAConnection \
     aRetryThatAndroidCutsShortIsRepeatedToo whatArrivedBeforeTheConnectionBrokeStays \
     aLookThatEndsHalfwayIsRepeated aSignInThatBreaksOffIsFinishedLater \
-    aProtectedCheckInStaysWhenTheConnectionBreaks aChangeWhoseAnswerGotLostIsLookedUpAgain \
+    aProtectedCheckInStaysWhenTheConnectionBreaks whyACheckInIsBackWaitsForAReader \
+    whoIsNoLongerKeptReadsNoReason aRingingCheckInDoesNotRepeatWhyNobodyCouldLeave \
+    aChangeWhoseAnswerGotLostIsLookedUpAgain \
     whatChangesNothingInAGroupIsNotLookedUp aMissingVisitOutlivesAForcedStop \
     aLookRightAfterAnotherOneIsPlannedToo
   run_cases PushMessagesTest aPhoneTellsOnceHowGoogleReachesIt \

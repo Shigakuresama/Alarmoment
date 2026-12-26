@@ -298,6 +298,10 @@ data class SharedView(
             group.joined && (same?.joined != true || group.lostAlarms(same, me, now))
         }
 
+    /** Whether a strict check-in can still keep this person in the group [id]. */
+    fun keeps(id: String) =
+        group(id)?.checks?.any { it.by == me && it.strict && it.state == "accepted" } == true
+
     fun pending() =
         groups.count { !it.joined && it.guest == me } +
             groups.sumOf { g -> g.checks.count { it.state == "pending" && it.by != me } }

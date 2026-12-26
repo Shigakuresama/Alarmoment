@@ -49,10 +49,10 @@ private class Login(
     var pending: PendingReview? = null,
     // A group alarm is gone, and the phone has not been able to say so yet.
     var lost: Boolean = false,
-    // The service's latest news at that time. The phone's own message covers all of it.
+    // The service's latest news at that time. The phone's own message is enough for all of it.
     var covered: Long = 0,
-    // The service kept this person in a group, because its check-in was locked already.
-    var refused: Boolean = false,
+    // The group that the service did not let this person leave, until someone has read why.
+    var refused: String = "",
     var memory: SyncMemory = SyncMemory(),
 ) {
     /** The memory as the phone has stored it. */
@@ -103,7 +103,7 @@ private class Login(
                 o.optJSONObject("pending")?.let(PendingReview::parse),
                 o.optBoolean("lost"),
                 o.optLong("covered"),
-                o.optBoolean("refused"),
+                o.optString("refused"),
                 SyncMemory.parse(o.optJSONObject("memory")),
             )
     }
@@ -175,7 +175,12 @@ class GroupService internal constructor(private val app: Context) {
                 offline =
                     session != null &&
                         (session.memory.behind || session.memory.lookDue(clock())),
-                issue = if (session == null && vault.ended) "session" else "",
+                issue =
+                    when {
+                        session == null -> if (vault.ended) "session" else ""
+                        cached?.keeps(session.refused) == true -> "locked"
+                        else -> ""
+                    },
                 grants = session?.grants.orEmpty(),
                 lastUpdate = cached?.now ?: 0,
                 leaving = session?.exits?.size ?: 0,
@@ -316,9 +321,16 @@ class GroupService internal constructor(private val app: Context) {
     fun dismiss() {
         val closed = state.getAndUpdate { it.copy(issue = "") }.issue
         // The sign-in can end while someone closes another message. That one is still unread.
-        if (closed != "session") return
+        if (closed != "session" && closed != "locked") return
         serial.execute {
-            if (loaded && login == null && vault.ended) {
+            val s = login
+            if (closed == "locked") {
+                if (s == null || s.refused.isEmpty()) return@execute
+                s.refused = ""
+                runCatching { save(s) }
+                // A visit that was under way has just said it once more.
+                state.update { if (it.issue == closed) it.copy(issue = "") else it }
+            } else if (loaded && s == null && vault.ended) {
                 vault.clear()
                 GroupNotices.sync(app, null)
             }
@@ -879,7 +891,7 @@ class GroupService internal constructor(private val app: Context) {
                 } catch (e: RemoteError) {
                     if (e.kind == "locked") {
                         // Roll back the queued exit so the protected alarm returns and cheat sync proceeds.
-                        s.refused = true
+                        s.refused = id
                         settle(id)
                         continue
                     }
@@ -1103,7 +1115,7 @@ class GroupService internal constructor(private val app: Context) {
         plan(session)
         if (behind) GroupJob.retry(app)
         val refused = session.refused
-        session.refused = false
+        if (!view.keeps(refused)) session.refused = ""
         if (
             session.snapshot == null ||
                 view.restricted != known?.restricted ||
@@ -1111,7 +1123,7 @@ class GroupService internal constructor(private val app: Context) {
                 view.groups != known?.groups ||
                 news.isNotEmpty() ||
                 told ||
-                refused ||
+                session.refused != refused ||
                 view.linked != known?.linked ||
                 view.muted != known?.muted ||
                 view.premium != known?.premium ||
@@ -1129,9 +1141,9 @@ class GroupService internal constructor(private val app: Context) {
                     offline = false,
                     issue =
                         when {
-                            refused -> "locked"
-                            it.issue == "offline" || it.issue == "clock" -> ""
-                            else -> it.issue
+                            it.issue !in listOf("", "offline", "clock") -> it.issue
+                            session.refused.isNotEmpty() -> "locked"
+                            else -> ""
                         },
                     paused = paused,
                     reachable = session.memory.reachable,
