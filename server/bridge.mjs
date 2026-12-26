@@ -80,13 +80,16 @@ export function bridge({ store, clock = Date.now, model, aiDailyLimit, push, ...
     const now = clock()
     const prepare = await auth.prepare(input, token, now)
     if (now >= nextPrune) {
+      let names
       nextPrune = await store.transaction(async tx => {
-        if (await prune(tx, now) && await pairs(tx).prune(now)) {
+        names = new Set()
+        if (await prune(tx, now) && await pairs(tx, names).prune(now)) {
           await tx.run("UPDATE maintenance SET due=$1 WHERE task='prune'", now + minute)
           return now + minute
         }
         return now + 15 * minute
       })
+      await tell(store, push, { names }, now)
     }
     if (aiActions.has(input.action)) return ai(input, token, now)
     let news

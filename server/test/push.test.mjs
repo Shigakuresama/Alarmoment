@@ -76,12 +76,13 @@ test('the key signs one short request for access, which every message shares unt
   assert.equal(messages.at(-1).init.headers.authorization, 'Bearer access-2')
 })
 
-test('only an address that Google no longer knows is reported as gone', async t => {
-  const [gone, wrong] = phones
-  const { push, messages, warnings } = google(t, {
-    [gone]: [() => refusal(404, 'UNREGISTERED')], [wrong]: [() => refusal(400, 'INVALID_ARGUMENT')] })
-  assert.deepEqual(await push.send([gone, wrong, 'third-phone-00000000003']), [gone])
-  assert.equal(messages.length, 3)
+test('only an address that no longer works is reported as gone', async t => {
+  const [gone, wrong] = phones, moved = 'fourth-phone-0000000004'
+  // An address made for other settings never works again. A mistake in our own message says nothing about it.
+  const { push, messages, warnings } = google(t, { [gone]: [() => refusal(404, 'UNREGISTERED')],
+    [moved]: [() => refusal(403, 'SENDER_ID_MISMATCH')], [wrong]: [() => refusal(400, 'INVALID_ARGUMENT')] })
+  assert.deepEqual(await push.send([gone, wrong, moved, 'third-phone-00000000003']), [gone, moved])
+  assert.equal(messages.length, 4)
   // Enough to notice a problem, never which phone it was.
   assert.equal(warnings().length, 1)
   assert.match(warnings()[0], /400/)

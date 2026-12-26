@@ -94,8 +94,10 @@ export function pairs(store, news = new Set()) {
     const changes = []
     for (const row of rows) {
       const pair = decode(row)
-      if (!pair.joined && pair.invited + 7 * day <= now) expired.push(pair.id)
-      else {
+      if (!pair.joined && pair.invited + 7 * day <= now) {
+        expired.push(pair.id)
+        news.add(pair.owner)
+      } else {
         compact(pair, now)
         const { id, owner, guest, rev, ...body } = pair
         changes.push({ id, body: JSON.stringify(body), due: nextCleanup(pair) })

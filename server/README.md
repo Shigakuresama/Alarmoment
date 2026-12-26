@@ -62,7 +62,7 @@ With a Firebase Cloud Messaging key, the service tells the phones of the other m
 4. Set `FIREBASE_APPS` to the public Android API key and app IDs of that project: `{"key":"…","apps":{"com.alarmoment.myapp":"1:…:android:…","com.alarmoment.myapp.preview":"1:…:android:…"}}`.
 5. Redeploy. A mistake in either value turns messages off and leaves a line in the function log. That includes a key that does not look like one from Firebase, because the app cannot register with it.
 
-The service keeps one address for each signed-in phone. While it has none, its replies carry the public values, and once it has one they say `push: true`. Only then does the app promise that changes arrive on their own. The address ends at sign-out, when the account moves to another phone, and with the account. An address that Firebase no longer knows is removed too, and its phone receives the settings again.
+The service keeps one address for each signed-in phone. While it has none, its replies carry the public values, and once it has one they say `push: true`. Only then does the app promise that changes arrive on their own. The address ends at sign-out, when the account moves to another phone, and with the account. An address that Firebase no longer knows, or that was made for another project, is removed too, and its phone receives the settings again.
 
 A phone that sends `next: true` learns when to look for changes again. Its reports count as scheduled until two hours after that time, and replies carry this as `until`. Versions up to 0.5.15 do not ask. They count a report for 30 minutes, so for them a phone that keeps its times always looks recent.
 

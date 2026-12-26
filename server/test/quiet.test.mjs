@@ -4,7 +4,7 @@ import test from 'node:test'
 import { termsVersion as terms } from '../auth.mjs'
 import { bridge } from '../bridge.mjs'
 import { day, minute, nextCheck } from '../clock.mjs'
-import { listReports, reviewReport } from '../operator.mjs'
+import { liftRestriction, listReports, reviewReport } from '../operator.mjs'
 import { digest } from '../store.mjs'
 import { testDatabase } from '../testing/database.mjs'
 
@@ -175,7 +175,7 @@ test('a change is told once to everyone else it concerns, and never to who made 
 })
 
 test('an invitation that runs out is told to who sent it, unless their own phone noticed', async t => {
-  const { a, b, told, at, set } = await pair(t)
+  const { a, b, person, told, at, set } = await pair(t)
   const expired = async phone => {
     await a.act('invite', { guest: 'sam', name: 'Once', grants: 0 })
     const end = at() + 7 * day
@@ -187,6 +187,11 @@ test('an invitation that runs out is told to who sent it, unless their own phone
   }
   assert.deepEqual(await expired(b), [address('alex')])
   assert.deepEqual(await expired(a), [])
+  // Someone else's visit can be the first one that cleans up.
+  const pat = await person('pat')
+  await a.act('invite', { guest: 'sam', name: 'Once more', grants: 0 })
+  set(at() + 7 * day)
+  assert.deepEqual(await told(() => pat.sync()), [address('alex')])
 })
 
 test('an organizer reaches every guest of a larger group with one change', async t => {
@@ -267,6 +272,8 @@ test('an operator decision reaches the people it concerns', async t => {
   const [{ id }] = await listReports(store, at())
   assert.deepEqual(await told(() => reviewReport(store, id, 'restrict', at(), push)), [address('alex'), address('pat')])
   assert.equal((await a.sync()).restricted, true)
+  assert.deepEqual(await told(() => liftRestriction(store, a.uid, at(), at(), push)), [address('alex')])
+  assert.equal((await a.sync()).restricted, false)
 })
 
 test('a phone that keeps its checks stands by its last report, and one that misses them does not', async t => {

@@ -45,7 +45,8 @@ export function firebase(options, { request = fetch, clock = Date.now, limit = 6
     const response = await post(url, 'application/json', envelope(fid), signal, { authorization: 'Bearer ' + bearer })
     const reply = await response.json().catch(() => null)
     if (response.ok) return 'sent'
-    if (reply?.error?.details?.some(d => d.errorCode === 'UNREGISTERED')) return 'gone'
+    // Google forgot this address, or it was made for another project. Asking again never helps.
+    if (reply?.error?.details?.some(d => ['UNREGISTERED', 'SENDER_ID_MISMATCH'].includes(d.errorCode))) return 'gone'
     if (response.status === 401 && token === bearer) ends = 0
     if (retry && [401, 500, 503].includes(response.status)) {
       const asked = Number(response.headers.get('retry-after')) * 1000
@@ -57,7 +58,7 @@ export function firebase(options, { request = fetch, clock = Date.now, limit = 6
 
   return {
     settings,
-    // Returns the addresses that no longer exist. Anything else that goes wrong only leaves a short note.
+    // Returns the addresses that no longer work. Anything else that goes wrong only leaves a short note.
     async send(addresses) {
       const signal = AbortSignal.timeout(limit)
       const results = await Promise.allSettled(addresses.map(address => deliver(address, signal)))

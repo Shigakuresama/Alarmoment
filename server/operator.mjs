@@ -40,11 +40,12 @@ export async function reviewReport(store, id, decision, now = Date.now(), push) 
   return review
 }
 
-export async function liftRestriction(store, account, since) {
+export async function liftRestriction(store, account, since, now = Date.now(), push) {
   requireThat(Number.isSafeInteger(since) && since > 0, 'timestamp')
   const row = await store.one(`UPDATE accounts SET restricted_since = NULL
-    WHERE uid = $1 AND restricted_since = $2 RETURNING uid`, account, since)
+    WHERE uid = $1 AND restricted_since = $2 RETURNING name`, account, since)
   requireThat(row, 'changed')
+  await tell(store, push, { names: new Set([row.name]) }, now)
   return { restored: true }
 }
 
@@ -73,7 +74,8 @@ async function run([command, id, value, confirm, ...extra]) {
       return detail
     }
     if (command === 'review' && confirm === '--apply') return await reviewReport(store, id, value, Date.now(), push)
-    if (command === 'restore' && confirm === '--apply') return await liftRestriction(store, id, Number(value))
+    if (command === 'restore' && confirm === '--apply')
+      return await liftRestriction(store, id, Number(value), Date.now(), push)
     throw new Error(usage)
   } finally {
     await store.close()
