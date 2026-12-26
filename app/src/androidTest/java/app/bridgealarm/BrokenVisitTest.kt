@@ -174,23 +174,27 @@ class BrokenVisitTest : StandInGroups() {
         offline = true
         finish { done -> service.confirm(ReviewChange("Leave", "", leave)) { done() } }
         assertNull("They may still leave", checkIn())
-        // The service only hears of it when the alarm is protected already. It also has something
-        // new to confirm, but then the connection breaks again.
+        // The service only hears of it with their next change, when the alarm is protected already.
+        // The phone also has something new to confirm, but then the connection breaks again.
         offline = false
         locked = true
         swimInstead()
         answers = 2
-        sync()
+        finish { done -> service.mutate(groupAction("invitations", "muted" to true)) { done() } }
         assertNotNull("The service refused", checkIn())
-        assertEquals("Nobody says why it is back", "locked", service.state.value.issue)
+        assertEquals("Nothing is wrong with the change", "offline", service.state.value.issue)
         run(routineJob)
         Thread.sleep(2000)
         settle()
         assertNotNull("It left all the same", checkIn())
         answers = Int.MAX_VALUE
-        sync()
-        assertFalse(service.state.value.offline)
-        assertEquals("Until someone has read it", "locked", service.state.value.issue)
+        val restarted = restarted()
+        sync(restarted)
+        assertFalse(restarted.state.value.offline)
+        assertEquals("Nobody says why it is back", "locked", restarted.state.value.issue)
+        restarted.dismiss()
+        sync(restarted)
+        assertEquals("Said once", "", restarted.state.value.issue)
     }
 
     @Test
@@ -245,7 +249,8 @@ class BrokenVisitTest : StandInGroups() {
     fun aLookRightAfterAnotherOneIsPlannedToo() {
         signInWithAnAlarm()
         // Two answers are missing, for alarms half a minute apart.
-        val at = System.currentTimeMillis() + 10 * 60_000L + 8000
+        val lead = 10 * 60_000L
+        val at = System.currentTimeMillis() + lead + 120_000
         val other = check("sam", "pending", at + 30_000)
         checked(
             check("sam", "pending", at),
@@ -254,10 +259,13 @@ class BrokenVisitTest : StandInGroups() {
         sync()
         assertEquals(1, plannedLooks())
         offline = true
-        val before = sent.size
-        // Android starts this look by itself.
-        waitFor(20_000) { sent.size > before }
-        settle()
+        val tries = sentAfter {
+            // The first look comes, and Android has nothing more to wake this phone for.
+            LookReceiver.disarm(ui.activity)
+            service.clock = { at - lead }
+            look()
+        }
+        assertEquals("No connection", 1, tries.size)
         assertEquals("Nobody would ask for the second answer", 1, plannedLooks())
     }
 }

@@ -49,8 +49,10 @@ private class Login(
     var pending: PendingReview? = null,
     // A group alarm is gone, and the phone has not been able to say so yet.
     var lost: Boolean = false,
-    // The phone has said so, and the service will still bring the same news.
-    var said: Boolean = false,
+    // The service's latest news at that time. The phone's own message covers all of it.
+    var covered: Long = 0,
+    // The service kept this person in a group, because its check-in was locked already.
+    var refused: Boolean = false,
     var memory: SyncMemory = SyncMemory(),
 ) {
     /** The memory as the phone has stored it. */
@@ -76,7 +78,8 @@ private class Login(
                     },
                 "grants" to JSONArray().apply { for (g in grants) put(g.encode()) },
                 "lost" to lost,
-                "said" to said,
+                "covered" to covered,
+                "refused" to refused,
                 "memory" to memory.encode(),
             )
             .also { if (snapshot != null) it.put("view", snapshot) }
@@ -99,7 +102,8 @@ private class Login(
                 else emptyMap(),
                 o.optJSONObject("pending")?.let(PendingReview::parse),
                 o.optBoolean("lost"),
-                o.optBoolean("said"),
+                o.optLong("covered"),
+                o.optBoolean("refused"),
                 SyncMemory.parse(o.optJSONObject("memory")),
             )
     }
@@ -195,8 +199,8 @@ class GroupService internal constructor(private val app: Context) {
     // Android forgets alarms after a restart, so every new process plans the next look again.
     private fun plan(s: Login) {
         val due = s.memory.due
-        val now = clock()
-        if (due <= now || (planned > now && due - planned in -60_000L..60_000L)) return
+        // A moment later is fine, but a look that comes too early finds nothing to do.
+        if (due <= clock() || planned - due in 0L..60_000L) return
         LookReceiver.arm(app, due)
         planned = due
     }
@@ -304,8 +308,7 @@ class GroupService internal constructor(private val app: Context) {
             it.copy(
                 ready = true,
                 offline = it.offline || code == "offline" || code == "clock",
-                // The page shows a lost connection anyway. Why a check-in is back is only said here.
-                issue = if (code == "offline" && it.issue == "locked") it.issue else code,
+                issue = code,
             )
         }
     }
@@ -441,8 +444,10 @@ class GroupService internal constructor(private val app: Context) {
             known
                 ?.excluding(known.endedBy(change))
                 ?.lostAlarms(view, System.currentTimeMillis()) == true
-        )
+        ) {
             s.lost = true
+            s.covered = view.notices.maxOfOrNull { it.seq } ?: s.covered
+        }
         if (store) {
             s.snapshot = redact(reply)
             save(s, over = false)
@@ -508,13 +513,7 @@ class GroupService internal constructor(private val app: Context) {
         } finally {
             // An alarm can be gone from this phone before a visit is over, or while another one
             // rings. No visit is needed to say so.
-            runCatching {
-                val s = login
-                if (s != null && announceLoss(s)) {
-                    s.said = s.memory.behind || s.memory.held
-                    save(s)
-                }
-            }
+            runCatching { login?.let { if (announceLoss(it)) save(it) } }
             state.update { it.copy(syncing = false) }
         }
     }
@@ -880,8 +879,8 @@ class GroupService internal constructor(private val app: Context) {
                 } catch (e: RemoteError) {
                     if (e.kind == "locked") {
                         // Roll back the queued exit so the protected alarm returns and cheat sync proceeds.
+                        s.refused = true
                         settle(id)
-                        state.update { it.copy(issue = "locked") }
                         continue
                     }
                     if (e.kind != "missing") throw e
@@ -1078,9 +1077,9 @@ class GroupService internal constructor(private val app: Context) {
         }
         val quiet = app.engine().data.value.ringing.isEmpty()
         val news = if (quiet) view.notices.filter { it.seq > session.last } else emptyList()
-        val told = quiet && (announceLoss(session) || session.said)
-        if (told) session.said = false
-        val others = if (told) news.filterNot { it.kind in GroupNotices.losses } else news
+        val told = quiet && announceLoss(session)
+        val others =
+            news.filterNot { it.kind in GroupNotices.losses && it.seq <= session.covered }
         others
             .lastOrNull { it.kind == "invitation" || it.kind == "check_invite" }
             ?.let { GroupNotices.update(app, it) }
@@ -1103,6 +1102,8 @@ class GroupService internal constructor(private val app: Context) {
         session.memory = session.memory.copy(behind = behind, due = due)
         plan(session)
         if (behind) GroupJob.retry(app)
+        val refused = session.refused
+        session.refused = false
         if (
             session.snapshot == null ||
                 view.restricted != known?.restricted ||
@@ -1110,6 +1111,7 @@ class GroupService internal constructor(private val app: Context) {
                 view.groups != known?.groups ||
                 news.isNotEmpty() ||
                 told ||
+                refused ||
                 view.linked != known?.linked ||
                 view.muted != known?.muted ||
                 view.premium != known?.premium ||
@@ -1125,7 +1127,12 @@ class GroupService internal constructor(private val app: Context) {
             it.showing(session, view)
                 .copy(
                     offline = false,
-                    issue = if (it.issue == "offline" || it.issue == "clock") "" else it.issue,
+                    issue =
+                        when {
+                            refused -> "locked"
+                            it.issue == "offline" || it.issue == "clock" -> ""
+                            else -> it.issue
+                        },
                     paused = paused,
                     reachable = session.memory.reachable,
                 )

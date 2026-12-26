@@ -113,6 +113,31 @@ class LostGroupTest : StandInGroups() {
     }
 
     @Test
+    fun aLossDoesNotHideWhatHappensLater() {
+        signInWithoutNotice()
+        val walk = walk()
+        ring(walk)
+        finish { engine.refresh(done = it) }
+        waitFor { engine.data.value.ringing.isNotEmpty() }
+        groups = emptyList()
+        notices = listOf(news("ended", 1))
+        sync()
+        // The phone says it by itself, because it has no connection when the alarm stops.
+        offline = true
+        engine.complete(walk.id)
+        waitFor { engine.data.value.ringing.isEmpty() }
+        settle()
+        assertNotNull(notice())
+        manager.cancel(GroupNotices.LOST)
+        // Later, a friend in another group takes back a check-in that this person helped with.
+        notices = listOf(news("ended", 1), news("cancelled", 2))
+        offline = false
+        sync()
+        assertNotNull("Nobody said so", notification(GroupNotices.GROUP))
+        assertNull(notice())
+    }
+
+    @Test
     fun aLossThatComesWithTheAnswerToSomethingElseIsAnnounced() {
         signInWithoutNotice()
         groups = emptyList()

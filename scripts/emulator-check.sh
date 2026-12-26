@@ -882,6 +882,7 @@ segment_group_service() {
   adb shell pm grant "$app" android.permission.READ_CALENDAR
   run_cases QuietPhoneTest aPhoneWithoutNewsAsksNothing aStoppedGroupAlarmIsToldOnce \
     aSlowServiceDoesNotKeepAndroidWaiting theDailyLookComesOnTimeAndOnlyOnce \
+    aLookThatMovesByAMomentStillComes \
     aSharedCalendarIsSentAgainOnlyWhenItsTimesChange newsWaitsForAnAlarmToStop \
     aLossWaitsForAnAlarmToStop onlyThePageForGroupsKeepsAsking \
     aQuietPhoneShowsWhenItLastConfirmed \
@@ -905,6 +906,7 @@ segment_group_service() {
   run_cases LostGroupTest aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService \
     theAnnouncementIsInSpanishToo theServicesWordOfTheSameLossIsNotRepeated \
     itWaitsForTheAlarmThatRingsAndForNobodyElse theNextAppKnowsWhatIsStillToSay \
+    aLossDoesNotHideWhatHappensLater \
     aLossThatComesWithTheAnswerToSomethingElseIsAnnounced whatAPersonTakesOutIsNotAnnounced
   # Without notifications there is nothing to see yet, so the loss waits until they are allowed.
   adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS

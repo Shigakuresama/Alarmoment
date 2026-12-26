@@ -78,6 +78,20 @@ class QuietPhoneTest : StandInGroups() {
         assertEquals("Nobody is signed in", 0, plannedLooks())
     }
 
+    @Test
+    fun aLookThatMovesByAMomentStillComes() {
+        signInWithAnAlarm()
+        // Seconds from now. Every answer takes its own time, so each visit moves the look a little.
+        service.clock = { System.currentTimeMillis() - 3 * hour + 8000 }
+        sync()
+        Thread.sleep(500)
+        sync()
+        service.clock = System::currentTimeMillis
+        val before = sent.size
+        // Android starts it without help from this test.
+        waitFor(20_000) { sent.size > before }
+    }
+
     /** The service keeps the times of a shared calendar and gives them to the group. */
     override fun answer(body: JSONObject): JSONObject {
         val action = body.getString("action")
