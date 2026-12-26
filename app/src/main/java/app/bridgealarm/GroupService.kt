@@ -174,7 +174,7 @@ class GroupService internal constructor(private val app: Context) {
             )
         if (session != null)
             runCatching {
-                GroupJob.watch(app, session.api.pinned)
+                GroupJob.watch(app, session.api.pinned, session.memory.behind)
                 if (session.api.pinned) plan(session)
             }
     }
@@ -283,7 +283,13 @@ class GroupService internal constructor(private val app: Context) {
             return
         }
         if (code == "stale" || code == "missing" || code == "permission" || code == "unavailable")
-            runCatching { login?.let { update(it, fetch(it)) } }
+            login?.let { s ->
+                try {
+                    update(s, fetch(s))
+                } catch (e: Exception) {
+                    fallBehind(s, e)
+                }
+            }
         state.update {
             it.copy(
                 ready = true,
@@ -358,11 +364,16 @@ class GroupService internal constructor(private val app: Context) {
     private fun follow(s: Login, reply: JSONObject) {
         s.memory = s.memory.copy(reachable = reply.opt("push") == true)
         val offer = PushOffer.read(reply, app.packageName) ?: return
+        // If the service had an address, Google no longer delivers to it.
+        askGoogle { push.start(offer, fresh = s.memory.address.isNotEmpty()) }
+    }
+
+    /** Google does not have to hear from this phone more than once an hour. */
+    private fun askGoogle(action: () -> Unit) {
         val now = clock()
         if (now - askedGoogle in 0 until 3_600_000L || !push.available) return
         askedGoogle = now
-        // If the service had an address, Google no longer delivers to it.
-        push.start(offer, fresh = s.memory.address.isNotEmpty())
+        action()
     }
 
     /** Something that the service should hear from this phone. */
@@ -397,19 +408,68 @@ class GroupService internal constructor(private val app: Context) {
         return s.memory.lookDue(clock()) || (news && (reach == Reach.TELL || !s.memory.behind))
     }
 
+    /**
+     * Puts the alarms of [view] on this phone. Every later look starts from the view that the phone
+     * remembers, so it has to be this one, even if the connection breaks before the visit is over.
+     */
+    private fun adopt(
+        s: Login,
+        reply: JSONObject,
+        view: SharedView,
+        change: JSONObject?,
+        store: Boolean = view.groups != state.value.view?.groups,
+    ): JSONArray {
+        val known = state.value.view
+        // The phone looks for itself: the service forgets its news after a week, and a restricted
+        // account gets none.
+        if (
+            known
+                ?.excluding(known.endedBy(change))
+                ?.lostAlarms(view, System.currentTimeMillis()) == true
+        )
+            s.lost = true
+        if (store) {
+            s.snapshot = redact(reply)
+            save(s)
+            state.update { it.showing(s, view) }
+        }
+        return app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
+    }
+
+    /** What the service has just said. */
+    private fun GroupState.showing(s: Login, view: SharedView) =
+        copy(
+            server = s.server,
+            view = view,
+            ready = true,
+            grants = s.grants,
+            lastUpdate = System.currentTimeMillis(),
+            leaving = s.exits.size,
+            contacts = s.contacts,
+        )
+
+    /** Nothing covers an alarm, and only a notification that Android really shows settles a loss. */
+    private fun announceLoss(s: Login): Boolean {
+        val told =
+            s.lost && app.engine().data.value.ringing.isEmpty() && GroupNotices.lost(app)
+        if (told) s.lost = false
+        return told
+    }
+
     private fun fallBehind(s: Login, error: Exception) {
-        val now = clock()
-        s.memory =
-            s.memory.copy(
-                behind = true,
-                due = if (s.memory.lookDue(now)) now + SLOW_LOOK else s.memory.due,
-            )
-        if (s.memory != s.stored) runCatching { save(s) }
-        plan(s)
         // Another visit can't help a phone with a wrong clock. Setting it right starts one.
         if ((error as? RemoteError)?.kind == "clock") GroupJob.settled(app)
         else GroupJob.retry(app)
+        val now = clock()
+        val due = if (s.memory.lookDue(now)) now + SLOW_LOOK else s.memory.due
+        s.memory = s.memory.copy(behind = true, due = withAnswers(due, state.value.view))
+        if (s.memory != s.stored) runCatching { save(s) }
+        plan(s)
     }
+
+    /** The next look at [due], or sooner if a friend's answer is still missing. */
+    private fun withAnswers(due: Long, view: SharedView?) =
+        minOf(due, view?.answerDue(clock()) ?: Long.MAX_VALUE)
 
     private fun syncNow(reach: Reach) {
         // Access can change while a receipt update waits behind an earlier network call.
@@ -426,16 +486,24 @@ class GroupService internal constructor(private val app: Context) {
             state.update { it.copy(syncing = true) }
             val snapshot = fetch(active)
             update(active, snapshot)
-            if (routine) push.keep()
+            if (routine) askGoogle(push::keep)
         } catch (e: Exception) {
             failure(e)
             login?.let { fallBehind(it, e) }
         } finally {
+            // An alarm can be gone from this phone before a visit is over, or while another one
+            // rings. No visit is needed to say so.
+            login?.let { if (announceLoss(it)) runCatching { save(it) } }
             state.update { it.copy(syncing = false) }
         }
     }
 
-    private fun submit(done: (Boolean) -> Unit, action: () -> Unit) {
+    /** If the answer to a change gets lost, only another visit shows what the service made of it. */
+    private fun submit(
+        done: (Boolean) -> Unit,
+        changes: Boolean = true,
+        action: () -> Unit,
+    ) {
         if (!access.allowed || !app.unlocked() || !saving.compareAndSet(false, true)) {
             main.post { done(false) }
             return
@@ -449,6 +517,7 @@ class GroupService internal constructor(private val app: Context) {
                 ok = true
             } catch (e: Exception) {
                 failure(e)
+                if (changes && e !is RemoteError) login?.let { fallBehind(it, e) }
             } finally {
                 saving.set(false)
                 state.update { it.copy(saving = false) }
@@ -462,9 +531,10 @@ class GroupService internal constructor(private val app: Context) {
      */
     internal fun backupRequest(owner: String, request: JSONObject, done: (JSONObject?) -> Unit) {
         var reply: JSONObject? = null
-        submit({ ok ->
-            done(reply.takeIf { ok && access.allowed && state.value.view?.uid == owner })
-        }) {
+        submit(
+            { ok -> done(reply.takeIf { ok && access.allowed && state.value.view?.uid == owner }) },
+            changes = false,
+        ) {
             val session = login?.takeIf { it.uid == owner } ?: throw RemoteError("session_changed")
             reply = session.api.send(request, session.token)
         }
@@ -523,7 +593,7 @@ class GroupService internal constructor(private val app: Context) {
 
     internal fun googleStart(server: String, callback: (GoogleChallenge?) -> Unit) {
         var challenge: GoogleChallenge? = null
-        submit({ callback(challenge) }) {
+        submit({ callback(challenge) }, changes = false) {
             val active = login
             val url = endpoint(server) ?: throw RemoteError("server")
             if (!pinned(url)) throw RemoteError("previous_server")
@@ -732,7 +802,7 @@ class GroupService internal constructor(private val app: Context) {
     }
 
     fun setContact(id: String, number: String) =
-        submit({}) {
+        submit({}, changes = false) {
             require(dialNumber(number) == number)
             val active = checkNotNull(login)
             require(state.value.view?.group(id)?.joined == true)
@@ -772,9 +842,15 @@ class GroupService internal constructor(private val app: Context) {
         }
     }
 
-    private fun finishExits(s: Login, initial: JSONObject): JSONObject {
+    private fun finishExits(s: Login, initial: JSONObject, change: JSONObject?): JSONObject {
         var reply = initial
         var lockedRejected = false
+        fun settle(id: String) {
+            s.exits = s.exits - id
+            val view = SharedView.parse(reply).excluding(s.exits.keys)
+            adopt(s, reply, view, change, store = true)
+            GroupNotices.sync(app, view)
+        }
         for ((id, op) in s.exits) {
             val group = SharedView.parse(reply).group(id)
             if (group != null) {
@@ -784,12 +860,7 @@ class GroupService internal constructor(private val app: Context) {
                 } catch (e: RemoteError) {
                     if (e.kind == "locked") {
                         // Roll back the queued exit so the protected alarm returns and cheat sync proceeds.
-                        s.exits = s.exits - id
-                        s.snapshot = redact(reply)
-                        save(s)
-                        val restored = SharedView.parse(reply).excluding(s.exits.keys)
-                        app.engine().useGroups(restored).get(20, TimeUnit.SECONDS)
-                        GroupNotices.sync(app, restored)
+                        settle(id)
                         lockedRejected = true
                         continue
                     }
@@ -797,13 +868,9 @@ class GroupService internal constructor(private val app: Context) {
                     reply = fetch(s)
                 }
             }
-            if (SharedView.parse(reply).group(id) == null) {
-                s.exits = s.exits - id
-                s.snapshot = redact(reply)
-                save(s)
-            }
+            if (SharedView.parse(reply).group(id) == null) settle(id)
         }
-        if (lockedRejected) state.update { it.copy(leaving = s.exits.size, issue = "locked") }
+        if (lockedRejected) state.update { it.copy(issue = "locked") }
         return reply
     }
 
@@ -934,7 +1001,8 @@ class GroupService internal constructor(private val app: Context) {
                 .excluding(session.exits.keys)
         val remoteNow = read().now
         if (!clockAgrees(remoteNow, System.currentTimeMillis())) throw RemoteError("clock")
-        reply = finishExits(session, reply)
+        val known = state.value.view
+        reply = finishExits(session, reply, change)
         reply = finishCheats(session, reply)
         reply = finishPending(session, reply)
         val data = app.engine().data.value
@@ -963,7 +1031,7 @@ class GroupService internal constructor(private val app: Context) {
         app.engine().premium(view.premium)
         // The banner outlives a reinstall: the service remembers it for this account.
         AccountabilityLock.rememberServer(app, view.cheatedUntil)
-        var report = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
+        var report = adopt(session, reply, view, change)
         // A group can change while this phone reports on it. Then the report has to match the change.
         for (round in 1..3) {
             val zone = session.memory.zone != ZoneId.systemDefault().id
@@ -987,18 +1055,11 @@ class GroupService internal constructor(private val app: Context) {
             view = latest
             app.engine().premium(view.premium)
             if (!changed) break
-            report = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
+            report = adopt(session, reply, view, change)
         }
-        // The phone looks for itself: the service forgets its news after a week, and a restricted
-        // account gets none.
-        val known = state.value.view
-        if (known?.excluding(known.endedBy(change))?.lostAlarms(view, now) == true)
-            session.lost = true
         val quiet = app.engine().data.value.ringing.isEmpty()
         val news = if (quiet) view.notices.filter { it.seq > session.last } else emptyList()
-        // Only a notification that Android really shows settles it.
-        val told = quiet && session.lost && GroupNotices.lost(app)
-        if (told) session.lost = false
+        val told = quiet && announceLoss(session)
         val others = if (told) news.filterNot { it.kind in GroupNotices.losses } else news
         others
             .lastOrNull { it.kind == "invitation" || it.kind == "check_invite" }
@@ -1013,25 +1074,25 @@ class GroupService internal constructor(private val app: Context) {
             }
         // A confirmed restriction ends all memberships. Never replay an older invitation.
         if (view.restricted && session.pending != null) rememberPending(session, null)
-        // Only an alarm holds them back. Without notifications, asking again would change nothing.
-        val waiting = session.lost || view.notices.any { it.seq > session.last }
-        session.memory = session.memory.copy(held = !quiet && waiting)
+        // An alarm holds them back. Another visit brings them again.
+        val held = !quiet && view.notices.any { it.seq > session.last }
+        session.memory = session.memory.copy(held = held)
         // What a visit could not settle won't be settled by the next one right away.
         val behind = news(session, view, report)
-        val due = minOf(session.memory.due, view.answerDue(clock()) ?: Long.MAX_VALUE)
+        val due = withAnswers(session.memory.due, view)
         session.memory = session.memory.copy(behind = behind, due = due)
         plan(session)
-        if (behind) GroupJob.retry(app) else GroupJob.settled(app)
+        if (behind) GroupJob.retry(app)
         if (
             session.snapshot == null ||
-                view.restricted != state.value.view?.restricted ||
-                view.restored != state.value.view?.restored ||
-                view.groups != state.value.view?.groups ||
+                view.restricted != known?.restricted ||
+                view.restored != known?.restored ||
+                view.groups != known?.groups ||
                 news.isNotEmpty() ||
                 told ||
-                view.linked != state.value.view?.linked ||
-                view.muted != state.value.view?.muted ||
-                view.premium != state.value.view?.premium ||
+                view.linked != known?.linked ||
+                view.muted != known?.muted ||
+                view.premium != known?.premium ||
                 !session.memory.matches(session.stored) ||
                 now - (session.snapshot?.optLong("now") ?: 0L) > 300000
         ) {
@@ -1041,19 +1102,15 @@ class GroupService internal constructor(private val app: Context) {
             save(session)
         }
         state.update {
-            it.copy(
-                server = session.server,
-                view = view,
-                ready = true,
-                offline = false,
-                issue = if (it.issue == "offline" || it.issue == "clock") "" else it.issue,
-                grants = session.grants,
-                paused = paused,
-                lastUpdate = now,
-                leaving = session.exits.size,
-                contacts = session.contacts,
-                reachable = session.memory.reachable,
-            )
+            it.showing(session, view)
+                .copy(
+                    offline = false,
+                    issue = if (it.issue == "offline" || it.issue == "clock") "" else it.issue,
+                    paused = paused,
+                    reachable = session.memory.reachable,
+                )
         }
+        // Last, because this visit can be that job. Android may end the app right after it.
+        if (!behind) GroupJob.settled(app)
     }
 }

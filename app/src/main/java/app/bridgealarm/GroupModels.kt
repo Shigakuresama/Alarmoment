@@ -129,8 +129,8 @@ private const val LISTED = 7_200_000L
 private const val CODE_WINDOW = 1_800_000L
 // A strict check never outlasts three days.
 private const val LONGEST_LOCK = 3 * 86_400_000L
-// Time to find a connection and set the alarm.
-private const val ANSWER_LEAD = 600_000L
+// Time to find a connection and set the alarm. An answer can come late, or to a late question.
+private val ANSWER_LEADS = listOf(10, 8, 6, 4, 2).map { it * 60_000L }
 
 data class GroupMember(val name: String, val joined: Boolean, val expires: Long = 0L)
 
@@ -272,13 +272,13 @@ data class SharedView(
 
     fun settled(now: Long) = copy(groups = groups.map { it.settled(now) })
 
-    /** The last good moment to ask for a friend's answer that decides whether an alarm rings here. */
+    /** The next good moment to ask for a friend's answer that decides whether an alarm rings here. */
     fun answerDue(now: Long) =
         groups
             .filter { it.joined }
             .flatMap { it.checks }
             .filter { it.by == me && it.state == "pending" }
-            .map { it.at - ANSWER_LEAD }
+            .flatMap { check -> ANSWER_LEADS.map { check.at - it } }
             .filter { it > now }
             .minOrNull()
 

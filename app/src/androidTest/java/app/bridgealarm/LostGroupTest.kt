@@ -1,6 +1,7 @@
 package app.bridgealarm
 
 import android.app.Notification
+import java.util.concurrent.CountDownLatch
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -78,26 +79,42 @@ class LostGroupTest : StandInGroups() {
         finish { engine.refresh(done = it) }
         waitFor { engine.data.value.ringing.isNotEmpty() }
         groups = emptyList()
+        // An invitation arrives at the same time. It must not take the place of the loss.
+        notices = listOf(news("invitation", 1))
         sync()
         assertNull("Nothing covers an alarm", notice())
-        // Android often ends an app that nobody is looking at. The next one knows what to say.
-        offline = true
         engine.complete(walk.id)
         waitFor { engine.data.value.ringing.isEmpty() }
         settle()
-        sync()
-        offline = false
-        fun restarted() =
-            GroupService(ui.activity.applicationContext).apply { connection = standIn }
-        // An invitation arrives in the meantime. It must not take the place of the loss.
-        notices = listOf(news("invitation", 1))
-        sync(restarted())
         assertNotNull(notice())
         val other = checkNotNull(notification(GroupNotices.GROUP))
         assertEquals("Alarm group invitation", other.text(Notification.EXTRA_TITLE))
         manager.cancel(GroupNotices.LOST)
         sync(restarted())
         assertNull("Said once", notice())
+    }
+
+    @Test
+    fun theNextAppKnowsWhatIsStillToSay() {
+        signInWithoutNotice()
+        val walk = walk()
+        ring(walk)
+        finish { engine.refresh(done = it) }
+        waitFor { engine.data.value.ringing.isNotEmpty() }
+        groups = emptyList()
+        sync()
+        // This app waits for the service until Android ends it.
+        hold = CountDownLatch(1)
+        val before = sent.size
+        service.refresh()
+        waitFor { sent.size == before + 1 }
+        engine.complete(walk.id)
+        waitFor { engine.data.value.ringing.isEmpty() }
+        assertNull(notice())
+        val next = restarted()
+        finish { next.tell(scheduleChanged = false, it) }
+        assertNotNull("Nobody said that the group alarm is gone", notice())
+        assertEquals("It has no question for the service", before + 1, sent.size)
     }
 
     @Test

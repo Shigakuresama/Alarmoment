@@ -91,6 +91,31 @@ class QuietPhonesTest {
         assertNull("It already knows how to reach this phone", PushOffer.read(reply("slept"), "app.bridgealarm.dev"))
     }
 
+    @Test
+    fun aFriendsAnswerIsAskedForUntilRightBeforeTheAlarm() {
+        val minute = 60_000L
+        fun due(left: Long, by: String = "sam", state: String = "pending") =
+            SharedView(
+                    "id",
+                    "sam",
+                    listOf(
+                        AlarmGroup(
+                            "g", "Study", "alex", "sam", 1, 0, true,
+                            checks = listOf(SharedCheck("c", by, "Morning", now + left, state, 1)),
+                        ),
+                    ),
+                    now,
+                )
+                .answerDue(now)
+        assertEquals(now + 50 * minute, due(60 * minute))
+        assertEquals("Asked for late", now + minute, due(9 * minute))
+        assertEquals(now + 2 * minute, due(8 * minute))
+        assertEquals(now + 1, due(2 * minute + 1))
+        assertNull("Too late to set an alarm", due(2 * minute))
+        assertNull("It rings on the other phone", due(60 * minute, by = "alex"))
+        assertNull(due(60 * minute, state = "accepted"))
+    }
+
     private fun line(event: String, state: String, at: Long = hour) =
         payload("group" to "g", "event" to event, "revision" to 1L, "at" to at, "state" to state)
 

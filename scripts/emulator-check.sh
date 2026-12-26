@@ -882,11 +882,14 @@ segment_group_service() {
   adb shell pm grant "$app" android.permission.READ_CALENDAR
   run_cases QuietPhoneTest aPhoneWithoutNewsAsksNothing aStoppedGroupAlarmIsToldOnce \
     aVisitThatFailedIsRepeatedOnceThereIsAConnection aRetryThatAndroidCutsShortIsRepeatedToo \
-    aSlowServiceDoesNotKeepAndroidWaiting theDailyLookComesOnTimeAndOnlyOnce \
+    aSlowServiceDoesNotKeepAndroidWaiting whatArrivedBeforeTheConnectionBrokeStays \
+    aSignInThatBreaksOffIsFinishedLater aProtectedCheckInStaysWhenTheConnectionBreaks \
+    aChangeWhoseAnswerGotLostIsLookedUpAgain whatChangesNothingInAGroupIsNotLookedUp \
+    aMissingVisitOutlivesAForcedStop theDailyLookComesOnTimeAndOnlyOnce \
     aSharedCalendarIsSentAgainOnlyWhenItsTimesChange newsWaitsForAnAlarmToStop \
     aLossWaitsForAnAlarmToStop onlyThePageForGroupsKeepsAsking \
     aQuietPhoneShowsWhenItLastConfirmed \
-    anAnswerThatNeverArrivedIsAskedForBeforeTheAlarm \
+    anAnswerThatNeverArrivedIsAskedForBeforeTheAlarm anAnswerInTheLastMinutesStillArrives \
     aHelperIsRemindedOfEveryCheckInWithoutAskingTheService
   screens quiet-phone quiet-phone-missing quiet-phone-es
   run_cases PushMessagesTest aPhoneTellsOnceHowGoogleReachesIt \
@@ -898,7 +901,7 @@ segment_group_service() {
   screens push-reachable push-reachable-es
   run_cases LostGroupTest aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService \
     theAnnouncementIsInSpanishToo theServicesWordOfTheSameLossIsNotRepeated \
-    itWaitsForTheAlarmThatRingsAndForNobodyElse \
+    itWaitsForTheAlarmThatRingsAndForNobodyElse theNextAppKnowsWhatIsStillToSay \
     aLossThatComesWithTheAnswerToSomethingElseIsAnnounced whatAPersonTakesOutIsNotAnnounced
   # Without notifications there is nothing to see yet, so the loss waits until they are allowed.
   adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS

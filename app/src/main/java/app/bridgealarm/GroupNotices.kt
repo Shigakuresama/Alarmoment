@@ -24,7 +24,8 @@ class GroupJob : JobService() {
         private const val ID = 190
         private const val RETRY = 191
 
-        fun watch(context: Context, on: Boolean) {
+        /** [behind]: the last visit left something undone. */
+        fun watch(context: Context, on: Boolean, behind: Boolean = false) {
             val service = context.getSystemService(JobScheduler::class.java)
             if (!on) {
                 service.cancel(ID)
@@ -37,6 +38,8 @@ class GroupJob : JobService() {
                         .setPersisted(true)
                         .build()
                 check(service.schedule(job) == JobScheduler.RESULT_SUCCESS)
+                // Someone stopped the app in Android's settings, and that removes every job.
+                if (behind) retry(context)
             }
         }
 

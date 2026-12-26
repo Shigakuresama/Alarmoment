@@ -30,9 +30,7 @@ class QuietPhoneTest : StandInGroups() {
             run(routineJob)
             Thread.sleep(2000)
         }
-        // Android often ends an app that nobody is looking at.
-        val restarted = GroupService(ui.activity.applicationContext)
-        restarted.connection = standIn
+        val restarted = restarted()
         assertQuiet("A restart") { finish { restarted.tell(scheduleChanged = true, it) } }
         assertFalse(restarted.state.value.offline)
     }
@@ -123,6 +121,134 @@ class QuietPhoneTest : StandInGroups() {
         assertFalse(service.state.value.offline)
     }
 
+    private val swim = "Saturday club · Trail swim"
+
+    /** The service has a swim in place of the run. */
+    private fun swimInstead() {
+        val group = groups.single().toString().replace("run", "swim")
+        groups = listOf(JSONObject(group).put("rev", 3))
+    }
+
+    @Test
+    fun whatArrivedBeforeTheConnectionBrokeStays() {
+        signInWithAnAlarm()
+        swimInstead()
+        // The phone still hears of it, and can't confirm it any more.
+        answers = 1
+        sync()
+        assertTrue(service.state.value.offline)
+        assertEquals(swim, groupAlarm()?.title)
+        assertNotNull("The run is gone already", notification(GroupNotices.LOST))
+        manager.cancel(GroupNotices.LOST)
+        assertQuiet("The next visit has its own job") {
+            run(routineJob)
+            Thread.sleep(2000)
+        }
+        assertEquals("The old alarm is back", swim, groupAlarm()?.title)
+        val restarted = restarted()
+        finish { restarted.tell(scheduleChanged = false, it) }
+        assertEquals("After a restart", swim, groupAlarm()?.title)
+        answers = Int.MAX_VALUE
+        sync(restarted)
+        assertEquals("armed", sent.reports().last())
+        assertNull("Said once", notification(GroupNotices.LOST))
+    }
+
+    @Test
+    fun aSignInThatBreaksOffIsFinishedLater() {
+        // The service signed this phone in, and then the phone can't confirm its alarm.
+        answers = 1
+        val start = System.currentTimeMillis()
+        finish { done ->
+            service.signIn(ORIGIN, "sam", "Synthetic example only", register = false) { done() }
+        }
+        assertEquals("Trail run", groupAlarm()?.title?.substringAfter(" · "))
+        val state = service.state.value
+        assertTrue(state.offline)
+        assertEquals("The page would ask to sign in again", "sam", state.view?.me)
+        assertTrue("Last check: ${state.lastUpdate}", state.lastUpdate >= start)
+        answers = Int.MAX_VALUE
+        assertNotNull(jobs.getPendingJob(retryJob))
+        run(retryJob)
+        waitFor { !service.state.value.offline }
+        assertEquals("armed", sent.reports().last())
+    }
+
+    @Test
+    fun aProtectedCheckInStaysWhenTheConnectionBreaks() {
+        signInWithAnAlarm()
+        fun checkIn() = engine.data.value.alarms.singleOrNull { it.friend && it.active }
+        val at = System.currentTimeMillis() + 2 * hour
+        checked(check("sam", "accepted", at).put("strict", true).put("lockEditsBeforeMs", hour))
+        sync()
+        waitFor { checkIn() != null }
+        val group = checkNotNull(service.state.value.view).groups.single()
+        val leave = group.action("leave", "scope" to "membership")
+        offline = true
+        finish { done -> service.confirm(ReviewChange("Leave", "", leave)) { done() } }
+        assertNull("They may still leave", checkIn())
+        // The service only hears of it when the alarm is protected already. It also has something
+        // new to confirm, but then the connection breaks again.
+        offline = false
+        locked = true
+        swimInstead()
+        answers = 2
+        sync()
+        assertNotNull("The service refused", checkIn())
+        run(routineJob)
+        Thread.sleep(2000)
+        settle()
+        assertNotNull("It left all the same", checkIn())
+    }
+
+    @Test
+    fun aChangeWhoseAnswerGotLostIsLookedUpAgain() {
+        signInWithAnAlarm()
+        val group = checkNotNull(service.state.value.view).groups.single()
+        offline = true
+        // The service made this change. It only wakes the other phones.
+        swimInstead()
+        finish { done -> service.mutate(group.action("edit")) { done() } }
+        assertQuiet("No connection, so no point in asking again") {
+            run(routineJob)
+            Thread.sleep(2000)
+        }
+        assertNotNull("Nobody would look it up", jobs.getPendingJob(retryJob))
+        offline = false
+        run(retryJob)
+        waitFor { groupAlarm()?.title == swim }
+    }
+
+    @Test
+    fun whatChangesNothingInAGroupIsNotLookedUp() {
+        signInWithAnAlarm()
+        val me = checkNotNull(service.state.value.view).uid
+        offline = true
+        finish { done -> service.backupRequest(me, payload("action" to "backupStatus")) { done() } }
+        assertNull("A backup says itself that it failed", jobs.getPendingJob(retryJob))
+        offline = false
+        assertQuiet("Nothing is missing") {
+            run(routineJob)
+            Thread.sleep(2000)
+        }
+    }
+
+    @Test
+    fun aMissingVisitOutlivesAForcedStop() {
+        signInWithAnAlarm()
+        offline = true
+        stop(checkNotNull(groupAlarm()))
+        settle()
+        // Android does this when someone stops the app in its settings.
+        for (job in listOf(routineJob, retryJob)) jobs.cancel(job)
+        val restarted = restarted()
+        assertQuiet("Still no connection") {
+            finish { restarted.tell(scheduleChanged = false, it) }
+        }
+        assertNotNull(jobs.getPendingJob(routineJob))
+        assertNotNull("The others never hear that it stopped", jobs.getPendingJob(retryJob))
+    }
+
     @Test
     fun theDailyLookComesOnTimeAndOnlyOnce() {
         signInWithAnAlarm()
@@ -148,9 +274,13 @@ class QuietPhoneTest : StandInGroups() {
             .lines()
             .count { "tag=" in it && "LookReceiver" in it }
 
+    /** The service lets nobody leave a protected check-in any more. */
+    @Volatile private var locked = false
+
     /** The service keeps the times of a shared calendar and gives them to the group. */
     override fun answer(body: JSONObject): JSONObject {
         val action = body.getString("action")
+        if (action == "leave" && locked) throw RemoteError("locked")
         if (action == "connect" || action == "publish") {
             val group = JSONObject(groups.single().toString())
             val now = System.currentTimeMillis()
@@ -232,8 +362,11 @@ class QuietPhoneTest : StandInGroups() {
         }
     }
 
-    /** [change] is something that a person has to hear about, in the message [id]. */
-    private fun waitsForAnAlarmToStop(id: Int, change: () -> Unit) {
+    /**
+     * [change] is something that a person has to hear about, in the message [id]. Returns what the
+     * phone asked the service for that once the alarm was over.
+     */
+    private fun waitsForAnAlarmToStop(id: Int, change: () -> Unit): List<JSONObject> {
         signInWithAnAlarm()
         ring(walk())
         finish { engine.refresh(done = it) }
@@ -242,14 +375,14 @@ class QuietPhoneTest : StandInGroups() {
         sync()
         assertNull("Nothing covers an alarm", notification(id))
         val asked = sentAfter { engine.complete(walk().id) }
-        assertTrue("Nobody came back for the news", asked.isNotEmpty())
         assertNotNull(notification(id))
         assertQuiet("Read") {}
+        return asked
     }
 
     @Test
-    fun newsWaitsForAnAlarmToStop() =
-        waitsForAnAlarmToStop(GroupNotices.GROUP) {
+    fun newsWaitsForAnAlarmToStop() {
+        val asked = waitsForAnAlarmToStop(GroupNotices.GROUP) {
             notices =
                 listOf(
                     payload(
@@ -260,13 +393,17 @@ class QuietPhoneTest : StandInGroups() {
                     ),
                 )
         }
+        assertEquals("Only the service knows the news", 1, asked.size)
+    }
 
     @Test
-    fun aLossWaitsForAnAlarmToStop() =
-        waitsForAnAlarmToStop(GroupNotices.LOST) {
+    fun aLossWaitsForAnAlarmToStop() {
+        val asked = waitsForAnAlarmToStop(GroupNotices.LOST) {
             // The service says nothing about it, as after a long time without a connection.
             groups = emptyList()
         }
+        assertEquals("The phone saw it for itself", emptyList<JSONObject>(), asked)
+    }
 
     @Test
     fun onlyThePageForGroupsKeepsAsking() {
@@ -374,6 +511,28 @@ class QuietPhoneTest : StandInGroups() {
             look()
         }
         waitFor { engine.data.value.alarms.any { it.friend && it.state == State.ARMED } }
+    }
+
+    @Test
+    fun anAnswerInTheLastMinutesStillArrives() {
+        signInWithAnAlarm()
+        // Asked for so late that the look ten minutes before the alarm is over.
+        val minute = 60_000L
+        val at = System.currentTimeMillis() + 9 * minute
+        checked(check("sam", "pending", at))
+        sync()
+        fun lookAt(left: Int) = sentAfter {
+            service.clock = { at - left * minute + 1000 }
+            look()
+        }
+        offline = true
+        assertEquals("One try", 1, lookAt(8).size)
+        offline = false
+        assertTrue("The next one does not wait for hours", lookAt(6).isNotEmpty())
+        checked(check("sam", "accepted", at))
+        lookAt(4)
+        waitFor { engine.data.value.alarms.any { it.friend && it.state == State.ARMED } }
+        assertEquals("Google hears from this phone once an hour", 1, google.kept)
     }
 
     @Test

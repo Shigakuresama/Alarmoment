@@ -23,6 +23,8 @@ internal class StandInPush : PushChannel {
     /** Without a connection, Google can't forget a phone. */
     @Volatile var online = true
     @Volatile var knowsPhone = false
+    /** How often this phone registered again. */
+    @Volatile var kept = 0
     val asked = CopyOnWriteArrayList<Pair<PushOffer, Boolean>>()
 
     override fun start(offer: PushOffer, fresh: Boolean) {
@@ -30,7 +32,9 @@ internal class StandInPush : PushChannel {
         knowsPhone = true
     }
 
-    override fun keep() = Unit
+    override fun keep() {
+        kept++
+    }
 
     override fun stop(done: (gone: Boolean) -> Unit) {
         if (online) knowsPhone = false
@@ -54,6 +58,9 @@ open class StandInGroups : ToolFlow() {
 
     /** The phone has no connection. It still notes what it tried to send. */
     @Volatile protected var offline = false
+
+    /** The connection breaks after this many more answers. */
+    @Volatile protected var answers = Int.MAX_VALUE
 
     /** The service takes its time, until someone counts this down. */
     @Volatile protected var hold = CountDownLatch(0)
@@ -83,7 +90,7 @@ open class StandInGroups : ToolFlow() {
                 override fun send(body: JSONObject, token: String?): JSONObject {
                     sent.add(body)
                     hold.await(60, TimeUnit.SECONDS)
-                    if (offline) throw IOException()
+                    if (offline || answers-- <= 0) throw IOException()
                     if (refusal.isNotEmpty()) throw RemoteError(refusal)
                     return answer(body)
                 }
@@ -102,6 +109,7 @@ open class StandInGroups : ToolFlow() {
     fun leaveNothing() {
         refusal = ""
         offline = false
+        answers = Int.MAX_VALUE
         ahead = 0
         hold.countDown()
         google.online = true
@@ -161,6 +169,10 @@ open class StandInGroups : ToolFlow() {
         on.refresh(scheduleChanged = true) { done.countDown() }
         check(done.await(20, TimeUnit.SECONDS))
     }
+
+    /** Android often ends an app that nobody is looking at. This is the next one. */
+    protected fun restarted() =
+        GroupService(ui.activity.applicationContext).apply { connection = standIn }
 
     protected val manager: NotificationManager
         get() = ui.activity.getSystemService(NotificationManager::class.java)
