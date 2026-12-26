@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign, randomUUID } from 'node:crypto'
 import { testDatabase, testService } from '../testing/database.mjs'
-import { termsVersion as terms } from '../auth.mjs'
+import { identity, termsVersion as terms } from '../auth.mjs'
 import test from 'node:test'
 import { bridge } from '../bridge.mjs'
 import { day, minute } from '../clock.mjs'
@@ -62,6 +62,25 @@ test('a sign-in in use stays valid with at most one write a day, and ends after 
   await rejects(app.request({ action: 'closeAccount', confirm: true }, token), 'recent_login')
   now += 91 * day
   await rejects(sync(), 'session')
+})
+
+test('two requests at the same moment write down a renewal once', async t => {
+  const { store } = await testDatabase(t)
+  let now = Date.UTC(2026, 11, 15)
+  const app = bridge({ store, cost: 1024, clock: () => now })
+  const { token } = await app.request({ action: 'register', terms, name: 'alex', password })
+  const version = async () => (await store.one('SELECT xmin::text AS version FROM sessions')).version
+  now += 2 * day
+  // A Google sign-in is checked outside a transaction. Here another request comes between its read and its write.
+  let renewed
+  const late = { ...store, one: async (...query) => {
+    const row = await store.one(...query)
+    await app.request({ action: 'sync' }, token)
+    renewed = await version()
+    return row
+  } }
+  assert.equal((await identity(late).user(late, token, now)).name, 'alex')
+  assert.equal(await version(), renewed)
 })
 
 test('backup and AI requests keep a sign-in valid as well', async t => {

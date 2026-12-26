@@ -57,6 +57,11 @@ object GroupNotices {
     const val HELPER = 65
     const val CHECKIN = 66
     const val SIGNED_OUT = 67
+    const val LOST = 68
+    /** What the service calls the end of a group, an alarm, a shared calendar or a check-in. */
+    val losses = setOf("ended", "remove", "disconnect", "changeFeed", "cancelled")
+    // Without a limit, Android 16 takes a notification away after three days.
+    private const val MONTH = 30 * 24
     private const val WAITS = "helperTimes"
     private const val CHANNEL = "group_updates"
     private const val CHECKIN_CHANNEL = "partner_checkins"
@@ -71,6 +76,7 @@ object GroupNotices {
             PendingIntent.FLAG_IMMUTABLE,
         )
 
+    /** Returns whether Android lets the phone show it. */
     private fun notify(
         c: Context,
         title: String,
@@ -78,9 +84,9 @@ object GroupNotices {
         id: Int,
         urgent: Boolean = false,
         hours: Int = 12,
-    ) {
+    ): Boolean {
         val manager = c.getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return
+        if (!manager.areNotificationsEnabled()) return false
         val channel = if (urgent) CHECKIN_CHANNEL else CHANNEL
         manager.createNotificationChannel(
             if (urgent)
@@ -123,6 +129,7 @@ object GroupNotices {
                 .setTimeoutAfter(hours * 60 * 60 * 1000L)
                 .build(),
         )
+        return true
     }
 
     fun update(c: Context, notice: Incoming) {
@@ -173,8 +180,23 @@ object GroupNotices {
                 "Las alarmas de grupo no sonarán aquí hasta que vuelvas a entrar. Las tuyas sí sonarán.",
             ),
             SIGNED_OUT,
-            // Without a limit, Android 16 takes it away after three days.
-            hours = 30 * 24,
+            hours = MONTH,
+        )
+
+    /**
+     * An alarm that was still to ring has left the phone, and the person didn't take it out.
+     * Returns whether Android lets the phone show it.
+     */
+    fun lost(c: Context) =
+        notify(
+            c,
+            tr("A group or one of its alarms is gone", "Un grupo o una de sus alarmas ya no está"),
+            tr(
+                "It won’t ring on this phone any more. Open Groups to see what is left.",
+                "Ya no sonará en este teléfono. Abre Grupos para ver lo que queda.",
+            ),
+            LOST,
+            hours = MONTH,
         )
 
     // Only an opaque id and time are needed before first unlock. No code is stored or shown here.
@@ -222,6 +244,7 @@ object GroupNotices {
             alerts.cancel(GROUP)
             alerts.cancel(HELPER)
             alerts.cancel(CHECKIN)
+            alerts.cancel(LOST)
         }
         arm(c, wanted - previous)
     }

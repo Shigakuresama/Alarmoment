@@ -164,6 +164,32 @@ data class AlarmGroup(
         }
     }
 
+    /** Whether something that was still to ring on the phone of [who] is missing from [next]. */
+    fun lostAlarms(next: AlarmGroup, who: String, now: Long): Boolean {
+        // An alarm can ring long before its time. Nobody misses one that they have stopped.
+        fun ahead(time: SharedTime) = time.at > now && receipt(who, time)?.state != "stopped"
+        val alarm = alarms.any { alarm ->
+            next.alarms.none { it.id == alarm.id } &&
+                (alarm.days != 0 || events.any { it.alarm == alarm.id && ahead(it) })
+        }
+        // A shared calendar moves its own times. Only its end or another selection is news, and
+        // someone's own calendar rings on their phone with or without the group.
+        val calendar = feeds.any { feed ->
+            feed.by != who &&
+                next.feeds.none { it.id == feed.id && it.rule == feed.rule } &&
+                events.any { time ->
+                    time.feed == feed.id && ahead(time) && next.events.none { it.id == time.id }
+                }
+        }
+        val check = checks.any { check ->
+            check.by == who &&
+                check.state == "accepted" &&
+                check.at > now &&
+                next.checks.none { it.id == check.id && it.state == "accepted" }
+        }
+        return alarm || calendar || check
+    }
+
     /** Freeze the revision while the review dialog is on screen. */
     fun action(kind: String, vararg fields: Pair<String, Any>) =
         groupAction(kind, "group" to id, "rev" to rev, *fields).apply {
@@ -202,24 +228,20 @@ data class SharedView(
 
     fun group(id: String) = groups.firstOrNull { it.id == id }
 
+    /** The groups in which a person's own [change] can end something. */
+    fun endedBy(change: JSONObject?): Set<String> {
+        val group = group(change?.optString("group").orEmpty()) ?: return emptySet()
+        if (change?.optString("action") != "block") return setOf(group.id)
+        // Blocking someone ends every group with them.
+        val name = change.optString("member").ifEmpty { group.other(me) }
+        return groups.filter { name in it.activePhones }.map { it.id }.toSet()
+    }
+
     /** Whether an alarm that was still to ring, or its whole group, is missing from [next]. */
     fun lostAlarms(next: SharedView, now: Long) =
         groups.any { group ->
             val same = next.group(group.id)
-            group.joined &&
-                (same?.joined != true ||
-                    group.alarms.any { alarm ->
-                        (alarm.days != 0 || alarm.at > now) &&
-                            same.alarms.none { it.id == alarm.id }
-                    } ||
-                    // A shared calendar moves its own times. Only its end or another selection is news.
-                    group.events.any { time ->
-                        val feed = group.feeds.find { it.id == time.feed }
-                        feed != null &&
-                            time.at > now &&
-                            same.feeds.none { it.id == feed.id && it.rule == feed.rule } &&
-                            same.events.none { it.id == time.id }
-                    })
+            group.joined && (same?.joined != true || group.lostAlarms(same, me, now))
         }
 
     fun pending() =

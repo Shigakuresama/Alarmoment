@@ -3,6 +3,7 @@ package app.bridgealarm
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -25,11 +26,17 @@ open class StandInGroups : ToolFlow() {
     /** Why the service refuses every request, such as "session". Empty when it answers. */
     @Volatile protected var refusal = ""
 
+    /** The phone has no connection. It still notes what it tried to send. */
+    @Volatile protected var offline = false
+
     /** The service takes its time, until someone counts this down. */
     @Volatile protected var hold = CountDownLatch(0)
 
     /** The groups that the service has for sam. */
     @Volatile protected var groups = listOf<JSONObject>()
+
+    /** What the service would tell sam about. */
+    @Volatile protected var notices = listOf<JSONObject>()
 
     internal lateinit var standIn: (String) -> GroupConnection
     private lateinit var real: (String) -> GroupConnection
@@ -44,6 +51,7 @@ open class StandInGroups : ToolFlow() {
                 override fun send(body: JSONObject, token: String?): JSONObject {
                     sent.add(body)
                     hold.await(60, TimeUnit.SECONDS)
+                    if (offline) throw IOException()
                     if (refusal.isNotEmpty()) throw RemoteError(refusal)
                     return answer(body)
                 }
@@ -59,6 +67,7 @@ open class StandInGroups : ToolFlow() {
     @After
     fun leaveNothing() {
         refusal = ""
+        offline = false
         hold.countDown()
         signOut()
         service.connection = real
@@ -75,7 +84,7 @@ open class StandInGroups : ToolFlow() {
                 "google" to false,
                 "linked" to false,
                 "groups" to JSONArray(groups),
-                "notices" to JSONArray(),
+                "notices" to JSONArray(notices),
             )
             .apply { if (body.getString("action") == "login") put("token", "synthetic") }
 

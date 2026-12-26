@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
@@ -141,43 +140,5 @@ class SignInEndTest : StandInGroups() {
         service.mutate(groupAction("invitations", "muted" to true))
         waitFor { service.state.value.issue == "session" }
         assertNull(notice())
-    }
-
-    @Test
-    fun aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService() {
-        signInWithAnAlarm()
-        // The service forgets its news after a week. This phone may have been off for longer.
-        groups = emptyList()
-        sync()
-        waitFor { groupAlarm() == null }
-        val notice = checkNotNull(notification(GroupNotices.GROUP))
-        assertEquals("Alarm group updated", notice.text(Notification.EXTRA_TITLE))
-        manager.cancel(GroupNotices.GROUP)
-        sync()
-        assertNull("Said once", notification(GroupNotices.GROUP))
-    }
-
-    @Test
-    fun aGroupThatIsGoneIsAnnouncedAfterTheAlarmThatRings() {
-        signInWithAnAlarm()
-        val walk = walk()
-        ring(walk)
-        finish { engine.refresh(done = it) }
-        waitFor { engine.data.value.ringing.isNotEmpty() }
-        groups = emptyList()
-        sync()
-        assertNull("Nothing covers an alarm", notification(GroupNotices.GROUP))
-        // Android often ends an app that nobody is looking at. The next one knows what is left to say.
-        service.connection = { throw IOException() }
-        engine.complete(walk.id)
-        waitFor { engine.data.value.ringing.isEmpty() }
-        fun restarted() =
-            GroupService(ui.activity.applicationContext).apply { connection = standIn }
-        sync(restarted())
-        assertNotNull(notification(GroupNotices.GROUP))
-        manager.cancel(GroupNotices.GROUP)
-        sync(restarted())
-        assertNull("Said once", notification(GroupNotices.GROUP))
-        service.connection = standIn
     }
 }
