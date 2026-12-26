@@ -446,17 +446,14 @@ class GroupService internal constructor(private val app: Context) {
         s: Login,
         reply: JSONObject,
         view: SharedView,
-        change: JSONObject?,
         store: Boolean = view.groups != state.value.view?.groups,
     ): JSONArray {
-        val known = state.value.view
         // The phone looks for itself: the service forgets its news after a week, and a restricted
-        // account gets none.
-        if (
-            known
-                ?.excluding(known.endedBy(change))
-                ?.lostAlarms(view, System.currentTimeMillis()) == true
-        ) {
+        // account gets none. A person's own change is no news to them, even while nobody has
+        // confirmed it.
+        val others = state.value.view?.without(s.pending?.change?.body)
+        val rows = app.engine().savedAlarms().get(20, TimeUnit.SECONDS)
+        if (others?.lostAlarms(view, System.currentTimeMillis(), rows) == true) {
             s.lost = true
             s.covered = view.notices.maxOfOrNull { it.seq } ?: s.covered
         }
@@ -782,7 +779,7 @@ class GroupService internal constructor(private val app: Context) {
             prior.change.grant?.let { grant ->
                 s.grants = s.grants.filterNot { it.rule == grant.rule } + grant
             }
-        update(s, status, prior.change.body.takeIf { applied })
+        update(s, status)
         rememberPending(s, null)
         if (!applied && prior.evidenceExpired(status.getLong("now")))
             throw RemoteError("unknown_save")
@@ -874,12 +871,12 @@ class GroupService internal constructor(private val app: Context) {
         }
     }
 
-    private fun finishExits(s: Login, initial: JSONObject, change: JSONObject?): JSONObject {
+    private fun finishExits(s: Login, initial: JSONObject): JSONObject {
         var reply = initial
         fun settle(id: String) {
             s.exits = s.exits - id
             val view = SharedView.parse(reply).excluding(s.exits.keys)
-            adopt(s, reply, view, change, store = true)
+            adopt(s, reply, view, store = true)
             GroupNotices.sync(app, view)
         }
         for ((id, op) in s.exits) {
@@ -1018,12 +1015,7 @@ class GroupService internal constructor(private val app: Context) {
         return reply
     }
 
-    /** [change] is what the person has just asked for. Nobody has to tell them what it ends. */
-    private fun update(
-        session: Login,
-        initial: JSONObject,
-        change: JSONObject? = session.pending?.change?.body,
-    ) {
+    private fun update(session: Login, initial: JSONObject) {
         var reply = initial
         fun read(): SharedView =
             SharedView.parse(reply)
@@ -1032,7 +1024,7 @@ class GroupService internal constructor(private val app: Context) {
         val remoteNow = read().now
         if (!clockAgrees(remoteNow, System.currentTimeMillis())) throw RemoteError("clock")
         val known = state.value.view
-        reply = finishExits(session, reply, change)
+        reply = finishExits(session, reply)
         reply = finishCheats(session, reply)
         reply = finishPending(session, reply)
         val data = app.engine().data.value
@@ -1061,7 +1053,7 @@ class GroupService internal constructor(private val app: Context) {
         app.engine().premium(view.premium)
         // The banner outlives a reinstall: the service remembers it for this account.
         AccountabilityLock.rememberServer(app, view.cheatedUntil)
-        var report = adopt(session, reply, view, change)
+        var report = adopt(session, reply, view)
         // A group can change while this phone reports on it. Then the report has to match the change.
         for (round in 1..3) {
             val zone = session.memory.zone != ZoneId.systemDefault().id
@@ -1085,7 +1077,7 @@ class GroupService internal constructor(private val app: Context) {
             view = latest
             app.engine().premium(view.premium)
             if (!changed) break
-            report = adopt(session, reply, view, change)
+            report = adopt(session, reply, view)
         }
         val quiet = app.engine().data.value.ringing.isEmpty()
         val news = if (quiet) view.notices.filter { it.seq > session.last } else emptyList()

@@ -206,10 +206,18 @@ data class AlarmGroup(
             checks = checks.map { if (it.over(now)) it.copy(state = "expired") else it },
         )
 
-    /** Whether something that was still to ring on the phone of [who] is missing from [next]. */
-    fun lostAlarms(next: AlarmGroup, who: String, now: Long): Boolean {
+    /**
+     * Whether something that was still to ring on the phone of [who] is missing from [next]. The
+     * alarms of that phone, [rows], know first what was stopped on it.
+     */
+    fun lostAlarms(next: AlarmGroup, who: String, now: Long, rows: List<Alarm>): Boolean {
         // An alarm can ring long before its time. Nobody misses one that they have stopped.
-        fun ahead(time: SharedTime) = time.at > now && receipt(who, time)?.state != "stopped"
+        fun ahead(time: SharedTime) =
+            time.at > now &&
+                receipt(who, time)?.state != "stopped" &&
+                rows.none {
+                    it.source == "group:$id" && it.event == time.id && it.state == State.DONE
+                }
         val alarm = alarms.any { alarm ->
             next.alarms.none { it.id == alarm.id } &&
                 (alarm.days != 0 || events.any { it.alarm == alarm.id && ahead(it) })
@@ -282,20 +290,35 @@ data class SharedView(
             .filter { it > now }
             .minOrNull()
 
-    /** The groups in which a person's own [change] can end something. */
-    fun endedBy(change: JSONObject?): Set<String> {
-        val group = group(change?.optString("group").orEmpty()) ?: return emptySet()
-        if (change?.optString("action") != "block") return setOf(group.id)
-        // Blocking someone ends every group with them.
-        val name = change.optString("member").ifEmpty { group.other(me) }
-        return groups.filter { name in it.activePhones }.map { it.id }.toSet()
+    /** The same groups without what a person's own [change] takes out. Nobody has to tell them. */
+    fun without(change: JSONObject?): SharedView {
+        val group = change?.let { group(it.optString("group")) } ?: return this
+        fun named(field: String) = change.optString(field)
+        val left =
+            when (named("action")) {
+                // Skipping one date keeps the alarm.
+                "remove" ->
+                    if (named("scope") == "date") group
+                    else group.copy(alarms = group.alarms.filterNot { it.id == named("alarm") })
+                "disconnect" ->
+                    group.copy(feeds = group.feeds.filterNot { it.id == named("feed") })
+                "cancelCheck" ->
+                    group.copy(checks = group.checks.filterNot { it.id == named("check") })
+                "block" -> {
+                    // It ends every group with that person.
+                    val name = named("member").ifEmpty { group.other(me) }
+                    return copy(groups = groups.filterNot { name in it.activePhones })
+                }
+                else -> group
+            }
+        return copy(groups = groups.map { if (it.id == group.id) left else it })
     }
 
     /** Whether an alarm that was still to ring, or its whole group, is missing from [next]. */
-    fun lostAlarms(next: SharedView, now: Long) =
+    fun lostAlarms(next: SharedView, now: Long, rows: List<Alarm>) =
         groups.any { group ->
             val same = next.group(group.id)
-            group.joined && (same?.joined != true || group.lostAlarms(same, me, now))
+            group.joined && (same?.joined != true || group.lostAlarms(same, me, now, rows))
         }
 
     /** Whether a strict check-in can still keep this person in the group [id]. */

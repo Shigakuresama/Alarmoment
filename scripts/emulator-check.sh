@@ -909,10 +909,15 @@ segment_group_service() {
     theAnnouncementIsInSpanishToo theServicesWordOfTheSameLossIsNotRepeated \
     itWaitsForTheAlarmThatRingsAndForNobodyElse theNextAppKnowsWhatIsStillToSay \
     aLossDoesNotHideWhatHappensLater \
-    aLossThatComesWithTheAnswerToSomethingElseIsAnnounced whatAPersonTakesOutIsNotAnnounced
+    aLossThatComesWithTheAnswerToSomethingElseIsAnnounced whatAPersonTakesOutIsNotAnnounced \
+    aChangeWithoutAnAnswerDoesNotHideWhatOthersTakeOut \
+    anAlarmStoppedWithoutAConnectionIsNotAnnounced
   # Without notifications there is nothing to see yet, so the loss waits until they are allowed.
   adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS
   run_cases UnseenLossTest aLossIsAnnouncedOnceNotificationsAreAllowed
+  # The channel stays off until the app is cleared.
+  adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+  run_cases UnseenLossTest aLossIsNotSaidWhileItsChannelIsOff
 }
 
 segment_category_fold() {

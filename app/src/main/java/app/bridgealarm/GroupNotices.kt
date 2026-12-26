@@ -152,7 +152,7 @@ object GroupNotices {
             PendingIntent.FLAG_IMMUTABLE,
         )
 
-    /** Returns whether Android lets the phone show it. */
+    /** Returns whether Android lets the phone show it. It can also hide just one channel. */
     private fun notify(
         c: Context,
         title: String,
@@ -205,7 +205,8 @@ object GroupNotices {
                 .setTimeoutAfter(hours * 60 * 60 * 1000L)
                 .build(),
         )
-        return true
+        return manager.getNotificationChannel(channel)?.importance !=
+            NotificationManager.IMPORTANCE_NONE
     }
 
     fun update(c: Context, notice: Incoming) {

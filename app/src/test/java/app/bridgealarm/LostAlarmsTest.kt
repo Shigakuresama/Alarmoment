@@ -1,5 +1,6 @@
 package app.bridgealarm
 
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -25,10 +26,16 @@ class LostAlarmsTest {
     private val shared =
         club.copy(alarms = emptyList(), feeds = listOf(feed), events = listOf(shift))
 
+    private val check = SharedCheck("check", "sam", "Early train", now + 1000, "accepted", 1)
+
     private fun view(vararg groups: AlarmGroup) = SharedView("id", "sam", groups.toList(), now)
 
-    private fun lost(before: AlarmGroup, vararg after: AlarmGroup) =
-        view(before).lostAlarms(view(*after), now)
+    private fun lost(
+        before: AlarmGroup,
+        vararg after: AlarmGroup,
+        change: JSONObject? = null,
+        rows: List<Alarm> = emptyList(),
+    ) = view(before).without(change).lostAlarms(view(*after), now, rows)
 
     private fun AlarmGroup.emptied() =
         copy(alarms = emptyList(), feeds = emptyList(), events = emptyList())
@@ -87,8 +94,22 @@ class LostAlarmsTest {
     }
 
     @Test
+    fun thePhoneKnowsFirstWhatWasStoppedOnIt() {
+        // Without a connection the service still counts on the alarm.
+        val waiting = PhoneReceipt("sam", start.id, 1, start.at, "armed", now)
+        val before = club.copy(receipts = listOf(waiting))
+        val row =
+            Alarm("row", "Trail run", start.at, Task.MATH, source = "group:club", event = start.id)
+        fun after(row: Alarm) = lost(before, before.emptied(), rows = listOf(row))
+        val stopped = row.copy(state = State.DONE)
+        assertFalse(after(stopped))
+        assertTrue("It is still to ring", after(row.copy(state = State.ARMED)))
+        assertTrue("Another time", after(stopped.copy(event = "run/other")))
+        assertTrue("Another group", after(stopped.copy(source = "group:book")))
+    }
+
+    @Test
     fun aCheckInIsLostWhenTheFriendCancelsIt() {
-        val check = SharedCheck("check", "sam", "Early train", now + 1000, "accepted", 1)
         fun after(before: SharedCheck, vararg left: SharedCheck) =
             lost(club.copy(checks = listOf(before)), club.copy(checks = left.toList()))
         assertTrue(after(check, check.copy(state = "cancelled")))
@@ -100,7 +121,33 @@ class LostAlarmsTest {
     }
 
     @Test
-    fun aPersonKnowsWhatTheirOwnChangeEnds() {
+    fun aPersonKnowsWhatTheyTakeOutButNotWhatOthersDo() {
+        val full =
+            club.copy(feeds = listOf(feed), events = listOf(start, shift), checks = listOf(check))
+        val own =
+            listOf(
+                club.action("remove", "alarm" to "run", "scope" to "series") to
+                    full.copy(alarms = emptyList(), events = listOf(shift)),
+                club.action("disconnect", "feed" to "work") to
+                    full.copy(feeds = emptyList(), events = listOf(start)),
+                club.action("cancelCheck", "check" to "check") to full.copy(checks = emptyList()),
+            )
+        for ((change, _) in own) for ((other, left) in own)
+            assertEquals("$change $other", change !== other, lost(full, left, change = change))
+        val others =
+            listOf(
+                null,
+                groupAction("invitations", "muted" to true),
+                club.action("edit", "alarm" to "run"),
+                club.action("remove", "alarm" to "run", "scope" to "date", "date" to "2026-12-26"),
+            )
+        for (change in others) for ((_, left) in own)
+            assertTrue("$change", lost(full, left, change = change))
+        for ((change, _) in own) assertTrue("The whole group", lost(full, change = change))
+    }
+
+    @Test
+    fun blockingSomeoneEndsEveryGroupWithThem() {
         val team =
             AlarmGroup(
                 "team",
@@ -114,12 +161,8 @@ class LostAlarmsTest {
                 members = listOf(GroupMember("alex", true), GroupMember("kai", true)),
             )
         val book = club.copy(id = "book", owner = "robin")
-        val all = view(club, team, book)
-        assertEquals(emptySet<String>(), all.endedBy(null))
-        assertEquals(emptySet<String>(), all.endedBy(groupAction("invitations", "muted" to true)))
-        assertEquals(setOf("club"), all.endedBy(club.action("remove", "alarm" to "run")))
-        // Blocking someone ends every group with them.
-        assertEquals(setOf("club", "team"), all.endedBy(club.action("block")))
-        assertEquals(setOf("team"), all.endedBy(team.action("block", "member" to "kai")))
+        fun left(change: JSONObject) = view(club, team, book).without(change).groups.map { it.id }
+        assertEquals(listOf("book"), left(club.action("block")))
+        assertEquals(listOf("club", "book"), left(team.action("block", "member" to "kai")))
     }
 }
