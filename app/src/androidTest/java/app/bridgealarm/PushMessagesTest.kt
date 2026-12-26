@@ -14,7 +14,6 @@ import org.junit.Test
 
 /** A phone that Google can reach hears of changes at once. Google's side is a stand-in. */
 class PushMessagesTest : StandInGroups() {
-    private val hour = 3_600_000L
     private val offer =
         PushOffer(
             "sample-project",
@@ -160,6 +159,20 @@ class PushMessagesTest : StandInGroups() {
         assertQuiet("Google still gives the old one") { registered(first) }
         assertEquals(listOf(second), sentAfter { registered(second) }.addresses())
         assertTrue(service.state.value.reachable)
+    }
+
+    @Test
+    fun aRoutineLookDoesNotHoldBackANewAddress() {
+        signInWithAnAddress()
+        service.clock = { System.currentTimeMillis() + 4 * hour }
+        sync()
+        assertEquals("The routine look registers again", 1, google.kept)
+        // Right after that, Google drops the address.
+        known = ""
+        sync()
+        assertEquals(listOf(offer to false, offer to true), google.asked)
+        sync()
+        assertEquals("Once an hour is enough", 2, google.asked.size)
     }
 
     @Test

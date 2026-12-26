@@ -881,20 +881,23 @@ segment_group_service() {
   screens signed-out
   adb shell pm grant "$app" android.permission.READ_CALENDAR
   run_cases QuietPhoneTest aPhoneWithoutNewsAsksNothing aStoppedGroupAlarmIsToldOnce \
-    aVisitThatFailedIsRepeatedOnceThereIsAConnection aRetryThatAndroidCutsShortIsRepeatedToo \
-    aSlowServiceDoesNotKeepAndroidWaiting whatArrivedBeforeTheConnectionBrokeStays \
-    aSignInThatBreaksOffIsFinishedLater aProtectedCheckInStaysWhenTheConnectionBreaks \
-    aChangeWhoseAnswerGotLostIsLookedUpAgain whatChangesNothingInAGroupIsNotLookedUp \
-    aMissingVisitOutlivesAForcedStop theDailyLookComesOnTimeAndOnlyOnce \
+    aSlowServiceDoesNotKeepAndroidWaiting theDailyLookComesOnTimeAndOnlyOnce \
     aSharedCalendarIsSentAgainOnlyWhenItsTimesChange newsWaitsForAnAlarmToStop \
     aLossWaitsForAnAlarmToStop onlyThePageForGroupsKeepsAsking \
     aQuietPhoneShowsWhenItLastConfirmed \
     anAnswerThatNeverArrivedIsAskedForBeforeTheAlarm anAnswerInTheLastMinutesStillArrives \
     aHelperIsRemindedOfEveryCheckInWithoutAskingTheService
   screens quiet-phone quiet-phone-missing quiet-phone-es
+  run_cases BrokenVisitTest aVisitThatFailedIsRepeatedOnceThereIsAConnection \
+    aRetryThatAndroidCutsShortIsRepeatedToo whatArrivedBeforeTheConnectionBrokeStays \
+    aLookThatEndsHalfwayIsRepeated aSignInThatBreaksOffIsFinishedLater \
+    aProtectedCheckInStaysWhenTheConnectionBreaks aChangeWhoseAnswerGotLostIsLookedUpAgain \
+    whatChangesNothingInAGroupIsNotLookedUp aMissingVisitOutlivesAForcedStop \
+    aLookRightAfterAnotherOneIsPlannedToo
   run_cases PushMessagesTest aPhoneTellsOnceHowGoogleReachesIt \
     aMessageBringsAChangeWhileNobodyLooks aMessageIsNotLostWhenAndroidEndsTheApp \
     aWrongClockEndsTheRetries anAddressThatGoogleDroppedIsReplaced \
+    aRoutineLookDoesNotHoldBackANewAddress \
     withoutGooglePlayServicesThePhoneSaysSo aPhoneThatLeavesOfflineIsForgottenOnceItIsBack \
     aGoodbyeThatWasInterruptedIsFinishedLater \
     nothingStartsBeforeSomeoneSignsInAndWrongSettingsDoNoHarm

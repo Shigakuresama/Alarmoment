@@ -11,11 +11,6 @@ import org.junit.Test
 class LostGroupTest : StandInGroups() {
     private fun notice() = notification(GroupNotices.LOST)
 
-    private fun news(kind: String, seq: Int): JSONObject {
-        val at = System.currentTimeMillis()
-        return JSONObject("""{"seq":$seq,"kind":"$kind","gid":"$CLUB","at":$at}""")
-    }
-
     private fun signInWithoutNotice() {
         signInWithAnAlarm()
         assertNull(notice())
@@ -159,9 +154,5 @@ class LostGroupTest : StandInGroups() {
         sync()
         waitFor { groupAlarm() == null }
         assertNull("They took it out themselves", notice())
-    }
-
-    companion object {
-        private const val CLUB = "00000000-0000-4000-8000-000000000003"
     }
 }

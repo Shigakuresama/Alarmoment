@@ -49,6 +49,8 @@ private class Login(
     var pending: PendingReview? = null,
     // A group alarm is gone, and the phone has not been able to say so yet.
     var lost: Boolean = false,
+    // The phone has said so, and the service will still bring the same news.
+    var said: Boolean = false,
     var memory: SyncMemory = SyncMemory(),
 ) {
     /** The memory as the phone has stored it. */
@@ -56,7 +58,7 @@ private class Login(
     /** Google's new address for this phone, until the service has it. */
     var address = ""
 
-    fun encode() =
+    fun encode(memory: SyncMemory) =
         payload(
                 "server" to server,
                 "token" to token,
@@ -74,6 +76,7 @@ private class Login(
                     },
                 "grants" to JSONArray().apply { for (g in grants) put(g.encode()) },
                 "lost" to lost,
+                "said" to said,
                 "memory" to memory.encode(),
             )
             .also { if (snapshot != null) it.put("view", snapshot) }
@@ -96,6 +99,7 @@ private class Login(
                 else emptyMap(),
                 o.optJSONObject("pending")?.let(PendingReview::parse),
                 o.optBoolean("lost"),
+                o.optBoolean("said"),
                 SyncMemory.parse(o.optJSONObject("memory")),
             )
     }
@@ -136,7 +140,9 @@ class GroupService internal constructor(private val app: Context) {
     private var loaded = false
     private var login: Login? = null
     private var planned = 0L
-    private var askedGoogle = 0L
+    // When this phone last registered with Google, for the service and by itself.
+    private var registered = 0L
+    private var kept = 0L
     private val published = mutableMapOf<String, Long>()
 
     private fun load() {
@@ -179,15 +185,18 @@ class GroupService internal constructor(private val app: Context) {
             }
     }
 
-    private fun save(s: Login) {
-        vault.store(s.encode())
-        s.stored = s.memory
+    /** If Android ends the app before a visit is [over], the next one has to look again. */
+    private fun save(s: Login, over: Boolean = true) {
+        val memory = if (over) s.memory else s.memory.copy(due = 0L)
+        vault.store(s.encode(memory))
+        s.stored = memory
     }
 
     // Android forgets alarms after a restart, so every new process plans the next look again.
     private fun plan(s: Login) {
         val due = s.memory.due
-        if (due <= clock() || due - planned in -60_000L..60_000L) return
+        val now = clock()
+        if (due <= now || (planned > now && due - planned in -60_000L..60_000L)) return
         LookReceiver.arm(app, due)
         planned = due
     }
@@ -261,7 +270,8 @@ class GroupService internal constructor(private val app: Context) {
         pending.value = null
         loaded = true
         planned = 0L
-        askedGoogle = 0L
+        registered = 0L
+        kept = 0L
         published.clear()
         sayGoodbye()
         state.value = GroupState(ready = true, issue = issue)
@@ -294,7 +304,8 @@ class GroupService internal constructor(private val app: Context) {
             it.copy(
                 ready = true,
                 offline = it.offline || code == "offline" || code == "clock",
-                issue = code,
+                // The page shows a lost connection anyway. Why a check-in is back is only said here.
+                issue = if (code == "offline" && it.issue == "locked") it.issue else code,
             )
         }
     }
@@ -364,17 +375,21 @@ class GroupService internal constructor(private val app: Context) {
     private fun follow(s: Login, reply: JSONObject) {
         s.memory = s.memory.copy(reachable = reply.opt("push") == true)
         val offer = PushOffer.read(reply, app.packageName) ?: return
+        if (!push.available || recent(registered)) return
+        registered = clock()
         // If the service had an address, Google no longer delivers to it.
-        askGoogle { push.start(offer, fresh = s.memory.address.isNotEmpty()) }
+        push.start(offer, fresh = s.memory.address.isNotEmpty())
     }
 
-    /** Google does not have to hear from this phone more than once an hour. */
-    private fun askGoogle(action: () -> Unit) {
-        val now = clock()
-        if (now - askedGoogle in 0 until 3_600_000L || !push.available) return
-        askedGoogle = now
-        action()
+    /** Google forgets a phone that it does not hear from for months. */
+    private fun keepAddress() {
+        if (!push.available || recent(registered) || recent(kept)) return
+        kept = clock()
+        push.keep()
     }
+
+    /** Google does not have to hear the same more than once an hour. */
+    private fun recent(time: Long) = clock() - time in 0 until 3_600_000L
 
     /** Something that the service should hear from this phone. */
     private fun news(s: Login, view: SharedView, report: JSONArray): Boolean {
@@ -430,7 +445,7 @@ class GroupService internal constructor(private val app: Context) {
             s.lost = true
         if (store) {
             s.snapshot = redact(reply)
-            save(s)
+            save(s, over = false)
             state.update { it.showing(s, view) }
         }
         return app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
@@ -486,14 +501,20 @@ class GroupService internal constructor(private val app: Context) {
             state.update { it.copy(syncing = true) }
             val snapshot = fetch(active)
             update(active, snapshot)
-            if (routine) askGoogle(push::keep)
+            if (routine) keepAddress()
         } catch (e: Exception) {
             failure(e)
             login?.let { fallBehind(it, e) }
         } finally {
             // An alarm can be gone from this phone before a visit is over, or while another one
             // rings. No visit is needed to say so.
-            login?.let { if (announceLoss(it)) runCatching { save(it) } }
+            runCatching {
+                val s = login
+                if (s != null && announceLoss(s)) {
+                    s.said = s.memory.behind || s.memory.held
+                    save(s)
+                }
+            }
             state.update { it.copy(syncing = false) }
         }
     }
@@ -844,7 +865,6 @@ class GroupService internal constructor(private val app: Context) {
 
     private fun finishExits(s: Login, initial: JSONObject, change: JSONObject?): JSONObject {
         var reply = initial
-        var lockedRejected = false
         fun settle(id: String) {
             s.exits = s.exits - id
             val view = SharedView.parse(reply).excluding(s.exits.keys)
@@ -861,7 +881,7 @@ class GroupService internal constructor(private val app: Context) {
                     if (e.kind == "locked") {
                         // Roll back the queued exit so the protected alarm returns and cheat sync proceeds.
                         settle(id)
-                        lockedRejected = true
+                        state.update { it.copy(issue = "locked") }
                         continue
                     }
                     if (e.kind != "missing") throw e
@@ -870,7 +890,6 @@ class GroupService internal constructor(private val app: Context) {
             }
             if (SharedView.parse(reply).group(id) == null) settle(id)
         }
-        if (lockedRejected) state.update { it.copy(issue = "locked") }
         return reply
     }
 
@@ -1038,7 +1057,7 @@ class GroupService internal constructor(private val app: Context) {
             if (
                 !session.memory.unheard(report) &&
                     !(zone && view.groups.any { it.joined }) &&
-                    (report.length() == 0 || now - session.memory.toldAt in 0..300000)
+                    (report.length() == 0 || clock() - session.memory.toldAt in 0..300_000)
             )
                 break
             for (start in 0 until maxOf(report.length(), 1) step 240) {
@@ -1048,7 +1067,7 @@ class GroupService internal constructor(private val app: Context) {
                 )
                 reply = fetch(session, chunk, view)
             }
-            session.memory = session.memory.copy(told = report.lines(), toldAt = now)
+            session.memory = session.memory.copy(told = report.lines(), toldAt = clock())
             val latest = read()
             val changed =
                 view.groups.map { it.id to it.rev } != latest.groups.map { it.id to it.rev }
@@ -1059,7 +1078,8 @@ class GroupService internal constructor(private val app: Context) {
         }
         val quiet = app.engine().data.value.ringing.isEmpty()
         val news = if (quiet) view.notices.filter { it.seq > session.last } else emptyList()
-        val told = quiet && announceLoss(session)
+        val told = quiet && (announceLoss(session) || session.said)
+        if (told) session.said = false
         val others = if (told) news.filterNot { it.kind in GroupNotices.losses } else news
         others
             .lastOrNull { it.kind == "invitation" || it.kind == "check_invite" }

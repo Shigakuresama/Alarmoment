@@ -47,6 +47,8 @@ internal class StandInPush : PushChannel {
  * server's own tests cover the real requests.
  */
 open class StandInGroups : ToolFlow() {
+    protected val hour = 3_600_000L
+
     protected val service
         get() = ui.activity.groups()
 
@@ -88,8 +90,10 @@ open class StandInGroups : ToolFlow() {
                 override val pinned = true
 
                 override fun send(body: JSONObject, token: String?): JSONObject {
+                    // A test can change this as soon as it sees the request.
+                    val latch = hold
                     sent.add(body)
-                    hold.await(60, TimeUnit.SECONDS)
+                    latch.await(60, TimeUnit.SECONDS)
                     if (offline || answers-- <= 0) throw IOException()
                     if (refusal.isNotEmpty()) throw RemoteError(refusal)
                     return answer(body)
@@ -138,11 +142,36 @@ open class StandInGroups : ToolFlow() {
     private fun club(): JSONObject {
         val at = System.currentTimeMillis() + 4 * 60 * 60 * 1000L
         return JSONObject(
-            """{"id":"00000000-0000-4000-8000-000000000003","name":"Saturday club","owner":"alex",
+            """{"id":"$CLUB","name":"Saturday club","owner":"alex",
             "guest":"sam","rev":2,"grants":0,"joined":true,"feeds":[],"checks":[],"receipts":[],
             "alarms":[{"id":"run","by":"alex","title":"Trail run","at":$at,"zone":"UTC","days":0,"others":0}],
             "events":[{"id":"run/day1","revision":1,"at":$at,"lead":0,"title":"Trail run","alarm":"run"}]}""",
         )
+    }
+
+    protected fun news(kind: String, seq: Int) =
+        payload(
+            "seq" to seq,
+            "kind" to kind,
+            "gid" to CLUB,
+            "at" to System.currentTimeMillis(),
+        )
+
+    protected fun check(by: String, state: String, at: Long) =
+        payload(
+            "id" to "00000000-0000-4000-8000-000000000009",
+            "by" to by,
+            "title" to "Early start",
+            "at" to at,
+            "state" to state,
+            "revision" to 1L,
+            "asked" to false,
+            "sent" to false,
+        )
+
+    protected fun checked(vararg rows: JSONObject) {
+        groups =
+            listOf(JSONObject(groups.single().toString()).put("checks", JSONArray(rows.toList())))
     }
 
     protected fun groupAlarm() = engine.data.value.alarms.singleOrNull { it.shared && it.active }
@@ -172,7 +201,11 @@ open class StandInGroups : ToolFlow() {
 
     /** Android often ends an app that nobody is looking at. This is the next one. */
     protected fun restarted() =
-        GroupService(ui.activity.applicationContext).apply { connection = standIn }
+        GroupService(ui.activity.applicationContext).apply {
+            connection = standIn
+            push = google
+            clock = service.clock
+        }
 
     protected val manager: NotificationManager
         get() = ui.activity.getSystemService(NotificationManager::class.java)
@@ -217,6 +250,12 @@ open class StandInGroups : ToolFlow() {
         val db = Store.open(ui.activity.createDeviceProtectedStorageContext())
         db.records().put(alarm.copy(state = State.RINGING))
         db.close()
+    }
+
+    protected fun stop(alarm: Alarm) {
+        ring(alarm)
+        engine.complete(alarm.id)
+        waitFor { engine.data.value.alarms.find { it.id == alarm.id }?.state == State.DONE }
     }
 
     protected fun walk() =
@@ -273,8 +312,17 @@ open class StandInGroups : ToolFlow() {
         Thread.sleep(1500)
     }
 
+    // Android also lists the alarms that it removed, further down.
+    protected fun plannedLooks() =
+        shell("dumpsys alarm")
+            .substringAfter("pending alarms")
+            .substringBefore("Removal history")
+            .lines()
+            .count { "tag=" in it && "LookReceiver" in it }
+
     companion object {
         const val ORIGIN = "https://service.example.invalid"
+        private const val CLUB = "00000000-0000-4000-8000-000000000003"
         private const val MARK = 9000
     }
 }
