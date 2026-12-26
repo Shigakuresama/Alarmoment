@@ -86,3 +86,11 @@ export function firstAlert(event, now) {
 export const alertOrder = now => (left, right) =>
   (firstAlert(left, now) ?? Infinity) - (firstAlert(right, now) ?? Infinity) ||
   left.at - right.at || (left.id < right.id ? -1 : Number(left.id > right.id))
+
+// The database sleeps between visits and costs the same for one phone as for all of them. So phones with nothing
+// to report come in the same ten minutes: once a day when messages reach them, every three hours otherwise.
+export function nextCheck(uid, now, reachable) {
+  const every = reachable ? day : 180 * minute
+  const first = 19 * 60 * minute + parseInt(uid.slice(0, 8), 16) % (10 * minute)
+  return first + Math.ceil((now + 30 * minute - first) / every) * every
+}

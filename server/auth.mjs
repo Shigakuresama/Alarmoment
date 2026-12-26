@@ -6,7 +6,7 @@ import { digest, random } from './store.mjs'
 const derive = promisify(scrypt)
 const encode = buffer => buffer.toString('base64url')
 
-// The only externally contacted endpoint, used exclusively for explicitly configured Google sign-in.
+// Used exclusively for explicitly configured Google sign-in.
 async function keySet() {
   const response = await fetch('https://www.googleapis.com/oauth2/v3/certs', {
     redirect: 'error', signal: AbortSignal.timeout(6000)
@@ -18,6 +18,9 @@ async function keySet() {
 }
 
 export const termsVersion = '2026-12-15-adults'
+
+// A sign-in ends after 90 days without use. The last use can be up to a day later than its last write.
+const lifetime = 91 * day
 
 export function googleVerifier(store, clientId, getKeys = keySet) {
   let cached = [], expiry = 0, refresh = null
@@ -85,11 +88,19 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
 
   async function user(tx, token, now) {
     requireThat(typeof token === 'string' && token.length === 43, 'session', 401)
+    const hash = digest(token)
     const row = await tx.one(`SELECT a.name, a.uid, a.google IS NOT NULL AS linked, a.restricted_since IS NOT NULL AS restricted,
-      a.cheated_until AS "cheatedUntil", s.created AS "signedIn", s.expires, s.restored
+      a.cheated_until AS "cheatedUntil", s.created AS "signedIn", s.expires, s.restored, s.push, s.due
       FROM sessions s JOIN accounts a ON a.name = s.name
-      WHERE s.hash = $1 AND s.expires > $2`, digest(token), now)
+      WHERE s.hash = $1 AND s.expires > $2`, hash, now)
     requireThat(row, 'session', 401)
+    // Every use counts from now again, with one write a day at most, also when two requests come at once.
+    // The date of the sign-in stays as it is, because deleting the account asks for a recent one.
+    const due = now + lifetime - day
+    if (row.expires < due) {
+      row.expires = now + lifetime
+      await tx.run('UPDATE sessions SET expires=$1 WHERE hash=$2 AND expires<$3', row.expires, hash, due)
+    }
     return row
   }
 
@@ -101,16 +112,19 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
     requireThat(account, 'name_used', 409)
   }
 
-  async function issue(tx, name, now, confirm, restoreExpiry = null) {
-    const active = await tx.one('SELECT 1 FROM sessions WHERE name=$1 AND expires>$2', name, now)
+  // The phone that is signed in now. Its address ends with its sign-in, so it hears about that one last time.
+  const current = (tx, name, now) => tx.one('SELECT push FROM sessions WHERE name=$1 AND expires>$2', name, now)
+
+  async function issue(tx, name, now, confirm, restored = false) {
+    const active = await current(tx, name, now)
     requireThat(!active || confirm === true, 'replacement', 409)
     const token = random()
     await tx.run("DELETE FROM receipts WHERE name=$1 AND state <> 'stopped'", name)
     await tx.run(`INSERT INTO sessions(hash,name,expires,created,restored) VALUES($1,$2,$3,$4,$5)
       ON CONFLICT(name) DO UPDATE SET hash=excluded.hash, expires=excluded.expires, created=excluded.created,
-        restored=excluded.restored, restore_hash=NULL`,
-      digest(token), name, restoreExpiry ?? now + 90 * day, now, restoreExpiry !== null)
-    return { token, user: await user(tx, token, now) }
+        restored=excluded.restored, restore_hash=NULL, push=NULL, due=NULL`,
+      digest(token), name, now + lifetime, now, restored)
+    return { token, user: await user(tx, token, now), former: active?.push }
   }
 
   // Do expensive password derivation and Google's key fetch outside transactions. Recheck the
@@ -118,7 +132,7 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
   async function prepare(input, token, now) {
     switch (input.action) {
       // Android's encrypted Restore Credential carries a single-use transfer value.
-      // It cannot authorize ordinary requests. Its lifetime is bounded by the original login.
+      // It cannot authorize ordinary requests, and it ends together with the sign-in it came from.
       case 'prepareRestore':
         return async tx => {
           await user(tx, token, now)
@@ -131,10 +145,10 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
         requireThat(!token && typeof transfer === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(transfer),
           'restore_expired', 401)
         return async tx => {
-          const current = await tx.one(`UPDATE sessions SET restore_hash=NULL
-            WHERE restore_hash=$1 AND expires>$2 RETURNING name, expires`, digest('restore/' + transfer), now)
-          requireThat(current, 'restore_expired', 401)
-          return issue(tx, current.name, now, true, current.expires)
+          const session = await tx.one(`UPDATE sessions SET restore_hash=NULL
+            WHERE restore_hash=$1 AND expires>$2 RETURNING name`, digest('restore/' + transfer), now)
+          requireThat(session, 'restore_expired', 401)
+          return issue(tx, session.name, now, true, true)
         }
       }
       case 'register': {
@@ -154,7 +168,7 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
         requireThat(timingSafeEqual(Buffer.from(old), Buffer.from(match)) && account, 'login', 401)
         return async tx => {
           requireThat(await tx.one('SELECT 1 FROM accounts WHERE uid=$1 AND pass=$2', account.uid, old), 'login', 401)
-          if (input.action === 'deleteWithPassword') return { remove: name }
+          if (input.action === 'deleteWithPassword') return { remove: name, former: (await current(tx, name, now))?.push }
           return issue(tx, name, now, input.confirm)
         }
       }
@@ -167,20 +181,20 @@ export function identity(store, { clientId = '', getKeys, cost = 2 ** 17 } = {})
       }
       case 'google':
       case 'deleteWithGoogle': {
-        const current = token ? await user(store, token, now) : null
-        const subject = await google.subject(input.credential, current?.uid ?? '', now)
+        const known = token ? await user(store, token, now) : null
+        const subject = await google.subject(input.credential, known?.uid ?? '', now)
         return async tx => {
           const existing = await tx.one('SELECT name FROM accounts WHERE google=$1', subject)
           if (input.action === 'deleteWithGoogle') {
-            requireThat(!current && existing && existing.name === handle(input.name), 'login', 401)
-            return { remove: existing.name }
+            requireThat(!known && existing && existing.name === handle(input.name), 'login', 401)
+            return { remove: existing.name, former: (await current(tx, existing.name, now))?.push }
           }
-          if (current) {
+          if (known) {
             const actor = await user(tx, token, now)
-            requireThat(actor.uid === current.uid && input.confirm === true, 'confirm')
+            requireThat(actor.uid === known.uid && input.confirm === true, 'confirm')
             requireThat(!actor.restored, 'recent_login', 403)
             requireThat(!existing && !actor.linked, 'linked', 409)
-            await tx.run('UPDATE accounts SET google=$1 WHERE uid=$2', subject, current.uid)
+            await tx.run('UPDATE accounts SET google=$1 WHERE uid=$2', subject, known.uid)
             return { user: await user(tx, token, now) }
           }
           if (existing) return issue(tx, existing.name, now, input.confirm)

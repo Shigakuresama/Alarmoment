@@ -5,6 +5,7 @@ import { identity } from './auth.mjs'
 import { day, minute, requireThat } from './clock.mjs'
 import { digest, prune } from './store.mjs'
 import { pairs } from './pair.mjs'
+import { follow, tell } from './push.mjs'
 import { hasPremium } from './premium.mjs'
 
 // Stable fingerprints survive JSON member reordering during Android process recreation.
@@ -70,7 +71,7 @@ async function apply(tx, groups, user, input, token, now) {
   return {}
 }
 
-export function bridge({ store, clock = Date.now, model, aiDailyLimit, ...options }) {
+export function bridge({ store, clock = Date.now, model, aiDailyLimit, push, ...options }) {
   const auth = identity(store, options)
   const ai = assistant({ store, auth, model, limit: aiDailyLimit })
   let nextPrune = 0
@@ -79,18 +80,25 @@ export function bridge({ store, clock = Date.now, model, aiDailyLimit, ...option
     const now = clock()
     const prepare = await auth.prepare(input, token, now)
     if (now >= nextPrune) {
+      let names
       nextPrune = await store.transaction(async tx => {
-        if (await prune(tx, now) && await pairs(tx).prune(now)) {
+        names = new Set()
+        if (await prune(tx, now) && await pairs(tx, names).prune(now)) {
           await tx.run("UPDATE maintenance SET due=$1 WHERE task='prune'", now + minute)
           return now + minute
         }
         return now + 15 * minute
       })
+      await tell(store, push, { names }, now)
     }
     if (aiActions.has(input.action)) return ai(input, token, now)
-    return store.transaction(async tx => {
-      const groups = pairs(tx)
+    let news
+    const reply = await store.transaction(async tx => {
+      // A repeated transaction starts its own list.
+      news = { names: new Set(), addresses: [] }
+      const groups = pairs(tx, news.names)
       const result = await prepare?.(tx)
+      if (result?.former) news.addresses.push(result.former)
       if (result?.nonce || result?.transfer) return result
       if (result?.remove) {
         requireThat(input.confirm === true, 'confirm')
@@ -103,14 +111,18 @@ export function bridge({ store, clock = Date.now, model, aiDailyLimit, ...option
       await groups.expire(name, now)
       const outcome = result ? {} : await apply(tx, groups, user, input, token, now)
       if (outcome.signedOut) return outcome
+      const timing = await follow(tx, push, user, input, now)
       const notices = await tx.all(`SELECT seq,kind,gid,at FROM notices WHERE name=$1 AND seq>$2
         ORDER BY seq DESC LIMIT 30`, name, Number.isSafeInteger(input.after) ? input.after : 0)
       // Only premium accounts carry the flag, so older replies stay the same.
       const premium = await hasPremium(tx, name, now) ? { premium: true } : {}
+      news.names.delete(name)
       return { protocol: 1, now, name, uid: user.uid, restored: user.restored, restricted: user.restricted, linked: Boolean(user.linked), google: auth.enabled,
-        cheatedUntil: user.cheatedUntil, expires: user.expires, ...(result?.token ? { token: result.token } : {}), ...premium, ...outcome,
-        muted: await groups.muted(name), groups: await groups.list(name, now), notices: notices.reverse() }
+        cheatedUntil: user.cheatedUntil, expires: user.expires, ...(result?.token ? { token: result.token } : {}), ...premium, ...outcome, ...timing,
+        muted: await groups.muted(name), groups: await groups.list(name, now, user.due != null), notices: notices.reverse() }
     })
+    await tell(store, push, news, now)
+    return reply
   }
   return { request, google: auth.enabled }
 }

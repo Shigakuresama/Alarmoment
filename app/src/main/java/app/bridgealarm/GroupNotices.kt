@@ -12,36 +12,112 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import java.util.concurrent.atomic.AtomicBoolean
 
 class GroupJob : JobService() {
     companion object {
         private const val ID = 190
+        private const val RETRY = 191
 
-        fun watch(context: Context, on: Boolean) {
+        /** [behind]: the last visit left something undone. */
+        fun watch(context: Context, on: Boolean, behind: Boolean = false) {
             val service = context.getSystemService(JobScheduler::class.java)
-            if (!on) service.cancel(ID)
-            else if (service.getPendingJob(ID) == null) {
+            if (!on) {
+                service.cancel(ID)
+                service.cancel(RETRY)
+                LookReceiver.disarm(context)
+            } else if (service.getPendingJob(ID) == null) {
                 val job =
                     JobInfo.Builder(ID, ComponentName(context, GroupJob::class.java))
                         .setPeriodic(15 * 60 * 1000L)
                         .setPersisted(true)
                         .build()
                 check(service.schedule(job) == JobScheduler.RESULT_SUCCESS)
+                // Someone stopped the app in Android's settings, and that removes every job.
+                if (behind) retry(context)
             }
         }
+
+        /** Another visit as soon as there is a connection. Android waits longer after each failure. */
+        fun retry(context: Context) {
+            val service = context.getSystemService(JobScheduler::class.java)
+            // Without this job, the next routine look or the daily one does it later.
+            runCatching {
+                // It may be running right now. A new one would start with the shortest wait again.
+                if (service.getPendingJob(RETRY) != null) return
+                service.schedule(
+                    JobInfo.Builder(RETRY, ComponentName(context, GroupJob::class.java))
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setMinimumLatency(60 * 1000L)
+                        .setBackoffCriteria(10 * 60 * 1000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                        .setPersisted(true)
+                        .build(),
+                )
+            }
+        }
+
+        fun settled(context: Context) =
+            context.getSystemService(JobScheduler::class.java).cancel(RETRY)
     }
 
     override fun onStartJob(params: JobParameters): Boolean {
-        if (!unlocked() || !groups().access.allowed) return false
+        if (!unlocked()) return false
+        val service = groups()
+        if (params.jobId == RETRY) service.catchUp { undone -> jobFinished(params, undone) }
+        else if (!service.access.allowed) return false
         // Stay awake for the phrases the coming alarms need, too.
-        groups().refresh { engine().ringPhrases.topUp { jobFinished(params, false) } }
+        else
+            service.tell(scheduleChanged = false) {
+                engine().ringPhrases.topUp { jobFinished(params, false) }
+            }
         return true
     }
 
-    override fun onStopJob(params: JobParameters) = false
+    /** Android lost patience or the connection. A retry has to come back, a routine look does anyway. */
+    override fun onStopJob(params: JobParameters) = params.jobId == RETRY
+}
+
+/** The few minutes in which every quiet phone asks the service whether something changed. */
+class LookReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (!context.unlocked() || !context.groups().access.allowed) return
+        val pending = goAsync()
+        val waiting = AtomicBoolean(true)
+        val finish = { if (waiting.getAndSet(false)) pending.finish() }
+        // Android ends an app that takes a minute. A slow visit goes on without the broadcast.
+        Handler(Looper.getMainLooper()).postDelayed(finish, 20_000)
+        // The times of a shared calendar only count right after it was read.
+        context.engine().refresh { context.groups().tell(done = finish) }
+    }
+
+    companion object {
+        private fun operation(c: Context) =
+            PendingIntent.getBroadcast(
+                c,
+                0,
+                Intent(c, LookReceiver::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+
+        fun arm(c: Context, at: Long) = c.wakeAt(at, operation(c))
+
+        fun disarm(c: Context) =
+            c.getSystemService(AlarmManager::class.java).cancel(operation(c))
+    }
+}
+
+/** On time even while the phone sleeps. Without access to exact alarms it can take up to an hour. */
+private fun Context.wakeAt(at: Long, operation: PendingIntent) {
+    val manager = getSystemService(AlarmManager::class.java)
+    runCatching {
+        if (exact()) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
+        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
+    }
 }
 
 class HelperReceiver : BroadcastReceiver() {
@@ -56,6 +132,12 @@ object GroupNotices {
     const val GROUP = 64
     const val HELPER = 65
     const val CHECKIN = 66
+    const val SIGNED_OUT = 67
+    const val LOST = 68
+    /** What the service calls the end of a group, an alarm, a shared calendar or a check-in. */
+    val losses = setOf("ended", "remove", "disconnect", "changeFeed", "cancelled")
+    // Without a limit, Android 16 takes a notification away after three days.
+    private const val MONTH = 30 * 24
     private const val WAITS = "helperTimes"
     private const val CHANNEL = "group_updates"
     private const val CHECKIN_CHANNEL = "partner_checkins"
@@ -70,9 +152,17 @@ object GroupNotices {
             PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun notify(c: Context, title: String, detail: String, id: Int, urgent: Boolean = false) {
+    /** Returns whether Android lets the phone show it. It can also hide just one channel. */
+    private fun notify(
+        c: Context,
+        title: String,
+        detail: String,
+        id: Int,
+        urgent: Boolean = false,
+        hours: Int = 12,
+    ): Boolean {
         val manager = c.getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return
+        if (!manager.areNotificationsEnabled()) return false
         val channel = if (urgent) CHECKIN_CHANNEL else CHANNEL
         manager.createNotificationChannel(
             if (urgent)
@@ -108,12 +198,15 @@ object GroupNotices {
                 .setSmallIcon(R.drawable.notice)
                 .setContentTitle(title)
                 .setContentText(detail)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
                 .setAutoCancel(true)
                 .setContentIntent(open)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setTimeoutAfter(12 * 60 * 60 * 1000L)
+                .setTimeoutAfter(hours * 60 * 60 * 1000L)
                 .build(),
         )
+        return manager.getNotificationChannel(channel)?.importance !=
+            NotificationManager.IMPORTANCE_NONE
     }
 
     fun update(c: Context, notice: Incoming) {
@@ -151,6 +244,38 @@ object GroupNotices {
         )
     }
 
+    /**
+     * The service ended the sign-in, and the group alarms went with it. It says the same after 90
+     * unused days and when the account moves to another phone, so this has to be true for both.
+     */
+    fun signedOut(c: Context) =
+        notify(
+            c,
+            tr("You’re signed out on this phone", "Se cerró tu sesión en este teléfono"),
+            tr(
+                "Group alarms won’t ring here until you sign in again. Your own alarms still ring.",
+                "Las alarmas de grupo no sonarán aquí hasta que vuelvas a entrar. Las tuyas sí sonarán.",
+            ),
+            SIGNED_OUT,
+            hours = MONTH,
+        )
+
+    /**
+     * An alarm that was still to ring has left the phone, and the person didn't take it out.
+     * Returns whether Android lets the phone show it.
+     */
+    fun lost(c: Context) =
+        notify(
+            c,
+            tr("A group or one of its alarms is gone", "Un grupo o una de sus alarmas ya no está"),
+            tr(
+                "It won’t ring on this phone any more. Open Groups to see what is left.",
+                "Ya no sonará en este teléfono. Abre Grupos para ver lo que queda.",
+            ),
+            LOST,
+            hours = MONTH,
+        )
+
     // Only an opaque id and time are needed before first unlock. No code is stored or shown here.
     @Synchronized
     fun sync(c: Context, view: SharedView?) {
@@ -167,12 +292,9 @@ object GroupNotices {
         // A strict check-in asks the friend to confirm at each interval.
         if (view != null)
             for (g in view.groups.filter { it.joined }) for (item in g.checks) {
-                if (item.by == view.me || !item.strict || item.state != "accepted") continue
-                if (item.nextCheckinAt <= 0L) continue
-                val deadline =
-                    if (item.checkinDeadlineAt > 0L) item.checkinDeadlineAt
-                    else item.nextCheckinAt + item.responseWindowMs
-                val key = CHECKIN_PREFIX + digest(item.id) + "-" + deadline + "-" + item.nextCheckinAt
+                if (item.by == view.me) continue
+                val (next, deadline) = item.nextConfirmation() ?: continue
+                val key = CHECKIN_PREFIX + digest(item.id) + "-" + deadline + "-" + next
                 if (deadline > now && !prefs.getBoolean("notice.$key", false))
                     wanted.add(key)
             }
@@ -189,11 +311,14 @@ object GroupNotices {
                     remove(key)
             }
         }
+        val alerts = c.getSystemService(NotificationManager::class.java)
+        // Someone is signed in, or has just signed out on purpose.
+        alerts.cancel(SIGNED_OUT)
         if (view == null) {
-            val alerts = c.getSystemService(NotificationManager::class.java)
             alerts.cancel(GROUP)
             alerts.cancel(HELPER)
             alerts.cancel(CHECKIN)
+            alerts.cancel(LOST)
         }
         arm(c, wanted - previous)
     }
@@ -205,21 +330,9 @@ object GroupNotices {
     }
 
     private fun arm(c: Context, keys: Set<String>) {
-        val manager = c.getSystemService(AlarmManager::class.java)
         for (key in keys) {
             val at = key.substringAfterLast('-').toLongOrNull() ?: continue
-            if (at <= System.currentTimeMillis()) deliver(c, key)
-            else
-                runCatching {
-                    if (c.exact())
-                        manager.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            at,
-                            operation(c, key),
-                        )
-                    else
-                        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation(c, key))
-                }
+            if (at <= System.currentTimeMillis()) deliver(c, key) else c.wakeAt(at, operation(c, key))
         }
     }
 

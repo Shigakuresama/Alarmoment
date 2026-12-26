@@ -112,7 +112,12 @@ class ResetReceiver : BroadcastReceiver() {
             zone = zone,
             clockMoved = i.action == Intent.ACTION_TIME_CHANGED,
         ) {
-            if (c.unlocked()) c.groups().refresh()
+            if (c.unlocked()) {
+                if (!zone) c.groups().remind()
+                // The service turns away a phone with a wrong clock. This one may be right now.
+                if (i.action == Intent.ACTION_TIME_CHANGED) c.groups().refresh()
+                else c.groups().tell()
+            }
             pending.finish()
         }
     }

@@ -465,7 +465,7 @@ class Engine internal constructor(private val app: Context) {
         schedule()
         if (app.unlocked() && batch.reports.isNotEmpty()) {
             publish()
-            app.groups().refresh()
+            app.groups().tell(scheduleChanged = batch.changes.isNotEmpty())
         }
     }
 
@@ -1114,7 +1114,7 @@ class Engine internal constructor(private val app: Context) {
         advancePlayback()
         schedule()
         confirm(listOfNotNull(dao.get(id)))
-        if (app.unlocked()) app.groups().refresh()
+        if (app.unlocked()) app.groups().tell()
     }
 
     private fun confirm(rows: List<Alarm>) {
@@ -1191,7 +1191,7 @@ class Engine internal constructor(private val app: Context) {
         if (confirmed.isNotEmpty()) confirm(confirmed.sortedByDescending { it.id == focus })
         // A personal alarm can displace a shared alarm or free its slot. Never block on sync.
         if (receiptsChanged && app.unlocked() && app.groups().state.value.view != null)
-            app.groups().refresh(scheduleChanged = !returningReceipts)
+            app.groups().tell(scheduleChanged = !returningReceipts)
     }
 
     fun fire(id: String?, revision: Long?, done: () -> Unit) =
@@ -1304,7 +1304,7 @@ class Engine internal constructor(private val app: Context) {
         ) {
             advancePlayback()
             schedule()
-            if (app.unlocked()) app.groups().refresh()
+            if (app.unlocked()) app.groups().tell()
         }
     }
 
@@ -1320,6 +1320,10 @@ class Engine internal constructor(private val app: Context) {
                 data.value.ringing.firstOrNull()?.let { audio.advance(it.id) }
             }
     }
+
+    /** Every alarm on this phone, once the changes that wait before this are saved. */
+    internal fun savedAlarms() =
+        java.util.concurrent.CompletableFuture.supplyAsync({ dao.alarms() }, executor)
 
     // Run all schedule changes on the same serial queue as local edits and alarm broadcasts.
     // Callers wait on their own network worker. Ringing never waits for the network.

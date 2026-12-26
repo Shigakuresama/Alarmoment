@@ -22,7 +22,7 @@ app=app.bridgealarm.dev
 
 # Segments of the emulated-camera run, in their original order. Each one sets up the app and device
 # state its tests rely on, so a shard can start with any of them on a fresh emulator.
-order=(setup journeys_a journeys_b display studio_a1 studio_a2 studio_b1a studio_b1b studio_b2 group_reminder category_fold spanish_welcome bubble_overlay)
+order=(setup journeys_a journeys_b display studio_a1 studio_a2 studio_b1a studio_b1b studio_b2 group_reminder group_service category_fold spanish_welcome bubble_overlay)
 # The CI matrix runs one shard per job, each on its own new phone. A long segment is cut into
 # several: "segment:Test" starts at that test class, and "segment" at the beginning. Each goes on to
 # the next cut. The commands between the tests always run, so a cut needs no setup of its own, but the
@@ -41,7 +41,7 @@ shards=(
   "display" # 344
   "studio_a1 studio_b2:ChallengeLibraryTest" # 368
   "studio_a1:EditorLayoutTest" # 335
-  "studio_a1:AiAssistFlowTest" # 323
+  "studio_a1:AiAssistFlowTest group_service" # 323
   "studio_a2:FindAlarmTest" # 376
   "studio_a2:AlarmVolumeTest" # 370
   "studio_a2:HomeCardsTest studio_b1a:BubbleMotionTest" # 376
@@ -866,6 +866,58 @@ segment_group_reminder() {
   access allow
   run_cases GroupReminderFlowTest oneGuestChangesAndRestoresOnlyThisPhonesNextAlert
   screens group-local-time group-local-saved group-expired
+}
+
+segment_group_service() {
+  after_journeys
+  # An account against a stand-in service. The APK has no service URL, and the phone is offline.
+  clear_app
+  adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+  access allow
+  run_cases SignInEndTest aSignInThatEndsIsAnnouncedAndExplained \
+    aRestartRepeatsTheAnnouncementUntilSomeoneHasSeenIt \
+    closingAnotherMessageLeavesTheAnnouncement theAnnouncementIsInSpanishToo \
+    signingOutOnPurposeIsNotAnnounced
+  screens signed-out
+  adb shell pm grant "$app" android.permission.READ_CALENDAR
+  run_cases QuietPhoneTest aPhoneWithoutNewsAsksNothing aStoppedGroupAlarmIsToldOnce \
+    aSlowServiceDoesNotKeepAndroidWaiting theDailyLookComesOnTimeAndOnlyOnce \
+    aLookThatMovesByAMomentStillComes \
+    aSharedCalendarIsSentAgainOnlyWhenItsTimesChange newsWaitsForAnAlarmToStop \
+    aLossWaitsForAnAlarmToStop onlyThePageForGroupsKeepsAsking \
+    aQuietPhoneShowsWhenItLastConfirmed \
+    anAnswerThatNeverArrivedIsAskedForBeforeTheAlarm anAnswerInTheLastMinutesStillArrives \
+    aHelperIsRemindedOfEveryCheckInWithoutAskingTheService
+  screens quiet-phone quiet-phone-missing quiet-phone-es
+  run_cases BrokenVisitTest aVisitThatFailedIsRepeatedOnceThereIsAConnection \
+    aRetryThatAndroidCutsShortIsRepeatedToo whatArrivedBeforeTheConnectionBrokeStays \
+    aLookThatEndsHalfwayIsRepeated aSignInThatBreaksOffIsFinishedLater \
+    aProtectedCheckInStaysWhenTheConnectionBreaks whyACheckInIsBackWaitsForAReader \
+    whoIsNoLongerKeptReadsNoReason aRingingCheckInDoesNotRepeatWhyNobodyCouldLeave \
+    aChangeWhoseAnswerGotLostIsLookedUpAgain \
+    whatChangesNothingInAGroupIsNotLookedUp aMissingVisitOutlivesAForcedStop \
+    aLookRightAfterAnotherOneIsPlannedToo
+  run_cases PushMessagesTest aPhoneTellsOnceHowGoogleReachesIt \
+    aMessageBringsAChangeWhileNobodyLooks aMessageIsNotLostWhenAndroidEndsTheApp \
+    aWrongClockEndsTheRetries anAddressThatGoogleDroppedIsReplaced \
+    aRoutineLookDoesNotHoldBackANewAddress \
+    withoutGooglePlayServicesThePhoneSaysSo aPhoneThatLeavesOfflineIsForgottenOnceItIsBack \
+    aGoodbyeThatWasInterruptedIsFinishedLater \
+    nothingStartsBeforeSomeoneSignsInAndWrongSettingsDoNoHarm
+  screens push-reachable push-reachable-es
+  run_cases LostGroupTest aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService \
+    theAnnouncementIsInSpanishToo theServicesWordOfTheSameLossIsNotRepeated \
+    itWaitsForTheAlarmThatRingsAndForNobodyElse theNextAppKnowsWhatIsStillToSay \
+    aLossDoesNotHideWhatHappensLater \
+    aLossThatComesWithTheAnswerToSomethingElseIsAnnounced whatAPersonTakesOutIsNotAnnounced \
+    aChangeWithoutAnAnswerDoesNotHideWhatOthersTakeOut \
+    anAlarmStoppedWithoutAConnectionIsNotAnnounced
+  # Without notifications there is nothing to see yet, so the loss waits until they are allowed.
+  adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS
+  run_cases UnseenLossTest aLossIsAnnouncedOnceNotificationsAreAllowed
+  # The channel stays off until the app is cleared.
+  adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+  run_cases UnseenLossTest aLossIsNotSaidWhileItsChannelIsOff
 }
 
 segment_category_fold() {

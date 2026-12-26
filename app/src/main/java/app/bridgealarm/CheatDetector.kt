@@ -110,7 +110,7 @@ internal object CheatDetector {
     fun caught(context: Context, reason: String, expectedGen: Long? = null) {
         val report = AccountabilityLock.recordCheat(context, reason, expectedGen = expectedGen)
         if (report != null && context.unlocked())
-            runCatching { context.groups().refresh() }
+            runCatching { context.groups().tell() }
     }
 
     fun onBoot(context: Context) = check(context)

@@ -8,7 +8,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-/** Poll quickly during a conversation. An idle screen should not keep hitting a hosted database. */
+/** Poll quickly during a conversation. An idle screen should not keep a hosted database awake. */
 internal fun refreshDelay(fast: Boolean, unchanged: Int, offline: Boolean, codeDue: Boolean): Long =
     when {
         offline -> if (unchanged < 3) 15000L else 60000L
@@ -26,12 +26,17 @@ internal fun SharedView.awaitingCode(now: Long) = groups.any { group ->
         }
 }
 
+/**
+ * [fast] is a page about the group itself. It asks the service for news. Any other page shows what
+ * this phone knows, so opening the app wakes nobody.
+ */
 @Composable
 internal fun WhileVisible(a: ComponentActivity, fast: Boolean = false) {
     val service = a.groups()
     val state by service.state.collectAsStateWithLifecycle()
     val mode by service.access.mode.collectAsStateWithLifecycle()
-    val watch = mode.connected && (!state.ready || (state.view != null && pinned(state.server)))
+    val watch =
+        mode.connected && (!state.ready || (state.view != null && service.connects(state.server)))
     LaunchedEffect(a, fast, watch) {
         if (!watch) return@LaunchedEffect
         a.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -43,7 +48,7 @@ internal fun WhileVisible(a: ComponentActivity, fast: Boolean = false) {
                 unchanged = if (previous == revisions) unchanged + 1 else 0
                 previous = revisions
                 val due = current.view?.awaitingCode(System.currentTimeMillis()) == true
-                service.refresh()
+                if (fast || due) service.refresh() else service.tell(scheduleChanged = false)
                 delay(refreshDelay(fast, unchanged, current.offline, due))
             }
         }

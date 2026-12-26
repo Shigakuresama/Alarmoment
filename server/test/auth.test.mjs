@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign, randomUUID } from 'node:crypto'
 import { testDatabase, testService } from '../testing/database.mjs'
-import { termsVersion as terms } from '../auth.mjs'
+import { identity, termsVersion as terms } from '../auth.mjs'
 import test from 'node:test'
 import { bridge } from '../bridge.mjs'
 import { day, minute } from '../clock.mjs'
@@ -31,6 +31,68 @@ test('production scrypt, session invalidation and a fresh PostgreSQL connection'
   await rejects(app.request({action:'sync'},initial.token),'session')
   now+=91*day
   await rejects(app.request({action:'sync'},next.token),'session')
+})
+
+test('a sign-in in use stays valid with at most one write a day, and ends after 90 full days without use', async t => {
+  const { store } = await testDatabase(t)
+  let now = Date.UTC(2026, 11, 15)
+  const app = bridge({ store, cost: 1024, clock: () => now })
+  const { token, expires } = await app.request({ action: 'register', terms, name: 'alex', password })
+  const sync = () => app.request({ action: 'sync' }, token)
+  // PostgreSQL gives a row a new version with every write, also when the values stay the same.
+  const version = async () => (await store.one('SELECT xmin::text AS version FROM sessions')).version
+  const first = await version()
+  now += day - minute
+  assert.equal((await sync()).expires, expires)
+  assert.equal(await version(), first)
+  now += 2 * minute
+  assert.ok((await sync()).expires > expires)
+  let written = await version()
+  assert.notEqual(written, first)
+  for (let use = 0; use < 4; use++) {
+    // This visit comes too soon to be written down. It gives 90 more days all the same.
+    now += day - minute
+    await sync()
+    assert.equal(await version(), written)
+    now += 90 * day
+    await sync()
+    written = await version()
+  }
+  // Staying signed in is not the same as having just signed in.
+  await rejects(app.request({ action: 'closeAccount', confirm: true }, token), 'recent_login')
+  now += 91 * day
+  await rejects(sync(), 'session')
+})
+
+test('two requests at the same moment write down a renewal once', async t => {
+  const { store } = await testDatabase(t)
+  let now = Date.UTC(2026, 11, 15)
+  const app = bridge({ store, cost: 1024, clock: () => now })
+  const { token } = await app.request({ action: 'register', terms, name: 'alex', password })
+  const version = async () => (await store.one('SELECT xmin::text AS version FROM sessions')).version
+  now += 2 * day
+  // A Google sign-in is checked outside a transaction. Here another request comes between its read and its write.
+  let renewed
+  const late = { ...store, one: async (...query) => {
+    const row = await store.one(...query)
+    await app.request({ action: 'sync' }, token)
+    renewed = await version()
+    return row
+  } }
+  assert.equal((await identity(late).user(late, token, now)).name, 'alex')
+  assert.equal(await version(), renewed)
+})
+
+test('backup and AI requests keep a sign-in valid as well', async t => {
+  const { store } = await testDatabase(t)
+  let now = Date.UTC(2026, 11, 15)
+  const app = bridge({ store, cost: 1024, clock: () => now })
+  const { token } = await app.request({ action: 'register', terms, name: 'alex', password })
+  for (const input of [{ action: 'backupInfo' },
+    { action: 'aiReport', kind: 'phrase', reason: 'other', content: 'Fictional phrase' }, { action: 'sync' }]) {
+    now += 89 * day
+    await app.request(input, token)
+  }
 })
 
 test('Google disabled without credentials, no fallback when signed token is absent',async t=>{
@@ -84,6 +146,13 @@ test('Google ID signature, audience, issuer, expiry, account binding and single-
   await rejects(erase('alex',false),'confirm')
   assert.equal((await erase('alex',true)).signedOut,true)
   assert.deepEqual(await store.all('SELECT name FROM accounts'),[{name:'sam'}])
+  // A sign-in that Android moved to a new phone goes on, but never counts as a fresh one.
+  const c=await app.request({action:'register',terms,name:'robin',password})
+  const {transfer}=await app.request({action:'prepareRestore'},c.token)
+  const moved=await app.request({action:'restore',transfer})
+  now+=2*day
+  assert.equal((await app.request({action:'sync'},moved.token)).expires,moved.expires+2*day)
+  await rejects(login(jwt(await challenge(moved.token),{sub:'789'}),moved.token),'recent_login')
 })
 
 test('account deletion clears its pending sign-in links and leaves other accounts alone', async t => {
