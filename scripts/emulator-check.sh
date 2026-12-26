@@ -878,6 +878,15 @@ segment_group_service() {
     aRestartRepeatsTheAnnouncementUntilSomeoneHasSeenIt theAnnouncementIsInSpanishToo \
     signingOutOnPurposeIsNotAnnounced aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService
   screens signed-out
+  adb shell pm grant "$app" android.permission.READ_CALENDAR
+  run_cases QuietPhoneTest aPhoneWithoutNewsAsksNothing aStoppedGroupAlarmIsToldOnce \
+    aVisitThatFailedIsRepeatedOnceThereIsAConnection aRetryThatAndroidCutsShortIsRepeatedToo \
+    aSlowServiceDoesNotKeepAndroidWaiting theDailyLookComesOnTimeAndOnlyOnce \
+    aSharedCalendarIsSentAgainOnlyWhenItsTimesChange newsWaitsForAnAlarmToStop \
+    onlyThePageForGroupsKeepsAsking aQuietPhoneShowsWhenItLastConfirmed \
+    anAnswerThatNeverArrivedIsAskedForBeforeTheAlarm \
+    aHelperIsRemindedOfEveryCheckInWithoutAskingTheService
+  screens quiet-phone quiet-phone-missing quiet-phone-es
 }
 
 segment_category_fold() {

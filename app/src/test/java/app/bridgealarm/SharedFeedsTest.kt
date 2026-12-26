@@ -127,4 +127,33 @@ class SharedFeedsTest {
         assertNull(grant.preview(data.copy(sources = emptyList()), now))
         assertTrue(read(report.copy(upcoming = emptyList()))!!.isEmpty())
     }
+
+    @Test
+    fun onlyTimesThatDifferSoonAreNewsForTheGroup() {
+        val day = 86400000L
+        val soon = event.copy(event = "soon", title = "Focus soon", start = now + 39 * day)
+        val far = event.copy(event = "far", title = "Focus far", start = now + 41 * day)
+        fun entry(o: Occurrence) = SharedEntry(sharedEvent(g.id, o.eventKey()), o.start)
+        fun group(vararg shared: Occurrence) =
+            g.copy(
+                events =
+                    shared.map { SharedTime(grant.feed + "/" + entry(it).key, 1, it.start, feed = grant.feed) },
+            )
+        fun news(shared: AlarmGroup, vararg calendar: Occurrence, r: CalendarReport = report) =
+            grant.moved(
+                shared,
+                data.copy(reports = mapOf(source.id to r.copy(upcoming = calendar.toList()))),
+                now,
+            )
+        assertFalse(news(group(event, soon), event, soon))
+        assertTrue("A new date", news(group(event), event, soon))
+        assertTrue("A cancelled one", news(group(event, soon), event))
+        assertTrue("A moved one", news(group(event), event.copy(start = event.start + 60000)))
+        // The calendar is read 45 days ahead, so a daily event adds one at the far end every day.
+        assertFalse(news(group(event), event, far))
+        assertFalse("It rang already", news(group(event.copy(event = "rang", start = now)), r = report))
+        assertFalse("It can't be read", news(group(event), r = report.copy(reduced = true)))
+        val many = List(61) { event.copy(event = "many$it", start = now + day + it) }
+        assertFalse("Too many to share", news(group(event), *many.toTypedArray()))
+    }
 }

@@ -66,6 +66,23 @@ data class SharedCheck(
     /** The requester may no longer cancel: the service would answer "locked". */
     fun cancelLocked(now: Long) =
         state == "accepted" && strict && lockEditsBeforeMs > 0 && now >= at - lockEditsBeforeMs
+
+    /**
+     * When the friend has to confirm again, and until when. The service only says so once the alarm
+     * has rung, and a quiet phone would not hear of it in time.
+     */
+    fun nextConfirmation(): Pair<Long, Long>? {
+        if (!strict || state != "accepted") return null
+        val next = if (nextCheckinAt > 0L) nextCheckinAt else at + checkinIntervalMs
+        if (next <= at) return null
+        val deadline = minOf(next + responseWindowMs, at + LONGEST_LOCK)
+        return next to if (checkinDeadlineAt > 0L) checkinDeadlineAt else deadline
+    }
+
+    /** Only the service ends a strict check. A phone without a connection must not get out of one. */
+    fun over(now: Long) =
+        state == "pending" && now >= at ||
+            state == "accepted" && !strict && now >= at + CODE_WINDOW
 }
 
 data class SharedTime(
@@ -91,15 +108,29 @@ data class PhoneReceipt(
     val at: Long,
     val state: String,
     val seen: Long,
+    // Until when the service counts on this report. Older services leave that to the phone.
+    val until: Long = 0L,
 ) {
+    /** A quiet phone still counts, but only until it misses the next look it promised. */
+    fun fresh(now: Long) =
+        if (until > 0L) now <= until else now - seen in -60000L..1800000L
+
     fun current(e: SharedTime, now: Long) =
         event == e.id &&
             revision == e.revision &&
             state == "armed" &&
             at > now &&
             (at == e.at || at == e.requested) &&
-            (now - seen) in -60000L..1800000L
+            fresh(now)
 }
+
+// The service lists an alarm for two hours after its time.
+private const val LISTED = 7_200_000L
+private const val CODE_WINDOW = 1_800_000L
+// A strict check never outlasts three days.
+private const val LONGEST_LOCK = 3 * 86_400_000L
+// Time to find a connection and set the alarm.
+private const val ANSWER_LEAD = 600_000L
 
 data class GroupMember(val name: String, val joined: Boolean, val expires: Long = 0L)
 
@@ -164,6 +195,17 @@ data class AlarmGroup(
         }
     }
 
+    /**
+     * What the service would answer by now if nobody changed anything. A saved group can be a day
+     * old, and must not bring back an alarm that has passed.
+     */
+    fun settled(now: Long) =
+        copy(
+            alarms = alarms.filter { it.days != 0 || it.at >= now - LISTED },
+            events = events.filter { it.at >= now - LISTED },
+            checks = checks.map { if (it.over(now)) it.copy(state = "expired") else it },
+        )
+
     /** Freeze the revision while the review dialog is on screen. */
     fun action(kind: String, vararg fields: Pair<String, Any>) =
         groupAction(kind, "group" to id, "rev" to rev, *fields).apply {
@@ -201,6 +243,18 @@ data class SharedView(
             )
 
     fun group(id: String) = groups.firstOrNull { it.id == id }
+
+    fun settled(now: Long) = copy(groups = groups.map { it.settled(now) })
+
+    /** The last good moment to ask for a friend's answer that decides whether an alarm rings here. */
+    fun answerDue(now: Long) =
+        groups
+            .filter { it.joined }
+            .flatMap { it.checks }
+            .filter { it.by == me && it.state == "pending" }
+            .map { it.at - ANSWER_LEAD }
+            .filter { it > now }
+            .minOrNull()
 
     /** Whether an alarm that was still to ring, or its whole group, is missing from [next]. */
     fun lostAlarms(next: SharedView, now: Long) =
@@ -308,6 +362,7 @@ data class SharedView(
                                 it.getLong("at"),
                                 it.getString("state"),
                                 it.getLong("seen"),
+                                it.optLong("until"),
                             )
                         }
                     val team = p.optBoolean("team")

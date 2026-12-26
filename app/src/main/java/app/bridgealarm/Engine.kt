@@ -465,7 +465,7 @@ class Engine internal constructor(private val app: Context) {
         schedule()
         if (app.unlocked() && batch.reports.isNotEmpty()) {
             publish()
-            app.groups().refresh()
+            app.groups().tell(scheduleChanged = batch.changes.isNotEmpty())
         }
     }
 
@@ -1114,7 +1114,7 @@ class Engine internal constructor(private val app: Context) {
         advancePlayback()
         schedule()
         confirm(listOfNotNull(dao.get(id)))
-        if (app.unlocked()) app.groups().refresh()
+        if (app.unlocked()) app.groups().tell()
     }
 
     private fun confirm(rows: List<Alarm>) {
@@ -1191,7 +1191,7 @@ class Engine internal constructor(private val app: Context) {
         if (confirmed.isNotEmpty()) confirm(confirmed.sortedByDescending { it.id == focus })
         // A personal alarm can displace a shared alarm or free its slot. Never block on sync.
         if (receiptsChanged && app.unlocked() && app.groups().state.value.view != null)
-            app.groups().refresh(scheduleChanged = !returningReceipts)
+            app.groups().tell(scheduleChanged = !returningReceipts)
     }
 
     fun fire(id: String?, revision: Long?, done: () -> Unit) =
@@ -1304,7 +1304,7 @@ class Engine internal constructor(private val app: Context) {
         ) {
             advancePlayback()
             schedule()
-            if (app.unlocked()) app.groups().refresh()
+            if (app.unlocked()) app.groups().tell()
         }
     }
 

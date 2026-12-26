@@ -30,6 +30,8 @@ data class GroupState(
     val lastUpdate: Long = 0,
     val leaving: Int = 0,
     val contacts: Map<String, String> = emptyMap(),
+    // The service can wake this phone when something changes.
+    val reachable: Boolean = false,
 )
 
 internal data class GoogleChallenge(val client: String, val nonce: String)
@@ -44,7 +46,13 @@ private class Login(
     var exits: Map<String, String> = emptyMap(),
     var contacts: Map<String, String> = emptyMap(),
     var pending: PendingReview? = null,
+    var memory: SyncMemory = SyncMemory(),
 ) {
+    /** The memory as the phone has stored it. */
+    var stored = memory
+    /** Google's new address for this phone, until the service has it. */
+    var address = ""
+
     fun encode() =
         payload(
                 "server" to server,
@@ -62,6 +70,7 @@ private class Login(
                         for ((id, op) in exits) put(payload("group" to id, "op" to op))
                     },
                 "grants" to JSONArray().apply { for (g in grants) put(g.encode()) },
+                "memory" to memory.encode(),
             )
             .also { if (snapshot != null) it.put("view", snapshot) }
             .also { if (pending != null) it.put("pending", pending?.encode()) }
@@ -82,6 +91,7 @@ private class Login(
                     o.items("contacts") { it.getString("group") to it.getString("number") }.toMap()
                 else emptyMap(),
                 o.optJSONObject("pending")?.let(PendingReview::parse),
+                SyncMemory.parse(o.optJSONObject("memory")),
             )
     }
 }
@@ -99,6 +109,11 @@ class GroupService internal constructor(private val app: Context) {
 
     internal fun checkConnection(server: String) = connection(server).check()
 
+    internal fun connects(server: String) = connection(server).pinned
+
+    /** Looks are planned by this clock. The phone tests move it ahead instead of waiting for hours. */
+    internal var clock: () -> Long = System::currentTimeMillis
+
     val state = MutableStateFlow(GroupState(ready = !pinned(BuildConfig.SHARING_ORIGIN)))
     internal val pending = MutableStateFlow<PendingReview?>(null)
     private val serial = Executors.newSingleThreadExecutor()
@@ -113,15 +128,19 @@ class GroupService internal constructor(private val app: Context) {
     private val checkedRestore = AtomicBoolean()
     private var loaded = false
     private var login: Login? = null
-    private var lastReceipt = ""
-    private var sentAt = 0L
+    private var planned = 0L
     private val published = mutableMapOf<String, Long>()
 
     private fun load() {
         if (!access.allowed) throw RemoteError("personal")
         if (loaded) return
         val session = vault.load()?.let(Login::read)
-        val cached = session?.snapshot?.let(SharedView::parse)?.excluding(session.exits.keys)
+        val cached =
+            session
+                ?.snapshot
+                ?.let(SharedView::parse)
+                ?.excluding(session.exits.keys)
+                ?.settled(System.currentTimeMillis())
         app.engine().premium(cached?.premium == true)
         if (cached != null && session.exits.isNotEmpty()) {
             app.engine().useGroups(cached).get(20, TimeUnit.SECONDS)
@@ -135,14 +154,34 @@ class GroupService internal constructor(private val app: Context) {
                 server = session?.server ?: state.value.server,
                 view = cached,
                 ready = true,
-                offline = session != null,
+                offline =
+                    session != null &&
+                        (session.memory.behind || session.memory.lookDue(clock())),
                 issue = if (session == null && vault.ended) "session" else "",
                 grants = session?.grants.orEmpty(),
                 lastUpdate = cached?.now ?: 0,
                 leaving = session?.exits?.size ?: 0,
                 contacts = session?.contacts.orEmpty(),
+                reachable = session?.memory?.address.orEmpty().isNotEmpty(),
             )
-        if (session != null) runCatching { GroupJob.watch(app, session.api.pinned) }
+        if (session != null)
+            runCatching {
+                GroupJob.watch(app, session.api.pinned)
+                if (session.api.pinned) plan(session)
+            }
+    }
+
+    private fun save(s: Login) {
+        vault.store(s.encode())
+        s.stored = s.memory
+    }
+
+    // Android forgets alarms after a restart, so every new process plans the next look again.
+    private fun plan(s: Login) {
+        val due = s.memory.due
+        if (due <= clock() || due - planned in -60_000L..60_000L) return
+        LookReceiver.arm(app, due)
+        planned = due
     }
 
     // A new device must make its own local choice before we ask Android for a transfer.
@@ -175,7 +214,7 @@ class GroupService internal constructor(private val app: Context) {
                 val reply =
                     connection(origin)
                         .send(
-                            payload("action" to "restore", "transfer" to transfer),
+                            payload("action" to "restore", "transfer" to transfer, "next" to true),
                         )
                 require(reply.getBoolean("restored"))
                 start(origin, reply)
@@ -205,7 +244,7 @@ class GroupService internal constructor(private val app: Context) {
         login = null
         pending.value = null
         loaded = true
-        lastReceipt = ""
+        planned = 0L
         published.clear()
         state.value = GroupState(ready = true, issue = issue)
         if (ended) GroupNotices.signedOut(app)
@@ -251,15 +290,71 @@ class GroupService internal constructor(private val app: Context) {
         if (access.allowed && vault.ended) GroupNotices.signedOut(app)
     }
 
+    /** Asks the service what is new. */
     fun refresh(scheduleChanged: Boolean = false, done: (() -> Unit)? = null) {
-        if (!access.allowed || !app.unlocked()) {
-            done?.invoke()
-            return
-        }
-        refreshQueue.request(scheduleChanged, done)
+        if (access.allowed && app.unlocked()) refreshQueue.request(scheduleChanged, done)
+        else done?.invoke()
     }
 
-    private fun syncNow() {
+    /**
+     * Every phone that wakes the service costs as much as all of them at once. So whatever happens
+     * on this phone comes here, and the service only hears of it if it is news for a group, or if it
+     * is time to look anyway.
+     */
+    fun tell(scheduleChanged: Boolean = true, done: (() -> Unit)? = null) {
+        if (access.allowed && app.unlocked()) refreshQueue.tell(scheduleChanged, done)
+        else done?.invoke()
+    }
+
+    /** Asks the service what is new, for as long as Android waits. Says whether something is undone. */
+    internal fun catchUp(done: (undone: Boolean) -> Unit) =
+        refresh(scheduleChanged = true) { serial.execute { done(login?.memory?.behind == true) } }
+
+    /** Something that the service should hear from this phone. */
+    private fun news(s: Login, view: SharedView, report: JSONArray): Boolean {
+        val data = app.engine().data.value
+        val now = System.currentTimeMillis()
+        val groups = view.groups.filter { it.joined }
+        return s.exits.isNotEmpty() ||
+            s.memory.unheard(report) ||
+            (s.memory.held && data.ringing.isEmpty()) ||
+            (groups.isNotEmpty() && s.memory.zone != ZoneId.systemDefault().id) ||
+            AccountabilityLock.pendingReports(app).any {
+                it.ownerUid.isEmpty() || it.ownerUid == s.uid
+            } ||
+            app.engine().prefs.all.keys.any { it.startsWith(resultsOf(s)) } ||
+            groups.any { g ->
+                s.grants.any { grant ->
+                    g.feeds.any { it.by == view.me && it.id == grant.feed && it.rule == grant.rule } &&
+                        grant.moved(g, data, now)
+                }
+            }
+    }
+
+    /** Also brings the alarms here up to date with the groups that this phone knows. */
+    private fun worthAVisit(s: Login, reach: Reach): Boolean {
+        val view = state.value.view?.settled(System.currentTimeMillis())
+        val news =
+            view == null ||
+                news(s, view, app.engine().useGroups(view).get(20, TimeUnit.SECONDS))
+        // A failed visit is repeated by its own job. Only something new here tries again sooner.
+        return s.memory.lookDue(clock()) || (news && (reach == Reach.TELL || !s.memory.behind))
+    }
+
+    private fun fallBehind(s: Login, error: Exception) {
+        val now = clock()
+        s.memory =
+            s.memory.copy(
+                behind = true,
+                due = if (s.memory.lookDue(now)) now + SLOW_LOOK else s.memory.due,
+            )
+        if (s.memory != s.stored) runCatching { save(s) }
+        plan(s)
+        // Another visit can't help a phone with a wrong clock. Setting it right starts one.
+        if ((error as? RemoteError)?.kind != "clock") GroupJob.retry(app)
+    }
+
+    private fun syncNow(reach: Reach) {
         // Access can change while a receipt update waits behind an earlier network call.
         if (!access.allowed || !app.unlocked()) return
         try {
@@ -269,11 +364,13 @@ class GroupService internal constructor(private val app: Context) {
                 state.update { it.copy(offline = true, issue = "previous_server") }
                 return
             }
+            if (reach != Reach.ASK && !worthAVisit(active, reach)) return
             state.update { it.copy(syncing = true) }
             val snapshot = fetch(active)
             update(active, snapshot, checking = true)
         } catch (e: Exception) {
             failure(e)
+            login?.let { fallBehind(it, e) }
         } finally {
             state.update { it.copy(syncing = false) }
         }
@@ -314,15 +411,25 @@ class GroupService internal constructor(private val app: Context) {
         }
     }
 
-    private fun fetch(s: Login, receipts: JSONArray? = null) =
-        s.api.send(
-            payload("action" to "sync", "after" to s.last).apply {
-                if (receipts != null) put("receipts", receipts)
-                if (state.value.view?.groups?.any { it.joined } == true)
-                    put("zone", ZoneId.systemDefault().id)
-            },
-            s.token,
-        )
+    private fun fetch(
+        s: Login,
+        receipts: JSONArray? = null,
+        view: SharedView? = state.value.view,
+    ): JSONObject {
+        val zone = ZoneId.systemDefault().id.takeIf { view?.groups?.any { it.joined } == true }
+        val reply =
+            s.api.send(
+                payload("action" to "sync", "after" to s.last, "next" to true).apply {
+                    if (receipts != null) put("receipts", receipts)
+                    if (zone != null) put("zone", zone)
+                },
+                s.token,
+            )
+        s.memory =
+            s.memory.copy(due = nextLook(reply, clock()), zone = zone ?: s.memory.zone)
+        plan(s)
+        return reply
+    }
 
     fun signIn(
         server: String,
@@ -342,6 +449,7 @@ class GroupService internal constructor(private val app: Context) {
                     "password" to password,
                     "confirm" to replace,
                     "terms" to if (register) GROUP_TERMS else "",
+                    "next" to true,
                 )
             start(url, connection(url).send(body))
         }
@@ -380,6 +488,7 @@ class GroupService internal constructor(private val app: Context) {
                             "credential" to credential,
                             "terms" to if (register) GROUP_TERMS else "",
                             "confirm" to true,
+                            "next" to true,
                         ),
                         active?.token,
                     )
@@ -389,10 +498,13 @@ class GroupService internal constructor(private val app: Context) {
     private fun start(url: String, reply: JSONObject) {
         val user = SharedView.parse(reply)
         val s = Login(url, user.uid, reply.getString("token"))
-        vault.store(s.encode())
+        s.memory = SyncMemory(due = nextLook(reply, clock()))
+        save(s)
         login = s
-        lastReceipt = ""
-        runCatching { GroupJob.watch(app, true) }
+        runCatching {
+            GroupJob.watch(app, true)
+            plan(s)
+        }
         update(s, reply)
         protect(s, fresh = true)
     }
@@ -485,7 +597,7 @@ class GroupService internal constructor(private val app: Context) {
         val previous = s.pending
         s.pending = next
         try {
-            vault.store(s.encode())
+            save(s)
             pending.value = next
         } catch (e: Exception) {
             s.pending = previous
@@ -558,7 +670,7 @@ class GroupService internal constructor(private val app: Context) {
             require(state.value.view?.group(id)?.joined == true)
             active.contacts =
                 if (number.isEmpty()) active.contacts - id else active.contacts + (id to number)
-            vault.store(active.encode())
+            save(active)
             state.update { it.copy(contacts = active.contacts) }
         }
 
@@ -577,8 +689,8 @@ class GroupService internal constructor(private val app: Context) {
         s.exits = s.exits + (id to body.getString("op"))
         s.grants = s.grants.filterNot { it.group == id }
         s.contacts = s.contacts - id
-        val view = before.excluding(s.exits.keys)
-        vault.store(s.encode())
+        val view = before.excluding(s.exits.keys).settled(now)
+        save(s)
         app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
         GroupNotices.sync(app, view)
         state.update {
@@ -588,6 +700,7 @@ class GroupService internal constructor(private val app: Context) {
             update(s, fetch(s))
         } catch (error: IOException) {
             failure(error)
+            login?.let { fallBehind(it, error) }
         }
     }
 
@@ -605,7 +718,7 @@ class GroupService internal constructor(private val app: Context) {
                         // Roll back the queued exit so the protected alarm returns and cheat sync proceeds.
                         s.exits = s.exits - id
                         s.snapshot = redact(reply)
-                        vault.store(s.encode())
+                        save(s)
                         val restored = SharedView.parse(reply).excluding(s.exits.keys)
                         app.engine().useGroups(restored).get(20, TimeUnit.SECONDS)
                         GroupNotices.sync(app, restored)
@@ -619,7 +732,7 @@ class GroupService internal constructor(private val app: Context) {
             if (SharedView.parse(reply).group(id) == null) {
                 s.exits = s.exits - id
                 s.snapshot = redact(reply)
-                vault.store(s.encode())
+                save(s)
             }
         }
         if (lockedRejected) state.update { it.copy(leaving = s.exits.size, issue = "locked") }
@@ -701,9 +814,12 @@ class GroupService internal constructor(private val app: Context) {
         return reply
     }
 
+    // The outcome of a friend check-in, until the service has it.
+    private fun resultsOf(s: Login) = "friend.${s.uid}."
+
     private fun finishPending(s: Login, initial: JSONObject): JSONObject {
         val prefs = app.engine().prefs
-        val prefix = "friend.${s.uid}."
+        val prefix = resultsOf(s)
         var reply = initial
         for ((name, value) in prefs.all.filterKeys { it.startsWith(prefix) }) {
             val id = name.removePrefix(prefix)
@@ -757,18 +873,14 @@ class GroupService internal constructor(private val app: Context) {
             g.feeds.filter { it.by == before.me }) {
             val grant = session.grants.find { it.feed == f.id && it.rule == f.rule }
             val entries = grant?.preview(data, now)
-            if (entries == null || entries.size > 60) {
+            if (entries == null || entries.size > MAX_SHARED_TIMES) {
                 paused.add(f.id)
                 continue
             }
             val checked = data.reports.getValue(grant.source).checkedAt
             if (published[f.rule] == checked) continue
-            val values =
-                g.events
-                    .filter { it.feed == f.id && it.at > now }
-                    .associate { it.id.substringAfter('/') to it.at }
             if (
-                entries.associate { it.key to it.at } != values ||
+                entries.associate { it.key to it.at } != g.sharedTimes(f.id, now) ||
                     checked - f.checked > 10 * 60 * 1000
             ) {
                 reply = session.api.send(grant.publish(f, entries), session.token)
@@ -779,30 +891,38 @@ class GroupService internal constructor(private val app: Context) {
         app.engine().premium(view.premium)
         // The banner outlives a reinstall: the service remembers it for this account.
         AccountabilityLock.rememberServer(app, view.cheatedUntil)
-        val receipts = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
-        val signature = digest(receipts.toString())
-        if (receipts.length() > 0 && (signature != lastReceipt || now - sentAt !in 0..300000)) {
-            for (start in 0 until receipts.length() step 240) {
+        var report = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
+        // A group can change while this phone reports on it. Then the report has to match the change.
+        for (round in 1..3) {
+            val zone = session.memory.zone != ZoneId.systemDefault().id
+            if (
+                !session.memory.unheard(report) &&
+                    !(zone && view.groups.any { it.joined }) &&
+                    (report.length() == 0 || now - session.memory.toldAt in 0..300000)
+            )
+                break
+            for (start in 0 until maxOf(report.length(), 1) step 240) {
                 val chunk = JSONArray()
-                for (index in start until minOf(start + 240, receipts.length())) chunk.put(
-                    receipts.get(index),
+                for (index in start until minOf(start + 240, report.length())) chunk.put(
+                    report.get(index),
                 )
-                reply = fetch(session, chunk)
+                reply = fetch(session, chunk, view)
             }
+            session.memory = session.memory.copy(told = report.lines(), toldAt = now)
             val latest = read()
-            if (view.groups.map { it.id to it.rev } != latest.groups.map { it.id to it.rev }) {
-                app.engine().useGroups(latest).get(20, TimeUnit.SECONDS)
-                lastReceipt = ""
-            } else lastReceipt = signature
-            sentAt = now
+            val changed =
+                view.groups.map { it.id to it.rev } != latest.groups.map { it.id to it.rev }
             view = latest
             app.engine().premium(view.premium)
+            if (!changed) break
+            report = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
         }
         val news = view.notices.filter { it.seq > session.last }
         // The service keeps its news for a week, and a restricted account gets none.
         if (checking && news.isEmpty() && state.value.view?.lostAlarms(view, now) == true)
             GroupNotices.update(app, Incoming(0L, "ended", "", now))
-        val notifications = if (app.engine().data.value.ringing.isEmpty()) news else emptyList()
+        val quiet = app.engine().data.value.ringing.isEmpty()
+        val notifications = if (quiet) news else emptyList()
         notifications
             .lastOrNull { it.kind == "invitation" || it.kind == "check_invite" }
             ?.let { GroupNotices.update(app, it) }
@@ -816,6 +936,13 @@ class GroupService internal constructor(private val app: Context) {
             }
         // A confirmed restriction ends all memberships. Never replay an older invitation.
         if (view.restricted && session.pending != null) rememberPending(session, null)
+        session.memory = session.memory.copy(held = !quiet && news.isNotEmpty())
+        // What a visit could not settle won't be settled by the next one right away.
+        val behind = news(session, view, report)
+        val due = minOf(session.memory.due, view.answerDue(clock()) ?: Long.MAX_VALUE)
+        session.memory = session.memory.copy(behind = behind, due = due)
+        plan(session)
+        if (behind) GroupJob.retry(app) else GroupJob.settled(app)
         if (
             session.snapshot == null ||
                 view.restricted != state.value.view?.restricted ||
@@ -825,12 +952,13 @@ class GroupService internal constructor(private val app: Context) {
                 view.linked != state.value.view?.linked ||
                 view.muted != state.value.view?.muted ||
                 view.premium != state.value.view?.premium ||
+                !session.memory.matches(session.stored) ||
                 now - (session.snapshot?.optLong("now") ?: 0L) > 300000
         ) {
             // Store the last verified schedule for offline viewing, excluding short-lived codes and
             // tokens.
             session.snapshot = redact(reply)
-            vault.store(session.encode())
+            save(session)
         }
         state.update {
             it.copy(
@@ -844,6 +972,7 @@ class GroupService internal constructor(private val app: Context) {
                 lastUpdate = now,
                 leaving = session.exits.size,
                 contacts = session.contacts,
+                reachable = session.memory.address.isNotEmpty(),
             )
         }
     }

@@ -83,7 +83,7 @@ internal fun ConnectCalendarEditor(
     FormSheet(
         previewTitle,
         tr("Review", "Revisar"),
-        entries != null && entries.size <= 60,
+        entries != null && entries.size <= MAX_SHARED_TIMES,
         close,
         {
             if (grant != null && entries != null) {
@@ -185,7 +185,7 @@ internal fun ConnectCalendarEditor(
                             "Comprueba primero este calendario. Falta una lectura completa.",
                         ),
                     )
-                else if (entries.size > 60) Hint(groupError("calendar_limit"))
+                else if (entries.size > MAX_SHARED_TIMES) Hint(groupError("calendar_limit"))
                 else {
                     Text(
                         if (entries.size == 1) tr("1 match", "1 coincidencia")

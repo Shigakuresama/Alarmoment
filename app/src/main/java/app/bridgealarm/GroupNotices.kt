@@ -12,18 +12,25 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import java.util.concurrent.atomic.AtomicBoolean
 
 class GroupJob : JobService() {
     companion object {
         private const val ID = 190
+        private const val RETRY = 191
 
         fun watch(context: Context, on: Boolean) {
             val service = context.getSystemService(JobScheduler::class.java)
-            if (!on) service.cancel(ID)
-            else if (service.getPendingJob(ID) == null) {
+            if (!on) {
+                service.cancel(ID)
+                service.cancel(RETRY)
+                LookReceiver.disarm(context)
+            } else if (service.getPendingJob(ID) == null) {
                 val job =
                     JobInfo.Builder(ID, ComponentName(context, GroupJob::class.java))
                         .setPeriodic(15 * 60 * 1000L)
@@ -32,16 +39,82 @@ class GroupJob : JobService() {
                 check(service.schedule(job) == JobScheduler.RESULT_SUCCESS)
             }
         }
+
+        /** Another visit as soon as there is a connection. Android waits longer after each failure. */
+        fun retry(context: Context) {
+            val service = context.getSystemService(JobScheduler::class.java)
+            // Without this job, the next routine look or the daily one does it later.
+            runCatching {
+                // It may be running right now. A new one would start with the shortest wait again.
+                if (service.getPendingJob(RETRY) != null) return
+                service.schedule(
+                    JobInfo.Builder(RETRY, ComponentName(context, GroupJob::class.java))
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setMinimumLatency(60 * 1000L)
+                        .setBackoffCriteria(10 * 60 * 1000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                        .setPersisted(true)
+                        .build(),
+                )
+            }
+        }
+
+        fun settled(context: Context) =
+            context.getSystemService(JobScheduler::class.java).cancel(RETRY)
     }
 
     override fun onStartJob(params: JobParameters): Boolean {
-        if (!unlocked() || !groups().access.allowed) return false
+        if (!unlocked()) return false
+        val service = groups()
+        if (params.jobId == RETRY) service.catchUp { undone -> jobFinished(params, undone) }
+        else if (!service.access.allowed) return false
         // Stay awake for the phrases the coming alarms need, too.
-        groups().refresh { engine().ringPhrases.topUp { jobFinished(params, false) } }
+        else
+            service.tell(scheduleChanged = false) {
+                engine().ringPhrases.topUp { jobFinished(params, false) }
+            }
         return true
     }
 
-    override fun onStopJob(params: JobParameters) = false
+    /** Android lost patience or the connection. A retry has to come back, a routine look does anyway. */
+    override fun onStopJob(params: JobParameters) = params.jobId == RETRY
+}
+
+/** The few minutes in which every quiet phone asks the service whether something changed. */
+class LookReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (!context.unlocked() || !context.groups().access.allowed) return
+        val pending = goAsync()
+        val waiting = AtomicBoolean(true)
+        val finish = { if (waiting.getAndSet(false)) pending.finish() }
+        // Android ends an app that takes a minute. A slow visit goes on without the broadcast.
+        Handler(Looper.getMainLooper()).postDelayed(finish, 20_000)
+        // The times of a shared calendar only count right after it was read.
+        context.engine().refresh { context.groups().tell(done = finish) }
+    }
+
+    companion object {
+        private fun operation(c: Context) =
+            PendingIntent.getBroadcast(
+                c,
+                0,
+                Intent(c, LookReceiver::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+
+        fun arm(c: Context, at: Long) = c.wakeAt(at, operation(c))
+
+        fun disarm(c: Context) =
+            c.getSystemService(AlarmManager::class.java).cancel(operation(c))
+    }
+}
+
+/** On time even while the phone sleeps. Without access to exact alarms it can take up to an hour. */
+private fun Context.wakeAt(at: Long, operation: PendingIntent) {
+    val manager = getSystemService(AlarmManager::class.java)
+    runCatching {
+        if (exact()) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
+        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
+    }
 }
 
 class HelperReceiver : BroadcastReceiver() {
@@ -193,12 +266,9 @@ object GroupNotices {
         // A strict check-in asks the friend to confirm at each interval.
         if (view != null)
             for (g in view.groups.filter { it.joined }) for (item in g.checks) {
-                if (item.by == view.me || !item.strict || item.state != "accepted") continue
-                if (item.nextCheckinAt <= 0L) continue
-                val deadline =
-                    if (item.checkinDeadlineAt > 0L) item.checkinDeadlineAt
-                    else item.nextCheckinAt + item.responseWindowMs
-                val key = CHECKIN_PREFIX + digest(item.id) + "-" + deadline + "-" + item.nextCheckinAt
+                if (item.by == view.me) continue
+                val (next, deadline) = item.nextConfirmation() ?: continue
+                val key = CHECKIN_PREFIX + digest(item.id) + "-" + deadline + "-" + next
                 if (deadline > now && !prefs.getBoolean("notice.$key", false))
                     wanted.add(key)
             }
@@ -233,21 +303,9 @@ object GroupNotices {
     }
 
     private fun arm(c: Context, keys: Set<String>) {
-        val manager = c.getSystemService(AlarmManager::class.java)
         for (key in keys) {
             val at = key.substringAfterLast('-').toLongOrNull() ?: continue
-            if (at <= System.currentTimeMillis()) deliver(c, key)
-            else
-                runCatching {
-                    if (c.exact())
-                        manager.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            at,
-                            operation(c, key),
-                        )
-                    else
-                        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation(c, key))
-                }
+            if (at <= System.currentTimeMillis()) deliver(c, key) else c.wakeAt(at, operation(c, key))
         }
     }
 

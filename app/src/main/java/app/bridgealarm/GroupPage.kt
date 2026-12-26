@@ -51,6 +51,7 @@ internal fun GroupPage(
     }
     val state by service.state.collectAsStateWithLifecycle()
     val view = state.view
+    val connects = service.connects(state.server)
     var selected by rememberSaveable { mutableStateOf("") }
     var account by remember { mutableStateOf(false) }
     val profiles = remember(a) { AccountProfileStore(a) }
@@ -81,9 +82,9 @@ internal fun GroupPage(
         if (!state.saving) draft.form = null
     }
     BackHandler(group != null) { selected = "" }
-    if (view != null && pinned(state.server) && account)
+    if (view != null && connects && account)
         AccountSheet(a, state, view) { account = false }
-    if (view != null && !view.restricted && pinned(state.server) && draft.owner == view.uid) {
+    if (view != null && !view.restricted && connects && draft.owner == view.uid) {
         if (current != null)
             key(current.what, current.group?.id, current.alarm?.id, current.feed?.id) {
                 when (current.what) {
@@ -140,7 +141,7 @@ internal fun GroupPage(
                             PremiumBadge(Modifier.padding(top = 8.dp))
                     }
                     HelpButton(a, Destination.GROUPS)
-                    if (view != null && pinned(state.server)) {
+                    if (view != null && connects) {
                         IconButton({ service.refresh() }) {
                             Icon(Icons.Outlined.Refresh, tr("Sync now", "Sincronizar ahora"))
                         }
@@ -165,7 +166,7 @@ internal fun GroupPage(
             if (group == null) guideItem(a, Destination.GROUPS)
             if (!state.ready) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             else if (view == null) item { SignIn(a, state) }
-            else if (!pinned(state.server)) item { PreviousService(a) }
+            else if (!connects) item { PreviousService(a) }
             else if (view.restricted) {
                 item { RestrictedAccount { account = true } }
                 if (state.issue.isNotEmpty()) item { GroupProblem(a, state) }
@@ -252,10 +253,16 @@ internal fun GroupPage(
                     }
                     item {
                         Hint(
-                            tr(
-                                "Checks while Alarmoment is open and periodically in the background. Open the app on every phone for urgent changes.",
-                                "Se sincroniza con Alarmoment abierto y periódicamente en segundo plano. Para cambios urgentes abre la app en cada teléfono.",
-                            ),
+                            if (state.reachable)
+                                tr(
+                                    "Changes arrive on their own, usually within a minute. For urgent ones, open Groups on every phone.",
+                                    "Los cambios llegan solos, normalmente en un minuto. Para los urgentes, abre Grupos en cada teléfono.",
+                                )
+                            else
+                                tr(
+                                    "This phone looks for changes every few hours and whenever you open Groups. For urgent ones, open Groups on every phone.",
+                                    "Este teléfono busca cambios cada pocas horas y siempre que abras Grupos. Para los urgentes, abre Grupos en cada teléfono.",
+                                ),
                         )
                     }
                 }
