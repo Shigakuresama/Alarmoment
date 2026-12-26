@@ -50,6 +50,15 @@ class QuietPhonesTest {
     }
 
     @Test
+    fun askingGoogleToForgetAPhoneEndsOnlyAfterATryWithAConnection() {
+        val left = 5 * hour
+        val month = left + 30 * 24 * hour
+        assertFalse(hopeless(left, month, connected = true))
+        assertTrue("Google may not know it any more", hopeless(left, month + 1, connected = true))
+        assertFalse("It was in a drawer", hopeless(left, month + 1, connected = false))
+    }
+
+    @Test
     fun theServiceSaysWhenToLookAgain() {
         // This phone's clock may be a little off. The wait counts, not the hour.
         val here = reply("offer").getLong("now") + 90_000
@@ -109,6 +118,7 @@ class QuietPhonesTest {
                 held = true,
                 behind = true,
                 address = "synthetic-phone-address",
+                reachable = true,
             )
         assertEquals(memory, SyncMemory.parse(JSONObject(memory.encode().toString())))
         assertEquals("Saved by an earlier version", SyncMemory(), SyncMemory.parse(null))

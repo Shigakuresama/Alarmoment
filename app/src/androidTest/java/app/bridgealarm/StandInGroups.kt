@@ -3,6 +3,10 @@ package app.bridgealarm
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.job.JobScheduler
+import android.content.Intent
+import android.os.ParcelFileDescriptor
+import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -10,7 +14,29 @@ import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
+
+/** Google's side of the messages. It notes what the app asked for, and nothing leaves the phone. */
+internal class StandInPush : PushChannel {
+    override var available = true
+    /** Without a connection, Google can't forget a phone. */
+    @Volatile var online = true
+    @Volatile var knowsPhone = false
+    val asked = CopyOnWriteArrayList<Pair<PushOffer, Boolean>>()
+
+    override fun start(offer: PushOffer, fresh: Boolean) {
+        asked.add(offer to fresh)
+        knowsPhone = true
+    }
+
+    override fun keep() = Unit
+
+    override fun stop(done: (gone: Boolean) -> Unit) {
+        if (online) knowsPhone = false
+        done(!knowsPhone)
+    }
+}
 
 /**
  * The account "sam" with one group, against a stand-in service, so nothing leaves the phone. The
@@ -41,6 +67,9 @@ open class StandInGroups : ToolFlow() {
     internal lateinit var standIn: (String) -> GroupConnection
     private lateinit var real: (String) -> GroupConnection
 
+    internal val google = StandInPush()
+    private lateinit var realGoogle: PushChannel
+
     @Before
     fun standIn() {
         val access = service.access
@@ -59,6 +88,8 @@ open class StandInGroups : ToolFlow() {
         }
         real = service.connection
         service.connection = standIn
+        realGoogle = service.push
+        service.push = google
         groups = listOf(club())
         access.resetAfterUnlock()
         check(access.choose(true))
@@ -69,8 +100,10 @@ open class StandInGroups : ToolFlow() {
         refusal = ""
         offline = false
         hold.countDown()
+        google.online = true
         signOut()
         service.connection = real
+        service.push = realGoogle
         service.clock = System::currentTimeMillis
         service.access.disable()
         manager.cancelAll()
@@ -147,6 +180,66 @@ open class StandInGroups : ToolFlow() {
     }
 
     protected fun Notification.text(field: String) = extras.getCharSequence(field)?.toString()
+
+    protected fun shell(command: String) =
+        ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation()
+                    .uiAutomation
+                    .executeShellCommand(command),
+            )
+            .bufferedReader()
+            .use { it.readText() }
+
+    protected fun finish(start: (done: () -> Unit) -> Unit) {
+        val done = CountDownLatch(1)
+        start { done.countDown() }
+        check(done.await(30, TimeUnit.SECONDS))
+    }
+
+    /** The alarm worker can give work to the one for the service, and the other way round. */
+    protected fun settle() =
+        repeat(2) {
+            finish { engine.refresh(done = it) }
+            finish { service.tell(scheduleChanged = false, it) }
+        }
+
+    /** What this phone sent because of [event]. */
+    protected fun sentAfter(event: () -> Unit): List<JSONObject> {
+        settle()
+        val before = sent.size
+        event()
+        settle()
+        return sent.drop(before)
+    }
+
+    protected fun assertQuiet(because: String, event: () -> Unit) =
+        assertEquals(because, emptyList<String>(), sentAfter(event).map { it.toString() })
+
+    /** What the service heard about the group alarm. A visit first asks, then reports. */
+    protected fun List<JSONObject>.reports() =
+        filter { it.has("receipts") }
+            .flatMap { body -> body.items("receipts") { it.getString("state") } }
+
+    protected fun signInWithAnAlarm() {
+        val before = sent.size
+        signIn()
+        waitFor { groupAlarm()?.state == State.ARMED }
+        settle()
+        assertEquals(listOf("armed"), sent.drop(before).reports())
+    }
+
+    protected val jobs
+        get() = ui.activity.getSystemService(JobScheduler::class.java)
+
+    protected fun run(job: Int) = shell("cmd jobscheduler run -f ${ui.activity.packageName} $job")
+
+    protected val routineJob = 190
+    protected val retryJob = 191
+
+    protected fun look() {
+        ui.activity.sendBroadcast(Intent(ui.activity, LookReceiver::class.java))
+        Thread.sleep(1500)
+    }
 
     companion object {
         const val ORIGIN = "https://service.example.invalid"

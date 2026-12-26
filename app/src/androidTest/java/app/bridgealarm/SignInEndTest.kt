@@ -14,15 +14,14 @@ import org.junit.Test
 class SignInEndTest : StandInGroups() {
     private fun notice() = notification(GroupNotices.SIGNED_OUT)
 
-    private fun signInWithAnAlarm() {
-        signIn()
-        waitFor { groupAlarm()?.state == State.ARMED }
+    private fun signInWithoutNotice() {
+        signInWithAnAlarm()
         assertNull(notice())
     }
 
     @Test
     fun aSignInThatEndsIsAnnouncedAndExplained() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         refusal = "session"
         sync()
         waitFor { groupAlarm() == null }
@@ -75,7 +74,7 @@ class SignInEndTest : StandInGroups() {
     fun aRestartRepeatsTheAnnouncementUntilSomeoneHasSeenIt() {
         service.remind()
         assertNull("Nobody was signed in", notice())
-        signInWithAnAlarm()
+        signInWithoutNotice()
         service.remind()
         assertNull("Still signed in", notice())
         refusal = "session"
@@ -93,7 +92,7 @@ class SignInEndTest : StandInGroups() {
 
     @Test
     fun theAnnouncementIsInSpanishToo() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         refusal = "session"
         inLanguage("es") { sync() }
         val notice = checkNotNull(notice())
@@ -106,7 +105,7 @@ class SignInEndTest : StandInGroups() {
 
     @Test
     fun signingOutOnPurposeIsNotAnnounced() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         signOut()
         waitFor { groupAlarm() == null }
         assertNull(notice())
@@ -118,7 +117,7 @@ class SignInEndTest : StandInGroups() {
 
     @Test
     fun aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         // The service forgets its news after a week. This phone may have been off for longer.
         groups = emptyList()
         sync()

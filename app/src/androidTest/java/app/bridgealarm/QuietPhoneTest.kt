@@ -1,13 +1,10 @@
 package app.bridgealarm
 
 import android.app.job.JobInfo
-import android.app.job.JobScheduler
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.*
-import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
@@ -18,52 +15,6 @@ import org.junit.Test
 /** Every phone that asks the service something keeps its database awake. So these tests count. */
 class QuietPhoneTest : StandInGroups() {
     private val hour = 3_600_000L
-
-    private fun shell(command: String) =
-        ParcelFileDescriptor.AutoCloseInputStream(
-                InstrumentationRegistry.getInstrumentation()
-                    .uiAutomation
-                    .executeShellCommand(command),
-            )
-            .bufferedReader()
-            .use { it.readText() }
-
-    private fun finish(start: (done: () -> Unit) -> Unit) {
-        val done = CountDownLatch(1)
-        start { done.countDown() }
-        check(done.await(30, TimeUnit.SECONDS))
-    }
-
-    /** The alarm worker can give work to the one for the service, and the other way round. */
-    private fun settle() =
-        repeat(2) {
-            finish { engine.refresh(done = it) }
-            finish { service.tell(scheduleChanged = false, it) }
-        }
-
-    /** What this phone sent because of [event]. */
-    private fun sentAfter(event: () -> Unit): List<JSONObject> {
-        settle()
-        val before = sent.size
-        event()
-        settle()
-        return sent.drop(before)
-    }
-
-    private fun assertQuiet(because: String, event: () -> Unit) =
-        assertEquals(because, emptyList<String>(), sentAfter(event).map { it.toString() })
-
-    /** What the service heard about the group alarm. A visit first asks, then reports. */
-    private fun List<JSONObject>.reports() =
-        filter { it.has("receipts") }
-            .flatMap { body -> body.items("receipts") { it.getString("state") } }
-
-    private fun signInWithAnAlarm() {
-        signIn()
-        waitFor { groupAlarm()?.state == State.ARMED }
-        settle()
-        assertEquals(listOf("armed"), sent.reports())
-    }
 
     /** Rings as on the alarm screen, without four hours of waiting. */
     private fun ring(alarm: Alarm) {
@@ -86,14 +37,6 @@ class QuietPhoneTest : StandInGroups() {
             Task.MATH,
             phrase = "Ready for my walk",
         )
-
-    private val jobs
-        get() = ui.activity.getSystemService(JobScheduler::class.java)
-
-    private fun run(job: Int) = shell("cmd jobscheduler run -f ${ui.activity.packageName} $job")
-
-    private val routineJob = 190
-    private val retryJob = 191
 
     @Test
     fun aPhoneWithoutNewsAsksNothing() {
@@ -461,10 +404,5 @@ class QuietPhoneTest : StandInGroups() {
         )
         sync()
         assertEquals(planned, reminders())
-    }
-
-    private fun look() {
-        ui.activity.sendBroadcast(Intent(ui.activity, LookReceiver::class.java))
-        Thread.sleep(1500)
     }
 }

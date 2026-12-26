@@ -104,6 +104,8 @@ class GroupService internal constructor(private val app: Context) {
     internal val access = SharingAccess(app)
     /** The build of the phone tests has no service. They put one here that answers in its place. */
     internal var connection: (String) -> GroupConnection = { GroupConnection(it, access) }
+    /** Google's messages. The phone tests put a stand-in here. */
+    internal var push: PushChannel = GooglePush(app)
     private val Login.api
         get() = connection(server)
 
@@ -129,6 +131,7 @@ class GroupService internal constructor(private val app: Context) {
     private var loaded = false
     private var login: Login? = null
     private var planned = 0L
+    private var askedGoogle = 0L
     private val published = mutableMapOf<String, Long>()
 
     private fun load() {
@@ -162,7 +165,7 @@ class GroupService internal constructor(private val app: Context) {
                 lastUpdate = cached?.now ?: 0,
                 leaving = session?.exits?.size ?: 0,
                 contacts = session?.contacts.orEmpty(),
-                reachable = session?.memory?.address.orEmpty().isNotEmpty(),
+                reachable = session?.memory?.reachable == true,
             )
         if (session != null)
             runCatching {
@@ -186,6 +189,7 @@ class GroupService internal constructor(private val app: Context) {
 
     // A new device must make its own local choice before we ask Android for a transfer.
     fun restoreOnLaunch() {
+        if (app.unlocked()) serial.execute { if (!vault.exists()) sayGoodbye() }
         val origin = BuildConfig.SHARING_ORIGIN
         if (
             !access.allowed ||
@@ -234,6 +238,13 @@ class GroupService internal constructor(private val app: Context) {
         }
     }
 
+    /** Google forgets this phone too, now or once there is a connection. */
+    private fun sayGoodbye(done: (gone: Boolean) -> Unit = {}) =
+        push.stop { gone ->
+            if (!gone) GroupJob.retry(app)
+            done(gone)
+        }
+
     private fun clear(issue: String = "", ended: Boolean = false) {
         app.engine().useGroups(null).get(20, TimeUnit.SECONDS)
         app.engine().premium(false)
@@ -245,7 +256,9 @@ class GroupService internal constructor(private val app: Context) {
         pending.value = null
         loaded = true
         planned = 0L
+        askedGoogle = 0L
         published.clear()
+        sayGoodbye()
         state.value = GroupState(ready = true, issue = issue)
         if (ended) GroupNotices.signedOut(app)
     }
@@ -308,7 +321,42 @@ class GroupService internal constructor(private val app: Context) {
 
     /** Asks the service what is new, for as long as Android waits. Says whether something is undone. */
     internal fun catchUp(done: (undone: Boolean) -> Unit) =
-        refresh(scheduleChanged = true) { serial.execute { done(login?.memory?.behind == true) } }
+        refresh(scheduleChanged = true) {
+            serial.execute {
+                val s = login
+                if (s != null) done(s.memory.behind)
+                // Nobody is signed in, so the only thing left to do is at Google.
+                else if (loaded || !access.allowed) sayGoodbye { gone -> done(!gone) }
+                else done(false)
+            }
+        }
+
+    /** Google's address for this phone. It comes after every registration, mostly unchanged. */
+    internal fun reached(address: String) {
+        // Older Google Play services answer with something that the service can't use.
+        if (!address.matches(Regex("[\\w-]{16,64}"))) return
+        serial.execute {
+            val s = runCatching { load(); login }.getOrNull()
+            if (s == null || address == s.memory.address) return@execute
+            s.address = address
+            refresh(scheduleChanged = true)
+        }
+    }
+
+    /** What the service should know about messages to this phone: an address, or "" for none. */
+    private fun addressNews(s: Login) =
+        s.address.ifEmpty { if (s.memory.address.isNotEmpty() && !push.available) "" else null }
+
+    /** The service says whether it can reach this phone, and if not, how to register for that. */
+    private fun follow(s: Login, reply: JSONObject) {
+        s.memory = s.memory.copy(reachable = reply.opt("push") == true)
+        val offer = PushOffer.read(reply, app.packageName) ?: return
+        val now = clock()
+        if (now - askedGoogle in 0 until 3_600_000L || !push.available) return
+        askedGoogle = now
+        // If the service had an address, Google no longer delivers to it.
+        push.start(offer, fresh = s.memory.address.isNotEmpty())
+    }
 
     /** Something that the service should hear from this phone. */
     private fun news(s: Login, view: SharedView, report: JSONArray): Boolean {
@@ -316,6 +364,7 @@ class GroupService internal constructor(private val app: Context) {
         val now = System.currentTimeMillis()
         val groups = view.groups.filter { it.joined }
         return s.exits.isNotEmpty() ||
+            addressNews(s) != null ||
             s.memory.unheard(report) ||
             (s.memory.held && data.ringing.isEmpty()) ||
             (groups.isNotEmpty() && s.memory.zone != ZoneId.systemDefault().id) ||
@@ -365,9 +414,11 @@ class GroupService internal constructor(private val app: Context) {
                 return
             }
             if (reach != Reach.ASK && !worthAVisit(active, reach)) return
+            val routine = active.memory.lookDue(clock())
             state.update { it.copy(syncing = true) }
             val snapshot = fetch(active)
             update(active, snapshot, checking = true)
+            if (routine) push.keep()
         } catch (e: Exception) {
             failure(e)
             login?.let { fallBehind(it, e) }
@@ -417,16 +468,24 @@ class GroupService internal constructor(private val app: Context) {
         view: SharedView? = state.value.view,
     ): JSONObject {
         val zone = ZoneId.systemDefault().id.takeIf { view?.groups?.any { it.joined } == true }
+        val address = addressNews(s)
         val reply =
             s.api.send(
                 payload("action" to "sync", "after" to s.last, "next" to true).apply {
                     if (receipts != null) put("receipts", receipts)
                     if (zone != null) put("zone", zone)
+                    if (address != null) put("push", address)
                 },
                 s.token,
             )
         s.memory =
-            s.memory.copy(due = nextLook(reply, clock()), zone = zone ?: s.memory.zone)
+            s.memory.copy(
+                due = nextLook(reply, clock()),
+                zone = zone ?: s.memory.zone,
+                address = address ?: s.memory.address,
+            )
+        s.address = ""
+        follow(s, reply)
         plan(s)
         return reply
     }
@@ -505,6 +564,7 @@ class GroupService internal constructor(private val app: Context) {
             GroupJob.watch(app, true)
             plan(s)
         }
+        follow(s, reply)
         update(s, reply)
         protect(s, fresh = true)
     }
@@ -972,7 +1032,7 @@ class GroupService internal constructor(private val app: Context) {
                 lastUpdate = now,
                 leaving = session.exits.size,
                 contacts = session.contacts,
-                reachable = session.memory.address.isNotEmpty(),
+                reachable = session.memory.reachable,
             )
         }
     }

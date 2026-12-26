@@ -60,7 +60,9 @@ internal data class SyncMemory(
     val held: Boolean = false,
     // The last visit failed or left something undone. Another one is not due right away.
     val behind: Boolean = false,
+    // Google's address for this phone, as the service heard it.
     val address: String = "",
+    val reachable: Boolean = false,
 ) {
     fun lookDue(now: Long) = due - now !in 1L..LONGEST_WAIT
 
@@ -80,6 +82,7 @@ internal data class SyncMemory(
             "held" to held,
             "behind" to behind,
             "address" to address,
+            "reachable" to reachable,
         )
 
     companion object {
@@ -95,6 +98,7 @@ internal data class SyncMemory(
                 o.getBoolean("held"),
                 o.getBoolean("behind"),
                 o.getString("address"),
+                o.getBoolean("reachable"),
             )
         }
     }

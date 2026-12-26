@@ -887,6 +887,12 @@ segment_group_service() {
     anAnswerThatNeverArrivedIsAskedForBeforeTheAlarm \
     aHelperIsRemindedOfEveryCheckInWithoutAskingTheService
   screens quiet-phone quiet-phone-missing quiet-phone-es
+  run_cases PushMessagesTest aPhoneTellsOnceHowGoogleReachesIt \
+    aMessageBringsAChangeWhileNobodyLooks anAddressThatGoogleDroppedIsReplaced \
+    withoutGooglePlayServicesThePhoneSaysSo aPhoneThatLeavesOfflineIsForgottenOnceItIsBack \
+    aGoodbyeThatWasInterruptedIsFinishedLater \
+    nothingStartsBeforeSomeoneSignsInAndWrongSettingsDoNoHarm
+  screens push-reachable push-reachable-es
 }
 
 segment_category_fold() {
