@@ -204,6 +204,10 @@ class BrokenVisitTest : StandInGroups() {
         sync()
         assertFalse(service.state.value.offline)
         assertEquals("Nobody says why it is back", "locked", service.state.value.issue)
+        // The friend takes the check-in back while the reason is on screen.
+        checked(protectedCheck("cancelled"))
+        sync()
+        assertEquals("They can leave now", "", service.state.value.issue)
     }
 
     @Test

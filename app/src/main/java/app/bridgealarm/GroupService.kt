@@ -1114,8 +1114,9 @@ class GroupService internal constructor(private val app: Context) {
         session.memory = session.memory.copy(behind = behind, due = due)
         plan(session)
         if (behind) GroupJob.retry(app)
-        val refused = session.refused
-        if (!view.keeps(refused)) session.refused = ""
+        // Whoever can leave after all has no use for the reason why they could not.
+        val free = session.refused.isNotEmpty() && !view.keeps(session.refused)
+        if (free) session.refused = ""
         if (
             session.snapshot == null ||
                 view.restricted != known?.restricted ||
@@ -1123,7 +1124,7 @@ class GroupService internal constructor(private val app: Context) {
                 view.groups != known?.groups ||
                 news.isNotEmpty() ||
                 told ||
-                session.refused != refused ||
+                free ||
                 view.linked != known?.linked ||
                 view.muted != known?.muted ||
                 view.premium != known?.premium ||
@@ -1141,6 +1142,7 @@ class GroupService internal constructor(private val app: Context) {
                     offline = false,
                     issue =
                         when {
+                            free && it.issue == "locked" -> ""
                             it.issue !in listOf("", "offline", "clock") -> it.issue
                             session.refused.isNotEmpty() -> "locked"
                             else -> ""
