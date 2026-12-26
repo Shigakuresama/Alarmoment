@@ -112,7 +112,10 @@ class ResetReceiver : BroadcastReceiver() {
             zone = zone,
             clockMoved = i.action == Intent.ACTION_TIME_CHANGED,
         ) {
-            if (c.unlocked()) c.groups().refresh()
+            if (c.unlocked()) {
+                if (!zone) c.groups().remind()
+                c.groups().refresh()
+            }
             pending.finish()
         }
     }

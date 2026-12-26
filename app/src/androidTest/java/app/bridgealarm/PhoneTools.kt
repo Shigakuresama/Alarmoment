@@ -28,3 +28,15 @@ fun captureScreen(name: String) {
     }
     b.recycle()
 }
+
+/** Override the app language for this process only, and put it back afterwards. */
+internal fun <T> inLanguage(code: String, block: () -> T): T {
+    val field = BridgeLanguage::class.java.getDeclaredField("active").apply { isAccessible = true }
+    val saved = field.get(null)
+    field.set(null, code)
+    try {
+        return block()
+    } finally {
+        field.set(null, saved)
+    }
+}

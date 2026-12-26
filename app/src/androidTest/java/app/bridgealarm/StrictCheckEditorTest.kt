@@ -34,18 +34,6 @@ class StrictCheckEditorTest {
     private fun chip(group: String, label: String) =
         hasAnyAncestor(hasTestTag(group)) and hasText(label) and hasClickAction()
 
-    /** Override the app language for this process only, and put it back afterwards. */
-    private fun <T> inLanguage(code: String, block: () -> T): T {
-        val field = BridgeLanguage::class.java.getDeclaredField("active").apply { isAccessible = true }
-        val saved = field.get(null)
-        field.set(null, code)
-        try {
-            return block()
-        } finally {
-            field.set(null, saved)
-        }
-    }
-
     private fun check(
         strict: String,
         custom: String,

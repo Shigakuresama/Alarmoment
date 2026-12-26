@@ -1,0 +1,132 @@
+package app.bridgealarm
+
+import android.app.Notification
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Group alarms leave the phone together with the sign-in, so the person must hear about it. */
+class SignInEndTest : StandInGroups() {
+    private fun notice() = notification(GroupNotices.SIGNED_OUT)
+
+    private fun signInWithAnAlarm() {
+        signIn()
+        waitFor { groupAlarm()?.state == State.ARMED }
+        assertNull(notice())
+    }
+
+    @Test
+    fun aSignInThatEndsIsAnnouncedAndExplained() {
+        signInWithAnAlarm()
+        refusal = "session"
+        sync()
+        waitFor { groupAlarm() == null }
+        val notice = checkNotNull(notice()) { "Nobody said that the group alarm is gone" }
+        assertEquals("You’re signed out on this phone", notice.text(Notification.EXTRA_TITLE))
+        assertEquals(
+            "Group alarms won’t ring here until you sign in again. Your own alarms still ring.",
+            notice.text(Notification.EXTRA_BIG_TEXT),
+        )
+        assertTrue("It waits longer than a holiday", notice.timeoutAfter > 14 * 86400000L)
+
+        // Android often ends an app that nobody is looking at. The page explains it afterwards too.
+        val restarted = GroupService(ui.activity.applicationContext)
+        restarted.connection = standIn
+        sync(restarted)
+        assertEquals("session", restarted.state.value.issue)
+        assertNotNull(notice())
+        val a = ui.activity
+        val ended = restarted.state.value
+        ui.runOnUiThread {
+            a.setContent {
+                BridgeTheme {
+                    Surface(Modifier.fillMaxSize(), color = colors.background) {
+                        Column(
+                            Modifier.safeDrawingPadding()
+                                .verticalScroll(rememberScrollState())
+                                .padding(18.dp),
+                        ) {
+                            AccountForm(a, ended, ServiceHealth(false))
+                        }
+                    }
+                }
+            }
+        }
+        ready("This session ended. Sign in again to receive group alarms.")
+        ready("Sign in to Alarmoment")
+        shot("signed-out")
+
+        refusal = ""
+        signIn()
+        waitFor { groupAlarm()?.state == State.ARMED }
+        assertNull("Signed in again", notice())
+        val later = GroupService(ui.activity.applicationContext)
+        later.connection = standIn
+        sync(later)
+        assertEquals("", later.state.value.issue)
+    }
+
+    @Test
+    fun aRestartRepeatsTheAnnouncementUntilSomeoneHasSeenIt() {
+        service.remind()
+        assertNull("Nobody was signed in", notice())
+        signInWithAnAlarm()
+        service.remind()
+        assertNull("Still signed in", notice())
+        refusal = "session"
+        sync()
+        // Android removes every notification when the phone restarts or the app is updated.
+        manager.cancelAll()
+        assertNull(notice())
+        service.remind()
+        assertNotNull(notice())
+        service.dismiss()
+        waitFor { notice() == null }
+        service.remind()
+        assertNull("Someone closed the message", notice())
+    }
+
+    @Test
+    fun theAnnouncementIsInSpanishToo() {
+        signInWithAnAlarm()
+        refusal = "session"
+        inLanguage("es") { sync() }
+        val notice = checkNotNull(notice())
+        assertEquals("Se cerró tu sesión en este teléfono", notice.text(Notification.EXTRA_TITLE))
+        assertEquals(
+            "Las alarmas de grupo no sonarán aquí hasta que vuelvas a entrar. Las tuyas sí sonarán.",
+            notice.text(Notification.EXTRA_BIG_TEXT),
+        )
+    }
+
+    @Test
+    fun signingOutOnPurposeIsNotAnnounced() {
+        signInWithAnAlarm()
+        signOut()
+        waitFor { groupAlarm() == null }
+        assertNull(notice())
+        // The service may also refuse something that a page asks for when nobody is signed in.
+        service.mutate(groupAction("invitations", "muted" to true))
+        waitFor { service.state.value.issue == "session" }
+        assertNull(notice())
+    }
+
+    @Test
+    fun aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService() {
+        signInWithAnAlarm()
+        // The service forgets its news after a week. This phone may have been off for longer.
+        groups = emptyList()
+        sync()
+        waitFor { groupAlarm() == null }
+        val notice = checkNotNull(notification(GroupNotices.GROUP))
+        assertEquals("Alarm group updated", notice.text(Notification.EXTRA_TITLE))
+        manager.cancel(GroupNotices.GROUP)
+        sync()
+        assertNull("Said once", notification(GroupNotices.GROUP))
+    }
+}

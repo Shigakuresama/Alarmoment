@@ -202,6 +202,18 @@ data class SharedView(
 
     fun group(id: String) = groups.firstOrNull { it.id == id }
 
+    /** Whether an alarm that was still to ring, or its whole group, is missing from [next]. */
+    fun lostAlarms(next: SharedView, now: Long) =
+        groups.any { group ->
+            val same = next.group(group.id)
+            group.joined &&
+                (same?.joined != true ||
+                    group.alarms.any { alarm ->
+                        (alarm.days != 0 || alarm.at > now) &&
+                            same.alarms.none { it.id == alarm.id }
+                    })
+        }
+
     fun pending() =
         groups.count { !it.joined && it.guest == me } +
             groups.sumOf { g -> g.checks.count { it.state == "pending" && it.by != me } }

@@ -56,6 +56,7 @@ object GroupNotices {
     const val GROUP = 64
     const val HELPER = 65
     const val CHECKIN = 66
+    const val SIGNED_OUT = 67
     private const val WAITS = "helperTimes"
     private const val CHANNEL = "group_updates"
     private const val CHECKIN_CHANNEL = "partner_checkins"
@@ -70,7 +71,14 @@ object GroupNotices {
             PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun notify(c: Context, title: String, detail: String, id: Int, urgent: Boolean = false) {
+    private fun notify(
+        c: Context,
+        title: String,
+        detail: String,
+        id: Int,
+        urgent: Boolean = false,
+        hours: Int = 12,
+    ) {
         val manager = c.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
         val channel = if (urgent) CHECKIN_CHANNEL else CHANNEL
@@ -108,10 +116,11 @@ object GroupNotices {
                 .setSmallIcon(R.drawable.notice)
                 .setContentTitle(title)
                 .setContentText(detail)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
                 .setAutoCancel(true)
                 .setContentIntent(open)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setTimeoutAfter(12 * 60 * 60 * 1000L)
+                .setTimeoutAfter(hours * 60 * 60 * 1000L)
                 .build(),
         )
     }
@@ -151,6 +160,23 @@ object GroupNotices {
         )
     }
 
+    /**
+     * The service ended the sign-in, and the group alarms went with it. It says the same after 90
+     * unused days and when the account moves to another phone, so this has to be true for both.
+     */
+    fun signedOut(c: Context) =
+        notify(
+            c,
+            tr("You’re signed out on this phone", "Se cerró tu sesión en este teléfono"),
+            tr(
+                "Group alarms won’t ring here until you sign in again. Your own alarms still ring.",
+                "Las alarmas de grupo no sonarán aquí hasta que vuelvas a entrar. Las tuyas sí sonarán.",
+            ),
+            SIGNED_OUT,
+            // Without a limit, Android 16 takes it away after three days.
+            hours = 30 * 24,
+        )
+
     // Only an opaque id and time are needed before first unlock. No code is stored or shown here.
     @Synchronized
     fun sync(c: Context, view: SharedView?) {
@@ -189,8 +215,10 @@ object GroupNotices {
                     remove(key)
             }
         }
+        val alerts = c.getSystemService(NotificationManager::class.java)
+        // Someone is signed in, or has just signed out on purpose.
+        alerts.cancel(SIGNED_OUT)
         if (view == null) {
-            val alerts = c.getSystemService(NotificationManager::class.java)
             alerts.cancel(GROUP)
             alerts.cancel(HELPER)
             alerts.cancel(CHECKIN)

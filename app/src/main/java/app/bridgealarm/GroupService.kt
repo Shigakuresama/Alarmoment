@@ -92,10 +92,12 @@ private class Login(
  */
 class GroupService internal constructor(private val app: Context) {
     internal val access = SharingAccess(app)
+    /** The build of the phone tests has no service. They put one here that answers in its place. */
+    internal var connection: (String) -> GroupConnection = { GroupConnection(it, access) }
     private val Login.api
-        get() = GroupConnection(server, access)
+        get() = connection(server)
 
-    internal fun checkConnection(server: String) = GroupConnection(server, access).check()
+    internal fun checkConnection(server: String) = connection(server).check()
 
     val state = MutableStateFlow(GroupState(ready = !pinned(BuildConfig.SHARING_ORIGIN)))
     internal val pending = MutableStateFlow<PendingReview?>(null)
@@ -134,12 +136,13 @@ class GroupService internal constructor(private val app: Context) {
                 view = cached,
                 ready = true,
                 offline = session != null,
+                issue = if (session == null && vault.ended) "session" else "",
                 grants = session?.grants.orEmpty(),
                 lastUpdate = cached?.now ?: 0,
                 leaving = session?.exits?.size ?: 0,
                 contacts = session?.contacts.orEmpty(),
             )
-        if (session != null) runCatching { GroupJob.watch(app, pinned(session.server)) }
+        if (session != null) runCatching { GroupJob.watch(app, session.api.pinned) }
     }
 
     // A new device must make its own local choice before we ask Android for a transfer.
@@ -170,7 +173,7 @@ class GroupService internal constructor(private val app: Context) {
             if (!access.allowed || login != null || saving.get() || !app.unlocked()) return@execute
             try {
                 val reply =
-                    GroupConnection(origin, access)
+                    connection(origin)
                         .send(
                             payload("action" to "restore", "transfer" to transfer),
                         )
@@ -192,19 +195,20 @@ class GroupService internal constructor(private val app: Context) {
         }
     }
 
-    private fun clear(issue: String = "") {
+    private fun clear(issue: String = "", ended: Boolean = false) {
         app.engine().useGroups(null).get(20, TimeUnit.SECONDS)
         app.engine().premium(false)
         GroupNotices.sync(app, null)
         runCatching { GroupJob.watch(app, false) }
         restore.clear()
-        vault.clear()
+        vault.clear(ended)
         login = null
         pending.value = null
         loaded = true
         lastReceipt = ""
         published.clear()
         state.value = GroupState(ready = true, issue = issue)
+        if (ended) GroupNotices.signedOut(app)
     }
 
     private fun failure(error: Exception) {
@@ -216,7 +220,9 @@ class GroupService internal constructor(private val app: Context) {
             }
         Log.w("Alarmoment", "Group operation failed (${error.javaClass.simpleName})")
         if (code == "session") {
-            clear(code)
+            // A page can also ask for something when nobody is signed in. That ends nothing.
+            if (login != null) clear(code, ended = true)
+            else state.update { it.copy(ready = true, issue = code) }
             return
         }
         if (code == "stale" || code == "missing" || code == "permission" || code == "unavailable")
@@ -232,6 +238,17 @@ class GroupService internal constructor(private val app: Context) {
 
     fun dismiss() {
         state.update { it.copy(issue = "") }
+        serial.execute {
+            if (loaded && login == null && vault.ended) {
+                vault.clear()
+                GroupNotices.sync(app, null)
+            }
+        }
+    }
+
+    /** A restart and an update of the app remove every notification, read or not. */
+    fun remind() {
+        if (access.allowed && vault.ended) GroupNotices.signedOut(app)
     }
 
     fun refresh(scheduleChanged: Boolean = false, done: (() -> Unit)? = null) {
@@ -248,13 +265,13 @@ class GroupService internal constructor(private val app: Context) {
         try {
             load()
             val active = login ?: return
-            if (!pinned(active.server)) {
+            if (!active.api.pinned) {
                 state.update { it.copy(offline = true, issue = "previous_server") }
                 return
             }
             state.update { it.copy(syncing = true) }
             val snapshot = fetch(active)
-            update(active, snapshot)
+            update(active, snapshot, checking = true)
         } catch (e: Exception) {
             failure(e)
         } finally {
@@ -326,7 +343,7 @@ class GroupService internal constructor(private val app: Context) {
                     "confirm" to replace,
                     "terms" to if (register) GROUP_TERMS else "",
                 )
-            start(url, GroupConnection(url, access).send(body))
+            start(url, connection(url).send(body))
         }
 
     internal fun googleStart(server: String, callback: (GoogleChallenge?) -> Unit) {
@@ -337,8 +354,7 @@ class GroupService internal constructor(private val app: Context) {
             if (!pinned(url)) throw RemoteError("previous_server")
             require(active == null || active.server == url)
             val response =
-                GroupConnection(url, access)
-                    .send(payload("action" to "googleChallenge"), active?.token)
+                connection(url).send(payload("action" to "googleChallenge"), active?.token)
             challenge = GoogleChallenge(response.getString("clientId"), response.getString("nonce"))
         }
     }
@@ -356,7 +372,7 @@ class GroupService internal constructor(private val app: Context) {
             if (!pinned(url)) throw RemoteError("previous_server")
             require((active != null) == linking && (active == null || active.server == url))
             val reply =
-                GroupConnection(url, access)
+                connection(url)
                     .send(
                         payload(
                             "action" to "google",
@@ -396,7 +412,7 @@ class GroupService internal constructor(private val app: Context) {
             val deletedUid = s?.uid.orEmpty()
             if (delete) {
                 requireNotNull(s).api.send(groupAction("closeAccount"), s.token)
-            } else if (s != null && pinned(s.server)) {
+            } else if (s != null && s.api.pinned) {
                 runCatching { s.api.send(groupAction("logout"), s.token) }
             }
             clear()
@@ -721,7 +737,8 @@ class GroupService internal constructor(private val app: Context) {
         return reply
     }
 
-    private fun update(session: Login, initial: JSONObject) {
+    /** [checking] is a look at what others did. The person's own changes need no notification. */
+    private fun update(session: Login, initial: JSONObject, checking: Boolean = false) {
         var reply = initial
         fun read(): SharedView =
             SharedView.parse(reply)
@@ -781,10 +798,11 @@ class GroupService internal constructor(private val app: Context) {
             view = latest
             app.engine().premium(view.premium)
         }
-        val notifications =
-            if (app.engine().data.value.ringing.isEmpty())
-                view.notices.filter { it.seq > session.last }
-            else emptyList()
+        val news = view.notices.filter { it.seq > session.last }
+        // The service keeps its news for a week, and a restricted account gets none.
+        if (checking && news.isEmpty() && state.value.view?.lostAlarms(view, now) == true)
+            GroupNotices.update(app, Incoming(0L, "ended", "", now))
+        val notifications = if (app.engine().data.value.ringing.isEmpty()) news else emptyList()
         notifications
             .lastOrNull { it.kind == "invitation" || it.kind == "check_invite" }
             ?.let { GroupNotices.update(app, it) }

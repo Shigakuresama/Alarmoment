@@ -1,0 +1,140 @@
+package app.bridgealarm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Before
+
+/**
+ * The account "sam" with one group, against a stand-in service, so nothing leaves the phone. The
+ * server's own tests cover the real requests.
+ */
+open class StandInGroups : ToolFlow() {
+    protected val service
+        get() = ui.activity.groups()
+
+    /** Every request that a phone made, oldest first. */
+    protected val sent = CopyOnWriteArrayList<JSONObject>()
+
+    /** Why the service refuses every request, such as "session". Empty when it answers. */
+    @Volatile protected var refusal = ""
+
+    /** The groups that the service has for sam. */
+    @Volatile protected var groups = listOf<JSONObject>()
+
+    internal lateinit var standIn: (String) -> GroupConnection
+    private lateinit var real: (String) -> GroupConnection
+
+    @Before
+    fun standIn() {
+        val access = service.access
+        standIn = { server ->
+            object : GroupConnection(server, access) {
+                override val pinned = true
+
+                override fun send(body: JSONObject, token: String?): JSONObject {
+                    sent.add(body)
+                    if (refusal.isNotEmpty()) throw RemoteError(refusal)
+                    return answer(body)
+                }
+            }
+        }
+        real = service.connection
+        service.connection = standIn
+        groups = listOf(club())
+        access.resetAfterUnlock()
+        check(access.choose(true))
+    }
+
+    @After
+    fun leaveNothing() {
+        refusal = ""
+        signOut()
+        service.connection = real
+        service.access.disable()
+        manager.cancelAll()
+    }
+
+    protected open fun answer(body: JSONObject): JSONObject =
+        payload(
+                "protocol" to 1,
+                "now" to System.currentTimeMillis(),
+                "name" to "sam",
+                "uid" to "00000000-0000-4000-8000-000000000002",
+                "google" to false,
+                "linked" to false,
+                "groups" to JSONArray(groups),
+                "notices" to JSONArray(),
+            )
+            .apply { if (body.getString("action") == "login") put("token", "synthetic") }
+
+    /** One alarm, four hours from now. */
+    private fun club(): JSONObject {
+        val at = System.currentTimeMillis() + 4 * 60 * 60 * 1000L
+        return JSONObject(
+            """{"id":"00000000-0000-4000-8000-000000000003","name":"Saturday club","owner":"alex",
+            "guest":"sam","rev":2,"grants":0,"joined":true,"feeds":[],"checks":[],"receipts":[],
+            "alarms":[{"id":"run","by":"alex","title":"Trail run","at":$at,"zone":"UTC","days":0,"others":0}],
+            "events":[{"id":"run/day1","revision":1,"at":$at,"lead":0,"title":"Trail run","alarm":"run"}]}""",
+        )
+    }
+
+    protected fun groupAlarm() = engine.data.value.alarms.singleOrNull { it.shared && it.active }
+
+    protected fun signIn() {
+        val done = CountDownLatch(1)
+        var worked = false
+        service.signIn(ORIGIN, "sam", "Synthetic example only", register = false) {
+            worked = it
+            done.countDown()
+        }
+        check(done.await(20, TimeUnit.SECONDS) && worked) { "No sign-in: ${service.state.value}" }
+    }
+
+    protected fun signOut() {
+        val done = CountDownLatch(1)
+        service.signOut { done.countDown() }
+        check(done.await(20, TimeUnit.SECONDS))
+    }
+
+    /** One check with the service, from start to finish. */
+    protected fun sync(on: GroupService = service) {
+        val done = CountDownLatch(1)
+        on.refresh(scheduleChanged = true) { done.countDown() }
+        check(done.await(20, TimeUnit.SECONDS))
+    }
+
+    protected val manager: NotificationManager
+        get() = ui.activity.getSystemService(NotificationManager::class.java)
+
+    private fun shown(id: Int) = manager.activeNotifications.singleOrNull { it.id == id }
+
+    /**
+     * What Android shows once it has caught up. It posts and removes notifications in order but a
+     * moment later, so one more goes in and out first.
+     */
+    protected fun notification(id: Int): Notification? {
+        manager.createNotificationChannel(
+            NotificationChannel("mark", "Mark", NotificationManager.IMPORTANCE_MIN),
+        )
+        val mark = Notification.Builder(ui.activity, "mark").setSmallIcon(R.drawable.notice)
+        manager.notify(MARK, mark.build())
+        waitFor { shown(MARK) != null }
+        manager.cancel(MARK)
+        waitFor { shown(MARK) == null }
+        return shown(id)?.notification
+    }
+
+    protected fun Notification.text(field: String) = extras.getCharSequence(field)?.toString()
+
+    companion object {
+        const val ORIGIN = "https://service.example.invalid"
+        private const val MARK = 9000
+    }
+}
