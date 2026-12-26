@@ -507,7 +507,7 @@ class GroupService internal constructor(private val app: Context) {
             prior.change.grant?.let { grant ->
                 s.grants = s.grants.filterNot { it.rule == grant.rule } + grant
             }
-        update(s, status, prior.change.body.takeIf { applied })
+        update(s, status)
         rememberPending(s, null)
         if (!applied && prior.evidenceExpired(status.getLong("now")))
             throw RemoteError("unknown_save")
@@ -744,12 +744,7 @@ class GroupService internal constructor(private val app: Context) {
         return reply
     }
 
-    /** [change] is what the person has just asked for. Nobody has to tell them what it ends. */
-    private fun update(
-        session: Login,
-        initial: JSONObject,
-        change: JSONObject? = session.pending?.change?.body,
-    ) {
+    private fun update(session: Login, initial: JSONObject) {
         var reply = initial
         fun read(): SharedView =
             SharedView.parse(reply)
@@ -786,11 +781,20 @@ class GroupService internal constructor(private val app: Context) {
             }
             published[f.rule] = checked
         }
+        // The phone looks for itself what gets lost: the service forgets its news after a week, and
+        // a restricted account gets none. What leaves the groups leaves the phone too, so it looks
+        // first. A person's own change is no news to them, even while nobody has confirmed it.
+        fun adopt(known: SharedView?, next: SharedView): JSONArray {
+            val rows = app.engine().savedAlarms().get(20, TimeUnit.SECONDS)
+            val others = known?.without(session.pending?.change?.body)
+            if (others?.lostAlarms(next, now, rows) == true) session.lost = true
+            return app.engine().useGroups(next).get(20, TimeUnit.SECONDS)
+        }
         var view = read()
         app.engine().premium(view.premium)
         // The banner outlives a reinstall: the service remembers it for this account.
         AccountabilityLock.rememberServer(app, view.cheatedUntil)
-        val receipts = app.engine().useGroups(view).get(20, TimeUnit.SECONDS)
+        val receipts = adopt(state.value.view, view)
         val signature = digest(receipts.toString())
         if (receipts.length() > 0 && (signature != lastReceipt || now - sentAt !in 0..300000)) {
             for (start in 0 until receipts.length() step 240) {
@@ -802,18 +806,13 @@ class GroupService internal constructor(private val app: Context) {
             }
             val latest = read()
             if (view.groups.map { it.id to it.rev } != latest.groups.map { it.id to it.rev }) {
-                app.engine().useGroups(latest).get(20, TimeUnit.SECONDS)
+                adopt(view, latest)
                 lastReceipt = ""
             } else lastReceipt = signature
             sentAt = now
             view = latest
             app.engine().premium(view.premium)
         }
-        // The phone looks for itself: the service forgets its news after a week, and a restricted
-        // account gets none.
-        val known = state.value.view
-        if (known?.excluding(known.endedBy(change))?.lostAlarms(view, now) == true)
-            session.lost = true
         val quiet = app.engine().data.value.ringing.isEmpty()
         val news = if (quiet) view.notices.filter { it.seq > session.last } else emptyList()
         // Only a notification that Android really shows settles it.

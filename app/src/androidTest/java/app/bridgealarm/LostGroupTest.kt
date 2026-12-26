@@ -21,6 +21,12 @@ class LostGroupTest : StandInGroups() {
         assertNull(notice())
     }
 
+    /** The same groups after someone has taken out what rings. */
+    private fun withoutAlarms() =
+        groups.map { group ->
+            JSONObject(group.toString()).put("alarms", JSONArray()).put("events", JSONArray())
+        }
+
     @Test
     fun aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService() {
         signInWithAnAlarm()
@@ -119,12 +125,7 @@ class LostGroupTest : StandInGroups() {
             finish { done -> service.confirm(ReviewChange("Remove", "Trail run", body)) { done() } }
         }
         val full = groups
-        val empty =
-            full.map { group ->
-                JSONObject(group.toString())
-                    .put("alarms", JSONArray())
-                    .put("events", JSONArray())
-            }
+        val empty = withoutAlarms()
         groups = empty
         remove()
         waitFor { groupAlarm() == null }
@@ -142,6 +143,41 @@ class LostGroupTest : StandInGroups() {
         sync()
         waitFor { groupAlarm() == null }
         assertNull("They took it out themselves", notice())
+    }
+
+    @Test
+    fun aChangeWithoutAnAnswerDoesNotHideWhatOthersTakeOut() {
+        signInWithAnAlarm()
+        val group = checkNotNull(service.state.value.view).groups.single()
+        val body = group.action("edit", "alarm" to "run", "title" to "Hill run")
+        offline = true
+        finish { done -> service.confirm(ReviewChange("Save", "Hill run", body)) { done() } }
+        assertNotNull("Nobody knows whether it was saved", service.pending.value)
+        groups = withoutAlarms()
+        offline = false
+        sync()
+        waitFor { groupAlarm() == null }
+        assertNotNull("Someone else took it out", notice())
+    }
+
+    @Test
+    fun anAlarmStoppedWithoutAConnectionIsNotAnnounced() {
+        signInWithAnAlarm()
+        // It can ring long before its time. The service still counts on it.
+        offline = true
+        val alarm = checkNotNull(groupAlarm())
+        ring(alarm)
+        finish { engine.refresh(done = it) }
+        waitFor { engine.data.value.ringing.isNotEmpty() }
+        engine.complete(alarm.id)
+        waitFor { engine.data.value.ringing.isEmpty() }
+        sync()
+        // Someone takes it out before this phone can say that it is over.
+        groups = withoutAlarms()
+        offline = false
+        sync()
+        assertTrue(engine.data.value.alarms.none { it.shared })
+        assertNull("They stopped it themselves", notice())
     }
 
     companion object {
