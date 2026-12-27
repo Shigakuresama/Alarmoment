@@ -1,9 +1,11 @@
 package app.bridgealarm
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
@@ -33,11 +35,27 @@ internal class SpotifyPlayer(private val app: Context) {
         fun backup()
     }
 
+    enum class MissReason {
+        DIRECT_BOOT,
+        NOT_INSTALLED,
+        MUTED_ALARM,
+        IN_CALL,
+        DND,
+        OTHER_OUTPUT,
+        MUTED_MEDIA,
+        NO_SCREEN,
+        OLD_WINDOW,
+        OPEN_FAILED,
+        LOCKED_SILENT,
+        SILENT,
+    }
+
     /** Null while no alarm rings with Spotify. */
     val status = MutableStateFlow<SpotifyWatch.Status?>(null)
 
     private val main = Handler(Looper.getMainLooper())
     private val audio = app.getSystemService(AudioManager::class.java)
+    private val keyguard = app.getSystemService(KeyguardManager::class.java)
     private val notifications = app.getSystemService(NotificationManager::class.java)
     private val wake by lazy {
         app.getSystemService(PowerManager::class.java)
@@ -62,6 +80,9 @@ internal class SpotifyPlayer(private val app: Context) {
 
     /** Whether Spotify played for this alarm. */
     private var played = false
+
+    /** Whether the phone had a secure lock when the link was opened. */
+    private var openedLocked = false
 
     /** The media volume set here. 0 while it is not ours to change. */
     private var level = 0
@@ -88,16 +109,19 @@ internal class SpotifyPlayer(private val app: Context) {
         if (goesOn) asked = alarm
         val again = asked == alarm
         val before = watch.takeIf { goesOn || this.alarm == alarm }
-        if (before == null && this.alarm != alarm) played = false
+        if (before == null && this.alarm != alarm) {
+            played = false
+            openedLocked = false
+        }
         this.alarm = alarm
         this.sound = sound
         this.ramp = ramp
         this.ringer = ringer
         began = now
         bluetooth = output == AlarmAudioOutput.BLUETOOTH
-        if (!available()) {
+        blocker()?.let { reason ->
             watch = before ?: SpotifyWatch.start(now).apply { failed() }
-            return missed()
+            return missed(reason)
         }
         // This also stops what another app plays, so that music afterwards can only be Spotify's.
         if (again) releaseFocus() else takeFocus(AudioManager.AUDIOFOCUS_GAIN)
@@ -190,10 +214,23 @@ internal class SpotifyPlayer(private val app: Context) {
             SpotifyWatch.Step.MUSIC -> {
                 Log.i("Alarmoment", "Spotify plays")
                 played = true
-                prefs.edit { remove(MISSED) }
+                prefs.edit {
+                    remove(MISSED)
+                    remove(MISSED_REASON)
+                }
                 ringer?.music()
             }
-            SpotifyWatch.Step.BACKUP -> missed()
+            SpotifyWatch.Step.BACKUP -> {
+                val reason =
+                    when (watch.backupCause) {
+                        SpotifyWatch.BackupCause.NO_SCREEN -> MissReason.NO_SCREEN
+                        SpotifyWatch.BackupCause.OLD_WINDOW -> MissReason.OLD_WINDOW
+                        else ->
+                            if (openedLocked) MissReason.LOCKED_SILENT
+                            else blocker() ?: MissReason.SILENT
+                    }
+                missed(reason)
+            }
         }
         status.value = watch.status
         followVolume()
@@ -203,36 +240,50 @@ internal class SpotifyPlayer(private val app: Context) {
     private fun open(watch: SpotifyWatch) {
         val link = SpotifySound.pick(sound, prefs.getString(LAST, null))
         raiseVolume()
+        // Other music was silenced already. Release alarm focus before asking Spotify to play.
+        releaseFocus()
+        openedLocked = deviceLocked()
         controls = app.engine().delivery.showing
         // A strict alarm must not count this as leaving, nor fight over the screen.
         RingActivity.allowLeave(app, SpotifyWatch.RETURN_MS + 1_000L, once = true)
+        val host: Context = RingActivity.active() ?: app
         try {
-            app.startActivity(SpotifySound.open(app, checkNotNull(link)))
+            SpotifySound.launch(host, checkNotNull(link))
             asked = alarm
             prefs.edit { putString(LAST, link) }
         } catch (e: RuntimeException) {
             Log.w("Alarmoment", "Spotify did not open " + e.javaClass.simpleName)
             watch.failed()
-            missed()
+            missed(MissReason.OPEN_FAILED)
         }
     }
 
-    private fun missed() {
-        Log.i("Alarmoment", "Spotify is silent · using the backup sound")
+    private fun missed(reason: MissReason) {
+        Log.i("Alarmoment", "Spotify fallback reason=$reason · using the backup sound")
         status.value = SpotifyWatch.Status.BACKUP
-        if (!played) prefs.edit { putLong(MISSED, System.currentTimeMillis()) }
+        if (!played)
+            prefs.edit {
+                putLong(MISSED, System.currentTimeMillis())
+                putString(MISSED_REASON, reason.name)
+            }
         // Music that plays where nobody hears it must not go on beside the backup sound.
         if (audio.isMusicActive) takeFocus(AudioManager.AUDIOFOCUS_GAIN)
         ringer?.backup()
     }
 
-    /** What has to be true before Spotify is worth a try. */
-    private fun available() =
-        app.unlocked() &&
-            SpotifySound.links(sound).isNotEmpty() &&
-            SpotifySound.installed(app) &&
-            audio.getStreamVolume(AudioManager.STREAM_ALARM) > 0 &&
-            reachesPerson()
+    /** What has to be true before Spotify is worth a try, or the reason it is skipped. */
+    private fun blocker(): MissReason? =
+        when {
+            !app.unlocked() -> MissReason.DIRECT_BOOT
+            SpotifySound.links(sound).isEmpty() -> MissReason.SILENT
+            !SpotifySound.installed(app) -> MissReason.NOT_INSTALLED
+            audio.getStreamVolume(AudioManager.STREAM_ALARM) <= 0 -> MissReason.MUTED_ALARM
+            audio.mode != AudioManager.MODE_NORMAL -> MissReason.IN_CALL
+            mediaSilenced() -> MissReason.DND
+            elsewhere() && !(bluetooth && hasBluetoothMediaOutput(audio)) -> MissReason.OTHER_OUTPUT
+            elsewhere() && bluetooth && !isMediaAudible(audio) -> MissReason.MUTED_MEDIA
+            else -> null
+        }
 
     private fun heard() = isMediaAudible(audio) && reachesPerson()
 
@@ -240,23 +291,22 @@ internal class SpotifyPlayer(private val app: Context) {
     private fun reachesPerson() =
         audio.mode == AudioManager.MODE_NORMAL &&
             !mediaSilenced() &&
-            (!elsewhere() || bluetooth && hasBluetoothOutput(audio))
+            (!elsewhere() || bluetooth && hasBluetoothMediaOutput(audio))
 
-    private fun elsewhere() = audio.outputTypes().any { it in elsewhereTypes }
+    private fun elsewhere() = mediaRoutedElsewhere(audio.activeMediaOutputTypes(), audio.outputTypes())
 
-    private fun mediaSilenced(): Boolean =
-        when (notifications.currentInterruptionFilter) {
-            NotificationManager.INTERRUPTION_FILTER_NONE -> true
-            NotificationManager.INTERRUPTION_FILTER_PRIORITY ->
-                // Older versions don't say whether media is allowed.
-                Build.VERSION.SDK_INT < 30 ||
-                    runCatching {
-                            notifications.consolidatedNotificationPolicy.priorityCategories and
-                                NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA == 0
-                        }
-                        .getOrDefault(true)
-            else -> false
-        }
+    private fun deviceLocked() = runCatching { keyguard.isDeviceLocked }.getOrDefault(false)
+
+    private fun keyguardLocked() = runCatching { keyguard.isKeyguardLocked }.getOrDefault(false)
+
+    private fun mediaSilenced(): Boolean {
+        val filter = notifications.currentInterruptionFilter
+        val categories =
+            if (Build.VERSION.SDK_INT >= 30 && filter == NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                runCatching { notifications.consolidatedNotificationPolicy.priorityCategories }.getOrNull()
+            else null
+        return isMediaSilenced(filter, Build.VERSION.SDK_INT, categories)
+    }
 
     /** Spotify plays at media volume. Give it the alarm's, and remember what it was. */
     private fun raiseVolume() {
@@ -274,6 +324,8 @@ internal class SpotifyPlayer(private val app: Context) {
     }
 
     private fun setVolume(index: Int) {
+        if (index > 0 && runCatching { audio.isStreamMute(AudioManager.STREAM_MUSIC) }.getOrDefault(false))
+            runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) }
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0) }
         level = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         prefs.edit { putInt(RAISED, level) }
@@ -356,12 +408,20 @@ internal class SpotifyPlayer(private val app: Context) {
     }
 
     private fun press(key: Int) {
+        val time = SystemClock.uptimeMillis()
+        val dispatchGlobally =
+            key == KeyEvent.KEYCODE_MEDIA_PLAY &&
+                watch?.askedSpotify == true &&
+                !RingActivity.front &&
+                !keyguardLocked()
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val event = KeyEvent(time, time, action, key, 0)
             val button =
                 Intent(Intent.ACTION_MEDIA_BUTTON)
                     .setPackage(SpotifySound.app(app))
-                    .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, key))
+                    .putExtra(Intent.EXTRA_KEY_EVENT, event)
             runCatching { app.sendOrderedBroadcast(button, null) }
+            if (dispatchGlobally) runCatching { audio.dispatchMediaKeyEvent(event) }
         }
     }
 
@@ -373,6 +433,32 @@ internal class SpotifyPlayer(private val app: Context) {
 
         /** When an alarm last had to use the backup sound, until Spotify plays again. */
         const val MISSED = "spotifyMissed"
+
+        /** Why the last Spotify alarm used the backup sound, until Spotify plays again. */
+        const val MISSED_REASON = "spotifyMissedReason"
+
+        fun lastMissReason(prefs: SharedPreferences): MissReason? {
+            if (!prefs.contains(MISSED)) return null
+            val raw = prefs.getString(MISSED_REASON, null) ?: return null
+            return runCatching { MissReason.valueOf(raw) }.getOrNull()
+        }
+
+        internal fun mediaRoutedElsewhere(activeRoutes: List<Int>?, allOutputs: List<Int>): Boolean =
+            if (!activeRoutes.isNullOrEmpty())
+                activeRoutes.any { it in elsewhereTypes } &&
+                    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER !in activeRoutes
+            else allOutputs.any { it in elsewhereTypes }
+
+        internal fun isMediaSilenced(filter: Int, sdkInt: Int, priorityCategories: Int?): Boolean =
+            when (filter) {
+                NotificationManager.INTERRUPTION_FILTER_NONE,
+                NotificationManager.INTERRUPTION_FILTER_ALARMS -> true
+                NotificationManager.INTERRUPTION_FILTER_PRIORITY ->
+                    sdkInt < 30 ||
+                        priorityCategories == null ||
+                        (priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA) == 0
+                else -> false
+            }
 
         /** Where media plays instead of the phone's speaker. Older versions never report the new types. */
         @SuppressLint("InlinedApi")

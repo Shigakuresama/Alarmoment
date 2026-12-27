@@ -1,5 +1,13 @@
 # Android review coverage
 
+## Android changes for 0.5.17
+
+The [release notes](releases/0.5.17-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.17 (28) (demo preview 2801). The Room schema stays at version 15. No service change or new permission is needed.
+
+| Area | Automated coverage | Separate verification |
+| --- | --- | --- |
+| Spotify alarm sound | `SpotifyPolicyTest` covers active media output routing, Alarms-only Do Not Disturb, stored fallback reasons and distinct EN/ES messages. `SpotifySoundTest` covers regional `intl-*` links and `open.spotify.com` fallback URLs. `SpotifyWatchTest` covers Play firing before returning to the challenge and `BackupCause` tracking. `SpotifyAlarmTest` and `SpotifyPickerTest` passed on a silent Android 16 (API 36) emulator with the stand-in `MusicApp`, including stored `SILENT` and `NOT_INSTALLED` reasons and large Spanish text. | Real Spotify playback, audible sound, Samsung and other physical phones, and locked-screen behavior were not tested: follow the checklist in [verification](verification.md). |
+
 ## Android changes for 0.5.16
 
 The [release notes](releases/0.5.16-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.16 (27) (demo preview 2701). The Room schema stays at version 15. Apply [migration 006](../server/migrations/006-push-messages.sql) and deploy the service before the app, with the updated privacy policy. It answers versions up to 0.5.15 as before.

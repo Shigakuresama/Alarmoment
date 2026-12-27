@@ -11,6 +11,8 @@ class SpotifySoundTest {
 
     @Test fun onlyRealLinksCount() {
         assertEquals(song, spotifyLink("https://open.spotify.com/intl-es/track/$id?si=abc"))
+        assertEquals(song, spotifyLink("https://open.spotify.com/intl-es-419/track/$id?si=abc"))
+        assertEquals(song, spotifyLink("https://open.spotify.com/intl-pt-BR/track/$id"))
         assertEquals(song, spotifyLink(" $song "))
         for (bad in listOf(
             "https://open.spotify.com.fake/track/$id", "http://open.spotify.com/track/$id",
@@ -45,6 +47,8 @@ class SpotifySoundTest {
 
     @Test fun textReadsBackAsTheSameSound() {
         val sound = "$list $song"
+        assertEquals("https://open.spotify.com/playlist/$id", SpotifySound.webUrl(list))
+        assertEquals("https://open.spotify.com/track/$id", SpotifySound.webUrl(song))
         assertEquals("https://open.spotify.com/playlist/$id\nhttps://open.spotify.com/track/$id", SpotifySound.text(sound))
         assertEquals(sound, SpotifySound.read(SpotifySound.text(sound)))
         assertEquals("", SpotifySound.text("sunrise"))

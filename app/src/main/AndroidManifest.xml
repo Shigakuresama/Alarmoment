@@ -5,6 +5,11 @@
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+        <package android:name="com.spotify.music"/>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="spotify"/>
+        </intent>
     </queries>
     <uses-feature android:name="android.hardware.camera.flash" android:required="false"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>

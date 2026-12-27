@@ -7,7 +7,7 @@ Set an alarm, follow several calendars or wake up together. Try the challenge in
 <tr><td>Check the next alarm</td><td>Choose a tool</td><td>Practice a challenge</td></tr>
 </table>
 
-[Android preview 0.5.16](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.16-preview.2701) · [Changes in 0.5.16](docs/releases/0.5.16-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
+[Android preview 0.5.16](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.16-preview.2701) · [Changes in 0.5.17](docs/releases/0.5.17-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
 
 These screens use fictional data. The preview can update the previous signed Alarmoment preview. It installs alongside Bridge Alarm and the Play app. Each app keeps separate alarms. Check the other installation before setting the same wake-up twice. To participate in closed testing, join and install through Google Play.
 
@@ -21,6 +21,13 @@ This test is for invited adults with a Google Play account in **Argentina, Colom
 Share the first link with invited testers. If a chat browser shows a network error, open it in Chrome and check the account in both Chrome and Play Store.
 
 [Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
+
+### Android changes for 0.5.17
+
+See the [0.5.17 guide in English and Spanish](docs/releases/0.5.17-alarmoment.md) for full details.
+
+- **Spotify opens more reliably as an alarm sound**: checks active media outputs on Android 13+, launches from the visible alarm screen with explicit package queries and a web-link fallback inside Spotify, releases alarm audio focus first, unmutes media volume when raising it, presses Play before returning to the challenge, accepts regional links, and recognizes Alarms-only Do Not Disturb.
+- **Clear fallback reasons**: **Sounds → Spotify** now tells you why the backup sound had to ring (headphones or Bluetooth routing, Do Not Disturb, muted Bluetooth media volume, **Open over other apps** off while unlocked, lock screen, recent restart, active call, or launch failure).
 
 ### Android changes for 0.5.16
 

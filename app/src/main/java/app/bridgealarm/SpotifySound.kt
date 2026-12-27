@@ -6,7 +6,8 @@ import androidx.core.net.toUri
 import java.net.URI
 
 private val spotifyId = Regex("(playlist|track|album|artist|show|episode):[a-zA-Z0-9]{22}")
-private val spotifyPath = Regex("/(?:intl-[a-zA-Z]{2}/)?([a-z]+)/([a-zA-Z0-9]{22})/?")
+private val spotifyPath =
+    Regex("/(?:intl-[a-zA-Z]{2}(?:-[a-zA-Z0-9]{2,4})?/)?([a-z]+)/([a-zA-Z0-9]{22})/?")
 
 /** Spotify shortens some links that it shares. Only its own server knows what they stand for. */
 private val shortLink = Regex("^(https?://)?(spotify\\.link|spotify\\.app\\.link|spoti\\.fi)/")
@@ -76,11 +77,11 @@ internal object SpotifySound {
         }
     }
 
+    internal fun webUrl(link: String): String =
+        "https://open.spotify.com/" + link.removePrefix("spotify:").replace(':', '/')
+
     /** The links as Spotify shares them, one per line. */
-    fun text(sound: String) =
-        links(sound).joinToString("\n") {
-            "https://open.spotify.com/" + it.removePrefix("spotify:").replace(':', '/')
-        }
+    fun text(sound: String) = links(sound).joinToString("\n", transform = ::webUrl)
 
     /** Several links take turns, so the same one never plays twice in a row. */
     fun pick(sound: String, previous: String?): String? {
@@ -117,4 +118,19 @@ internal object SpotifySound {
             .setPackage(app(context))
             .putExtra(Intent.EXTRA_REFERRER, "android-app://${context.packageName}".toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun openWeb(context: Context, link: String): Intent =
+        Intent(Intent.ACTION_VIEW, webUrl(link).toUri())
+            .setPackage(app(context))
+            .putExtra(Intent.EXTRA_REFERRER, "android-app://${context.packageName}".toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Opens [link] in Spotify, falling back to its web URL inside Spotify if ":play" is refused. */
+    fun launch(context: Context, link: String) {
+        try {
+            context.startActivity(open(context, link))
+        } catch (_: android.content.ActivityNotFoundException) {
+            context.startActivity(openWeb(context, link))
+        }
+    }
 }

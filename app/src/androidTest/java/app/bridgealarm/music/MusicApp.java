@@ -51,7 +51,7 @@ public final class MusicApp {
             text.setText("Music");
             text.setTextSize(40);
             setContentView(text);
-            open(getIntent());
+            if (state == null) open(getIntent());
         }
 
         @Override

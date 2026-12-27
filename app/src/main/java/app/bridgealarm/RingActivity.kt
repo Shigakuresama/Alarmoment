@@ -51,6 +51,12 @@ class RingActivity : ComponentActivity() {
         /** Whether the challenge is in front now, so it may open Spotify for its alarm. */
         @Volatile var front = false
 
+        @Volatile private var activeRef: java.lang.ref.WeakReference<RingActivity>? = null
+
+        /** The visible challenge window, so launching Spotify carries its foreground activity token. */
+        internal fun active(): RingActivity? =
+            activeRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+
         /** Elapsed-realtime of the last resume caused by the assisted over-apps start. */
         @Volatile var assistResumedAt = 0L
 
@@ -114,6 +120,7 @@ class RingActivity : ComponentActivity() {
     override fun onPostResume() {
         super.onPostResume()
         front = true
+        activeRef = java.lang.ref.WeakReference(this)
         resumedAt = android.os.SystemClock.elapsedRealtime()
         // Consumed once, so a later return to the challenge is never credited to the assist.
         if (intent.getBooleanExtra(ASSISTED, false)) {
@@ -144,6 +151,7 @@ class RingActivity : ComponentActivity() {
 
     override fun onPause() {
         front = false
+        if (activeRef?.get() === this) activeRef = null
         super.onPause()
     }
 
