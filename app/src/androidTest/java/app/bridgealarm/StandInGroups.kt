@@ -149,11 +149,20 @@ open class StandInGroups : ToolFlow() {
         )
     }
 
-    protected fun news(kind: String, seq: Int) =
+    /** A second group for sam, still without alarms. */
+    protected fun otherGroup(joined: Boolean): JSONObject =
+        club()
+            .put("id", OTHER)
+            .put("name", "Sunday club")
+            .put("joined", joined)
+            .put("alarms", JSONArray())
+            .put("events", JSONArray())
+
+    protected fun news(kind: String, seq: Int, group: String = CLUB) =
         payload(
             "seq" to seq,
             "kind" to kind,
-            "gid" to CLUB,
+            "gid" to group,
             "at" to System.currentTimeMillis(),
         )
 
@@ -322,6 +331,7 @@ open class StandInGroups : ToolFlow() {
 
     companion object {
         const val ORIGIN = "https://service.example.invalid"
+        const val OTHER = "00000000-0000-4000-8000-000000000004"
         private const val CLUB = "00000000-0000-4000-8000-000000000003"
         private const val MARK = 9000
     }

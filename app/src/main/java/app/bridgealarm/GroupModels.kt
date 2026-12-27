@@ -325,9 +325,22 @@ data class SharedView(
     fun keeps(id: String) =
         group(id)?.checks?.any { it.by == me && it.strict && it.state == "accepted" } == true
 
-    fun pending() =
-        groups.count { !it.joined && it.guest == me } +
-            groups.sumOf { g -> g.checks.count { it.state == "pending" && it.by != me } }
+    private fun AlarmGroup.invited() = !joined && guest == me
+
+    private fun AlarmGroup.requests() = checks.count { it.state == "pending" && it.by != me }
+
+    /** How many questions wait for this person's answer. */
+    fun pending() = groups.count { it.invited() } + groups.sumOf { it.requests() }
+
+    /** Whether [notice] is a question that still waits for this person's answer. */
+    fun asks(notice: Incoming): Boolean {
+        val group = group(notice.group) ?: return false
+        return when (notice.kind) {
+            "invitation" -> group.invited()
+            "check_invite" -> group.requests() > 0
+            else -> false
+        }
+    }
 
     companion object {
         fun parse(root: JSONObject): SharedView {

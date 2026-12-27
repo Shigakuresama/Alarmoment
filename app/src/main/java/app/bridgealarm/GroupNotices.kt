@@ -135,7 +135,9 @@ object GroupNotices {
     const val SIGNED_OUT = 67
     const val LOST = 68
     /** What the service calls the end of a group, an alarm, a shared calendar or a check-in. */
-    val losses = setOf("ended", "remove", "disconnect", "changeFeed", "cancelled")
+    private val losses = setOf("ended", "remove", "disconnect", "changeFeed", "cancelled")
+    /** What the service calls a question to this person. The group says whether it is still open. */
+    private val questions = setOf("invitation", "check_invite")
     // Without a limit, Android 16 takes a notification away after three days.
     private const val MONTH = 30 * 24
     private const val WAITS = "helperTimes"
@@ -208,6 +210,24 @@ object GroupNotices {
         return manager.getNotificationChannel(channel)?.importance !=
             NotificationManager.IMPORTANCE_NONE
     }
+
+    /**
+     * The one notice of [news] to show. A question comes first, for as long as it is open. Anything
+     * else is old if it came [before] this phone signed in. A loss that is [covered] has a message
+     * of its own.
+     */
+    fun choose(
+        view: SharedView,
+        news: List<Incoming>,
+        before: Long,
+        covered: Long,
+    ): Incoming? =
+        news.lastOrNull { view.asks(it) }
+            ?: news.lastOrNull {
+                it.kind !in questions &&
+                    it.seq > before &&
+                    (it.kind !in losses || it.seq > covered)
+            }
 
     fun update(c: Context, notice: Incoming) {
         val title =
