@@ -29,6 +29,15 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
         BACKUP,
     }
 
+    enum class BackupCause {
+        NO_SCREEN,
+        OLD_WINDOW,
+        SILENT,
+    }
+
+    var backupCause: BackupCause? = null
+        private set
+
     private var opened = 0L
     private var pressAt = PRESS_MS
     private var pressed = false
@@ -66,19 +75,24 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
     fun next(now: Long, music: Boolean, onScreen: Boolean, window: Long = now): Step {
         when (phase) {
             Phase.BEFORE ->
-                if (onScreen && now - window > WINDOW_MS) return backup(0L)
+                if (onScreen && now - window > WINDOW_MS)
+                    return backup(0L, BackupCause.OLD_WINDOW)
                 else if (onScreen && !music) {
                     phase = Phase.OPENING
                     since = now
                     opened = now
                     return Step.OPEN
-                } else if (now - since >= READY_MS) return backup(0L)
+                } else if (now - since >= READY_MS)
+                    return backup(0L, if (onScreen) BackupCause.SILENT else BackupCause.NO_SCREEN)
             Phase.OPENING ->
                 if (music) return playing(now)
-                else if (now - since >= START_MS) return backup(opened + LATE_MS)
+                else if (now - since >= START_MS)
+                    return backup(opened + LATE_MS, BackupCause.SILENT)
             // Music that played before is welcome whenever it returns, such as after a call.
             Phase.PLAYING ->
-                if (music) since = now else if (now - since >= GAP_MS) return backup(Long.MAX_VALUE)
+                if (music) since = now
+                else if (now - since >= GAP_MS)
+                    return backup(Long.MAX_VALUE, BackupCause.SILENT)
             // So is a slow start. Much later, it is something else that the person plays.
             Phase.BACKUP -> return if (music && now < lateUntil) playing(now) else Step.WAIT
         }
@@ -92,14 +106,16 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
     private fun playing(now: Long): Step {
         phase = Phase.PLAYING
         since = now
+        backupCause = null
         // A pause that someone chose is not undone. It only brings the backup sound.
         pressed = true
         return Step.MUSIC
     }
 
-    private fun backup(until: Long): Step {
+    private fun backup(until: Long, cause: BackupCause): Step {
         phase = Phase.BACKUP
         lateUntil = until
+        backupCause = cause
         return Step.BACKUP
     }
 
@@ -108,6 +124,7 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
         phase = Phase.BACKUP
         lateUntil = 0L
         opened = 0L
+        backupCause = null
     }
 
     /**
@@ -140,10 +157,10 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
         const val START_MS = 9_000L
         /** A song can end or load. A longer silence means that nothing rings. */
         const val GAP_MS = 4_000L
-        const val PRESS_MS = 5_000L
+        const val PRESS_MS = 3_500L
         private const val RESUME_PRESS_MS = 1_500L
         const val LATE_MS = 20_000L
-        const val RETURN_MS = 4_000L
+        const val RETURN_MS = 5_000L
         const val RETURN_AGAIN_MS = 1_000L
         /**
          * Android lets an app cover another one only in the first ten seconds of a new window. From

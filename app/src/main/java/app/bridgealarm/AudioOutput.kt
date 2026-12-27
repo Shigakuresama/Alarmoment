@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.Speaker
 import androidx.compose.material3.*
@@ -96,6 +97,24 @@ private fun AudioManager.outputDevices() = runCatching {
     getDevices(AudioManager.GET_DEVICES_OUTPUTS)
 }
     .getOrDefault(emptyArray())
+
+private val mediaAudioAttributes =
+    AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+
+internal fun AudioManager.activeMediaOutputTypes(): List<Int>? {
+    if (Build.VERSION.SDK_INT < 33) return null
+    return runCatching { getAudioDevicesForAttributes(mediaAudioAttributes).map { it.type } }
+        .getOrNull()
+        ?.takeIf { it.isNotEmpty() }
+}
+
+internal fun hasBluetoothMediaOutput(manager: AudioManager): Boolean {
+    val types = manager.activeMediaOutputTypes() ?: manager.outputTypes()
+    return !AudioOutputPolicy.resolve(AlarmAudioOutput.BLUETOOTH, types).fellBackToSpeaker
+}
 
 internal fun AudioManager.outputTypes() = outputDevices().map { it.type }
 

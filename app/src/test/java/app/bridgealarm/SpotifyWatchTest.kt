@@ -32,7 +32,15 @@ class SpotifyWatchTest {
     }
 
     @Test fun aSilentLinkIsPlayedAndThenReplaced() {
-        assertEquals(listOf("OPEN 0.0", "PLAY 5.0", "BACKUP 9.0"), Scene().until(600.0).steps)
+        val scene = Scene().until(600.0)
+        assertEquals(listOf("OPEN 0.0", "PLAY 3.5", "BACKUP 9.0"), scene.steps)
+        assertEquals(emptyList<Double>(), scene.returns)
+    }
+
+    @Test fun playFiresBeforeTheChallengeReturns() {
+        val scene = Scene().until(0.5).until(15.0, front = false)
+        assertEquals(listOf("OPEN 0.0", "PLAY 3.5", "BACKUP 9.0"), scene.steps)
+        assertEquals(listOf(5.0, 6.0, 7.0, 8.0), scene.returns)
     }
 
     @Test fun theAlarmScreenKnowsWhatRings() {
@@ -54,7 +62,7 @@ class SpotifyWatchTest {
 
     @Test fun otherMusicStopsBeforeTheLinkOpens() {
         assertEquals(listOf("OPEN 2.0", "MUSIC 4.0"), Scene().until(2.0, true).until(4.0).until(9.0, true).steps)
-        assertEquals("It never stops", listOf("BACKUP 5.0"), Scene().until(60.0, music = true).steps)
+        assertEquals("It never stops", listOf("BACKUP 4.5"), Scene().until(60.0, music = true).steps)
     }
 
     @Test fun aSlowStartStillTakesOver() {
@@ -88,25 +96,52 @@ class SpotifyWatchTest {
     }
 
     @Test fun theChallengeReturnsWithoutMusicToo() {
-        assertEquals(listOf(4.0), Scene().until(0.5).until(4.5, front = false).until(60.0).returns)
+        assertEquals(listOf(5.0), Scene().until(0.5).until(5.5, front = false).until(60.0).returns)
     }
 
     @Test fun neverFightsOverTheScreen() {
         val scene = Scene().until(0.5).until(600.0, front = false)
-        assertEquals(listOf(4.0, 5.0, 6.0, 7.0), scene.returns)
+        assertEquals(listOf(5.0, 6.0, 7.0, 8.0), scene.returns)
         // Spotify that opens only after a while is not followed for ever either.
         assertEquals(emptyList<Double>(), Scene().until(15.5).until(60.0, front = false).returns)
     }
 
     @Test fun behindSpotifyAnOldWindowCouldNotComeBack() {
-        val late = Scene().until(60.0, window = -5.5)
+        val late = Scene().until(60.0, window = -4.5)
         assertEquals(listOf("BACKUP 0.0"), late.steps)
         assertEquals(emptyList<Double>(), late.until(90.0, front = false).returns)
-        assertEquals("Other music plays first", listOf("BACKUP 1.0"), Scene().until(60.0, music = true, window = -4.5).steps)
+        assertEquals("Other music plays first", listOf("BACKUP 1.0"), Scene().until(60.0, music = true, window = -3.5).steps)
         // The last moment for a return is still within Android's ten seconds.
-        val scene = Scene().until(0.5, window = -5.0).until(4.5, front = false)
-        assertEquals(listOf("OPEN 0.0"), scene.steps)
-        assertEquals(listOf(4.0), scene.returns)
+        val scene = Scene().until(0.5, window = -4.0).until(5.5, front = false)
+        assertEquals(listOf("OPEN 0.0", "PLAY 3.5"), scene.steps)
+        assertEquals(listOf(5.0), scene.returns)
+    }
+
+    @Test fun recordsBackupCauseAndClearsItWhenMusicPlays() {
+        val noScreen = SpotifyWatch.start(start)
+        assertEquals(Step.BACKUP, noScreen.next(start + SpotifyWatch.READY_MS, music = false, onScreen = false))
+        assertEquals(SpotifyWatch.BackupCause.NO_SCREEN, noScreen.backupCause)
+
+        val musicDidNotStop = SpotifyWatch.start(start)
+        assertEquals(
+            Step.BACKUP,
+            musicDidNotStop.next(start + SpotifyWatch.READY_MS, music = true, onScreen = true, window = start + 2_000L),
+        )
+        assertEquals(SpotifyWatch.BackupCause.SILENT, musicDidNotStop.backupCause)
+
+        val oldWindow = SpotifyWatch.start(start)
+        assertEquals(
+            Step.BACKUP,
+            oldWindow.next(start, music = false, onScreen = true, window = start - SpotifyWatch.WINDOW_MS - 1L),
+        )
+        assertEquals(SpotifyWatch.BackupCause.OLD_WINDOW, oldWindow.backupCause)
+
+        val silent = SpotifyWatch.start(start)
+        assertEquals(Step.OPEN, silent.next(start, music = false, onScreen = true))
+        assertEquals(Step.BACKUP, silent.next(start + SpotifyWatch.START_MS, music = false, onScreen = true))
+        assertEquals(SpotifyWatch.BackupCause.SILENT, silent.backupCause)
+        assertEquals(Step.MUSIC, silent.next(start + SpotifyWatch.START_MS + 500L, music = true, onScreen = true))
+        assertNull(silent.backupCause)
     }
 
     @Test fun knowsWhenSpotifyIsStillOnItsWay() {

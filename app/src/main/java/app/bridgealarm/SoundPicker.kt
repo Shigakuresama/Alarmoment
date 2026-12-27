@@ -52,7 +52,7 @@ private class Preview(private val context: MainActivity) {
     /** Only Spotify can play its links, so a try opens it. */
     private fun openSpotify(sound: String) {
         val link = SpotifySound.pick(sound, null) ?: return
-        if (runCatching { context.startActivity(SpotifySound.open(context, link)) }.isFailure)
+        if (runCatching { SpotifySound.launch(context, link) }.isFailure)
             error.value = tr("Spotify did not open.", "Spotify no se abrió.")
     }
 
@@ -516,10 +516,7 @@ private fun SpotifyChoice(
                         "Con el teléfono bloqueado, Spotify solo suena si las alarmas pueden abrirse a pantalla completa.",
                     )
                 a.engine().prefs.contains(SpotifyPlayer.MISSED) ->
-                    tr(
-                        "Spotify did not play for your last alarm, so the backup sound rang.",
-                        "Spotify no sonó en tu última alarma, así que sonó el sonido de respaldo.",
-                    )
+                    spotifyMissedMessage(SpotifyPlayer.lastMissReason(a.engine().prefs))
                 else -> ""
             }
         if (warning.isNotEmpty()) Text(warning, style = type.bodyMedium, color = colors.error)
@@ -532,6 +529,55 @@ private fun SpotifyChoice(
             }
     }
 }
+
+internal fun spotifyMissedMessage(reason: SpotifyPlayer.MissReason?): String =
+    when (reason) {
+        SpotifyPlayer.MissReason.OTHER_OUTPUT ->
+            tr(
+                "Spotify did not open for your last alarm because media was routed to headphones or Bluetooth. Choose Bluetooth in Sound & snooze if you want it there.",
+                "Spotify no se abrió en tu última alarma porque el audio salía por audífonos o Bluetooth. Elige Bluetooth en Sonido y posponer si quieres usarlo ahí.",
+            )
+        SpotifyPlayer.MissReason.DND ->
+            tr(
+                "Spotify did not open for your last alarm because Do Not Disturb silenced media.",
+                "Spotify no se abrió en tu última alarma porque No molestar silenció el audio multimedia.",
+            )
+        SpotifyPlayer.MissReason.MUTED_MEDIA ->
+            tr(
+                "Spotify did not open for your last alarm because Bluetooth media volume was off.",
+                "Spotify no se abrió en tu última alarma porque el volumen multimedia de Bluetooth estaba apagado.",
+            )
+        SpotifyPlayer.MissReason.NO_SCREEN ->
+            tr(
+                "Spotify could not open for your last alarm because the alarm screen did not open in time. Turn on Open over other apps in Alarm setup if you test while unlocked.",
+                "Spotify no pudo abrirse en tu última alarma porque la pantalla de alarma no se abrió a tiempo. Activa Abrir sobre otras apps en Configurar alarmas si pruebas sin bloquear el teléfono.",
+            )
+        SpotifyPlayer.MissReason.LOCKED_SILENT ->
+            tr(
+                "Spotify did not start while the phone was locked, so the backup sound rang. Some phones block Spotify behind the lock screen.",
+                "Spotify no pudo empezar con el teléfono bloqueado, así que sonó el respaldo. Algunos teléfonos bloquean Spotify detrás de la pantalla de bloqueo.",
+            )
+        SpotifyPlayer.MissReason.OPEN_FAILED ->
+            tr(
+                "Android could not open Spotify for your last alarm, so the backup sound rang.",
+                "Android no pudo abrir Spotify en tu última alarma, así que sonó el respaldo.",
+            )
+        SpotifyPlayer.MissReason.DIRECT_BOOT ->
+            tr(
+                "Your phone had just restarted, so the backup sound rang.",
+                "Tu teléfono se reinició hace poco, así que sonó el respaldo.",
+            )
+        SpotifyPlayer.MissReason.IN_CALL ->
+            tr(
+                "You were on a call during your last alarm, so the backup sound rang.",
+                "Estabas en una llamada durante tu última alarma, así que sonó el respaldo.",
+            )
+        else ->
+            tr(
+                "Spotify did not play for your last alarm, so the backup sound rang.",
+                "Spotify no sonó en tu última alarma, así que sonó el sonido de respaldo.",
+            )
+    }
 
 private fun MainActivity.copiedText(): String =
     getSystemService(ClipboardManager::class.java)

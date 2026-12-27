@@ -56,6 +56,7 @@ class SpotifyAlarmTest : AlarmPhone() {
             engine.prefs.edit(commit = true) {
                 putString("debugSpotify", spotify)
                 remove(SpotifyPlayer.MISSED)
+                remove(SpotifyPlayer.MISSED_REASON)
             }
             engine.options.save(saved.copy(quiet = true, fadeSeconds = 0))
             audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) - 2, 0)
@@ -107,6 +108,7 @@ class SpotifyAlarmTest : AlarmPhone() {
                 remove("debugSpotify")
                 remove("lastSpotify")
                 remove(SpotifyPlayer.MISSED)
+                remove(SpotifyPlayer.MISSED_REASON)
             }
             levels.forEach { (stream, level) -> audio.setStreamVolume(stream, level, 0) }
         }
@@ -171,6 +173,7 @@ class SpotifyAlarmTest : AlarmPhone() {
         waitFor { says("Spotify is silent · Backup sound") }
         captureScreen("spotify-backup")
         assertTrue(engine.prefs.contains(SpotifyPlayer.MISSED))
+        assertEquals(SpotifyPlayer.MissReason.SILENT, SpotifyPlayer.lastMissReason(engine.prefs))
     }
 
     /**
@@ -201,7 +204,7 @@ class SpotifyAlarmTest : AlarmPhone() {
     /** Opening Spotify is no way out of a strict alarm. */
     @Test
     fun aStrictAlarmStaysOnceTheChallengeIsBack() = ring("plays", strict = true) {
-        waitFor(30_000) { spotifyRings() && challengeVisible() }
+        waitForRingingWindow(30_000, ::spotifyRings)
         shell("wm dismiss-keyguard")
         waitFor { challengeVisible() }
         // The alarm's own return from Spotify is over once it has seen the challenge in front.
@@ -216,6 +219,7 @@ class SpotifyAlarmTest : AlarmPhone() {
         waitFor(SpotifyWatch.PRESS_MS) { players() == 1 }
         waitForRingingWindow(20_000, ::backupRings)
         assertEquals("Nothing to make louder", 2, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertEquals(SpotifyPlayer.MissReason.NOT_INSTALLED, SpotifyPlayer.lastMissReason(engine.prefs))
     }
 
     /** Once someone answers, a link that is not open yet stays closed, also when the alarm goes on. */
