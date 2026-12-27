@@ -1,6 +1,7 @@
 package app.bridgealarm
 
 import android.app.Notification
+import java.util.concurrent.CountDownLatch
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -10,14 +11,8 @@ import org.junit.Test
 class LostGroupTest : StandInGroups() {
     private fun notice() = notification(GroupNotices.LOST)
 
-    private fun news(kind: String, seq: Int): JSONObject {
-        val at = System.currentTimeMillis()
-        return JSONObject("""{"seq":$seq,"kind":"$kind","gid":"$CLUB","at":$at}""")
-    }
-
-    private fun signInWithAnAlarm() {
-        signIn()
-        waitFor { groupAlarm()?.state == State.ARMED }
+    private fun signInWithoutNotice() {
+        signInWithAnAlarm()
         assertNull(notice())
     }
 
@@ -29,7 +24,7 @@ class LostGroupTest : StandInGroups() {
 
     @Test
     fun aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         // The service forgets its news after a week. This phone may have been off for longer.
         groups = emptyList()
         sync()
@@ -48,7 +43,7 @@ class LostGroupTest : StandInGroups() {
 
     @Test
     fun theAnnouncementIsInSpanishToo() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         groups = emptyList()
         inLanguage("es") { sync() }
         val notice = checkNotNull(notice())
@@ -64,7 +59,7 @@ class LostGroupTest : StandInGroups() {
 
     @Test
     fun theServicesWordOfTheSameLossIsNotRepeated() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         groups = emptyList()
         notices = listOf(news("ended", 1))
         sync()
@@ -79,25 +74,19 @@ class LostGroupTest : StandInGroups() {
 
     @Test
     fun itWaitsForTheAlarmThatRingsAndForNobodyElse() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         val walk = walk()
         ring(walk)
         finish { engine.refresh(done = it) }
         waitFor { engine.data.value.ringing.isNotEmpty() }
         groups = emptyList()
+        // An invitation arrives at the same time. It must not take the place of the loss.
+        notices = listOf(news("invitation", 1))
         sync()
         assertNull("Nothing covers an alarm", notice())
-        // Android often ends an app that nobody is looking at. The next one knows what to say.
-        offline = true
         engine.complete(walk.id)
         waitFor { engine.data.value.ringing.isEmpty() }
-        sync()
-        offline = false
-        fun restarted() =
-            GroupService(ui.activity.applicationContext).apply { connection = standIn }
-        // An invitation arrives in the meantime. It must not take the place of the loss.
-        notices = listOf(news("invitation", 1))
-        sync(restarted())
+        settle()
         assertNotNull(notice())
         val other = checkNotNull(notification(GroupNotices.GROUP))
         assertEquals("Alarm group invitation", other.text(Notification.EXTRA_TITLE))
@@ -107,8 +96,56 @@ class LostGroupTest : StandInGroups() {
     }
 
     @Test
+    fun theNextAppKnowsWhatIsStillToSay() {
+        signInWithoutNotice()
+        val walk = walk()
+        ring(walk)
+        finish { engine.refresh(done = it) }
+        waitFor { engine.data.value.ringing.isNotEmpty() }
+        groups = emptyList()
+        sync()
+        // This app waits for the service until Android ends it.
+        hold = CountDownLatch(1)
+        val before = sent.size
+        service.refresh()
+        waitFor { sent.size == before + 1 }
+        engine.complete(walk.id)
+        waitFor { engine.data.value.ringing.isEmpty() }
+        assertNull(notice())
+        val next = restarted()
+        finish { next.tell(scheduleChanged = false, it) }
+        assertNotNull("Nobody said that the group alarm is gone", notice())
+        assertEquals("It has no question for the service", before + 1, sent.size)
+    }
+
+    @Test
+    fun aLossDoesNotHideWhatHappensLater() {
+        signInWithoutNotice()
+        val walk = walk()
+        ring(walk)
+        finish { engine.refresh(done = it) }
+        waitFor { engine.data.value.ringing.isNotEmpty() }
+        groups = emptyList()
+        notices = listOf(news("ended", 1))
+        sync()
+        // The phone says it by itself, because it has no connection when the alarm stops.
+        offline = true
+        engine.complete(walk.id)
+        waitFor { engine.data.value.ringing.isEmpty() }
+        settle()
+        assertNotNull(notice())
+        manager.cancel(GroupNotices.LOST)
+        // Later, a friend in another group takes back a check-in that this person helped with.
+        notices = listOf(news("ended", 1), news("cancelled", 2))
+        offline = false
+        sync()
+        assertNotNull("Nobody said so", notification(GroupNotices.GROUP))
+        assertNull(notice())
+    }
+
+    @Test
     fun aLossThatComesWithTheAnswerToSomethingElseIsAnnounced() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         groups = emptyList()
         // The first request after a long time offline can be a change, not a look at the groups.
         finish { done -> service.mutate(groupAction("invitations", "muted" to true)) { done() } }
@@ -118,7 +155,7 @@ class LostGroupTest : StandInGroups() {
 
     @Test
     fun whatAPersonTakesOutIsNotAnnounced() {
-        signInWithAnAlarm()
+        signInWithoutNotice()
         fun remove() {
             val group = checkNotNull(service.state.value.view).groups.single()
             val body = group.action("remove", "alarm" to "run", "scope" to "series")
@@ -178,9 +215,5 @@ class LostGroupTest : StandInGroups() {
         sync()
         assertTrue(engine.data.value.alarms.none { it.shared })
         assertNull("They stopped it themselves", notice())
-    }
-
-    companion object {
-        private const val CLUB = "00000000-0000-4000-8000-000000000003"
     }
 }

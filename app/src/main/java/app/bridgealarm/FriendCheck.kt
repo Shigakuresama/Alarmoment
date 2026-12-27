@@ -240,6 +240,8 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
     val account = state.view?.takeIf { it.uid == row.series }
     val g = account?.group(row.source.removePrefix("check:"))
     val item = g?.checks?.find { it.id == row.event && it.by == account.me }
+    // Someone who could not leave a group reads why in Groups. Nothing here is ever "locked".
+    val issue = state.issue.takeUnless { it == "locked" }.orEmpty()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var code by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
@@ -356,7 +358,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
             review,
             state.saving,
             { ask = null },
-            message = state.issue.takeIf { it.isNotEmpty() }?.let(::groupError).orEmpty(),
+            message = issue.takeIf { it.isNotEmpty() }?.let(::groupError).orEmpty(),
         ) {
             service.mutate(review.body) { ok -> if (ok) ask = null }
         }
@@ -512,8 +514,7 @@ internal fun FriendRing(a: RingActivity, row: Alarm, count: Int) {
                         ) + " · " + (item?.remaining ?: 0),
                         color = colors.error,
                     )
-                if (state.issue.isNotEmpty() && state.issue != "offline")
-                    Hint(groupError(state.issue))
+                if (issue.isNotEmpty() && issue != "offline") Hint(groupError(issue))
                 MainButton(
                     {
                         if (item != null) {

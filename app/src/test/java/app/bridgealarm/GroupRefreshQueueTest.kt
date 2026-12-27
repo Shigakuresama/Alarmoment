@@ -75,4 +75,40 @@ class GroupRefreshQueueTest {
         drain()
         assertEquals(3, reads)
     }
+
+    @Test
+    fun oneReadGoesAsFarAsAnybodyAskedFor() {
+        val reads = mutableListOf<Reach>()
+        val queue = GroupRefreshQueue(serial) { reads.add(it) }
+        fun asked(vararg wanted: () -> Unit): List<Reach> {
+            reads.clear()
+            wanted.forEach { it() }
+            drain()
+            return reads.toList()
+        }
+        val look = { queue.tell(false, null) }
+        val tell = { queue.tell(true, null) }
+        val ask = { queue.request(false, null) }
+        assertEquals(listOf(Reach.LOOK), asked(look, look))
+        assertEquals(listOf(Reach.TELL), asked(look, tell, look))
+        assertEquals(listOf(Reach.ASK), asked(tell, ask, tell))
+        assertEquals(listOf(Reach.ASK), asked(ask, look))
+    }
+
+    @Test
+    fun aPollIsNotLostWhileThisPhoneOnlyLooksAtItself() {
+        val reads = mutableListOf<Reach>()
+        lateinit var queue: GroupRefreshQueue
+        queue =
+            GroupRefreshQueue(serial) {
+                reads.add(it)
+                if (reads.size == 1) {
+                    queue.tell(false, null)
+                    queue.request(false, null)
+                }
+            }
+        queue.tell(true, null)
+        drain()
+        assertEquals(listOf(Reach.TELL, Reach.ASK), reads)
+    }
 }

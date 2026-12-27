@@ -61,7 +61,19 @@ function nextCleanup(pair) {
 
 const cleanupBatch = 64
 
-export function pairs(store) {
+// What a phone reported counts until it misses its next look for changes, with time for a slow connection.
+// Phones that ask for that time get it. Versions up to 0.5.15 count a report for 30 minutes and ask every 15.
+const grace = 120 * minute
+function standing(report, due, follows, now) {
+  if (due == null) return report
+  const until = due + grace
+  if (follows) return { ...report, until }
+  const lately = Math.floor(now / (10 * minute)) * 10 * minute - 5 * minute
+  return now <= until && report.seen < lately ? { ...report, seen: lately } : report
+}
+
+// `news` collects who has something new to look at.
+export function pairs(store, news = new Set()) {
   const memberRows = actor => store.all('SELECT * FROM pairs WHERE owner=$1 OR guest=$2 ORDER BY position_id DESC', actor, actor)
   const muted = async actor => Boolean((await store.one('SELECT muted FROM preferences WHERE name=$1', actor))?.muted)
   const readZone = async name => (await store.one('SELECT zone FROM preferences WHERE name=$1', name))?.zone
@@ -82,8 +94,10 @@ export function pairs(store) {
     const changes = []
     for (const row of rows) {
       const pair = decode(row)
-      if (!pair.joined && pair.invited + 7 * day <= now) expired.push(pair.id)
-      else {
+      if (!pair.joined && pair.invited + 7 * day <= now) {
+        expired.push(pair.id)
+        news.add(pair.owner)
+      } else {
         compact(pair, now)
         const { id, owner, guest, rev, ...body } = pair
         changes.push({ id, body: JSON.stringify(body), due: nextCleanup(pair) })
@@ -152,6 +166,7 @@ export function pairs(store) {
 
   async function notify(recipient, kind, gid, now) {
     await store.run('INSERT INTO notices(name,kind,gid,at) VALUES($1,$2,$3,$4)', recipient, kind, gid, now)
+    news.add(recipient)
   }
 
   async function remove(pair, who, now, kind = 'ended') {
@@ -314,12 +329,14 @@ export function pairs(store) {
     await write(pair)
   }
 
-  async function list(actor, now) {
+  async function list(actor, now, follows = false) {
     const rows = await memberRows(actor)
     if (!rows.length) return []
-    const preferences = await store.all('SELECT name,zone FROM preferences WHERE name = ANY($1::text[])',
+    const people = await store.all(`SELECT a.name, p.zone, s.due FROM accounts a
+      LEFT JOIN preferences p ON p.name=a.name LEFT JOIN sessions s ON s.name=a.name WHERE a.name = ANY($1::text[])`,
       [...new Set(rows.flatMap(r => [r.owner,r.guest]))])
-    const zones = new Map(preferences.map(row => [row.name, row.zone]))
+    const zones = new Map(people.map(row => [row.name, row.zone ?? undefined]))
+    const due = new Map(people.map(row => [row.name, row.due]))
     const reports = await store.all(
       'SELECT gid,name,event,revision,at,state,seen FROM receipts WHERE gid = ANY($1::text[]) AND seen>$2 ORDER BY gid,name,event',
       rows.map(r => r.id), now - 7 * day)
@@ -327,7 +344,8 @@ export function pairs(store) {
       const pair = compact(decode(row), now)
       const checks = pair.checks.map(c => publicCheck(store.codeKey, c, actor, now))
       const feeds = pair.feeds.map(({ entries, ...feed }) => feed)
-      const receipts = reports.filter(r => r.gid === pair.id).map(({ gid, ...r }) => r)
+      const receipts = reports.filter(r => r.gid === pair.id)
+        .map(({ gid, ...r }) => standing(r, due.get(r.name), follows, now))
       const events = occurrences(pair, now)
       const expires = pair.joined ? null : pair.invited + 7 * day
       const memberZones = pair.joined ? { [pair.owner]: zones.get(pair.owner), [pair.guest]: zones.get(pair.guest) } : {}

@@ -20,7 +20,7 @@ REQUIRED = {
     "CAMERA", "READ_CALENDAR", "READ_CONTACTS", "READ_SYNC_SETTINGS", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM",
     "USE_FULL_SCREEN_INTENT", "RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE",
     "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "VIBRATE", "WAKE_LOCK", "INTERNET", "SYSTEM_ALERT_WINDOW",
-    "FOREGROUND_SERVICE_SPECIAL_USE",
+    "FOREGROUND_SERVICE_SPECIAL_USE", "ACCESS_NETWORK_STATE",
 }
 
 
@@ -38,6 +38,7 @@ def check_manifest(xml):
     permissions = {p.get(ANDROID + "name") for p in root if p.tag.startswith("uses-permission")}
     allowed = {"android.permission." + key for key in REQUIRED}
     allowed.add(APP + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
+    allowed.add("com.google.android.c2dm.permission.RECEIVE")  # Messages from Firebase Cloud Messaging.
     check(permissions == allowed, f"Review permission changes {sorted(permissions ^ allowed)}")
     features = {entry.get(ANDROID + "name"): entry.get(ANDROID + "required")
                 for entry in root.findall("uses-feature")}
@@ -47,6 +48,15 @@ def check_manifest(xml):
     for key in ("allowBackup", "usesCleartextTraffic", "fullBackupContent", "debuggable", "testOnly"):
         default = "false" if key in ("debuggable", "testOnly") else None
         check(app.get(ANDROID + key, default) == "false", "Review " + key)
+    # The privacy policy promises that nothing contacts Firebase before an adult signs in, and no tracker.
+    names = [part.get(ANDROID + "name", "").lower() for part in app]
+    check("com.google.firebase.provider.firebaseinitprovider" not in names, "Firebase must not start by itself")
+    check(not any(word in name for name in names for word in ("measurement", "analytics", "crashlytics")),
+          "Remove the analytics library")
+    switches = {m.get(ANDROID + "name"): m.get(ANDROID + "value") for m in app.findall("meta-data")}
+    for key in ("firebase_messaging_auto_init_enabled", "delivery_metrics_exported_to_big_query_enabled",
+                "firebase_messaging_notification_delegation_enabled"):
+        check(switches.get(key) == "false", "Turn off " + key)
     services = {s.get(ANDROID + "name"): s for s in app.findall("service")
                 if ANDROID + "foregroundServiceType" in s.attrib}
     expected = {"app.bridgealarm.SoundService": ("mediaPlayback", "0x00000002"),

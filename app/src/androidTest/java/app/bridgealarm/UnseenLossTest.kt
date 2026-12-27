@@ -13,12 +13,11 @@ class UnseenLossTest : StandInGroups() {
     fun aLossIsAnnouncedOnceNotificationsAreAllowed() {
         // The script has taken the permission away. Granting it does not end the app.
         assertFalse(manager.areNotificationsEnabled())
-        signIn()
-        waitFor { groupAlarm()?.state == State.ARMED }
+        signInWithAnAlarm()
         groups = emptyList()
         sync()
         waitFor { groupAlarm() == null }
-        sync()
+        assertQuiet("Asking the service again changes nothing") {}
         InstrumentationRegistry.getInstrumentation()
             .uiAutomation
             .grantRuntimePermission(ui.activity.packageName, Manifest.permission.POST_NOTIFICATIONS)

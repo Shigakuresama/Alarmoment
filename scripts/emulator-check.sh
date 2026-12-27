@@ -879,9 +879,36 @@ segment_group_service() {
     closingAnotherMessageLeavesTheAnnouncement theAnnouncementIsInSpanishToo \
     signingOutOnPurposeIsNotAnnounced
   screens signed-out
+  adb shell pm grant "$app" android.permission.READ_CALENDAR
+  run_cases QuietPhoneTest aPhoneWithoutNewsAsksNothing aStoppedGroupAlarmIsToldOnce \
+    aSlowServiceDoesNotKeepAndroidWaiting theDailyLookComesOnTimeAndOnlyOnce \
+    aLookThatMovesByAMomentStillComes \
+    aSharedCalendarIsSentAgainOnlyWhenItsTimesChange newsWaitsForAnAlarmToStop \
+    aLossWaitsForAnAlarmToStop onlyThePageForGroupsKeepsAsking \
+    aQuietPhoneShowsWhenItLastConfirmed \
+    anAnswerThatNeverArrivedIsAskedForBeforeTheAlarm anAnswerInTheLastMinutesStillArrives \
+    aHelperIsRemindedOfEveryCheckInWithoutAskingTheService
+  screens quiet-phone quiet-phone-missing quiet-phone-es
+  run_cases BrokenVisitTest aVisitThatFailedIsRepeatedOnceThereIsAConnection \
+    aRetryThatAndroidCutsShortIsRepeatedToo whatArrivedBeforeTheConnectionBrokeStays \
+    aLookThatEndsHalfwayIsRepeated aSignInThatBreaksOffIsFinishedLater \
+    aProtectedCheckInStaysWhenTheConnectionBreaks whyACheckInIsBackWaitsForAReader \
+    whoIsNoLongerKeptReadsNoReason aRingingCheckInDoesNotRepeatWhyNobodyCouldLeave \
+    aChangeWhoseAnswerGotLostIsLookedUpAgain \
+    whatChangesNothingInAGroupIsNotLookedUp aMissingVisitOutlivesAForcedStop \
+    aLookRightAfterAnotherOneIsPlannedToo
+  run_cases PushMessagesTest aPhoneTellsOnceHowGoogleReachesIt \
+    aMessageBringsAChangeWhileNobodyLooks aMessageIsNotLostWhenAndroidEndsTheApp \
+    aWrongClockEndsTheRetries anAddressThatGoogleDroppedIsReplaced \
+    aRoutineLookDoesNotHoldBackANewAddress \
+    withoutGooglePlayServicesThePhoneSaysSo aPhoneThatLeavesOfflineIsForgottenOnceItIsBack \
+    aGoodbyeThatWasInterruptedIsFinishedLater \
+    nothingStartsBeforeSomeoneSignsInAndWrongSettingsDoNoHarm
+  screens push-reachable push-reachable-es
   run_cases LostGroupTest aGroupThatIsGoneIsAnnouncedWithoutWordFromTheService \
     theAnnouncementIsInSpanishToo theServicesWordOfTheSameLossIsNotRepeated \
-    itWaitsForTheAlarmThatRingsAndForNobodyElse \
+    itWaitsForTheAlarmThatRingsAndForNobodyElse theNextAppKnowsWhatIsStillToSay \
+    aLossDoesNotHideWhatHappensLater \
     aLossThatComesWithTheAnswerToSomethingElseIsAnnounced whatAPersonTakesOutIsNotAnnounced \
     aChangeWithoutAnAnswerDoesNotHideWhatOthersTakeOut \
     anAlarmStoppedWithoutAConnectionIsNotAnnounced

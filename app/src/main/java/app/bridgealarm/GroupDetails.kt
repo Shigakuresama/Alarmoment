@@ -17,6 +17,14 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZoneId
 
+/** A phone reports what changes, not every few minutes. An older report says how old it is. */
+private fun PhoneReceipt.lastWord(now: Long): String {
+    val minutes = (now - seen) / 60_000L
+    if (minutes <= 30) return ""
+    val ago = if (minutes < 60) "$minutes\u00a0min" else "${minutes / 60}\u00a0h"
+    return tr(" · confirmed $ago\u00a0ago", " · confirmado hace $ago")
+}
+
 @Composable
 internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
     val now = a.wallTime
@@ -88,14 +96,14 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
                         r.state == "missed" -> tr("Missed", "Hora pasada")
                         r.state == "ringing" -> tr("Ringing", "Sonando")
                         r.state == "personal" -> {
-                            val fresh =
-                                !connection.offline &&
-                                    r.at > now &&
-                                    now - r.seen in -60000L..1800000L
+                            val fresh = !connection.offline && r.at > now && r.fresh(now)
                             val label =
                                 if (fresh) tr("Personal time", "Hora personal")
                                 else tr("Last personal time", "Última hora personal")
-                            label + " · " + a.memberTime(g, person, r.at, true)
+                            label +
+                                " · " +
+                                a.memberTime(g, person, r.at, true) +
+                                if (fresh) r.lastWord(now) else ""
                         }
                         r.state != "armed" -> tr("Not scheduled", "Sin programar")
                         !r.current(e, now) ->
@@ -111,7 +119,8 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
                                         tr("At event start", "Al empezar la cita")
                                     e.feed != "" -> tr("One reminder", "Un aviso")
                                     else -> tr("Scheduled", "Programada")
-                                }
+                                } +
+                                r.lastWord(now)
                     }
                 Text("@$person · $detail", style = type.bodyMedium)
             }
@@ -142,8 +151,8 @@ internal fun DeliverySummary(a: MainActivity, g: AlarmGroup, e: SharedTime) {
             ) {
                 Hint(
                     tr(
-                        "Starting soon. Open Alarmoment on each phone to check the latest time.",
-                        "Falta poco. Abre Alarmoment en cada teléfono para comprobar la última hora.",
+                        "Starting soon. Open Groups on each phone to check the latest time.",
+                        "Falta poco. Abre Grupos en cada teléfono para comprobar la última hora.",
                     ),
                 )
             }
@@ -226,8 +235,8 @@ internal fun LazyListScope.groupDetails(
                                     if (g.team) tr("Test the group?", "¿Probar el grupo?")
                                     else tr("Test both phones?", "¿Probar ambos teléfonos?"),
                                     tr(
-                                        "One real alarm for ${g.audience()} · ${a.bothTimes(g,me,at)}. Keep Alarmoment open on each phone until it confirms. This test rings once.",
-                                        "Una alarma real para ${g.audience()} · ${a.bothTimes(g,me,at)}. Mantén Alarmoment abierto en cada teléfono hasta que confirme. Sonará una vez.",
+                                        "One real alarm for ${g.audience()} · ${a.bothTimes(g,me,at)}. Keep Groups open on each phone until it confirms. This test rings once.",
+                                        "Una alarma real para ${g.audience()} · ${a.bothTimes(g,me,at)}. Mantén Grupos abierto en cada teléfono hasta que confirme. Sonará una vez.",
                                     ),
                                     g.action(
                                         "add",

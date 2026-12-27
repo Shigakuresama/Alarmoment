@@ -16,6 +16,17 @@ fun sharedEvent(group: String, key: EventKey) =
 
 data class SharedEntry(val key: String, val at: Long)
 
+internal const val MAX_SHARED_TIMES = 60
+// The calendar is read 45 days ahead, so a daily event adds a date at the far end every day. That
+// one can wait for the next look.
+private const val SOON = 40L * 86_400_000L
+
+/** The coming times of one shared calendar, as the group has them. */
+internal fun AlarmGroup.sharedTimes(feed: String, now: Long): Map<String, Long> =
+    events
+        .filter { it.feed == feed && it.at > now }
+        .associate { it.id.substringAfter('/') to it.at }
+
 fun List<SharedEntry>.timesOnly() =
     JSONArray().also { a -> for (e in this) a.put(payload("key" to e.key, "at" to e.at)) }
 
@@ -109,8 +120,15 @@ data class CalendarGrant(
         return entries.takeIf { it.map { item -> item.key }.distinct().size == it.size }
     }
 
+    /** The calendar was read, and the group should hear of a time that differs. */
+    fun moved(g: AlarmGroup, data: ViewData, now: Long): Boolean {
+        val entries = preview(data, now)?.takeIf { it.size <= MAX_SHARED_TIMES } ?: return false
+        fun Map<String, Long>.soon() = filterValues { it < now + SOON }
+        return entries.associate { it.key to it.at }.soon() != g.sharedTimes(feed, now).soon()
+    }
+
     fun connect(g: AlarmGroup, entries: List<SharedEntry>, replace: Boolean): JSONObject {
-        require(group == g.id && entries.size <= 60 && lead in sharedLeadMinutes)
+        require(group == g.id && entries.size <= MAX_SHARED_TIMES && lead in sharedLeadMinutes)
         return g.action(
             if (replace) "changeFeed" else "connect",
             "feed" to feed,
@@ -126,7 +144,7 @@ data class CalendarGrant(
             f.rule == rule &&
                 f.id == feed &&
                 f.source == sharedSource(group, source) &&
-                entries.size <= 60,
+                entries.size <= MAX_SHARED_TIMES,
         )
         return payload(
             "action" to "publish",

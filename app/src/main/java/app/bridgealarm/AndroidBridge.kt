@@ -114,7 +114,9 @@ class ResetReceiver : BroadcastReceiver() {
         ) {
             if (c.unlocked()) {
                 if (!zone) c.groups().remind()
-                c.groups().refresh()
+                // The service turns away a phone with a wrong clock. This one may be right now.
+                if (i.action == Intent.ACTION_TIME_CHANGED) c.groups().refresh()
+                else c.groups().tell()
             }
             pending.finish()
         }

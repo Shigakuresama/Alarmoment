@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { database } from '../store.mjs'
 import { bridge } from '../bridge.mjs'
 
-const schemaFiles = ['001-init.sql', '002-cloud-backups.sql', '003-accountability.sql', '004-premium-ai.sql']
+const schemaFiles = ['001-init.sql', '002-cloud-backups.sql', '003-accountability.sql', '004-premium-ai.sql', '006-push-messages.sql']
 const bootstrap = schemaFiles.map(file => readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8')).join('\n')
 
 export async function testDatabase(t) {
