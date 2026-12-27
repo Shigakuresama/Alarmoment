@@ -3,7 +3,6 @@ package app.bridgealarm
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -80,10 +79,15 @@ internal fun TypingDialog(
                 // Android only closes a window for a tap outside it, and this is inside.
                 .pointerInput(Unit) {
                     awaitEachGesture {
-                        val down = awaitFirstDown().position
-                        val up = waitForUpOrCancellation()?.position ?: return@awaitEachGesture
-                        // A swipe that ends on the card is meant to scroll it.
-                        if ((up - down).getDistance() < viewConfiguration.touchSlop) close()
+                        val down = awaitFirstDown()
+                        do {
+                            val finger = awaitPointerEvent().changes.find { it.id == down.id }
+                            if (finger == null || finger.isConsumed) return@awaitEachGesture
+                            // A swipe is meant to scroll the card, also one that comes back.
+                            val moved = (finger.position - down.position).getDistance()
+                            if (moved >= viewConfiguration.touchSlop) return@awaitEachGesture
+                        } while (finger.pressed)
+                        close()
                     }
                 }
                 .safeDrawingPadding()

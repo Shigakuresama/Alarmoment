@@ -410,6 +410,8 @@ class AccountProfileFlowTest : PhoneFlow() {
         assertFalse("A tap on the card closed its window", windows.closed)
         touch(above, color.middle())
         assertFalse("A swipe onto the card closed its window", windows.closed)
+        touch(above, color.middle(), above)
+        assertFalse("A swipe onto the card and back closed its window", windows.closed)
         touch(above)
         waitFor { windows.closed }
         // This one is as wide as the screen, with a card that begins 24 dp left of its title.
@@ -421,7 +423,7 @@ class AccountProfileFlowTest : PhoneFlow() {
     }
 
     /** A finger on the screen. Android decides which window gets it. */
-    private fun touch(from: Offset, to: Offset = from) {
+    private fun touch(from: Offset, to: Offset = from, end: Offset = to) {
         val start = SystemClock.uptimeMillis()
         fun send(action: Int, at: Offset) {
             val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, at.x, at.y, 0)
@@ -430,7 +432,8 @@ class AccountProfileFlowTest : PhoneFlow() {
         }
         send(MotionEvent.ACTION_DOWN, from)
         if (to != from) send(MotionEvent.ACTION_MOVE, to)
-        send(MotionEvent.ACTION_UP, to)
+        if (end != to) send(MotionEvent.ACTION_MOVE, end)
+        send(MotionEvent.ACTION_UP, end)
         ui.waitForIdle()
     }
 
