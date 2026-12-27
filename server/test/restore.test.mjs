@@ -24,7 +24,7 @@ async function setup(t) {
   return { store, initial, first, other: instance(connect()), provision, move, tick: ms => { now += ms } }
 }
 
-test('Android transfer rotates sign-in once, preserves expiry and requires fresh authorization for deletion', async t => {
+test('Android transfer rotates sign-in once, stays valid while used and requires fresh authorization for deletion', async t => {
   const { initial, provision, move, first, other, tick, store } = await setup(t)
   const transfer = await provision()
   const record = await store.one('SELECT restore_hash FROM sessions')
@@ -36,14 +36,17 @@ test('Android transfer rotates sign-in once, preserves expiry and requires fresh
   assert.equal(next.uid, initial.uid)
   assert.equal(next.restored, true)
   assert.notEqual(next.token, initial.token)
-  assert.equal(next.expires, initial.expires)
+  assert.equal(next.expires, initial.expires + 80 * day)
   assert.equal(next.transfer, undefined)
   await invalid(move(transfer), 'restore_expired')
   await invalid(first.request({ action: 'sync' }, initial.token), 'session')
   assert.equal((await first.request({ action: 'sync' }, next.token)).uid, initial.uid)
   await invalid(first.request({ action: 'closeAccount', confirm: true }, next.token), 'recent_login')
+  tick(80 * day)
+  assert.equal((await first.request({ action: 'sync' }, next.token)).restored, true)
+  await invalid(first.request({ action: 'closeAccount', confirm: true }, next.token), 'recent_login')
   const replacement = await provision(next.token)
-  tick(10 * day)
+  tick(91 * day)
   await invalid(move(replacement), 'restore_expired')
   await invalid(first.request({ action: 'sync' }, next.token), 'session')
 })

@@ -56,6 +56,12 @@ object GroupNotices {
     const val GROUP = 64
     const val HELPER = 65
     const val CHECKIN = 66
+    const val SIGNED_OUT = 67
+    const val LOST = 68
+    /** What the service calls the end of a group, an alarm, a shared calendar or a check-in. */
+    val losses = setOf("ended", "remove", "disconnect", "changeFeed", "cancelled")
+    // Without a limit, Android 16 takes a notification away after three days.
+    private const val MONTH = 30 * 24
     private const val WAITS = "helperTimes"
     private const val CHANNEL = "group_updates"
     private const val CHECKIN_CHANNEL = "partner_checkins"
@@ -70,9 +76,17 @@ object GroupNotices {
             PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun notify(c: Context, title: String, detail: String, id: Int, urgent: Boolean = false) {
+    /** Returns whether Android lets the phone show it. It can also hide just one channel. */
+    private fun notify(
+        c: Context,
+        title: String,
+        detail: String,
+        id: Int,
+        urgent: Boolean = false,
+        hours: Int = 12,
+    ): Boolean {
         val manager = c.getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return
+        if (!manager.areNotificationsEnabled()) return false
         val channel = if (urgent) CHECKIN_CHANNEL else CHANNEL
         manager.createNotificationChannel(
             if (urgent)
@@ -108,12 +122,15 @@ object GroupNotices {
                 .setSmallIcon(R.drawable.notice)
                 .setContentTitle(title)
                 .setContentText(detail)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
                 .setAutoCancel(true)
                 .setContentIntent(open)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setTimeoutAfter(12 * 60 * 60 * 1000L)
+                .setTimeoutAfter(hours * 60 * 60 * 1000L)
                 .build(),
         )
+        return manager.getNotificationChannel(channel)?.importance !=
+            NotificationManager.IMPORTANCE_NONE
     }
 
     fun update(c: Context, notice: Incoming) {
@@ -150,6 +167,38 @@ object GroupNotices {
             GROUP,
         )
     }
+
+    /**
+     * The service ended the sign-in, and the group alarms went with it. It says the same after 90
+     * unused days and when the account moves to another phone, so this has to be true for both.
+     */
+    fun signedOut(c: Context) =
+        notify(
+            c,
+            tr("You’re signed out on this phone", "Se cerró tu sesión en este teléfono"),
+            tr(
+                "Group alarms won’t ring here until you sign in again. Your own alarms still ring.",
+                "Las alarmas de grupo no sonarán aquí hasta que vuelvas a entrar. Las tuyas sí sonarán.",
+            ),
+            SIGNED_OUT,
+            hours = MONTH,
+        )
+
+    /**
+     * An alarm that was still to ring has left the phone, and the person didn't take it out.
+     * Returns whether Android lets the phone show it.
+     */
+    fun lost(c: Context) =
+        notify(
+            c,
+            tr("A group or one of its alarms is gone", "Un grupo o una de sus alarmas ya no está"),
+            tr(
+                "It won’t ring on this phone any more. Open Groups to see what is left.",
+                "Ya no sonará en este teléfono. Abre Grupos para ver lo que queda.",
+            ),
+            LOST,
+            hours = MONTH,
+        )
 
     // Only an opaque id and time are needed before first unlock. No code is stored or shown here.
     @Synchronized
@@ -189,11 +238,14 @@ object GroupNotices {
                     remove(key)
             }
         }
+        val alerts = c.getSystemService(NotificationManager::class.java)
+        // Someone is signed in, or has just signed out on purpose.
+        alerts.cancel(SIGNED_OUT)
         if (view == null) {
-            val alerts = c.getSystemService(NotificationManager::class.java)
             alerts.cancel(GROUP)
             alerts.cancel(HELPER)
             alerts.cancel(CHECKIN)
+            alerts.cancel(LOST)
         }
         arm(c, wanted - previous)
     }

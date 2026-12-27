@@ -268,7 +268,8 @@ internal fun SignIn(a: MainActivity, s: GroupState, forBackup: Boolean = false) 
 @Composable
 internal fun AccountForm(a: MainActivity, s: GroupState, health: ServiceHealth) {
     val focus = LocalFocusManager.current
-    var register by rememberSaveable { mutableStateOf(true) }
+    // Someone whose sign-in ended already has an account.
+    var register by rememberSaveable { mutableStateOf(s.issue != "session") }
     val server = s.server
     var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
