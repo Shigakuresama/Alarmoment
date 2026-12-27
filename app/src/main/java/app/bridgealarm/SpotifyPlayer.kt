@@ -226,8 +226,9 @@ internal class SpotifyPlayer(private val app: Context) {
                         SpotifyWatch.BackupCause.NO_SCREEN -> MissReason.NO_SCREEN
                         SpotifyWatch.BackupCause.OLD_WINDOW -> MissReason.OLD_WINDOW
                         else ->
-                            if (openedLocked) MissReason.LOCKED_SILENT
-                            else blocker() ?: MissReason.SILENT
+                            blocker()
+                                ?: if (openedLocked) MissReason.LOCKED_SILENT
+                                else MissReason.SILENT
                     }
                 missed(reason)
             }

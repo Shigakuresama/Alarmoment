@@ -122,6 +122,13 @@ class SpotifyWatchTest {
         assertEquals(Step.BACKUP, noScreen.next(start + SpotifyWatch.READY_MS, music = false, onScreen = false))
         assertEquals(SpotifyWatch.BackupCause.NO_SCREEN, noScreen.backupCause)
 
+        val musicDidNotStop = SpotifyWatch.start(start)
+        assertEquals(
+            Step.BACKUP,
+            musicDidNotStop.next(start + SpotifyWatch.READY_MS, music = true, onScreen = true, window = start + 2_000L),
+        )
+        assertEquals(SpotifyWatch.BackupCause.SILENT, musicDidNotStop.backupCause)
+
         val oldWindow = SpotifyWatch.start(start)
         assertEquals(
             Step.BACKUP,

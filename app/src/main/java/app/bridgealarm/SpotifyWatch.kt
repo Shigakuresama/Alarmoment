@@ -82,7 +82,8 @@ internal class SpotifyWatch private constructor(private var phase: Phase, privat
                     since = now
                     opened = now
                     return Step.OPEN
-                } else if (now - since >= READY_MS) return backup(0L, BackupCause.NO_SCREEN)
+                } else if (now - since >= READY_MS)
+                    return backup(0L, if (onScreen) BackupCause.SILENT else BackupCause.NO_SCREEN)
             Phase.OPENING ->
                 if (music) return playing(now)
                 else if (now - since >= START_MS)
