@@ -1,11 +1,19 @@
 package app.bridgealarm
 
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 
 /**
  * Every window in the app. The name is Material's on purpose: this one wins over the imported one,
@@ -40,6 +48,64 @@ internal fun AlertDialog(
         text = text,
         properties = properties,
     )
+
+/**
+ * A window with a text field. Its buttons stay above the keyboard.
+ *
+ * The window takes the whole height from the start, and only the card inside it moves. A window as
+ * tall as its card has to grow by the part that the keyboard covers, which puts more of it behind
+ * the keyboard, and so on. Android could stop halfway, with the buttons still covered.
+ *
+ * It is as wide as Android makes such windows, or up to [maxWidth] for what needs more room.
+ */
+@Composable
+internal fun TypingDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit = {},
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    maxWidth: Dp? = null,
+    securePolicy: SecureFlagPolicy = SecureFlagPolicy.Inherit,
+) {
+    val close by rememberUpdatedState(onDismissRequest)
+    val width =
+        if (maxWidth == null) Modifier
+        else Modifier.padding(horizontal = 16.dp).widthIn(max = maxWidth).fillMaxWidth()
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        modifier =
+            Modifier.fillMaxHeight()
+                // Android only closes a window for a tap outside it, and this is inside.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown().position
+                        val up = waitForUpOrCancellation()?.position ?: return@awaitEachGesture
+                        // A swipe that ends on the card is meant to scroll it.
+                        if ((up - down).getDistance() < viewConfiguration.touchSlop) close()
+                    }
+                }
+                .safeDrawingPadding()
+                .wrapContentHeight()
+                .then(width)
+                // Otherwise a tap on plain text in the card counts as one beside it.
+                .pointerInput(Unit) { detectTapGestures {} },
+        dismissButton = dismissButton,
+        title = {
+            // This window reaches the clock, which stands on the dimmed page.
+            MatchSystemBars(darkIcons = false)
+            title()
+        },
+        text = text,
+        properties =
+            DialogProperties(
+                securePolicy = securePolicy,
+                usePlatformDefaultWidth = maxWidth == null,
+                decorFitsSystemWindows = false,
+            ),
+    )
+}
 
 /** Buttons side by side at the end, or below each other with the last one on top. */
 @Composable

@@ -17,7 +17,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.DialogProperties
 
 /** A phone number is for the system dialer only. Never accept service codes, extensions or URLs. */
 internal fun dialNumber(text: String): String? {
@@ -33,10 +32,8 @@ internal fun HelperContact(a: MainActivity, g: AlarmGroup, me: String, stored: S
     if (editing) {
         var value by remember { mutableStateOf(stored) }
         val number = dialNumber(value)
-        AlertDialog(
+        TypingDialog(
             onDismissRequest = { editing = false },
-            modifier = Modifier.safeDrawingPadding().imePadding(),
-            properties = DialogProperties(decorFitsSystemWindows = false),
             title = { Text(tr("Phone for @$other", "Teléfono de @$other")) },
             text = {
                 Column(

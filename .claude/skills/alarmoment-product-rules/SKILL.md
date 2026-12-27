@@ -24,6 +24,7 @@ description: Use before changing Alarmoment's UI copy, onboarding, permissions, 
 
 - **No pill or chip buttons and no stock icons.** The owner has asked for this more than once. Use `MainButton`, `SoftButton`, `PlainButton`, `Choices` and `ChoiceTile`, `FoldButton` for options that start folded (0.5.15: it lists what is inside, because a bare title was easy to miss), and pictures from `Artwork`. Material icons stay only for small standard controls, such as back, close, expand, play, send and show password.
 - **A "?" explains every page**, both editors and an open group, with examples and tips. A new page needs its own help in `PageHelpContent.kt`, and a new editor in `EditorHelp.kt`. The AI assistant answers from the same texts: after changing help, tips or tutorials run `python3 scripts/app-guide.py`. The quick checks fail until you do. Name buttons exactly as the screen does.
+- **A window with a text field is a `TypingDialog` (0.5.16).** It keeps the buttons above the keyboard. Its own height never changes: a window that grew with the keyboard could stop with its buttons still covered.
 - The next alarm on Home uses the background it will ring with, so its text must stay readable on any picture.
 - **Settings → Appearance** has phone setting, light and dark. Check new screens in both. Widgets follow the phone.
 - Premium stands out in gold, but what makes an alarm work is never behind it.

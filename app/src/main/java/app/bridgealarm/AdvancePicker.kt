@@ -119,9 +119,7 @@ private fun AdvanceDialog(
     var minutes by rememberSaveable { mutableStateOf(initialField(initial / 60 % 60)) }
     var seconds by rememberSaveable { mutableStateOf(initialField(initial % 60)) }
     val value = advanceSeconds(hours, minutes, seconds)
-    AlertDialog(
-        modifier = Modifier.safeDrawingPadding().imePadding(),
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
+    TypingDialog(
         onDismissRequest = close,
         title = { Text(tr("Ring early", "Aviso previo")) },
         text = {

@@ -99,10 +99,8 @@ internal fun FormSheet(
     locked: Boolean = false,
     body: @Composable ColumnScope.() -> Unit,
 ) {
-    AlertDialog(
+    TypingDialog(
         onDismissRequest = { if (!locked) close() },
-        modifier = Modifier.safeDrawingPadding().imePadding(),
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
         title = { Text(title, style = type.titleLarge) },
         text = {
             Column(

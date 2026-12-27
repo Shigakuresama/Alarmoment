@@ -28,9 +28,8 @@ val type
 
 /** Full-screen dialogs own a separate window. Restore its icon colors when leaving. */
 @Composable
-internal fun MatchSystemBars() {
+internal fun MatchSystemBars(darkIcons: Boolean = colors.background.luminance() > .5f) {
     val view = LocalView.current
-    val darkIcons = colors.background.luminance() > .5f
     DisposableEffect(view, darkIcons) {
         val window =
             (view.parent as? DialogWindowProvider)?.window ?: (view.context as? Activity)?.window
