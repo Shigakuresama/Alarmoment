@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 
 private val AlarmOrigin.art
     get() =
@@ -51,16 +50,9 @@ internal fun AlarmFilterDialog(
     var category by rememberSaveable { mutableStateOf(current.category) }
     var query by rememberSaveable { mutableStateOf(current.query) }
     var completed by rememberSaveable { mutableStateOf(current.completedToday) }
-    AlertDialog(
-        modifier =
-            Modifier.safeDrawingPadding()
-                .imePadding()
-                .padding(horizontal = 16.dp)
-                .widthIn(max = 480.dp)
-                .fillMaxWidth(),
-        properties =
-            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    TypingDialog(
         onDismissRequest = close,
+        maxWidth = 480.dp,
         title = { Text(tr("Filter alarms", "Filtrar alarmas")) },
         text = {
             Column(

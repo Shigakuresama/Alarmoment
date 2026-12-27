@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.DialogProperties
 import java.util.UUID
 
 @Composable
@@ -77,17 +76,9 @@ internal fun CategorySheet(
         )
         return
     }
-    AlertDialog(
+    TypingDialog(
         onDismissRequest = close,
-        // Save stays above the keyboard while the name is typed.
-        properties =
-            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        modifier =
-            Modifier.safeDrawingPadding()
-                .imePadding()
-                .padding(horizontal = 16.dp)
-                .widthIn(max = 446.dp)
-                .fillMaxWidth(),
+        maxWidth = 446.dp,
         title = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

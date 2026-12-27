@@ -133,9 +133,20 @@ open class PhoneFlow {
      * Opens the keyboard for a field. The field and these buttons have to stay whole above it. A
      * window has its own insets, and the page behind it can have the same buttons, so this only
      * looks at the window that holds the field.
+     *
+     * The window has to stay as it is and only move what is inside. One that grows with the keyboard
+     * also reaches further behind it, and now and then it stopped halfway with its buttons covered.
      */
     fun staysAboveKeyboard(label: String, vararg buttons: String) {
-        val field = ui.onNode(hasSetTextAction() and hasText(label))
+        val named = hasText(label) or hasContentDescription(label)
+        val field = ui.onNode(hasSetTextAction() and named)
+        fun window(): List<Int> {
+            val decor = (field.fetchSemanticsNode().root as ViewRootForTest).view.rootView
+            return ui.runOnUiThread {
+                IntArray(2).also(decor::getLocationOnScreen).toList() + decor.width + decor.height
+            }
+        }
+        val before = window()
         field.performScrollTo().performClick()
         field.assertIsFocused()
         fun keyboardTop(): Int? {
@@ -167,6 +178,7 @@ open class PhoneFlow {
         }
         ui.waitUntil("“$label” opens the on-screen keyboard", 10000) { keyboardTop() != null }
         ui.waitUntil("“$label” and ${buttons.toList()} are clear of the keyboard", 5000) { clear() }
+        assertEquals("Left, top, width and height of the window with “$label”", before, window())
     }
 
     // Keep the Compose test clock moving while wall-clock work (Room, alarms,

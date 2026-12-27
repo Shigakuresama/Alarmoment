@@ -5,12 +5,20 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.center
+import androidx.compose.ui.unit.toOffset
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.junit.After
@@ -310,55 +318,123 @@ class AccountProfileFlowTest : PhoneFlow() {
         }
     }
 
-    @Test
-    fun typingWindowsKeepTheirButtonsAboveTheKeyboard() {
-        val a = ui.activity
-        val group = AlarmGroup("g", "Studio", "studio_demo", friend, 1, 3, true)
-        var window by mutableStateOf("")
-        val close = { window = "" }
-        screen {
-            when (window) {
-                "profile" ->
-                    ProfileEditorDialog(
-                        a,
-                        "Name & picture",
-                        AccountProfile(),
-                        "studio_demo",
-                        store.ownKey(uid),
-                        {},
-                        close,
-                    )
-                "private" ->
-                    PrivateTransferDialog(
-                        a,
-                        "studio_demo",
-                        AccountProfile(),
-                        friend,
-                        { _, _ -> },
-                        close,
-                    )
-                "color" -> ColorPickerDialog(0xFF8800, {}, close)
-                "phone" -> HelperContact(a, group, "studio_demo", "")
+    /** One window with a text field at a time, over a page without one. */
+    private inner class TypingWindows {
+        private var window by mutableStateOf("")
+        val closed
+            get() = window.isEmpty()
+
+        init {
+            val a = ui.activity
+            val group = AlarmGroup("g", "Studio", "studio_demo", friend, 1, 3, true)
+            val me = "studio_demo"
+            val close = { window = "" }
+            screen {
+                when (window) {
+                    "profile" -> {
+                        val key = store.ownKey(uid)
+                        ProfileEditorDialog(a, "Name & picture", AccountProfile(), me, key, {}, close)
+                    }
+                    "private" ->
+                        PrivateTransferDialog(a, me, AccountProfile(), friend, { _, _ -> }, close)
+                    "color" -> ColorPickerDialog(0xFF8800, {}, close)
+                    "phone" -> HelperContact(a, group, me, "")
+                    "early" -> AdvancePicker(0) {}
+                    "form" ->
+                        FormSheet("New alarm group", "Review", true, close, {}) {
+                            OutlinedTextField("", {}, label = { Text("Group name") })
+                        }
+                    "filter" -> AlarmFilterDialog(ViewData(), HomeOptions(), {}, {}, close)
+                    "category" -> CategorySheet(a, ViewData(), null, close = close)
+                }
             }
         }
-        window = "profile"
-        ready("Display name")
+
+        fun open(name: String, first: String) {
+            window = ""
+            // With one right after the other, Android can lose the request for the keyboard.
+            waitFor {
+                val insets = ViewCompat.getRootWindowInsets(ui.activity.window.decorView)
+                insets?.isVisible(WindowInsetsCompat.Type.ime()) != true && !keyboardIsWanted()
+            }
+            window = name
+            ready(first)
+        }
+    }
+
+    @Test
+    fun typingWindowsKeepTheirButtonsAboveTheKeyboard() {
+        val windows = TypingWindows()
+        windows.open("profile", "Display name")
         staysAboveKeyboard("Display name", "Save", "Cancel")
         shot("keyboard-profile")
-        window = "private"
-        ready("Private note")
+        windows.open("private", "Private note")
         staysAboveKeyboard("Private note", "Close")
         shot("keyboard-private")
-        window = "color"
-        ready("Color code")
+        windows.open("color", "Color code")
         staysAboveKeyboard("Color code", "Use color", "Cancel")
         shot("keyboard-color")
-        window = "phone"
-        ready("Add a phone number")
+        windows.open("phone", "Add a phone number")
         tap("Add a phone number")
         ready("Phone number")
         staysAboveKeyboard("Phone number", "Save on this phone", "Cancel")
         shot("keyboard-phone")
+        windows.open("early", "Custom")
+        tap("Custom")
+        ready("Minutes")
+        staysAboveKeyboard("Minutes", "Apply", "Cancel")
+        windows.open("form", "Group name")
+        staysAboveKeyboard("Group name", "Review", "Cancel")
+        windows.open("filter", "Alarm name")
+        staysAboveKeyboard("Alarm name", "Apply filters", "Show all")
+        shot("keyboard-filter")
+        windows.open("category", "Category name")
+        staysAboveKeyboard("Category name", "Save category", "Cancel")
+        shot("keyboard-category")
+    }
+
+    /** These windows are taller than the card people see, so they tell the two apart themselves. */
+    @Test
+    fun onlyATapBesideTheCardClosesATypingWindow() {
+        val windows = TypingWindows()
+        val dp = ui.activity.resources.displayMetrics.density
+        fun open(name: String, title: String): SemanticsNode {
+            windows.open(name, title)
+            return ui.onNodeWithText(title).fetchSemanticsNode()
+        }
+        fun SemanticsNode.middle() = positionOnScreen + size.center.toOffset()
+        // The card begins 24 dp above its title.
+        val color = open("color", "Pick a color")
+        val above = color.middle().copy(y = color.positionOnScreen.y - 36 * dp)
+        touch(color.middle())
+        assertFalse("A tap on the card closed its window", windows.closed)
+        touch(above, color.middle())
+        assertFalse("A swipe onto the card closed its window", windows.closed)
+        touch(above, color.middle(), above)
+        assertFalse("A swipe onto the card and back closed its window", windows.closed)
+        touch(above)
+        waitFor { windows.closed }
+        // This one is as wide as the screen, with a card that begins 24 dp left of its title.
+        val filter = open("filter", "Filter alarms")
+        touch(filter.middle())
+        assertFalse("A tap on the wide card closed its window", windows.closed)
+        touch(filter.middle().copy(x = filter.positionOnScreen.x - 32 * dp))
+        waitFor { windows.closed }
+    }
+
+    /** A finger on the screen. Android decides which window gets it. */
+    private fun touch(from: Offset, to: Offset = from, end: Offset = to) {
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, at: Offset) {
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, at.x, at.y, 0)
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+            event.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, from)
+        if (to != from) send(MotionEvent.ACTION_MOVE, to)
+        if (end != to) send(MotionEvent.ACTION_MOVE, end)
+        send(MotionEvent.ACTION_UP, end)
+        ui.waitForIdle()
     }
 
     private fun appears(what: String, substring: Boolean = false, timeout: Long = 10000) {

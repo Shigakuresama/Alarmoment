@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 
 /** "#1A2B3C" or "1a2b3c" as an opaque ARGB value. */
 internal fun parseHexColor(text: String): Int? {
@@ -66,10 +65,8 @@ internal fun ColorPickerDialog(start: Int, pick: (Int) -> Unit, close: () -> Uni
         code = hexColor(Color.hsv(h, s, v).toArgb())
     }
 
-    AlertDialog(
+    TypingDialog(
         onDismissRequest = close,
-        modifier = Modifier.safeDrawingPadding().imePadding(),
-        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(tr("Pick a color", "Elige un color")) },
         text = {
             Column(

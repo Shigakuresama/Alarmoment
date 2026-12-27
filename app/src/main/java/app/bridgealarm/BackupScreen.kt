@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
@@ -484,14 +483,9 @@ private fun BackupPassword(
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     val valid = password.length >= 12 && password.isNotBlank() && (!writing || password == repeat)
-    AlertDialog(
+    TypingDialog(
         onDismissRequest = cancel,
-        modifier = Modifier.safeDrawingPadding().imePadding(),
-        properties =
-            DialogProperties(
-                securePolicy = SecureFlagPolicy.SecureOn,
-                decorFitsSystemWindows = false,
-            ),
+        securePolicy = SecureFlagPolicy.SecureOn,
         title = {
             Text(
                 if (writing) tr("Protect your backup", "Protege tu copia")

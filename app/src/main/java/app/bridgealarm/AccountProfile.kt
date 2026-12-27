@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.edit
 import java.io.File
 import java.nio.file.Files
@@ -506,10 +505,8 @@ internal fun ProfileEditorDialog(
         store.discardDraft(keyForPhoto)
         onDismiss()
     }
-    AlertDialog(
+    TypingDialog(
         onDismissRequest = cancel,
-        modifier = Modifier.safeDrawingPadding().imePadding(),
-        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(title) },
         text = {
             Column(
