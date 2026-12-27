@@ -5,7 +5,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.flow.update
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -114,14 +113,8 @@ class BrokenVisitTest : StandInGroups() {
     fun aLookThatEndsHalfwayIsRepeated() {
         signInWithAnAlarm()
         // An invitation arrives with the routine look.
-        val other =
-            JSONObject(groups.single().toString())
-                .put("id", "00000000-0000-4000-8000-000000000004")
-                .put("joined", false)
-                .put("alarms", JSONArray())
-                .put("events", JSONArray())
-        groups = groups + other
-        notices = listOf(news("invitation", 1))
+        groups = groups + otherGroup(joined = false)
+        notices = listOf(news("invitation", 1, OTHER))
         service.clock = { System.currentTimeMillis() + 3 * hour + 60_000 }
         val first = CountDownLatch(1)
         val second = CountDownLatch(1)

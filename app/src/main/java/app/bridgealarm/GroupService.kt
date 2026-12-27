@@ -51,6 +51,8 @@ private class Login(
     var lost: Boolean = false,
     // The service's latest news at that time. The phone's own message is enough for all of it.
     var covered: Long = 0,
+    // The latest news when this phone signed in. Whatever came until then is not announced again.
+    var before: Long = 0,
     // The group that the service did not let this person leave, until someone has read why.
     var refused: String = "",
     var memory: SyncMemory = SyncMemory(),
@@ -79,6 +81,7 @@ private class Login(
                 "grants" to JSONArray().apply { for (g in grants) put(g.encode()) },
                 "lost" to lost,
                 "covered" to covered,
+                "before" to before,
                 "refused" to refused,
                 "memory" to memory.encode(),
             )
@@ -103,6 +106,7 @@ private class Login(
                 o.optJSONObject("pending")?.let(PendingReview::parse),
                 o.optBoolean("lost"),
                 o.optLong("covered"),
+                o.optLong("before"),
                 o.optString("refused"),
                 SyncMemory.parse(o.optJSONObject("memory")),
             )
@@ -664,6 +668,8 @@ class GroupService internal constructor(private val app: Context) {
     private fun start(url: String, reply: JSONObject) {
         val user = SharedView.parse(reply)
         val s = Login(url, user.uid, reply.getString("token"))
+        // The service sends the news of a whole week, and an earlier sign-in has announced it.
+        s.before = user.notices.maxOfOrNull { it.seq } ?: 0L
         s.memory = SyncMemory(due = nextLook(reply, clock()))
         save(s)
         login = s
@@ -1082,12 +1088,9 @@ class GroupService internal constructor(private val app: Context) {
         val quiet = app.engine().data.value.ringing.isEmpty()
         val news = if (quiet) view.notices.filter { it.seq > session.last } else emptyList()
         val told = quiet && announceLoss(session)
-        val others =
-            news.filterNot { it.kind in GroupNotices.losses && it.seq <= session.covered }
-        others
-            .lastOrNull { it.kind == "invitation" || it.kind == "check_invite" }
-            ?.let { GroupNotices.update(app, it) }
-            ?: others.lastOrNull()?.let { GroupNotices.update(app, it) }
+        GroupNotices.choose(view, news, session.before, session.covered)?.let {
+            GroupNotices.update(app, it)
+        }
         session.last = maxOf(session.last, news.maxOfOrNull { it.seq } ?: 0L)
         GroupNotices.sync(app, view)
         session.contacts = session.contacts.filterKeys { view.group(it)?.joined == true }

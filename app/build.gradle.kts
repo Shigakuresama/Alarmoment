@@ -32,9 +32,9 @@ android {
         buildConfigField("boolean", "STRICT_DEVICE_GUARD", "false")
         minSdk = 28
         targetSdk = 36
-        versionCode = 26
+        versionCode = 27
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.5.15"
+        versionName = "0.5.16"
         buildConfigField("String", "PLAY_KEY", "\"\"")
         buildConfigField("boolean", "CHECKOUT", "false")
         buildConfigField("boolean", "PRO_PREVIEW", "false")

@@ -79,9 +79,9 @@ class LostGroupTest : StandInGroups() {
         ring(walk)
         finish { engine.refresh(done = it) }
         waitFor { engine.data.value.ringing.isNotEmpty() }
-        groups = emptyList()
         // An invitation arrives at the same time. It must not take the place of the loss.
-        notices = listOf(news("invitation", 1))
+        groups = listOf(otherGroup(joined = false))
+        notices = listOf(news("invitation", 1, OTHER))
         sync()
         assertNull("Nothing covers an alarm", notice())
         engine.complete(walk.id)

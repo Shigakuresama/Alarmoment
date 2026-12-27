@@ -912,6 +912,9 @@ segment_group_service() {
     aLossThatComesWithTheAnswerToSomethingElseIsAnnounced whatAPersonTakesOutIsNotAnnounced \
     aChangeWithoutAnAnswerDoesNotHideWhatOthersTakeOut \
     anAlarmStoppedWithoutAConnectionIsNotAnnounced
+  run_cases OldNoticesTest signingInRepeatsNothingOld anOpenInvitationIsAnnouncedAfterSigningIn \
+    aSignInThatBreaksOffRepeatsNothingOld aSignInThatBreaksOffDoesNotHideAnOpenInvitation \
+    anInvitationThatIsAnsweredFirstIsNotAnnounced
   # Without notifications there is nothing to see yet, so the loss waits until they are allowed.
   adb shell pm revoke "$app" android.permission.POST_NOTIFICATIONS
   run_cases UnseenLossTest aLossIsAnnouncedOnceNotificationsAreAllowed
