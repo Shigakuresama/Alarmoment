@@ -10,6 +10,9 @@ interface AlarmAudio {
     /** Quiet while the person answers. [ring] or [stop] always follows. */
     fun pause() = stop()
 
+    /** Quiet as the alarm is being solved. */
+    fun solving() = pause()
+
     fun stop()
 }
 
@@ -71,7 +74,7 @@ class AudioSession {
         // Only a completed answer gets a short guard while the database records it.
         // If saving fails and the service is still active, the alarm must not remain silent.
         paused.value = completion
-        output?.pause()
+        output?.solving()
         protectCompletion()
         main.postDelayed(completionTimeout, 5000L)
     }

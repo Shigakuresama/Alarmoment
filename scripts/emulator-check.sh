@@ -595,6 +595,7 @@ segment_journeys_b() {
   screens dnd-locked dnd-resumed
   # A small music app in the test package stands in for Spotify.
   run_cases SpotifyAlarmTest linksFromAfterTheAlarmBecomeItsSound spotifyPlaysBehindTheChallengeAndWaitsWhileSomeoneAnswers \
+    completedAlarmKeepsSpotifyStoppedAfterFocusReturns stubbornPlayerStaysStoppedAfterAlarmCompletes \
     thePlayButtonStartsWhatTheLinkOnlyOpened theBackupSoundRingsWhileSpotifyStaysSilent withoutSpotifyTheBackupSoundRingsAtOnce \
     theNextAlarmsInARowKeepTheChallengeInFront aStrictAlarmStaysOnceTheChallengeIsBack \
     aStartedAnswerIsNeverCovered aLateVolumeReturnRespectsANewerChoice

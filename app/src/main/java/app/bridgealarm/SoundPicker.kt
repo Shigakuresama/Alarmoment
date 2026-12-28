@@ -1,8 +1,19 @@
 package app.bridgealarm
 
+import android.annotation.SuppressLint
 import android.content.ClipboardManager
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
+import android.view.ViewGroup
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -16,13 +27,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.*
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.*
+import java.net.URI
 import kotlinx.coroutines.flow.MutableStateFlow
 
 private class Preview(private val context: MainActivity) {
@@ -52,6 +66,12 @@ private class Preview(private val context: MainActivity) {
     /** Only Spotify can play its links, so a try opens it. */
     private fun openSpotify(sound: String) {
         val link = SpotifySound.pick(sound, null) ?: return
+        openLink(link)
+    }
+
+    fun openLink(link: String) {
+        stop()
+        error.value = ""
         if (runCatching { SpotifySound.launch(context, link) }.isFailure)
             error.value = tr("Spotify did not open.", "Spotify no se abrió.")
     }
@@ -176,8 +196,41 @@ private fun SoundPicker(
     var choice by rememberSaveable {
         mutableStateOf(if (SpotifySound.owns(selected)) SPOTIFY else selected)
     }
-    var links by rememberSaveable { mutableStateOf(SpotifySound.text(selected)) }
-    val spotify = SpotifySound.read(links)
+    var savedSpotify by rememberSaveable {
+        mutableStateOf(SpotifySound.links(selected).distinct().joinToString(" "))
+    }
+    val validSpotify = SpotifySound.links(savedSpotify).distinct()
+    val spotify = validSpotify.takeIf { it.isNotEmpty() }?.joinToString(" ")
+    var draft by rememberSaveable { mutableStateOf("") }
+    var showInput by rememberSaveable { mutableStateOf(validSpotify.isEmpty()) }
+    var spotifyProblem by rememberSaveable { mutableStateOf("") }
+    fun addSpotifyLinks(raw: String) {
+        val pasted = SpotifySound.read(raw)
+        if (pasted == null) {
+            spotifyProblem = SpotifySound.problem(raw)
+            return
+        }
+        val merged =
+            SpotifySound.read(
+                if (validSpotify.isEmpty()) pasted
+                else "${validSpotify.joinToString(" ")} $pasted",
+            )
+        if (merged == null) {
+            spotifyProblem =
+                tr("Use up to ${SpotifySound.LIMIT} links.", "Usa hasta ${SpotifySound.LIMIT} enlaces.")
+            return
+        }
+        savedSpotify = merged
+        draft = ""
+        spotifyProblem = ""
+        showInput = false
+    }
+    fun removeSpotifyLink(link: String) {
+        val remaining = validSpotify.filterNot { it == link }
+        savedSpotify = remaining.joinToString(" ")
+        spotifyProblem = ""
+        if (remaining.isEmpty()) showInput = true
+    }
     var remove by remember { mutableStateOf<Sound?>(null) }
     val current = sounds.find { it.id == choice } ?: sounds.first()
     val player = preview(a)
@@ -307,18 +360,49 @@ private fun SoundPicker(
                                 )
                             }
                         item("spotify") {
-                            SpotifyChoice(
-                                a,
+                            SoundRow(
                                 Sound(spotify ?: SPOTIFY, "Spotify", 0),
                                 choice == SPOTIFY,
-                                links,
+                                false,
                                 {
                                     choice = SPOTIFY
                                     player.stop()
                                 },
                                 { player.toggle(Sound(spotify ?: SPOTIFY, "Spotify", 0)) },
-                            ) {
-                                links = it
+                                null,
+                                playable = validSpotify.isNotEmpty(),
+                            )
+                        }
+                        if (choice == SPOTIFY) {
+                            items(validSpotify, key = { "spotify-embed:$it" }) { link ->
+                                SpotifyEmbedCard(
+                                    a = a,
+                                    link = link,
+                                    pausePreview = playing != null,
+                                    open = { player.openLink(link) },
+                                    remove = { removeSpotifyLink(link) },
+                                )
+                            }
+                            item("spotify-controls") {
+                                SpotifyControls(
+                                    a = a,
+                                    valid = validSpotify,
+                                    draft = draft,
+                                    showInput = validSpotify.isEmpty() || showInput,
+                                    problem = spotifyProblem,
+                                    onDraft = { next ->
+                                        spotifyProblem = ""
+                                        val trimmed = next.take(4096)
+                                        if (SpotifySound.read(trimmed) != null)
+                                            addSpotifyLinks(trimmed)
+                                        else draft = trimmed
+                                    },
+                                    onPaste = { addSpotifyLinks(a.copiedText()) },
+                                    onShowInput = {
+                                        spotifyProblem = ""
+                                        showInput = true
+                                    },
+                                )
                             }
                         }
                         item("builtlabel") { Text("Alarmoment", style = type.titleMedium) }
@@ -417,44 +501,262 @@ private fun SoundPicker(
     }
 }
 
-@Composable
-private fun SpotifyChoice(
-    a: MainActivity,
-    sound: Sound,
-    selected: Boolean,
-    links: String,
-    choose: () -> Unit,
-    play: () -> Unit,
-    change: (String) -> Unit,
+private enum class EmbedState { LOADING, READY, OFFLINE }
+
+private fun Context.hasInternet(): Boolean {
+    val connectivity = getSystemService(ConnectivityManager::class.java) ?: return false
+    val network = connectivity.activeNetwork ?: return false
+    val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+private fun configureSpotifyWebView(
+    webView: WebView,
+    url: String,
+    open: () -> Unit,
+    onReady: () -> Unit,
+    onFailed: () -> Unit,
 ) {
-    val valid = SpotifySound.links(sound.id)
+    webView.layoutParams =
+        ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+    webView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+    webView.isVerticalScrollBarEnabled = false
+    webView.isHorizontalScrollBarEnabled = false
+    webView.overScrollMode = WebView.OVER_SCROLL_NEVER
+    webView.settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        allowFileAccess = false
+        allowContentAccess = false
+        mediaPlaybackRequiresUserGesture = true
+        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        setSupportMultipleWindows(false)
+    }
+    var failed = false
+    webView.webViewClient =
+        object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest,
+            ): Boolean {
+                val target = request.url.toString()
+                if (request.isForMainFrame && SpotifySound.isAllowedEmbedUrl(target)) return false
+                val uri = runCatching { URI(target) }.getOrNull()
+                if (
+                    target.startsWith("spotify:") ||
+                        (uri?.scheme == "https" && uri.rawAuthority == "open.spotify.com")
+                )
+                    open()
+                return true
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (!failed) onReady()
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError,
+            ) {
+                if (request.isForMainFrame) {
+                    failed = true
+                    onFailed()
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: WebResourceResponse,
+            ) {
+                if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                    failed = true
+                    onFailed()
+                }
+            }
+        }
+    webView.loadUrl(url)
+}
+
+@Composable
+private fun SpotifyEmbedCard(
+    a: MainActivity,
+    link: String,
+    pausePreview: Boolean,
+    open: () -> Unit,
+    remove: () -> Unit,
+) {
+    val kind = SpotifySound.itemKind(link)
+    val dark = isSystemInDarkTheme()
+    val url = remember(link, dark) { SpotifySound.embedUrl(link, dark = dark) }
+    var reloadKey by remember(link) { mutableIntStateOf(0) }
+    var embedState by remember(link, reloadKey) {
+        mutableStateOf(if (a.hasInternet()) EmbedState.LOADING else EmbedState.OFFLINE)
+    }
+    var webViewRef by remember(link, reloadKey) { mutableStateOf<WebView?>(null) }
+    val owner = LocalLifecycleOwner.current
+    val currentPause by rememberUpdatedState(pausePreview)
+    LaunchedEffect(pausePreview, webViewRef) {
+        val view = webViewRef ?: return@LaunchedEffect
+        if (pausePreview) view.onPause()
+        else if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onResume()
+    }
+    DisposableEffect(owner, link, reloadKey) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> webViewRef?.onPause()
+                Lifecycle.Event.ON_RESUME -> if (!currentPause) webViewRef?.onResume()
+                else -> Unit
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    Surface(color = colors.surface, shape = RoundedCornerShape(16.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                WholeWords(
+                    "Spotify · $kind",
+                    Modifier.weight(1f).padding(start = 4.dp),
+                    style = type.titleSmall,
+                    maxLines = 2,
+                )
+                IconButton(open, Modifier.size(44.dp)) {
+                    Icon(
+                        Icons.Outlined.OpenInNew,
+                        tr("Open in Spotify", "Abrir en Spotify") + " · $kind",
+                        tint = colors.primary,
+                    )
+                }
+                IconButton(remove, Modifier.size(44.dp)) {
+                    Icon(
+                        Icons.Outlined.Close,
+                        tr("Remove", "Eliminar") + " · $kind",
+                        tint = colors.onSurfaceVariant,
+                    )
+                }
+            }
+            if (embedState == EmbedState.OFFLINE) {
+                Surface(
+                    color = colors.surfaceContainer,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Illustration(Artwork.NOTES, Modifier.size(32.dp))
+                        WholeWords(
+                            tr(
+                                "Connect to the internet to see the Spotify preview.",
+                                "Conéctate a internet para ver la vista previa de Spotify.",
+                            ),
+                            Modifier.weight(1f),
+                            style = type.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                        PlainButton({
+                            if (a.hasInternet()) reloadKey++
+                        }) {
+                            Text(tr("Retry", "Reintentar"))
+                        }
+                    }
+                }
+            } else {
+                Box(Modifier.fillMaxWidth().height(152.dp).clip(RoundedCornerShape(12.dp))) {
+                    key(reloadKey) {
+                        AndroidView(
+                            factory = { context ->
+                                WebView(context).also { view ->
+                                    webViewRef = view
+                                    configureSpotifyWebView(
+                                        webView = view,
+                                        url = url,
+                                        open = open,
+                                        onReady = {
+                                            if (embedState == EmbedState.LOADING)
+                                                embedState = EmbedState.READY
+                                        },
+                                        onFailed = { embedState = EmbedState.OFFLINE },
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            onRelease = { view ->
+                                if (webViewRef === view) webViewRef = null
+                                view.stopLoading()
+                                view.onPause()
+                                view.loadUrl("about:blank")
+                                view.clearHistory()
+                                view.removeAllViews()
+                                view.destroy()
+                            },
+                        )
+                    }
+                    if (embedState == EmbedState.LOADING) {
+                        Surface(Modifier.fillMaxSize(), color = colors.surfaceContainer) {
+                            Box(
+                                Modifier.fillMaxSize().padding(12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                WholeWords(
+                                    tr(
+                                        "Loading Spotify preview…",
+                                        "Cargando vista previa de Spotify…",
+                                    ),
+                                    style = type.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpotifyControls(
+    a: MainActivity,
+    valid: List<String>,
+    draft: String,
+    showInput: Boolean,
+    problem: String,
+    onDraft: (String) -> Unit,
+    onPaste: () -> Unit,
+    onShowInput: () -> Unit,
+) {
     val backup = remember(a) { a.engine().sounds.backup().name }
-    var problem by rememberSaveable { mutableStateOf("") }
     val stopTyping = stopTyping()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SoundRow(sound, selected, false, choose, play, null, playable = valid.isNotEmpty())
-        if (!selected) return@Column
-        OutlinedTextField(
-            links,
-            {
-                problem = ""
-                change(it.take(4096))
-            },
-            Modifier.fillMaxWidth(),
-            label = { Text(tr("Spotify link", "Enlace de Spotify")) },
-            maxLines = 5,
-            isError = links.isNotBlank() && valid.isEmpty(),
-        )
-        if (valid.size < SpotifySound.LIMIT)
+        if (showInput)
+            OutlinedTextField(
+                draft,
+                onDraft,
+                Modifier.fillMaxWidth(),
+                label = { Text(tr("Spotify link", "Enlace de Spotify")) },
+                maxLines = 3,
+                isError = draft.isNotBlank() && SpotifySound.read(draft) == null,
+            )
+        if (valid.size < SpotifySound.LIMIT) {
             SoftButton(
                 {
                     stopTyping()
-                    val copied = a.copiedText()
-                    val pasted = SpotifySound.read(copied)
-                    problem = if (pasted != null) "" else SpotifySound.problem(copied)
-                    val kept = if (valid.isEmpty()) "" else sound.id
-                    if (pasted != null)
-                        change(SpotifySound.text(SpotifySound.read("$kept $pasted") ?: pasted))
+                    onPaste()
                 },
                 Modifier.fillMaxWidth(),
             ) {
@@ -463,9 +765,15 @@ private fun SpotifyChoice(
                     else tr("Paste another link", "Pegar otro enlace"),
                 )
             }
+            if (valid.isNotEmpty() && !showInput)
+                PlainButton(onShowInput, Modifier.fillMaxWidth()) {
+                    Text(tr("Enter link manually", "Escribir enlace manualmente"))
+                }
+        }
         val wrong =
             problem.ifEmpty {
-                if (links.isBlank() || valid.isNotEmpty()) "" else SpotifySound.problem(links)
+                if (draft.isBlank() || SpotifySound.read(draft) != null) ""
+                else SpotifySound.problem(draft)
             }
         if (wrong.isNotEmpty())
             Text(

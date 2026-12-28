@@ -1,5 +1,5 @@
 Política de privacidad de Alarmoment
-Actualizada el 26 de diciembre de 2026
+Actualizada el 27 de diciembre de 2026
 
 Tú eliges qué usar
 Alarmoment está diseñada para adolescentes y adultos a partir de los 13 años. Para crear una alarma o practicar no necesitas una cuenta ni dar tu fecha de nacimiento. No hay anuncios ni rastreadores publicitarios. No vendemos datos.
@@ -30,6 +30,8 @@ Cámara, pantalla y sonido
 La cámara es opcional. Los retos de foto y QR procesan y descartan las imágenes en el teléfono. No abren enlaces ni suben las imágenes. Puedes elegir cálculo. Una foto elegida como fondo se guarda por separado, reducida y sin los metadatos originales. Puedes quitarla en Pantalla de alarma. Los sonidos importados se copian con su nombre, duración y huella. Puedes borrar la copia en los ajustes de sonido. Se conservan los originales.
 
 Quien mire la pantalla bloqueada podría ver la foto, el nombre de una alarma o palabras de una frase. Para ocultar los nombres ahí, desactiva Mostrar el nombre con el teléfono bloqueado en Ajustes → Pantalla de alarma. Una frase Privada, en una alarma o en las reglas de calendario, oculta el nombre y el tema del reto. Los recordatorios pueden mostrar texto. El teclado y el selector de archivos se rigen por sus propios ajustes. Copiar estado lleva al portapapeles un resumen de ajustes cuando lo pides.
+
+Cuando Spotify está seleccionado en el selector de sonidos con un enlace y tienes conexión a internet, el selector carga la vista previa integrada de Spotify desde open.spotify.com. Esto incluye los enlaces que añades ahora y los enlaces de Spotify ya guardados, restaurados o migrados de una versión anterior. Spotify gestiona esa vista previa según su propia política de privacidad y puede usar cookies o datos técnicos. No se carga nada de Spotify salvo que abras el selector de sonidos con Spotify seleccionado y un enlace guardado. Cuando suena la alarma, Alarmoment solo abre la app de Spotify en tu teléfono.
 
 Cuentas opcionales para adultos
 Al confirmar las herramientas de cuenta en Grupos o en Copia en la nube, puedes activar ambas funciones y recuperar una sesión previa. Usamos una conexión cifrada por HTTPS. Se guardan el usuario, el identificador de cuenta, la aceptación de las condiciones, preferencias y un verificador de contraseña o una huella del identificador de Google.

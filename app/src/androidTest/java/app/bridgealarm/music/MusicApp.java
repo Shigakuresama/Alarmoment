@@ -24,7 +24,8 @@ import android.widget.TextView;
 
 /**
  * Stands in for Spotify on the test phones. What it does with a link depends on how the link's ID
- * starts: "plays" starts at once, "button" waits for the Play button, and anything else stays silent.
+ * starts: "plays" starts at once, "resumes" also starts at once and resumes on focus gain until a
+ * Pause button arrives, "button" waits for the Play button, and anything else stays silent.
  *
  * <p>It runs in a process of its own, without the app's libraries. Kotlin needs one of them, so this
  * is the only Java in the project.
@@ -66,7 +67,8 @@ public final class MusicApp {
             opened = link == null ? "" : link.toString().split(":")[2];
             log("Opened " + opened);
             Context app = getApplicationContext();
-            if (opened.startsWith("plays")) main.postDelayed(() -> play(app), 800);
+            if (opened.startsWith("plays") || opened.startsWith("resumes"))
+                main.postDelayed(() -> play(app), 800);
         }
     }
 
@@ -78,7 +80,9 @@ public final class MusicApp {
             log("Button " + KeyEvent.keyCodeToString(key.getKeyCode()));
             if (key.getKeyCode() == KeyEvent.KEYCODE_MEDIA_PAUSE)
                 context.stopService(new Intent(context, Player.class));
-            else if (opened.startsWith("plays") || opened.startsWith("button")) play(context);
+            else if (opened.startsWith("plays")
+                    || opened.startsWith("button")
+                    || opened.startsWith("resumes")) play(context);
         }
     }
 
@@ -135,7 +139,7 @@ public final class MusicApp {
             log("Focus " + change);
             if (change == AudioManager.AUDIOFOCUS_GAIN) track.play();
             else track.pause();
-            if (change == AudioManager.AUDIOFOCUS_LOSS) stopSelf();
+            if (change == AudioManager.AUDIOFOCUS_LOSS && !opened.startsWith("resumes")) stopSelf();
         }
 
         @Override

@@ -1,5 +1,13 @@
 # Android review coverage
 
+## Android changes for 0.5.18
+
+The [release notes](releases/0.5.18-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.18 (29) (demo preview 2901). The Room schema stays at version 15. No new permission is needed. Publish the updated [privacy policy](../server/legal/privacy-en.txt) (English and Spanish, dated December 27, 2026) on the hosted site before Play submission.
+
+| Area | Automated coverage | Separate verification |
+| --- | --- | --- |
+| Spotify stop persistence & embedded previews | `SpotifySoundTest` covers embed URLs, origin checks and localized item labels. `SpotifyAlarmTest` (`11/11`, including `completedAlarmKeepsSpotifyStoppedAfterFocusReturns` and `stubbornPlayerStaysStoppedAfterAlarmCompletes`), `SpotifyPickerTest` (`2/2`, including offline preview cards, remove/re-add, and large Spanish text), `AudioSessionTest` (`3/3`), and `LiveChallengesTest` (`11/11`) passed on silent Android 16 (API 36) emulators with `MusicApp`. Server `pages.test.mjs` verifies the updated English and Spanish privacy texts. | Real Spotify playback, audible sound, online Spotify embed rendering in an Android `WebView` with internet, Samsung and other physical phones, and locked-screen behavior were not tested: follow the checklist in [verification](verification.md). |
+
 ## Android changes for 0.5.17
 
 The [release notes](releases/0.5.17-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.17 (28) (demo preview 2801). The Room schema stays at version 15. No service change or new permission is needed.

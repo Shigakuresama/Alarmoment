@@ -41,6 +41,7 @@ internal object SpotifySound {
             sound
                 .split(' ')
                 .takeIf { it.size <= LIMIT && it.all { link -> spotifyLink(link) == link } }
+                ?.distinct()
                 .orEmpty()
 
     /**
@@ -80,6 +81,19 @@ internal object SpotifySound {
     internal fun webUrl(link: String): String =
         "https://open.spotify.com/" + link.removePrefix("spotify:").replace(':', '/')
 
+    internal fun embedUrl(link: String, dark: Boolean = false): String =
+        "https://open.spotify.com/embed/" +
+            link.removePrefix("spotify:").replace(':', '/') +
+            if (dark) "?theme=0" else ""
+
+    internal fun isAllowedEmbedUrl(url: String): Boolean {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        return uri.scheme == "https" &&
+            uri.rawUserInfo == null &&
+            uri.rawAuthority == "open.spotify.com" &&
+            uri.rawPath?.startsWith("/embed/") == true
+    }
+
     /** The links as Spotify shares them, one per line. */
     fun text(sound: String) = links(sound).joinToString("\n", transform = ::webUrl)
 
@@ -89,19 +103,21 @@ internal object SpotifySound {
         return links.filterNot { it == previous }.randomOrNull() ?: links.firstOrNull()
     }
 
+    fun itemKind(link: String): String =
+        when (link.split(':').getOrNull(1)) {
+            "playlist" -> tr("Playlist", "Playlist")
+            "track" -> tr("Song", "Canción")
+            "album" -> tr("Album", "Álbum")
+            "artist" -> tr("Artist", "Artista")
+            "show" -> tr("Podcast", "Podcast")
+            "episode" -> tr("Episode", "Episodio")
+            else -> tr("Song, playlist or podcast", "Canción, playlist o podcast")
+        }
+
     fun kind(sound: String): String {
         val links = links(sound)
         return if (links.size > 1) tr("${links.size} links", "${links.size} enlaces")
-        else
-            when (links.firstOrNull()?.split(':')?.get(1)) {
-                "playlist" -> tr("Playlist", "Playlist")
-                "track" -> tr("Song", "Canción")
-                "album" -> tr("Album", "Álbum")
-                "artist" -> tr("Artist", "Artista")
-                "show" -> tr("Podcast", "Podcast")
-                "episode" -> tr("Episode", "Episodio")
-                else -> tr("Song, playlist or podcast", "Canción, playlist o podcast")
-            }
+        else links.firstOrNull()?.let(::itemKind) ?: itemKind("")
     }
 
     fun installed(context: Context) =

@@ -52,15 +52,26 @@ class SpotifyPickerTest : ToolFlow() {
 
             paste("Listen to this: https://open.spotify.com/track/$song?si=abc", "Paste link")
             ready("Song")
+            ready("Spotify · Song")
+            ui.onNodeWithText("open.spotify.com", substring = true).assertDoesNotExist()
+            shows("Connect to the internet to see the Spotify preview.")
             ui.onNodeWithText("Copy a link in Spotify first.").assertDoesNotExist()
             paste("https://open.spotify.com/intl-es/playlist/$list", "Paste another link")
             ready("2 links")
+            ready("Spotify · Playlist")
+            ui.onNodeWithText("open.spotify.com", substring = true).assertDoesNotExist()
             shows("A different one plays each time.")
+            ui.onNodeWithContentDescription("Remove · Song").performScrollTo().performClick()
+            ready("Playlist")
+            ui.onNodeWithText("Spotify · Song").assertDoesNotExist()
+            paste("https://open.spotify.com/track/$song", "Paste another link")
+            ready("2 links")
+            ready("Spotify · Song")
             shot("spotify-links")
             ui.onNode(use).assertIsEnabled().performClick()
             ready("Sound · Spotify · 2 links")
             ui.onNode(hasText("Save") and isEnabled()).performClick()
-            waitFor { saved()?.sound == "spotify:track:$song spotify:playlist:$list" }
+            waitFor { saved()?.sound == "spotify:playlist:$list spotify:track:$song" }
         } finally {
             saved()?.let { engine.modify(it.id, true) }
             waitFor { saved() == null }

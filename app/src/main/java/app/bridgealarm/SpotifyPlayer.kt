@@ -77,6 +77,8 @@ internal class SpotifyPlayer(private val app: Context) {
     private var asked = ""
     private var controls = false
     private var focus: AudioFocusRequest? = null
+    private var focusGain = 0
+    private var stopping = false
 
     /** Whether Spotify played for this alarm. */
     private var played = false
@@ -103,6 +105,7 @@ internal class SpotifyPlayer(private val app: Context) {
         ringer: Ringer,
     ) {
         main.removeCallbacksAndMessages(null)
+        stopping = false
         val now = SystemClock.elapsedRealtime()
         // The next alarm in a row with the same links goes on with what the last one started.
         val goesOn = watch != null && asked == this.alarm && this.sound == sound
@@ -137,22 +140,37 @@ internal class SpotifyPlayer(private val app: Context) {
     }
 
     /** Quiet while the person answers. [ring] lets Spotify go on. */
-    fun pause() {
+    fun pause(permanent: Boolean = false) {
         ringer = null
         main.removeCallbacksAndMessages(null)
+        stopping = false
         val watch = watch ?: return releaseWake()
         // A link that is not open by now would open over a started answer.
-        if (watch.askedSpotify) keepQuiet(watch.mayStartUntil) else watch.failed()
+        if (watch.askedSpotify) {
+            val gain =
+                if (permanent) AudioManager.AUDIOFOCUS_GAIN
+                else AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+            keepQuiet(watch.mayStartUntil, gain)
+        } else {
+            watch.failed()
+        }
         releaseWake()
     }
 
     /** Spotify pauses now, and also if it starts late. */
-    private fun keepQuiet(until: Long) {
-        takeFocus(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+    private fun keepQuiet(until: Long, gain: Int) {
+        val wasTransient = focusGain == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+        val granted = takeFocus(gain)
+        if (gain == AudioManager.AUDIOFOCUS_GAIN && (wasTransient || !granted))
+            press(KeyEvent.KEYCODE_MEDIA_PAUSE, forceGlobal = true)
         val late =
             object : Runnable {
                 override fun run() {
-                    if (audio.isMusicActive) takeFocus(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    if (audio.isMusicActive) {
+                        val lateGranted = takeFocus(gain)
+                        if (!lateGranted && gain == AudioManager.AUDIOFOCUS_GAIN)
+                            press(KeyEvent.KEYCODE_MEDIA_PAUSE)
+                    }
                     if (SystemClock.elapsedRealtime() < until) main.postDelayed(this, TICK_MS)
                 }
             }
@@ -162,40 +180,72 @@ internal class SpotifyPlayer(private val app: Context) {
     /** The alarm is over, or another one rings. */
     fun stop() {
         ringer = null
-        main.removeCallbacksAndMessages(null)
         val last = watch
+        if (last == null && stopping) return
+        main.removeCallbacksAndMessages(null)
         watch = null
         status.value = null
-        if (last?.askedSpotify != true) return finish()
+        if (last?.askedSpotify != true) {
+            stopping = false
+            return finish()
+        }
+        stopping = true
         // Android can ignore an app that is no longer in front, so this does not wait for the music.
         restoreVolume()
-        wake.acquire(SpotifyWatch.LATE_MS + 5_000L)
+        val now = SystemClock.elapsedRealtime()
+        val lateUntil = maxOf(last.mayStartUntil, now + STOP_HOLD_MS + POST_STOP_MS)
+        wake.acquire((lateUntil - now).coerceAtLeast(STOP_HOLD_MS) + 5_000L)
+        val hadTransient = focusGain == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
         // For good, unlike the pause while someone answers.
-        takeFocus(AudioManager.AUDIOFOCUS_GAIN)
-        main.postDelayed({ if (audio.isMusicActive) press(KeyEvent.KEYCODE_MEDIA_PAUSE) }, 1_000L)
-        val until = last.mayStartUntil
+        val granted = takeFocus(AudioManager.AUDIOFOCUS_GAIN)
+        if (hadTransient || !granted || audio.isMusicActive)
+            press(KeyEvent.KEYCODE_MEDIA_PAUSE, forceGlobal = true)
+        main.postDelayed(
+            { if (audio.isMusicActive) press(KeyEvent.KEYCODE_MEDIA_PAUSE) },
+            1_000L,
+        )
         main.postDelayed(
             {
-                finish()
-                if (SystemClock.elapsedRealtime() < until) stopLateStart(until)
+                restoreVolume()
+                releaseFocus()
+                val watchUntil =
+                    maxOf(last.mayStartUntil, SystemClock.elapsedRealtime() + POST_STOP_MS)
+                main.postDelayed({ stopLateStart(watchUntil) }, POST_STOP_FIRST_CHECK_MS)
             },
-            2_000L,
+            STOP_HOLD_MS,
         )
     }
 
-    /** A link can start after the alarm it was for. Only Spotify gets this, once. */
+    /** A link can start after the alarm it was for, or Spotify can resume when focus returns. Only Spotify gets delayed pause commands. */
     private fun stopLateStart(until: Long) {
+        var pausedAfterRelease = false
         val look =
             object : Runnable {
                 override fun run() {
-                    if (audio.isMusicActive) press(KeyEvent.KEYCODE_MEDIA_PAUSE)
-                    else if (SystemClock.elapsedRealtime() < until) main.postDelayed(this, TICK_MS)
+                    if (audio.isMusicActive) {
+                        press(KeyEvent.KEYCODE_MEDIA_PAUSE)
+                        pausedAfterRelease = true
+                        if (SystemClock.elapsedRealtime() < until)
+                            main.postDelayed(this, TICK_MS)
+                        else {
+                            stopping = false
+                            restoreVolume()
+                            releaseWake()
+                        }
+                    } else if (!pausedAfterRelease && SystemClock.elapsedRealtime() < until) {
+                        main.postDelayed(this, TICK_MS)
+                    } else {
+                        stopping = false
+                        restoreVolume()
+                        releaseWake()
+                    }
                 }
             }
         look.run()
     }
 
     private fun finish() {
+        stopping = false
         restoreVolume()
         releaseFocus()
         releaseWake()
@@ -385,7 +435,7 @@ internal class SpotifyPlayer(private val app: Context) {
     }
 
     /** The same request again only changes its kind, so there is always one to give back. */
-    private fun takeFocus(gain: Int) {
+    private fun takeFocus(gain: Int): Boolean {
         val request =
             AudioFocusRequest.Builder(gain)
                 .setAudioAttributes(
@@ -395,26 +445,37 @@ internal class SpotifyPlayer(private val app: Context) {
                         .build(),
                 )
                 .build()
-        focus = request
-        runCatching { audio.requestAudioFocus(request) }
+        val result =
+            runCatching { audio.requestAudioFocus(request) }
+                .getOrDefault(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        val granted = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (granted) {
+            focus = request
+            focusGain = gain
+        } else {
+            Log.w("Alarmoment", "Spotify focus request failed gain=$gain result=$result")
+        }
+        return granted
     }
 
     private fun releaseFocus() {
         focus?.let { runCatching { audio.abandonAudioFocusRequest(it) } }
         focus = null
+        focusGain = 0
     }
 
     private fun releaseWake() {
         if (wake.isHeld) wake.release()
     }
 
-    private fun press(key: Int) {
+    private fun press(key: Int, forceGlobal: Boolean = false) {
         val time = SystemClock.uptimeMillis()
         val dispatchGlobally =
-            key == KeyEvent.KEYCODE_MEDIA_PLAY &&
-                watch?.askedSpotify == true &&
-                !RingActivity.front &&
-                !keyguardLocked()
+            forceGlobal ||
+                (key == KeyEvent.KEYCODE_MEDIA_PLAY &&
+                    watch?.askedSpotify == true &&
+                    !RingActivity.front &&
+                    !keyguardLocked())
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             val event = KeyEvent(time, time, action, key, 0)
             val button =
@@ -428,6 +489,9 @@ internal class SpotifyPlayer(private val app: Context) {
 
     companion object {
         private const val TICK_MS = 500L
+        private const val STOP_HOLD_MS = 2_000L
+        private const val POST_STOP_MS = 3_000L
+        private const val POST_STOP_FIRST_CHECK_MS = 250L
         private const val LAST = "lastSpotify"
         private const val BEFORE = "mediaBeforeSpotify"
         private const val RAISED = "mediaForSpotify"

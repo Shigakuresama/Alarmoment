@@ -186,7 +186,9 @@ internal object BackupArchive {
                     }
                 require(task.allowedWithStrictLock || !row.optBoolean("strictAccountability"))
                 val after = row.opt("after") as? String ?: ""
-                val spotify = (row.opt("sound") as? String)?.takeIf { SpotifySound.links(it).isNotEmpty() }
+                val spotify =
+                    (row.opt("sound") as? String)
+                        ?.let { SpotifySound.links(it).takeIf(List<String>::isNotEmpty)?.joinToString(" ") }
                 val parts = row.optString("r", "0.0.0.0").split(".").map { it.toLong(36) }
                 require(parts.size == 4 && parts[0] in 0L..253402300799999L &&
                     parts[1] in 0..Int.MAX_VALUE.toLong() && parts[2] in -2147483647L..2932896L &&
