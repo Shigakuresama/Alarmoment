@@ -26,9 +26,9 @@ Share the first link with invited testers. If a chat browser shows a network err
 
 See the [0.5.19 guide in English and Spanish](docs/releases/0.5.19-alarmoment.md) for full details.
 
-- **Spotify on speaker with Bluetooth (optional routine bridge)**: under **Settings → Sound & snooze → Alarm output**, Alarmoment can send a silent `Alarmoment Speaker` notification and wait up to 3 seconds for Bluetooth to turn off before opening Spotify (falling back to the speaker backup sound if Bluetooth stays active), and optionally send `Alarmoment Bluetooth` once the alarm completes and Spotify stops.
+- **Spotify on speaker with Bluetooth (optional routine bridge)**: under **Settings → Sound & snooze → Alarm output**, Alarmoment can send a silent `Alarmoment Speaker` notification and wait up to 3 seconds for Bluetooth to turn off before opening Spotify (falling back to the backup sound using your chosen alarm output if Bluetooth stays active), and optionally send `Alarmoment Bluetooth` once the alarm completes and Spotify stops.
 - **Ready-to-import Samsung `.rtn` routines + alternatives for other Android phones**: bundles `Alarmoment-Speaker.rtn` and `Alarmoment-Bluetooth.rtn` explicitly labeled for **Samsung Modes and Routines** only, alongside Samsung's **Separate app sound** option, **Tasker / MacroDroid** setup instructions, and manual alternatives.
-- **Clearer Spotify fallback notice**: **Sounds → Spotify** explains why the backup sound rang on the phone speaker when Android routed media to Bluetooth or headphones.
+- **Clearer Spotify fallback notice**: **Sounds → Spotify** explains why the backup sound rang instead when Android routed media to Bluetooth or headphones.
 
 ### Android changes for 0.5.18
 

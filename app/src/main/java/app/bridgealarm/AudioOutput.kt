@@ -221,8 +221,8 @@ private fun SpotifyRoutineSection(
                 )
             RoutineStatus.NO_NOTIFICATIONS ->
                 tr(
-                    "Allow Alarmoment notifications first so your routine can see the signal.",
-                    "Permite primero las notificaciones de Alarmoment para que tu rutina vea la señal.",
+                    "Allow Alarmoment notifications and its Spotify speaker routine channel so your routine can see the signal.",
+                    "Permite las notificaciones de Alarmoment y su canal de rutina de altavoz para que tu rutina vea la señal.",
                 )
         }
     val hasSamsung = remember(a) { SpotifyRoutine.hasSamsungRoutines(a) }

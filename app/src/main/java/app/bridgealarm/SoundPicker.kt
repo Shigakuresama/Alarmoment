@@ -842,8 +842,8 @@ internal fun spotifyMissedMessage(reason: SpotifyPlayer.MissReason?): String =
     when (reason) {
         SpotifyPlayer.MissReason.OTHER_OUTPUT ->
             tr(
-                "The backup sound rang on the phone speaker because Android routed media to headphones or Bluetooth. Disconnect Bluetooth, set up the speaker routine in Sound & snooze, or choose Bluetooth if you want Spotify there.",
-                "Sonó el respaldo por el altavoz porque Android envió el audio multimedia a audífonos o Bluetooth. Desconecta Bluetooth, configura la rutina de altavoz en Sonido y posponer, o elige Bluetooth si quieres Spotify ahí.",
+                "The backup sound rang instead because Android routed media to headphones or Bluetooth. Disconnect Bluetooth, set up the speaker routine in Sound & snooze (under Speaker or System), or choose Bluetooth if you want Spotify there.",
+                "Sonó el respaldo porque Android envió el audio multimedia a audífonos o Bluetooth. Desconecta Bluetooth, configura la rutina de altavoz en Sonido y posponer (en Altavoz o Sistema), o elige Bluetooth si quieres Spotify ahí.",
             )
         SpotifyPlayer.MissReason.DND ->
             tr(
