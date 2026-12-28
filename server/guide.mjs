@@ -108,7 +108,7 @@ export const guide = {
 ## Sound & snooze
 - Choose how alarms sound, where they play, how snooze works and quiet hours for hourly alarms.
 - Preview built-in tones or add your own audio file saved privately on this phone.
-- Wake up to Spotify: paste the link of a song, playlist or podcast. If it doesn’t start, your backup sound rings.
+- Wake up to Spotify: paste the link of a song, playlist or podcast. If it doesn’t start, your backup sound rings. To play Spotify on the phone speaker with Bluetooth connected, choose Speaker or System under Alarm output and open the optional routine section (ready-to-import files for Samsung, or Tasker/MacroDroid and manual options for other Android phones).
 - Start gently with gradual volume that rises from a lower level to your phone’s alarm volume.
 - Set quiet hours for hourly alarms, pick snooze minutes and pause sound while you solve a challenge.
 - Wake up gradually: Turn on Gradual volume starting at 10% over 60 seconds so the morning feels calmer.
@@ -349,7 +349,7 @@ export const guide = {
 ## Sonido y posponer
 - Elige cómo suenan las alarmas, por dónde se escuchan, cómo posponer y las horas de silencio.
 - Escucha tonos integrados o añade tu propio audio guardado de forma privada en este teléfono.
-- Despierta con Spotify: pega el enlace de una canción, playlist o podcast. Si no empieza, suena tu sonido de respaldo.
+- Despierta con Spotify: pega el enlace de una canción, playlist o podcast. Si no empieza, suena tu sonido de respaldo. Para que Spotify suene por el altavoz con Bluetooth conectado, elige Altavoz o Sistema en Salida de audio de la alarma y abre la rutina opcional (archivos para importar en Samsung, o Tasker/MacroDroid y opciones manuales para otros Android).
 - Empieza suave con volumen gradual que sube poco a poco hasta el volumen de alarma del teléfono.
 - Define horas de silencio para alarmas por hora, elige los minutos de posponer y pausa el sonido al resolver un reto.
 - Despertar poco a poco: Activa Volumen gradual empezando al 10 % durante 60 segundos para despertar con más calma.

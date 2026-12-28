@@ -1,5 +1,13 @@
 # Android review coverage
 
+## Android changes for 0.5.19
+
+The [release notes](releases/0.5.19-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.19 (30) (demo preview 3001). The Room schema stays at version 15. No new permission or service change is needed. `server/guide.mjs` was regenerated to match the updated help text.
+
+| Area | Automated coverage | Separate verification |
+| --- | --- | --- |
+| Spotify speaker routine bridge & Samsung `.rtn` import | `SpotifyPolicyTest` covers trigger conditions, `OptionStore` defaults/persistence and ZIP/version-2.0 validation of both bundled `.rtn` assets. `AudioOutputSettingsTest` (`2/2`, including `spotifySpeakerRoutineToggleAndAlternativesWorkInEnglishAndSpanish`), `SpotifyAlarmTest` (`11/11`) and `SpotifyPickerTest` (`2/2`) passed on silent Android 16 (API 36) emulators, including `FileProvider` URI resolution, English/Spanish Samsung-only wording, other-Android alternatives and localized routine status feedback. | Importing `.rtn` files in real Samsung Modes and Routines (One UI 7+ / Routines+), Bluetooth turning off before Spotify opens and back on after stopping, real Spotify playback, audible sound, and non-Samsung phones were not tested: follow the checklist in [verification](verification.md). |
+
 ## Android changes for 0.5.18
 
 The [release notes](releases/0.5.18-alarmoment.md) and [Gradle](../app/build.gradle.kts) both declare 0.5.18 (29) (demo preview 2901). The Room schema stays at version 15. No new permission is needed. Publish the updated [privacy policy](../server/legal/privacy-en.txt) (English and Spanish, dated December 27, 2026) on the hosted site before Play submission.

@@ -152,6 +152,10 @@ data class WakeOptions(
     val audioOutput: AlarmAudioOutput = AlarmAudioOutput.SYSTEM,
     /** Whether the alarm screen may say an alarm's name on a locked phone. */
     val nameWhenLocked: Boolean = true,
+    /** Notify a phone routine to turn Bluetooth off before Spotify opens in Speaker/System mode. */
+    val spotifySpeakerRoutine: Boolean = false,
+    /** Notify a phone routine to turn Bluetooth back on after Spotify stops. */
+    val spotifyRestoreBluetooth: Boolean = true,
 ) {
     fun defer(alarm: Alarm, now: Long): Alarm? {
         if (alarm.state != State.RINGING || alarm.snoozes >= limit || minutes <= 0) return null
@@ -303,6 +307,8 @@ class OptionStore(private val prefs: SharedPreferences) {
             prefs.getBoolean("backgroundMotion", true),
             AlarmAudioOutput.entries.find { it.name == output } ?: AlarmAudioOutput.SYSTEM,
             prefs.getBoolean("nameWhenLocked", true),
+            prefs.getBoolean("spotifySpeakerRoutine", false),
+            prefs.getBoolean("spotifyRestoreBluetooth", true),
         )
     }
 
@@ -319,6 +325,8 @@ class OptionStore(private val prefs: SharedPreferences) {
             putBoolean("keepScreenOn", o.keepScreenOn)
             putString("audioOutput", o.audioOutput.name)
             putBoolean("nameWhenLocked", o.nameWhenLocked)
+            putBoolean("spotifySpeakerRoutine", o.spotifySpeakerRoutine)
+            putBoolean("spotifyRestoreBluetooth", o.spotifyRestoreBluetooth)
         }
     }
 }

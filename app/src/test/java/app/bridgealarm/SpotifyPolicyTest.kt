@@ -2,7 +2,9 @@ package app.bridgealarm
 
 import android.app.NotificationManager
 import android.media.AudioDeviceInfo
+import java.io.File
 import java.util.Locale
+import java.util.zip.ZipFile
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -165,6 +167,109 @@ class SpotifyPolicyTest {
             }
         } finally {
             Locale.setDefault(saved)
+        }
+    }
+
+    @Test fun speakerRoutineRunsOnlyForSpeakerOrSystemWithBluetoothAndNotifications() {
+        assertTrue(
+            SpotifyRoutine.shouldRequestSpeakerRoutine(
+                enabled = true,
+                output = AlarmAudioOutput.SPEAKER,
+                routedElsewhere = true,
+                bluetoothMedia = true,
+                canNotify = true,
+            ),
+        )
+        assertTrue(
+            SpotifyRoutine.shouldRequestSpeakerRoutine(
+                enabled = true,
+                output = AlarmAudioOutput.SYSTEM,
+                routedElsewhere = true,
+                bluetoothMedia = true,
+                canNotify = true,
+            ),
+        )
+        assertFalse(
+            SpotifyRoutine.shouldRequestSpeakerRoutine(
+                enabled = false,
+                output = AlarmAudioOutput.SPEAKER,
+                routedElsewhere = true,
+                bluetoothMedia = true,
+                canNotify = true,
+            ),
+        )
+        assertFalse(
+            SpotifyRoutine.shouldRequestSpeakerRoutine(
+                enabled = true,
+                output = AlarmAudioOutput.BLUETOOTH,
+                routedElsewhere = true,
+                bluetoothMedia = true,
+                canNotify = true,
+            ),
+        )
+        assertFalse(
+            SpotifyRoutine.shouldRequestSpeakerRoutine(
+                enabled = true,
+                output = AlarmAudioOutput.SPEAKER,
+                routedElsewhere = false,
+                bluetoothMedia = true,
+                canNotify = true,
+            ),
+        )
+        // Wired headphones cannot be disconnected by a Bluetooth routine.
+        assertFalse(
+            SpotifyRoutine.shouldRequestSpeakerRoutine(
+                enabled = true,
+                output = AlarmAudioOutput.SPEAKER,
+                routedElsewhere = true,
+                bluetoothMedia = false,
+                canNotify = true,
+            ),
+        )
+        assertFalse(
+            SpotifyRoutine.shouldRequestSpeakerRoutine(
+                enabled = true,
+                output = AlarmAudioOutput.SPEAKER,
+                routedElsewhere = true,
+                bluetoothMedia = true,
+                canNotify = false,
+            ),
+        )
+    }
+
+    @Test fun speakerRoutineOptionsDefaultOffAndPersist() {
+        val prefs = MemoryPrefs()
+        val store = OptionStore(prefs)
+        val initial = store.read()
+        assertFalse(initial.spotifySpeakerRoutine)
+        assertTrue(initial.spotifyRestoreBluetooth)
+
+        store.save(
+            initial.copy(
+                spotifySpeakerRoutine = true,
+                spotifyRestoreBluetooth = false,
+            ),
+        )
+        val saved = store.read()
+        assertTrue(saved.spotifySpeakerRoutine)
+        assertFalse(saved.spotifyRestoreBluetooth)
+    }
+
+    @Test fun bundledSamsungRoutineFilesAreValidV2Archives() {
+        for (routine in SpotifyRoutine.RoutineFile.entries) {
+            val file =
+                listOf(
+                        File("src/main/assets/${routine.asset}"),
+                        File("app/src/main/assets/${routine.asset}"),
+                    )
+                    .first { it.isFile }
+            ZipFile(file).use { zip ->
+                val entry = zip.getEntry("routine_0")
+                assertNotNull(routine.fileName, entry)
+                val header = zip.getInputStream(entry).use { it.readNBytes(512) }
+                val text = String(header, Charsets.UTF_8)
+                assertTrue(routine.fileName, text.contains("\"version\":\"2.0\""))
+            }
         }
     }
 }

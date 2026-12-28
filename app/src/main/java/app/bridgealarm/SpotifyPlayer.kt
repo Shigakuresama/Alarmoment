@@ -72,6 +72,11 @@ internal class SpotifyPlayer(private val app: Context) {
     private var ramp: AlarmRamp? = null
     private var began = 0L
     private var bluetooth = false
+    private var speakerRoutine = false
+    private var restoreBluetooth = false
+    private var routineRequested = false
+    private var waitingRoutine = false
+    private var routineWaitUntil = 0L
 
     /** The alarm whose link was opened. It is never opened twice, over a half-typed answer. */
     private var asked = ""
@@ -103,9 +108,12 @@ internal class SpotifyPlayer(private val app: Context) {
         ramp: AlarmRamp?,
         output: AlarmAudioOutput,
         ringer: Ringer,
+        speakerRoutine: Boolean = false,
+        restoreBluetooth: Boolean = true,
     ) {
         main.removeCallbacksAndMessages(null)
         stopping = false
+        waitingRoutine = false
         val now = SystemClock.elapsedRealtime()
         // The next alarm in a row with the same links goes on with what the last one started.
         val goesOn = watch != null && asked == this.alarm && this.sound == sound
@@ -122,10 +130,63 @@ internal class SpotifyPlayer(private val app: Context) {
         this.ringer = ringer
         began = now
         bluetooth = output == AlarmAudioOutput.BLUETOOTH
+        this.speakerRoutine = speakerRoutine
+        this.restoreBluetooth = restoreBluetooth
         blocker()?.let { reason ->
+            if (
+                reason == MissReason.OTHER_OUTPUT &&
+                    before == null &&
+                    !again &&
+                    SpotifyRoutine.shouldRequestSpeakerRoutine(
+                        enabled = speakerRoutine,
+                        output = output,
+                        routedElsewhere = true,
+                        bluetoothMedia = hasBluetoothMediaOutput(audio),
+                        canNotify = SpotifyRoutine.canNotify(app),
+                    ) &&
+                    SpotifyRoutine.sendSignal(app, SpotifyRoutine.RoutineFile.SPEAKER)
+            ) {
+                routineRequested = true
+                waitingRoutine = true
+                routineWaitUntil = now + ROUTINE_WAIT_MS
+                status.value = SpotifyWatch.Status.STARTING
+                wake.acquire(ROUTINE_WAIT_MS + 5_000L)
+                val poll =
+                    object : Runnable {
+                        override fun run() {
+                            val active = this@SpotifyPlayer.ringer ?: return
+                            if (!waitingRoutine) return
+                            val nextBlocker = blocker()
+                            val checkNow = SystemClock.elapsedRealtime()
+                            when {
+                                nextBlocker == null -> {
+                                    waitingRoutine = false
+                                    beginWatch(checkNow, again = false, before = null, ringer = active)
+                                }
+                                nextBlocker != MissReason.OTHER_OUTPUT -> {
+                                    waitingRoutine = false
+                                    watch = SpotifyWatch.start(checkNow).apply { failed() }
+                                    missed(nextBlocker)
+                                }
+                                checkNow >= routineWaitUntil -> {
+                                    waitingRoutine = false
+                                    watch = SpotifyWatch.start(checkNow).apply { failed() }
+                                    missed(MissReason.OTHER_OUTPUT)
+                                }
+                                else -> main.postDelayed(this, ROUTINE_POLL_MS)
+                            }
+                        }
+                    }
+                main.postDelayed(poll, ROUTINE_POLL_MS)
+                return
+            }
             watch = before ?: SpotifyWatch.start(now).apply { failed() }
             return missed(reason)
         }
+        beginWatch(now, again, before, ringer)
+    }
+
+    private fun beginWatch(now: Long, again: Boolean, before: SpotifyWatch?, ringer: Ringer) {
         // This also stops what another app plays, so that music afterwards can only be Spotify's.
         if (again) releaseFocus() else takeFocus(AudioManager.AUDIOFOCUS_GAIN)
         watch =
@@ -144,6 +205,11 @@ internal class SpotifyPlayer(private val app: Context) {
         ringer = null
         main.removeCallbacksAndMessages(null)
         stopping = false
+        val wasWaitingRoutine = waitingRoutine
+        waitingRoutine = false
+        if (wasWaitingRoutine && watch == null) {
+            watch = SpotifyWatch.start(SystemClock.elapsedRealtime()).apply { failed() }
+        }
         val watch = watch ?: return releaseWake()
         // A link that is not open by now would open over a started answer.
         if (watch.askedSpotify) {
@@ -180,6 +246,7 @@ internal class SpotifyPlayer(private val app: Context) {
     /** The alarm is over, or another one rings. */
     fun stop() {
         ringer = null
+        waitingRoutine = false
         val last = watch
         if (last == null && stopping) return
         main.removeCallbacksAndMessages(null)
@@ -230,6 +297,7 @@ internal class SpotifyPlayer(private val app: Context) {
                         else {
                             stopping = false
                             restoreVolume()
+                            maybeRestoreBluetooth()
                             releaseWake()
                         }
                     } else if (!pausedAfterRelease && SystemClock.elapsedRealtime() < until) {
@@ -237,6 +305,7 @@ internal class SpotifyPlayer(private val app: Context) {
                     } else {
                         stopping = false
                         restoreVolume()
+                        maybeRestoreBluetooth()
                         releaseWake()
                     }
                 }
@@ -248,7 +317,14 @@ internal class SpotifyPlayer(private val app: Context) {
         stopping = false
         restoreVolume()
         releaseFocus()
+        maybeRestoreBluetooth()
         releaseWake()
+    }
+
+    private fun maybeRestoreBluetooth() {
+        if (!routineRequested) return
+        routineRequested = false
+        if (restoreBluetooth) SpotifyRoutine.sendSignal(app, SpotifyRoutine.RoutineFile.BLUETOOTH)
     }
 
     private fun step() {
@@ -489,6 +565,8 @@ internal class SpotifyPlayer(private val app: Context) {
 
     companion object {
         private const val TICK_MS = 500L
+        private const val ROUTINE_WAIT_MS = 3_000L
+        private const val ROUTINE_POLL_MS = 250L
         private const val STOP_HOLD_MS = 2_000L
         private const val POST_STOP_MS = 3_000L
         private const val POST_STOP_FIRST_CHECK_MS = 250L

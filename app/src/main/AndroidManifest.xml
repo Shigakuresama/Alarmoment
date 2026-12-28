@@ -6,6 +6,7 @@
         </intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
         <package android:name="com.spotify.music"/>
+        <package android:name="com.samsung.android.app.routines"/>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="spotify"/>
@@ -57,6 +58,15 @@
             android:excludeFromRecents="true" android:taskAffinity="${applicationId}.after"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <receiver android:name=".AfterTorchOff" android:exported="false"/>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files"/>
+        </provider>
         <activity android:name=".RingActivity" android:theme="@style/BridgeRingTheme" android:exported="false" android:directBootAware="true"
             android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.ring" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"/>
