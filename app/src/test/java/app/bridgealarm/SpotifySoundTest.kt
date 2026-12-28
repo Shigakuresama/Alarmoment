@@ -95,6 +95,8 @@ class SpotifySoundTest {
         assertEquals(twenty, SpotifySound.read(many.take(20).joinToString("\n")))
         assertNull(SpotifySound.read(many.joinToString("\n")))
         assertTrue(SpotifySound.links(many.joinToString(" ")).isEmpty())
+        assertEquals(listOf(song), SpotifySound.links("$song $song"))
+        assertTrue(SpotifySound.links(List(21) { song }.joinToString(" ")).isEmpty())
     }
 
     @Test fun savedTextThatIsNotALinkIsNeverOpened() {
@@ -158,6 +160,7 @@ class SpotifySoundTest {
             return BackupArchive.decode(root.toString().toByteArray(), 0).alarms.single()
         }
         assertEquals("$song $list", restored("$song $list").sound)
+        assertEquals(song, restored("") { put("sound", "$song $song") }.sound)
         assertEquals("", restored("bells").sound)
         assertEquals("", restored("") { put("sound", "intent:bad") }.sound)
         // A backup from 0.5.14.

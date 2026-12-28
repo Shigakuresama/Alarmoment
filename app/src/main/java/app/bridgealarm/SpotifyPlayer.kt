@@ -169,7 +169,7 @@ internal class SpotifyPlayer(private val app: Context) {
                     if (audio.isMusicActive) {
                         val lateGranted = takeFocus(gain)
                         if (!lateGranted && gain == AudioManager.AUDIOFOCUS_GAIN)
-                            press(KeyEvent.KEYCODE_MEDIA_PAUSE, forceGlobal = true)
+                            press(KeyEvent.KEYCODE_MEDIA_PAUSE)
                     }
                     if (SystemClock.elapsedRealtime() < until) main.postDelayed(this, TICK_MS)
                 }
@@ -201,7 +201,7 @@ internal class SpotifyPlayer(private val app: Context) {
         if (hadTransient || !granted || audio.isMusicActive)
             press(KeyEvent.KEYCODE_MEDIA_PAUSE, forceGlobal = true)
         main.postDelayed(
-            { if (audio.isMusicActive) press(KeyEvent.KEYCODE_MEDIA_PAUSE, forceGlobal = true) },
+            { if (audio.isMusicActive) press(KeyEvent.KEYCODE_MEDIA_PAUSE) },
             1_000L,
         )
         main.postDelayed(
@@ -216,14 +216,14 @@ internal class SpotifyPlayer(private val app: Context) {
         )
     }
 
-    /** A link can start after the alarm it was for, or resume when focus returns. */
+    /** A link can start after the alarm it was for, or Spotify can resume when focus returns. Only Spotify gets delayed pause commands. */
     private fun stopLateStart(until: Long) {
         var pausedAfterRelease = false
         val look =
             object : Runnable {
                 override fun run() {
                     if (audio.isMusicActive) {
-                        press(KeyEvent.KEYCODE_MEDIA_PAUSE, forceGlobal = true)
+                        press(KeyEvent.KEYCODE_MEDIA_PAUSE)
                         pausedAfterRelease = true
                         if (SystemClock.elapsedRealtime() < until)
                             main.postDelayed(this, TICK_MS)

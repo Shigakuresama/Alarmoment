@@ -41,6 +41,7 @@ internal object SpotifySound {
             sound
                 .split(' ')
                 .takeIf { it.size <= LIMIT && it.all { link -> spotifyLink(link) == link } }
+                ?.distinct()
                 .orEmpty()
 
     /**

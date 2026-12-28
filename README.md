@@ -26,7 +26,7 @@ Share the first link with invited testers. If a chat browser shows a network err
 
 See the [0.5.18 guide in English and Spanish](docs/releases/0.5.18-alarmoment.md) for full details.
 
-- **Spotify stays stopped after completing an alarm**: requests permanent audio focus while the alarm screen is still visible, sends a direct media pause command when clearing a transient pause or if a player stays active, and keeps watching briefly after releasing focus.
+- **Spotify stays stopped after completing the last ringing alarm**: requests permanent audio focus while the alarm screen is still visible, sends a direct media pause command when clearing a transient pause or if a player stays active, and keeps delayed post-release pauses scoped to Spotify. If another alarm is already ringing with the same Spotify links, playback can continue for that alarm.
 - **Embedded Spotify previews in Sounds → Spotify**: valid links turn into Spotify's embedded preview player when online (with open and remove buttons, plus **Enter link manually**), and show a compact offline card with **Retry** when disconnected.
 
 ### Android changes for 0.5.17

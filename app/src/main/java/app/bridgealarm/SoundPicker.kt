@@ -197,10 +197,10 @@ private fun SoundPicker(
         mutableStateOf(if (SpotifySound.owns(selected)) SPOTIFY else selected)
     }
     var savedSpotify by rememberSaveable {
-        mutableStateOf(SpotifySound.links(selected).joinToString(" "))
+        mutableStateOf(SpotifySound.links(selected).distinct().joinToString(" "))
     }
-    val validSpotify = SpotifySound.links(savedSpotify)
-    val spotify = savedSpotify.takeIf { validSpotify.isNotEmpty() }
+    val validSpotify = SpotifySound.links(savedSpotify).distinct()
+    val spotify = validSpotify.takeIf { it.isNotEmpty() }?.joinToString(" ")
     var draft by rememberSaveable { mutableStateOf("") }
     var showInput by rememberSaveable { mutableStateOf(validSpotify.isEmpty()) }
     var spotifyProblem by rememberSaveable { mutableStateOf("") }
@@ -600,14 +600,17 @@ private fun SpotifyEmbedCard(
     }
     var webViewRef by remember(link, reloadKey) { mutableStateOf<WebView?>(null) }
     val owner = LocalLifecycleOwner.current
+    val currentPause by rememberUpdatedState(pausePreview)
     LaunchedEffect(pausePreview, webViewRef) {
-        if (pausePreview) webViewRef?.onPause()
+        val view = webViewRef ?: return@LaunchedEffect
+        if (pausePreview) view.onPause()
+        else if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onResume()
     }
     DisposableEffect(owner, link, reloadKey) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> webViewRef?.onPause()
-                Lifecycle.Event.ON_RESUME -> webViewRef?.onResume()
+                Lifecycle.Event.ON_RESUME -> if (!currentPause) webViewRef?.onResume()
                 else -> Unit
             }
         }
