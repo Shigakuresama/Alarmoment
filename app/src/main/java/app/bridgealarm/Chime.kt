@@ -40,7 +40,14 @@ class Chime(private val c: Context) : AlarmAudio {
         if (options.vibrate) vibrate()
         val ramp = AlarmRamp.from(options.fadeSeconds, options.fadeStartPercent, elapsedMillis)
         if (alarm != null && SpotifySound.owns(requested))
-            return ringSpotify(alarm, requested, ramp, options.audioOutput)
+            return ringSpotify(
+                alarm,
+                requested,
+                ramp,
+                options.audioOutput,
+                options.spotifySpeakerRoutine,
+                options.spotifyRestoreBluetooth,
+            )
         stopSpotify()
         prepare(library.sound(requested), true, ramp, options.audioOutput)
     }
@@ -50,6 +57,8 @@ class Chime(private val c: Context) : AlarmAudio {
         sound: String,
         ramp: AlarmRamp?,
         output: AlarmAudioOutput,
+        speakerRoutine: Boolean,
+        restoreBluetooth: Boolean,
     ) {
         spotify = true
         val began = SystemClock.elapsedRealtime()
@@ -69,7 +78,17 @@ class Chime(private val c: Context) : AlarmAudio {
                     )
                 }
             }
-        c.engine().spotify.ring("${alarm.id}@${alarm.fire}", sound, ramp, output, ringer)
+        c.engine()
+            .spotify
+            .ring(
+                "${alarm.id}@${alarm.fire}",
+                sound,
+                ramp,
+                output,
+                ringer,
+                speakerRoutine = speakerRoutine,
+                restoreBluetooth = restoreBluetooth,
+            )
     }
 
     private fun stopSpotify() {

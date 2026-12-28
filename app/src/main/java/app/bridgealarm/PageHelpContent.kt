@@ -428,8 +428,8 @@ internal val pageHelpCatalog: Map<Destination, PageHelp> =
                     HelpFeature(
                         Artwork.HEADPHONES,
                         BilingualText(
-                            "Wake up to Spotify: paste the link of a song, playlist or podcast. If it doesn’t start, your backup sound rings.",
-                            "Despierta con Spotify: pega el enlace de una canción, playlist o podcast. Si no empieza, suena tu sonido de respaldo.",
+                            "Wake up to Spotify: paste the link of a song, playlist or podcast. If it doesn’t start, your backup sound rings. To play Spotify on the phone speaker with Bluetooth connected, open the optional routine section under Alarm output (ready-to-import files for Samsung, or Tasker/MacroDroid and manual options for other Android phones).",
+                            "Despierta con Spotify: pega el enlace de una canción, playlist o podcast. Si no empieza, suena tu sonido de respaldo. Para que Spotify suene por el altavoz con Bluetooth conectado, abre la rutina opcional en Salida de audio de la alarma (archivos para importar en Samsung, o Tasker/MacroDroid y opciones manuales para otros Android).",
                         ),
                     ),
                     HelpFeature(

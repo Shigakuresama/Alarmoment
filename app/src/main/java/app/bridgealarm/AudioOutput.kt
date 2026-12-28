@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.Speaker
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -167,6 +169,236 @@ internal fun AudioOutputPanel(
             ChoiceText(choice.label())
         }
         OutputFeedback(output, sound, fallback)
+        if (output != AlarmAudioOutput.BLUETOOTH) SpotifyRoutineSection(a, options, update)
+    }
+}
+
+private enum class RoutineStatus {
+    NONE,
+    OPENED_SPEAKER,
+    OPENED_BLUETOOTH,
+    OPEN_FAILED,
+    SENT_SPEAKER,
+    SENT_BLUETOOTH,
+    NO_NOTIFICATIONS,
+}
+
+@Composable
+private fun SpotifyRoutineSection(
+    a: MainActivity,
+    options: WakeOptions,
+    update: (WakeOptions) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var status by rememberSaveable { mutableStateOf(RoutineStatus.NONE) }
+    val statusText =
+        when (status) {
+            RoutineStatus.NONE -> ""
+            RoutineStatus.OPENED_SPEAKER ->
+                tr(
+                    "Opened the speaker routine file for Samsung Modes and Routines.",
+                    "Se abrió el archivo de rutina de altavoz para Modos y Rutinas de Samsung.",
+                )
+            RoutineStatus.OPENED_BLUETOOTH ->
+                tr(
+                    "Opened the Bluetooth-on routine file for Samsung Modes and Routines.",
+                    "Se abrió el archivo para encender Bluetooth en Modos y Rutinas de Samsung.",
+                )
+            RoutineStatus.OPEN_FAILED ->
+                tr(
+                    "Could not open the routine file on this phone.",
+                    "No se pudo abrir el archivo de rutina en este teléfono.",
+                )
+            RoutineStatus.SENT_SPEAKER ->
+                tr(
+                    "Sent silent “${SpotifyRoutine.SPEAKER_SIGNAL}” notification.",
+                    "Se envió la notificación silenciosa «${SpotifyRoutine.SPEAKER_SIGNAL}».",
+                )
+            RoutineStatus.SENT_BLUETOOTH ->
+                tr(
+                    "Sent silent “${SpotifyRoutine.BLUETOOTH_SIGNAL}” notification.",
+                    "Se envió la notificación silenciosa «${SpotifyRoutine.BLUETOOTH_SIGNAL}».",
+                )
+            RoutineStatus.NO_NOTIFICATIONS ->
+                tr(
+                    "Allow Alarmoment notifications first so your routine can see the signal.",
+                    "Permite primero las notificaciones de Alarmoment para que tu rutina vea la señal.",
+                )
+        }
+    val hasSamsung = remember(a) { SpotifyRoutine.hasSamsungRoutines(a) }
+    val detail =
+        if (options.spotifySpeakerRoutine)
+            tr(
+                "On · Samsung routine or phone automation",
+                "Activado · Rutina de Samsung o del teléfono",
+            )
+        else
+            tr(
+                "Off · Samsung import & other Android options",
+                "Desactivado · Importar en Samsung y opciones en otros Android",
+            )
+    FoldButton(
+        tr("Spotify on speaker with Bluetooth", "Spotify en altavoz con Bluetooth"),
+        detail,
+        Artwork.ROUTINE,
+        open,
+    ) {
+        open = !open
+    }
+    if (!open) return
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surfaceContainer,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            WholeWords(
+                tr(
+                    "Android sends Spotify through connected Bluetooth audio. Turn this on to send a silent notification before Spotify opens so a phone routine can turn Bluetooth off first. Alarmoment waits up to 3 seconds, then uses your backup sound if Bluetooth is still active.",
+                    "Android envía Spotify por el audio Bluetooth conectado. Activa esto para enviar una notificación silenciosa antes de abrir Spotify y que una rutina apague Bluetooth primero. Alarmoment espera hasta 3 segundos y usa tu sonido de respaldo si Bluetooth sigue activo.",
+                ),
+                style = type.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            Toggle(
+                tr("Notify routine before Spotify", "Avisar a la rutina antes de Spotify"),
+                options.spotifySpeakerRoutine,
+            ) {
+                update(options.copy(spotifySpeakerRoutine = it))
+            }
+            if (options.spotifySpeakerRoutine) {
+                Toggle(
+                    tr(
+                        "Notify to turn Bluetooth back on after",
+                        "Avisar para volver a encender Bluetooth al terminar",
+                    ),
+                    options.spotifyRestoreBluetooth,
+                ) {
+                    update(options.copy(spotifyRestoreBluetooth = it))
+                }
+            }
+            HorizontalDivider()
+            WholeWords(
+                tr("Samsung phones (Modes and Routines)", "Teléfonos Samsung (Modos y Rutinas)"),
+                style = type.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            if (hasSamsung) {
+                Hint(
+                    tr(
+                        "These ready-to-import .rtn files work only in Samsung Modes and Routines (One UI 7+ or Routines+). Import them, confirm they are saved, and tap Test below.",
+                        "Estos archivos .rtn listos para importar funcionan solo en Modos y Rutinas de Samsung (One UI 7+ o Routines+). Impórtalos, confirma que se guardaron y toca Probar abajo.",
+                    ),
+                )
+                SoftButton(
+                    {
+                        val ok =
+                            SpotifyRoutine.openSamsungRoutine(a, SpotifyRoutine.RoutineFile.SPEAKER)
+                        status =
+                            if (ok) RoutineStatus.OPENED_SPEAKER else RoutineStatus.OPEN_FAILED
+                    },
+                    Modifier.fillMaxWidth(),
+                ) {
+                    WholeWords(
+                        tr(
+                            "Import speaker routine (Samsung)",
+                            "Importar rutina de altavoz (Samsung)",
+                        ),
+                    )
+                }
+                if (!options.spotifySpeakerRoutine || options.spotifyRestoreBluetooth) {
+                    SoftButton(
+                        {
+                            val ok =
+                                SpotifyRoutine.openSamsungRoutine(
+                                    a,
+                                    SpotifyRoutine.RoutineFile.BLUETOOTH,
+                                )
+                            status =
+                                if (ok) RoutineStatus.OPENED_BLUETOOTH
+                                else RoutineStatus.OPEN_FAILED
+                        },
+                        Modifier.fillMaxWidth(),
+                    ) {
+                        WholeWords(
+                            tr(
+                                "Import Bluetooth-on routine (Samsung)",
+                                "Importar rutina para encender Bluetooth (Samsung)",
+                            ),
+                        )
+                    }
+                }
+            } else {
+                Hint(
+                    tr(
+                        "Ready-to-import .rtn files work only in Samsung Modes and Routines (not found on this phone). See the alternatives for other Android phones below.",
+                        "Los archivos .rtn listos para importar funcionan solo en Modos y Rutinas de Samsung (no está en este teléfono). Revisa abajo las alternativas para otros Android.",
+                    ),
+                )
+            }
+            WholeWords(
+                tr(
+                    "Samsung alternative (keeps a watch connected): Settings → Sounds and vibration → Separate app sound → Spotify → Phone.",
+                    "Alternativa Samsung (mantiene un reloj conectado): Ajustes → Sonidos y vibración → Sonido de aplicación independiente → Spotify → Teléfono.",
+                ),
+                style = type.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            SoftButton(
+                {
+                    val ok = SpotifyRoutine.sendSignal(a, SpotifyRoutine.RoutineFile.SPEAKER)
+                    status = if (ok) RoutineStatus.SENT_SPEAKER else RoutineStatus.NO_NOTIFICATIONS
+                },
+                Modifier.fillMaxWidth(),
+            ) {
+                WholeWords(tr("Test speaker signal", "Probar señal de altavoz"))
+            }
+            if (options.spotifyRestoreBluetooth) {
+                PlainButton(
+                    {
+                        val ok = SpotifyRoutine.sendSignal(a, SpotifyRoutine.RoutineFile.BLUETOOTH)
+                        status =
+                            if (ok) RoutineStatus.SENT_BLUETOOTH
+                            else RoutineStatus.NO_NOTIFICATIONS
+                    },
+                    Modifier.fillMaxWidth(),
+                ) {
+                    WholeWords(tr("Test Bluetooth-on signal", "Probar señal de Bluetooth"))
+                }
+            }
+            if (statusText.isNotEmpty()) {
+                WholeWords(
+                    statusText,
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = type.bodySmall,
+                    color = colors.primary,
+                )
+            }
+            HorizontalDivider()
+            WholeWords(
+                tr("Other Android phones", "Otros teléfonos Android"),
+                style = type.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            WholeWords(
+                tr(
+                    "• Tasker or MacroDroid: trigger on Alarmoment notifications containing “${SpotifyRoutine.SPEAKER_SIGNAL}” (turn Bluetooth off) and “${SpotifyRoutine.BLUETOOTH_SIGNAL}” (turn Bluetooth on).",
+                    "• Tasker o MacroDroid: activa una acción al recibir una notificación de Alarmoment con «${SpotifyRoutine.SPEAKER_SIGNAL}» (apagar Bluetooth) y «${SpotifyRoutine.BLUETOOTH_SIGNAL}» (encender Bluetooth).",
+                ),
+                style = type.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            WholeWords(
+                tr(
+                    "• Without automation: disconnect Bluetooth audio before sleep, switch Android’s Media output to This phone, or choose Bluetooth above if you want Spotify on connected headphones or speakers.",
+                    "• Sin automatización: desconecta el audio Bluetooth antes de dormir, cambia la salida multimedia de Android a Este teléfono o elige Bluetooth arriba si quieres Spotify en tus audífonos o parlante.",
+                ),
+                style = type.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
     }
 }
 

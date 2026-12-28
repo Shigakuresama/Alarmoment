@@ -842,8 +842,8 @@ internal fun spotifyMissedMessage(reason: SpotifyPlayer.MissReason?): String =
     when (reason) {
         SpotifyPlayer.MissReason.OTHER_OUTPUT ->
             tr(
-                "Spotify did not open for your last alarm because media was routed to headphones or Bluetooth. Choose Bluetooth in Sound & snooze if you want it there.",
-                "Spotify no se abrió en tu última alarma porque el audio salía por audífonos o Bluetooth. Elige Bluetooth en Sonido y posponer si quieres usarlo ahí.",
+                "The backup sound rang on the phone speaker because Android routed media to headphones or Bluetooth. Disconnect Bluetooth, set up the speaker routine in Sound & snooze, or choose Bluetooth if you want Spotify there.",
+                "Sonó el respaldo por el altavoz porque Android envió el audio multimedia a audífonos o Bluetooth. Desconecta Bluetooth, configura la rutina de altavoz en Sonido y posponer, o elige Bluetooth si quieres Spotify ahí.",
             )
         SpotifyPlayer.MissReason.DND ->
             tr(

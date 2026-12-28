@@ -735,8 +735,8 @@ segment_studio_a2() {
   screens advance-picker advance-editor advance-home
   run_cases AlarmVolumeTest chooseASoftStartAndKeepTheAndroidAlarmLevel theVisibleSliderTracksAndroidWithoutReopeningSettings onlyWarnForAnActiveAlarmWhenAndroidIsMuted
   screens gradual-volume alarm-muted challenge-pause sound-checklist
-  run_cases AudioOutputSettingsTest outputSurvivesRecreationInEnglishAndSpanish
-  screens audio-output-en audio-output-es
+  run_cases AudioOutputSettingsTest outputSurvivesRecreationInEnglishAndSpanish spotifySpeakerRoutineToggleAndAlternativesWorkInEnglishAndSpanish
+  screens audio-output-en audio-output-es audio-output-routine-en audio-output-routine-es
   run_cases SpotifyPickerTest pastedLinksBecomeTheSoundOfAnAlarm
   screens spotify-links
   run_cases HomeViewsTest anAlarmCanGetANewCategoryWithoutConnectingACalendar aFilterChangesOnlyTheListAndViewPreferencesSurviveRecreation anOldByEventViewMovesToCalendarsWithANoticeShownOnce
