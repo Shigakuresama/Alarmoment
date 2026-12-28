@@ -7,7 +7,7 @@ Set an alarm, follow several calendars or wake up together. Try the challenge in
 <tr><td>Check the next alarm</td><td>Choose a tool</td><td>Practice a challenge</td></tr>
 </table>
 
-[Android preview 0.5.16](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.16-preview.2701) · [Changes in 0.5.17](docs/releases/0.5.17-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
+[Android preview 0.5.16](https://github.com/Shigakuresama/Alarmoment/releases/tag/v0.5.16-preview.2701) · [Changes in 0.5.18](docs/releases/0.5.18-alarmoment.md) · [Help](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/) · [Ayuda](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/es/) · [Privacy](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/privacy) · [Delete an account](https://br-rapid-leaf-ave5rh62-alarmoment.compute.c-11.us-east-1.aws.neon.tech/delete-account)
 
 These screens use fictional data. The preview can update the previous signed Alarmoment preview. It installs alongside Bridge Alarm and the Play app. Each app keeps separate alarms. Check the other installation before setting the same wake-up twice. To participate in closed testing, join and install through Google Play.
 
@@ -21,6 +21,13 @@ This test is for invited adults with a Google Play account in **Argentina, Colom
 Share the first link with invited testers. If a chat browser shows a network error, open it in Chrome and check the account in both Chrome and Play Store.
 
 [Instrucciones en español](docs/releases/0.5.3-alarmoment.md#prueba-cerrada-de-android)
+
+### Android changes for 0.5.18
+
+See the [0.5.18 guide in English and Spanish](docs/releases/0.5.18-alarmoment.md) for full details.
+
+- **Spotify stays stopped after completing an alarm**: requests permanent audio focus while the alarm screen is still visible, sends a direct media pause command when clearing a transient pause or if a player stays active, and keeps watching briefly after releasing focus.
+- **Embedded Spotify previews in Sounds → Spotify**: valid links turn into Spotify's embedded preview player when online (with open and remove buttons, plus **Enter link manually**), and show a compact offline card with **Retry** when disconnected.
 
 ### Android changes for 0.5.17
 

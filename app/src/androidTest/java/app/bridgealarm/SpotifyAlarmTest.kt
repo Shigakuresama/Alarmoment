@@ -37,6 +37,7 @@ class SpotifyAlarmTest : AlarmPhone() {
         spotify: String = instrumentation.context.packageName,
         next: List<String> = emptyList(),
         strict: Boolean = false,
+        afterStopWaitMs: Long = 0L,
         check: () -> Unit,
     ) {
         check(app.full() && manager.areNotificationsEnabled())
@@ -85,6 +86,10 @@ class SpotifyAlarmTest : AlarmPhone() {
             enterAnswer(title)
             waitFor(16_000, { "states=${rows().map { it.state }}, alarm=${players()}, music=${songs()}" }) {
                 rows().all { it.state == State.DONE } && players() == 0 && songs() == 0 && !challengeVisible()
+            }
+            if (afterStopWaitMs > 0L) {
+                Thread.sleep(afterStopWaitMs)
+                assertEquals("Spotify resumed after alarm completed", 0, songs())
             }
             waitFor { audio.getStreamVolume(media) == 2 }
             assertFalse(engine.prefs.contains("mediaBeforeSpotify"))
@@ -157,6 +162,20 @@ class SpotifyAlarmTest : AlarmPhone() {
                 .flatMap(ActivityLifecycleMonitorRegistry.getInstance()::getActivitiesInStage)
             if (shown.any { it is RingActivity }) engine.audio.interact(id)
         }
+    }
+
+    @Test
+    fun completedAlarmKeepsSpotifyStoppedAfterFocusReturns() = ring("plays", afterStopWaitMs = 3_500L) {
+        waitForRingingWindow(30_000, ::spotifyRings)
+        enterAnswer("M")
+        waitFor { engine.audio.pausedFor(id) && songs() == 0 }
+    }
+
+    @Test
+    fun stubbornPlayerStaysStoppedAfterAlarmCompletes() = ring("resumes", afterStopWaitMs = 3_500L) {
+        waitForRingingWindow(30_000, ::spotifyRings)
+        enterAnswer("M")
+        waitFor { engine.audio.pausedFor(id) && songs() == 0 }
     }
 
     @Test

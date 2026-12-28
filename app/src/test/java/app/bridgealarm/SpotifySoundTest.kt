@@ -54,6 +54,40 @@ class SpotifySoundTest {
         assertEquals("", SpotifySound.text("sunrise"))
     }
 
+    @Test fun embedUrlsAndKindsMatchSupportedTypes() {
+        assertEquals("https://open.spotify.com/embed/track/$id", SpotifySound.embedUrl(song))
+        assertEquals("https://open.spotify.com/embed/playlist/$id?theme=0", SpotifySound.embedUrl(list, dark = true))
+        assertTrue(SpotifySound.isAllowedEmbedUrl("https://open.spotify.com/embed/track/$id"))
+        assertTrue(SpotifySound.isAllowedEmbedUrl("https://open.spotify.com/embed/playlist/$id?theme=0"))
+        for (bad in listOf(
+            "http://open.spotify.com/embed/track/$id",
+            "https://open.spotify.com/track/$id",
+            "https://open.spotify.com.evil/embed/track/$id",
+            "https://user@open.spotify.com/embed/track/$id",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+        ))
+            assertFalse(bad, SpotifySound.isAllowedEmbedUrl(bad))
+
+        val saved = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+            assertEquals("Song", SpotifySound.itemKind(song))
+            assertEquals("Playlist", SpotifySound.itemKind(list))
+            assertEquals("Album", SpotifySound.itemKind("spotify:album:$id"))
+            assertEquals("Artist", SpotifySound.itemKind("spotify:artist:$id"))
+            assertEquals("Podcast", SpotifySound.itemKind("spotify:show:$id"))
+            assertEquals("Episode", SpotifySound.itemKind("spotify:episode:$id"))
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("es"))
+            assertEquals("Canción", SpotifySound.itemKind(song))
+            assertEquals("Álbum", SpotifySound.itemKind("spotify:album:$id"))
+            assertEquals("Artista", SpotifySound.itemKind("spotify:artist:$id"))
+            assertEquals("Episodio", SpotifySound.itemKind("spotify:episode:$id"))
+        } finally {
+            java.util.Locale.setDefault(saved)
+        }
+    }
+
     @Test fun atMostTwentyLinks() {
         val many = List(21) { "spotify:track:" + "%022d".format(it) }
         val twenty = many.take(20).joinToString(" ")

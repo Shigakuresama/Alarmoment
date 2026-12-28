@@ -279,6 +279,14 @@ class Chime(private val c: Context) : AlarmAudio {
         if (spotify) c.engine().spotify.pause()
     }
 
+    override fun solving() {
+        silence()
+        if (spotify) {
+            val anotherRinging = c.engine().data.value.ringing.size > 1
+            c.engine().spotify.pause(permanent = !anotherRinging)
+        }
+    }
+
     override fun stop() {
         silence()
         stopSpotify()

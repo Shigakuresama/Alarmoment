@@ -1309,6 +1309,20 @@ class Engine internal constructor(private val app: Context) {
     }
 
     private fun advancePlayback() {
+        val stopping = dao.alarms().none { it.state == State.RINGING }
+        if (stopping) {
+            // Stop Spotify on the main thread while RingActivity is still foreground and
+            // SoundService is active, before publish() closes the challenge window.
+            val detached = java.util.concurrent.CountDownLatch(1)
+            Handler(Looper.getMainLooper()).post {
+                try {
+                    audio.detach()
+                } finally {
+                    detached.countDown()
+                }
+            }
+            runCatching { detached.await(300, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        }
         // The next player's sound is selected from the newly committed queue.
         // Publish before handing the next occurrence to the main thread.
         publish()
